@@ -19,6 +19,7 @@ test('the first captain is explained once, clear of the touch buttons', async ({
   // Mission toasts wait until the line is gone.
   await page.evaluate(() => (window as unknown as { shardstorm: { ui: { toast(text: string): void } } }).shardstorm.ui.toast('Held back'));
   await expect(page.locator('#toasts')).not.toContainText('Held back');
-  await expect(line).toBeHidden({ timeout: 20_000 });
+  // A level-up covers the line for a moment without ending it, so ask the line itself.
+  await expect.poll(() => line.evaluate((e) => (e as HTMLElement).hidden), { timeout: 30_000 }).toBe(true);
   await expect(page.locator('#toasts')).toContainText('Held back');
 });
