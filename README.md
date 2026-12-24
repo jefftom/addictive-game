@@ -6,7 +6,7 @@ You captain one small starship of the **Allied Beacon Fleet** against **the Shar
 
 - **Runs:** 2–10 minutes; restart in under a second
 - **Platforms:** any modern browser on desktop or mobile, with keyboard, mouse, touch or gamepad
-- **Web size:** about 240 KiB gzipped (604,572 bytes uncompressed / 246,144 gzip bytes for the verified standalone HTML), including bundled fonts; all art and audio are generated in code
+- **Web size:** about 400 KiB gzipped (1,085,705 bytes uncompressed / 410,213 gzip bytes for the standalone HTML), including bundled fonts; all art and audio are generated in code
 
 ## Play
 
@@ -20,6 +20,16 @@ Or build a single self-contained file you can open straight from disk:
 ```bash
 npm run build:single   # → dist-single/shardstorm.html
 ```
+
+### More ways to play
+
+The title screen opens these up over the first four runs:
+
+- **Coffee Break:** the whole storm, captains and all, in about four minutes
+- **Co-op:** 2–4 captains on one screen, keyboards and gamepads in any mix
+- **Party Games:** six half-minute games on one ring for 1–4 captains; the crew takes the empty seats
+- **Daily Run**, **Trials** with medals and a ghost of your best attempt, **Storm Levels** 0–10 and seventeen **House Rules** to mix
+- **Dares:** send a friend your exact run as a message, and see whether they can beat it
 
 ### Controls
 

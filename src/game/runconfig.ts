@@ -4,7 +4,7 @@ import { MODULE_BAYS } from './content/modules';
 import { RULE_IDS } from './content/rules';
 import { MAX_STORM, STORM } from './content/storm';
 import { TRIALS } from './content/trials';
-import type { Assist, MateConfig, ModuleId, PlayerConfig, RuleId, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
+import type { Assist, MateConfig, ModuleId, PartyId, PlayerConfig, RuleId, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
 
 export interface RunConfigInput {
   seed: number;
@@ -63,7 +63,13 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
     rescue: rules.length > 0 ? null : (input.rescue ?? null),
     routes: !daily,
     trial: null,
+    party: null,
   };
+}
+
+/** One round of a party game: everybody flies the same, whatever ship they are in and whatever the save has. */
+export function makePartyConfig(game: PartyId, seed: number, players: readonly PlayerConfig[]): RunConfig {
+  return { ...makeRunConfig({ seed, players: [...players] }), party: game, routes: false };
 }
 
 /** A trial brings its own ship and seed, and nothing from the save. */

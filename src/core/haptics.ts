@@ -39,6 +39,7 @@ export function pulseOf(ev: GameEvent): { pulse: Pulse; pid: number | null } | n
     case 'shieldbreak': return { pulse: p(0.4, 0.9, 110), pid: ev.pid };
     case 'downed': return { pulse: p(1, 0.6, 320), pid: ev.pid };
     case 'overboard': return { pulse: p(1, 0.8, 420), pid: ev.pid };
+    case 'party': return partyPulse(ev);
     case 'cooling': return { pulse: p(0.25, 0.1, 45), pid: null };
     case 'bump': return { pulse: p(0.5, 0.3, 70), pid: ev.pid };
     case 'caught': return { pulse: p(0.8, 1, 320), pid: ev.pid };
@@ -55,6 +56,29 @@ export function pulseOf(ev: GameEvent): { pulse: Pulse; pid: number | null } | n
     case 'death': return { pulse: p(1, 0.8, 520), pid: null };
     // The Metronome is easier to dodge with the beat in your hands.
     case 'beat': return ev.accent ? { pulse: p(0.35, 0, 45), pid: null } : null;
+    default: return null;
+  }
+}
+
+/** In a party game: what you land, what lands on you, and the engine in your lap. */
+function partyPulse(ev: Extract<GameEvent, { t: 'party' }>): { pulse: Pulse; pid: number | null } | null {
+  const { pid } = ev;
+  switch (ev.e) {
+    case 'hit':
+    case 'spill': return { pulse: p(0.8, 0.5, 130), pid };
+    case 'clash': return { pulse: p(0.6, 0.9, 110), pid: null };
+    case 'burn':
+    case 'splat': return { pulse: p(0.9, 0.7, 180), pid };
+    case 'out': return { pulse: p(1, 0.6, 320), pid };
+    case 'pass': return { pulse: p(0.7, 0.9, 150), pid };
+    case 'tick': return { pulse: p(0.3 + 0.5 * ev.n, 0.2, 40), pid };
+    case 'boom': return { pulse: p(1, 1, 320), pid: null };
+    case 'crown': return { pulse: p(0.2, 0.7, 90), pid };
+    case 'thump': return { pulse: p(0.5, 0.3, 70), pid };
+    case 'toss': return { pulse: p(0, 0.4, 25), pid };
+    case 'launch':
+    case 'return': return { pulse: p(0.5, 0.7, 80), pid };
+    case 'win': return { pulse: p(0.5, 0.8, 350), pid };
     default: return null;
   }
 }

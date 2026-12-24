@@ -11,7 +11,7 @@ import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import { WORKSHOP } from '../game/content/workshop';
-import type { Assist, MateId, ModuleId, PassiveId, RelicId, RuleId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
+import type { Assist, MateId, ModuleId, PartyId, PassiveId, RelicId, RuleId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
 import { canJettison, offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
@@ -50,13 +50,14 @@ import { heardCount, heardHtml } from './heard';
 import { pawSvg, pawsHtml } from './paws';
 import { evolutionPath, fusionPartners, fusionPaths } from './evolution';
 import { breakMeta, houseHtml, houseMeta, ruleNames } from './house';
+import { partyHtml, partyMeta, podiumHtml, roundHtml, type PartyBoard } from './party';
 import { isBreak } from '../meta/house';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
 import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
 
-export type ScreenId = 'title' | 'hangar' | 'storm' | 'house' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'hud';
+export type ScreenId = 'title' | 'hangar' | 'storm' | 'house' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'party' | 'board' | 'hud';
 
 /** Mouse/touch actions on a lobby slot card. */
 export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'help' | 'leave';
@@ -146,6 +147,14 @@ export interface UiCallbacks {
   openCoop(): void;
   lobbyMouse(slot: number, action: LobbyMouseAction): void;
   lobbyShort(on: boolean): void;
+  lobbyCrew(on: boolean): void;
+  openParty(): void;
+  /** A game was switched on or off, or the crew woken up (CREW_LEVELS). */
+  setParty(change: PartyId | number): void;
+  /** Against the crew, or first to the lobby. */
+  flyParty(gather: boolean): void;
+  /** The next round; after the cup, a rematch. */
+  nextRound(): void;
   /** Results: back to the lobby with everybody who just flew. */
   regroup(): void;
   addBot(): void;
@@ -224,6 +233,7 @@ export class UI {
   private shownAt = 0;
   /** Anti-mash grace (ms) of the pause on screen: set when the game paused itself (a controller dropped). */
   private pauseGrace = 0;
+  private boardGrace = 0;
   private lastRunDaily = false;
   private lastRunCoop = false;
   /** Co-op level-up: the picker's device (only it may steer the cards). */
@@ -254,7 +264,7 @@ export class UI {
       const dare = decodeDare(e.clipboardData?.getData('text') ?? '');
       if (dare) this.cb.openDare(dare);
     });
-    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel'];
+    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel', 'party', 'board'];
     for (const id of ids) {
       const s = el(`<section class="screen" id="screen-${id}" hidden></section>`);
       this.screens.set(id, s);
@@ -346,7 +356,7 @@ export class UI {
    * mashed key/button cannot pick a card or skip the results by accident.
    */
   private inGrace(): boolean {
-    const grace = this.current === 'levelup' ? 350 : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'pause' ? this.pauseGrace : 0;
+    const grace = this.current === 'levelup' ? 350 : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'board' ? this.boardGrace : this.current === 'pause' ? this.pauseGrace : 0;
     return performance.now() - this.shownAt < grace;
   }
 
@@ -385,7 +395,7 @@ export class UI {
       e.preventDefault();
       return;
     }
-    if (id === 'pause' && activates && this.inGrace()) {
+    if ((id === 'pause' || id === 'board') && activates && this.inGrace()) {
       e.preventDefault();
       return;
     }
@@ -402,7 +412,7 @@ export class UI {
       moveFocus(s, dx, dy);
       return;
     }
-    if (this.coopMenus && (id === 'pause' || id === 'victory' || id === 'results')) {
+    if (this.coopMenus && (id === 'pause' || id === 'victory' || id === 'results' || id === 'board')) {
       // Co-op menus: kbA steers focus with WASD and activates with E (kbB has arrows + Enter).
       const v = ({ KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] } as Record<string, [number, number]>)[e.code];
       if (v) {
@@ -450,7 +460,8 @@ export class UI {
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
       else if (id === 'trialend') this.cb.openTrials();
-      else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
+      else if (id === 'board') this.cb.openParty();
+      else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log' || id === 'party') this.cb.toTitle();
       return;
     }
     if (id === 'title' && (e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) {
@@ -529,7 +540,8 @@ export class UI {
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
       else if (id === 'trialend') this.cb.openTrials();
-      else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
+      else if (id === 'board') this.cb.openParty();
+      else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log' || id === 'party') this.cb.toTitle();
     }
   }
 
@@ -663,9 +675,10 @@ export class UI {
           ${door('daily', 'Daily Run', `${esc(daily.modifier.name)} · ${played ? `best ${formatNumber(save.daily.best[daily.date] ?? 0)}` : `+${dailyBonus(streak + 1)} ◈`}${streak > 0 ? ` · <span class="streak">🔥 ${streak}</span>` : ''}`, 'btn-gold wide')}
           ${
             coopAvailable
-              ? `<button class="btn btn-coop wide" data-act="coop"><span class="label">Co-op<span class="marks" aria-hidden="true">▲●■◆</span></span><span class="meta">${save.coop.runs > 0 ? `${formatNumber(save.coop.runs)} squad ${save.coop.runs === 1 ? 'run' : 'runs'}` : '2–4 captains · one screen'}</span></button>`
+              ? `<button class="btn btn-coop${doorOpen(save, 'party') ? '' : ' wide'}" data-act="coop"><span class="label">Co-op<span class="marks" aria-hidden="true">▲●■◆</span></span><span class="meta">${save.coop.runs > 0 ? `${formatNumber(save.coop.runs)} squad ${save.coop.runs === 1 ? 'run' : 'runs'}` : doorOpen(save, 'party') ? '' : '2–4 captains · one screen'}</span></button>`
               : ''
           }
+          ${door('party', 'Party Games', partyMeta(save), coopAvailable ? 'btn-party' : 'btn-party wide')}
           ${door('hangar', 'Hangar', esc(ship.name))}
           ${door('workshop', 'Workshop', affordable > 0 ? `<span class="badge">${affordable} READY</span>` : `◈ ${formatNumber(save.cores)}`)}
           <button class="btn" data-act="log"><span>Ship's Log</span><span class="meta">${unread > 0 ? `<span class="badge badge-ice">${unread} NEW</span>` : `${logCount}/${STORY.logbook.length}`}</span></button>
@@ -699,6 +712,7 @@ export class UI {
     this.bind(s, '[data-act="storm"]', () => this.showStorm(save));
     this.bind(s, '[data-act="trials"]', () => this.showTrials(save));
     this.bind(s, '[data-act="house"]', () => this.showHouse(save));
+    this.bind(s, '[data-act="party"]', () => this.cb.openParty());
     this.bind(s, '[data-act="workshop"]', () => this.showWorkshop(save));
     this.bind(s, '[data-act="records"]', () => this.showRecords(save));
     this.bind(s, '[data-act="log"]', () => this.showLog(save));
@@ -822,6 +836,57 @@ export class UI {
     this.focusFirst('house', focus);
   }
 
+  // ───────────────────────── Party games ─────────────────────────
+
+  showParty(save: SaveData, focus = '[data-act="fly"]'): void {
+    const s = this.screen('party');
+    const top = this.current === 'party' ? s.scrollTop : 0;
+    s.className = 'screen scrim-heavy';
+    s.innerHTML = `<div class="sub">
+      <div class="sub-head"><div><div class="eyebrow">Six small games, one ring</div><h2>Party Games</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">ESC</span></button></div>
+      ${partyHtml(save, this.coopAvailable)}
+    </div>`;
+    const change = (what: PartyId | number, back: string) => {
+      this.cb.setParty(what);
+      this.showParty(save, back);
+    };
+    this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
+    this.bind(s, '[data-act="fly"]', () => this.cb.flyParty(false));
+    this.bind(s, '[data-act="gather"]', () => this.cb.flyParty(true));
+    this.bind(s, '[data-game]', (b) => change(b.dataset.game as PartyId, `[data-game="${b.dataset.game}"]`));
+    this.bind(s, '[data-level]', (b) => change(Number(b.dataset.level), `[data-level="${b.dataset.level}"]`));
+    this.renderTopbar(save);
+    this.show('party');
+    s.scrollTop = top;
+    this.focusFirst('party', focus);
+  }
+
+  /** The stars after a round, or the podium once somebody has them all. */
+  showBoard(b: PartyBoard, touch: boolean): void {
+    const s = this.screen('board'), { match } = b.night;
+    s.className = 'screen modal scrim';
+    this.coopMenus = true;
+    this.boardGrace = match.over ? 900 : 600;
+    s.innerHTML = match.over ? podiumHtml(b, touch) : roundHtml(b, touch);
+    s.querySelectorAll<HTMLElement>('[data-art]').forEach((n) => {
+      const pid = Number(n.dataset.art);
+      n.appendChild(this.shipArt(match.seats[pid]!.ship, pilotColor(pid)));
+    });
+    const go = (fn: () => void) => () => { if (!this.inGrace()) fn(); };
+    this.bind(s, '[data-act="next"], [data-act="rematch"]', go(() => this.cb.nextRound()));
+    this.bind(s, '[data-act="leave"]', go(() => this.cb.openParty()));
+    this.bind(s, '[data-act="title"]', go(() => this.cb.toTitle()));
+    this.show('board');
+    this.focusFirst('board', '.btn-primary');
+    this.announce(s.querySelector('h2')!.textContent!);
+    for (const a of b.achievements) this.toast(`Achievement: ${a.name}`, '★', true);
+  }
+
+  /** How long until the next round starts by itself, 1 → 0. */
+  boardTick(left: number): void {
+    this.screen('board').querySelector<HTMLElement>('.party-go')?.style.setProperty('--k', left.toFixed(3));
+  }
+
   // ───────────────────────── Hangar ─────────────────────────
 
   private shipArt(ship: ShipId, accent: string, locked = false): HTMLCanvasElement {
@@ -940,14 +1005,14 @@ export class UI {
             <div class="slot-name"><h3>${esc(def.name)}</h3><span>${esc(vessel.className)}</span></div>
             <button class="slot-arrow" data-lobby="right" aria-label="Next ship" ${canCycle ? '' : 'disabled'}>▶</button>
           </div>
-          <div class="slot-desc">${esc(def.trait)} <span class="dim">Starts with <b style="color:${w.color}">${esc(w.name)}</b>. Ultimate: <b class="ult-ink">${esc(ULTS[view.ult(slot.ship)].name)}</b>.</span></div>
+          <div class="slot-desc">${lobby.party ? `<span class="dim">${esc(vessel.className)}. On the ring every ship flies the same.</span>` : `${esc(def.trait)} <span class="dim">Starts with <b style="color:${w.color}">${esc(w.name)}</b>. Ultimate: <b class="ult-ink">${esc(ULTS[view.ult(slot.ship)].name)}</b>.</span>`}</div>
           ${slot.device === 'bot' ? '' : `<button class="slot-help${slot.assist ? ' on' : ''}" data-lobby="help" ${canCycle ? '' : 'disabled'}><span>Helping hand</span>${lab && canCycle ? `<i>${esc(lab.help)}</i>` : ''}<b>${ASSIST[slot.assist ?? 0]!.name}</b></button>`}
           ${
             slot.ready
               ? `<button class="btn btn-sm slot-ready is-ready" data-lobby="ready"><span>Ready ✓</span>${lab ? `<span class="key">${esc(lab.back)}<span class="k-word"> cancel</span></span>` : ''}</button>`
               : `<button class="btn btn-sm slot-ready" data-lobby="ready"><span>Ready up</span>${lab ? `<span class="key">${esc(confirmKey)}</span>` : ''}</button>`
           }
-          <div class="slot-keys">${lab ? `<span><b>${esc(lab.cycle)}</b> ship<br><b>${esc(lab.dash)}</b> dash · <b>${esc(lab.ult)}</b> ult</span>` : '<span>Flies itself</span>'}<button class="slot-leave" data-lobby="leave">${lab && !slot.ready ? `Leave · ${esc(lab.back)}` : 'Leave'}</button></div>
+          <div class="slot-keys">${lab ? `<span><b>${esc(lab.cycle)}</b> ship<br><b>${esc(lab.dash)}</b> dash${lobby.party ? '' : ` · <b>${esc(lab.ult)}</b> ult`}</span>` : '<span>Flies itself</span>'}<button class="slot-leave" data-lobby="leave">${lab && !slot.ready ? `Leave · ${esc(lab.back)}` : 'Leave'}</button></div>
         </div>`;
       })
       .join('');
@@ -956,16 +1021,19 @@ export class UI {
     const lengthKeys = [...new Set(lobby.joined().flatMap((j) => (j.device === 'bot' ? [] : [deviceLabels(j.device).length])))].join(' · ');
     const length = (short: boolean, name: string, meta: string): string =>
       `<button class="${short ? 'len-short' : ''}" data-short="${short}" aria-pressed="${lobby.short === short}"><b>${name}</b><span>${meta}</span></button>`;
-    const lengths = lobby.offersShort
+    const seat = (crew: boolean, name: string, meta: string): string => `<button data-crew="${crew}" aria-pressed="${lobby.crew === crew}"><b>${name}</b><span>${meta}</span></button>`;
+    const lengths = lobby.party
+      ? `<div class="lobby-length" role="group" aria-label="Who takes the empty seats">${lengthKeys ? `<span class="key">${lengthKeys}</span>` : ''}${seat(true, 'With the crew', 'fills to 4')}${seat(false, 'Just us', '2–4')}</div>`
+      : lobby.offersShort
       ? `<div class="lobby-length" role="group" aria-label="How long to fly">${lengthKeys ? `<span class="key">${lengthKeys}</span>` : ''}${length(false, 'The whole storm', '10:00')}${length(true, RULES.coffee.name, '4:00')}</div>`
       : '';
     s.innerHTML = `<div class="sub lobby-wrap">
-      <div class="sub-head"><div><div class="eyebrow">Local co-op · one screen · 2–4 captains${weather}</div><h2>Assemble the Squadron</h2></div>${lengths}<button class="btn btn-sm" data-act="back">Back <span class="key">${view.pads.length > 0 ? 'ESC · Ⓑ' : 'ESC'}</span></button></div>
+      <div class="sub-head"><div><div class="eyebrow">${lobby.party ? 'Party games' : 'Local co-op'} · one screen · 2–4 captains${lobby.party ? '' : weather}</div><h2>${lobby.party ? 'Gather Round' : 'Assemble the Squadron'}</h2></div>${lengths}<button class="btn btn-sm" data-act="back">Back <span class="key">${view.pads.length > 0 ? 'ESC · Ⓑ' : 'ESC'}</span></button></div>
       <div class="lobby">${cards}</div>
       <div class="lobby-foot">
         <div class="lobby-status" id="lobby-status"></div>
-        <p class="hint">Shared XP and level-ups · every captain picks their own upgrades · fly over a downed captain to revive them</p>
-        <p class="hint">Helping hand: hits land softer on that captain. For younger siblings and first evenings</p>
+        <p class="hint">${lobby.party ? 'Everybody against everybody · steer and dash, nothing else · first to three rounds takes the cup' : 'Shared XP and level-ups · every captain picks their own upgrades · fly over a downed captain to revive them'}</p>
+        <p class="hint">Helping hand: hits land softer on that captain${lobby.party ? ', and they can take more of them' : ''}. For younger siblings and first evenings</p>
         <p class="hint">Gamepads are best for 3–4 captains${view.pads.length > 0 ? ` · ${view.pads.length} controller${view.pads.length === 1 ? '' : 's'} detected` : ' · press a button on a controller to wake it up'}</p>
         ${view.bots && lobby.joined().length < 4 ? '<button class="btn btn-sm" data-act="bot">Add bot</button>' : ''}
       </div>
@@ -974,8 +1042,9 @@ export class UI {
       const i = Number(n.dataset.art);
       n.appendChild(this.shipArt(lobby.slots[i]!.ship, pilotColor(i)));
     });
-    this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
+    this.bind(s, '[data-act="back"]', () => (lobby.party ? this.cb.openParty() : this.cb.toTitle()));
     this.bind(s, '[data-act="bot"]', () => this.cb.addBot());
+    this.bind(s, '[data-crew]', (b) => this.cb.lobbyCrew(b.dataset.crew === 'true'));
     s.querySelectorAll<HTMLElement>('[data-short]').forEach((b) =>
       b.addEventListener('click', () => {
         this.cb.sfx.click();
@@ -1466,6 +1535,7 @@ export class UI {
     const s = this.screen('pause');
     s.className = 'screen modal scrim-heavy';
     this.coopMenus = world.coop;
+    const party = world.party?.def;
     const build = world.coop
       ? `<div class="coop-builds">${world.players
           .map(
@@ -1477,11 +1547,12 @@ export class UI {
           .join('')}</div>`
       : `<div class="build-list">${this.buildChips(world, 0)}</div>`;
     const trial = world.trial;
-    s.innerHTML = `<div class="panel modal-box${world.coop ? ' wide' : ''}">
-      <div><div class="eyebrow">${trial ? `Trial · ${esc(trial.def.name)} · ` : this.dare ? `Dare · ${formatNumber(this.dare.line.score)} to beat · ` : ''}${formatTime(world.time)}${trial ? '' : ` · Level ${world.level} · ${formatNumber(world.score)} pts`}${world.coop ? ` · ${world.players.length} captains` : ''}</div><h2>Paused</h2></div>
+    s.innerHTML = `<div class="panel modal-box${world.coop && !party ? ' wide' : ''}">
+      <div><div class="eyebrow">${party ? `Party games · ${esc(party.name)}` : `${trial ? `Trial · ${esc(trial.def.name)} · ` : this.dare ? `Dare · ${formatNumber(this.dare.line.score)} to beat · ` : ''}${formatTime(world.time)}${trial ? '' : ` · Level ${world.level} · ${formatNumber(world.score)} pts`}${world.coop ? ` · ${world.players.length} captains` : ''}`}</div><h2>Paused</h2></div>
+      ${party ? `<p class="dim">${esc(party.rule)}. ${esc(party.tip)}.</p>` : ''}
       ${trial ? `<p class="dim">${esc(trial.def.text)}. ${esc(trial.def.tip)}</p>` : ''}
       ${note ? `<div class="pause-note${noteOk ? ' ok' : ''}" role="status">${esc(note)}</div>` : ''}
-      ${build}
+      ${party ? '' : build}
       ${world.cfg.modules.length ? `<p class="dim">Modules: ${esc(moduleNames(world.cfg.modules))}</p>` : ''}
       ${world.mates.length ? `<p class="dim">Flying along: ${esc(mateNames(world))}</p>` : ''}
       ${world.coop || trial ? '' : this.evolutionGuide(world, 0, true, 'pause')}
@@ -1489,7 +1560,7 @@ export class UI {
         <button class="btn btn-primary" data-act="resume">Resume <span class="key">${world.coop ? 'ESC · START' : 'ESC'}</span></button>
         ${trial || this.dare ? '<button class="btn" data-act="retry">Start over <span class="key">R</span></button>' : ''}
         <button class="btn" data-act="settings">Settings</button>
-        <button class="btn btn-rose" data-act="quit">${trial ? 'All trials' : 'End run'}</button>
+        <button class="btn btn-rose" data-act="quit">${trial ? 'All trials' : party ? 'Leave the party' : 'End run'}</button>
       </div>
     </div>`;
     this.bindEvolution(s);

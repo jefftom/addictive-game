@@ -11,9 +11,11 @@ import { ULTS } from './game/content/ults';
 import { RunLog } from './game/replay';
 import { makeTrialConfig, makeRunConfig } from './game/runconfig';
 import { RULES } from './game/content/rules';
+import { SHIPS, SHIP_IDS } from './game/content/ships';
 import { TRIALS, TRIAL_IDS } from './game/content/trials';
 import type { Trial } from './game/trials';
-import type { ControlInput, GameEvent, ModuleId, Player, RuleId, TrialId } from './game/types';
+import { PARTY_IDS } from './game/content/party';
+import type { ControlInput, GameEvent, ModuleId, PartyCue, PartyId, Player, RuleId, TrialId } from './game/types';
 import { applyOffer, canJettison, generateOffers, jettison, offerColor, offerRarity, offerText, offerTitle, type Offer } from './game/upgrades';
 import { ultReady } from './game/ultimates';
 import { World, type PickRequest } from './game/world';
@@ -38,6 +40,8 @@ import { Reel, ReelPlayer } from './meta/reel';
 import { SquadTape, squadAwards } from './meta/awards';
 import { RunTape, markStrip, runCard, type MinuteMark } from './meta/runcard';
 import { applyTrial, trialOpen } from './meta/trials';
+import { bookNight, bookRound, gamesOn, toggleGame } from './meta/party';
+import { PartyNight } from './meta/partynight';
 import { resultFromWorld } from './meta/result';
 import { clearSave, defaultSave, loadSave, writeSave, type SaveData, type Settings } from './meta/save';
 import { PlatformLink, type PresenceSnapshot } from './platform/link';
@@ -64,8 +68,12 @@ const MAX_STEPS = 5;
 const REEL_SLICE = 6;
 /** Seconds a bot pilot "thinks" on a co-op level-up before picking. */
 const BOT_PICK_DELAY = 0.6;
+/** Seconds between two rounds of party games. */
+const BOARD_TIME = 6;
+/** Seconds the picture stands still when something lands. */
+const PARTY_STOP: Partial<Record<PartyCue, number>> = { hit: 0.035, clash: 0.06, out: 0.07, pass: 0.03, boom: 0.1, burn: 0.05, splat: 0.05, return: 0.05 };
 
-type State = 'title' | 'lobby' | 'playing' | 'levelup' | 'paused' | 'victory' | 'dying' | 'results';
+type State = 'title' | 'lobby' | 'playing' | 'levelup' | 'paused' | 'victory' | 'dying' | 'results' | 'board';
 
 const isRosterDevice = (d: string): d is RosterDevice => d === 'bot' || (INPUT_SLOTS as readonly string[]).includes(d);
 
@@ -89,6 +97,10 @@ export class App {
   private currentPick: PickRequest | null = null;
   /** Live co-op run: devices and ships in pid order (null = solo). */
   private coop: { roster: RosterEntry[] } | null = null;
+  /** The party games being played, and what goes with them: how long the picture holds its breath, and when the next round starts. */
+  private night: PartyNight | null = null;
+  private partyStop = 0;
+  private boardT = 0;
   /** Co-op lobby while state === 'lobby'. */
   private lobby: CoopLobby | null = null;
   /** Roster of the last co-op run (results "Play again"). */
@@ -228,6 +240,21 @@ export class App {
       lobbyShort: (on) => {
         if (this.state === 'lobby' && this.lobby?.setShort(on)) this.renderLobby();
       },
+      lobbyCrew: (on) => {
+        if (this.state === 'lobby' && this.lobby?.setCrew(on)) this.renderLobby();
+      },
+      openParty: () => this.openParty(),
+      setParty: (change) => {
+        if (typeof change === 'number') this.save.party.level = change;
+        else toggleGame(this.save.party, change);
+        writeSave(this.save);
+      },
+      flyParty: (gather) => {
+        if (this.state !== 'title') return;
+        if (gather) this.openCoop([], true);
+        else this.startNight([{ device: 'kbA', ship: this.save.ship, assist: this.save.settings.assist }], true);
+      },
+      nextRound: () => this.nextRound(),
       addBot: () => {
         if (this.lobby?.join('bot')) this.renderLobby();
       },
@@ -235,7 +262,7 @@ export class App {
       reroll: (slot) => this.reroll(slot),
       toss: (slot) => this.toss(slot),
       resume: () => this.resume(),
-      quitRun: () => (this.world?.trial ? this.openTrials() : this.endRun()),
+      quitRun: () => (this.night ? this.openParty() : this.world?.trial ? this.openTrials() : this.endRun()),
       openTrials: () => this.openTrials(),
       startTrial: (id) => this.startTrial(id),
       openDare: (dare) => this.openDare(dare),
@@ -332,7 +359,8 @@ export class App {
     });
 
     this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable());
-    if (this.debug.coop >= 2) this.startDebugCoop(this.debug.coop);
+    if (this.debug.party) this.startNight([{ device: 'kbA', ship: this.save.ship }], true, [this.debug.party]);
+    else if (this.debug.coop >= 2) this.startDebugCoop(this.debug.coop);
     else if (this.debug.trial) this.startRun(false, undefined, this.debug.trial);
     // First launch: the opening briefing plays over the attract mode (replayable from the Ship's Log).
     else if (!this.save.story?.introSeen && !this.debug.autoplay && this.debug.warp === 0) {
@@ -383,7 +411,7 @@ export class App {
             players: w.players.length,
             overtime: w.victory,
             boss: w.boss && !w.boss.dead ? bossIdFromName(w.boss.kind) : null,
-            special: w.trial ? 'trial' : this.dare ? 'dare' : null,
+            special: this.night ? 'party' : w.trial ? 'trial' : this.dare ? 'dare' : null,
           }
         : null,
       lastPlayers: this.lastRunPlayers,
@@ -684,6 +712,122 @@ export class App {
     this.audio.music?.start('menu');
     this.attract = this.newAttractWorld();
     this.ui.showTrialEnd(summary, this.save, this.isTouch());
+  }
+
+  // ───────────────────────── party games ─────────────────────────
+
+  private openParty(): void {
+    this.toTitle();
+    this.ui.showParty(this.save);
+  }
+
+  /** Seats everybody, and the crew if asked to, for a match of `games`. */
+  private startNight(people: RosterEntry[], crew: boolean, games: readonly PartyId[] = gamesOn(this.save.party)): void {
+    this.audio.unlock();
+    this.night = new PartyNight({ people: people.map(({ ship, assist }) => ({ ship, assist })), games, crew, level: this.save.party.level, seed: this.debug.seed ?? randomSeed(), autoplay: this.debug.autoplay });
+    this.coop = people.length > 1 ? { roster: people } : null;
+    this.lobby = null;
+    this.log = null;
+    this.dare = this.ui.dare = null;
+    this.dropReel();
+    this.clearLoss();
+    this.comms.clear();
+    this.ui.tutorial(null);
+    this.audio.music?.start('game');
+    this.input.setMode(this.coop ? 'coop' : 'solo', people.map((r) => r.device).filter((d): d is InputSlot => d !== 'bot'));
+    this.openRound();
+  }
+
+  private openRound(): void {
+    const night = this.night!;
+    this.world = night.open();
+    this.renderer.table = { names: night.names, stars: night.match.stars, people: this.coop?.roster.length ?? 1 };
+    this.onResize();
+    this.renderer.setPaint(null);
+    this.renderer.reset(this.world);
+    this.acc = this.partyStop = 0;
+    this.state = 'playing';
+    this.input.menuMode = 'none';
+    this.input.gameActive = true;
+    this.input.consumePause();
+    this.ui.showHud();
+    const { name, rule } = this.world.party!.def;
+    this.ui.announce(`${name}. ${rule}.`);
+  }
+
+  private closeRound(): void {
+    const night = this.night!, { match } = night;
+    const played = night.close();
+    const achievements = bookRound(this.save, played, match);
+    if (match.over) achievements.push(...bookNight(this.save, match));
+    writeSave(this.save);
+    this.link.unlocked(achievements);
+    this.state = 'board';
+    this.boardT = BOARD_TIME;
+    this.input.gameActive = false;
+    this.input.releaseAll();
+    if (match.over) this.audio.fanfare();
+    this.ui.showBoard({ night, played, line: night.talk(), achievements }, this.isTouch());
+  }
+
+  /** On to the next game; after the cup, the same table starts over. */
+  private nextRound(): void {
+    if (this.state !== 'board' || !this.night) return;
+    if (this.night.match.over) this.night = this.night.again();
+    this.openRound();
+  }
+
+  private stepBoard(realDt: number): void {
+    this.input.consumePause();
+    this.renderer.draw(this.world!, realDt, { attract: false, realDt, modal: true });
+    // A podium stays up; between rounds the next one comes by itself.
+    if (this.night!.match.over) return;
+    this.boardT -= realDt;
+    this.ui.boardTick(Math.max(0, this.boardT / BOARD_TIME));
+    if (this.boardT <= 0) this.nextRound();
+  }
+
+  private stepParty(night: PartyNight, realDt: number): void {
+    const w = this.world!, party = w.party!;
+    let simDt = 0;
+    if (this.state === 'playing' && this.lossPending.size > 0) this.pauseForLoss();
+    if (this.state === 'playing') {
+      this.sessionPlay += realDt;
+      if (this.input.consumePause()) this.pause();
+      else if (this.partyStop > 0) this.partyStop -= realDt;
+      else {
+        // The winning blow gets a moment of its own.
+        this.acc += realDt * (party.phase === 'over' && party.t < 0.25 ? 0.35 : 1);
+        const roster = this.coop?.roster;
+        const mousePid = roster ? roster.findIndex((r) => r.device === 'kbA') : 0;
+        const [psx, psy] = mousePid >= 0 ? this.screenPos(w.players[mousePid]!) : [0, 0];
+        let steps = 0;
+        while (this.acc >= DT && steps < MAX_STEPS && !party.done) {
+          night.tick(DT, (pid) => {
+            const d = roster?.[pid]?.device;
+            if (!roster) return this.input.read(psx, psy);
+            return d && d !== 'bot' ? this.input.readSlot(d, pid === mousePid ? psx : 0, pid === mousePid ? psy : 0) : { mx: 0, my: 0, dash: false };
+          });
+          this.acc -= DT;
+          simDt += DT;
+          steps++;
+        }
+        if (steps === MAX_STEPS) this.acc = 0;
+      }
+    } else if (this.state === 'paused' && this.input.consumePause()) this.resume();
+
+    for (const ev of w.events) if (ev.t === 'party') this.partyStop = Math.max(this.partyStop, PARTY_STOP[ev.e] ?? 0);
+    const won = w.events.find((ev) => ev.t === 'party' && ev.e === 'win');
+    if (won) this.ui.announce(party.winners.map((pid) => night.names[pid]).join(' and ') + ' wins');
+    this.renderer.consume(w.events, w);
+    this.audio.consume(w.events);
+    this.haptics.consume(w.events, w.players.length);
+    w.events.length = 0;
+    this.renderer.callouts.floor = 0;
+    this.renderer.intensity = party.heat * 0.6;
+    this.audio.follow(w, party.heat);
+    this.renderer.draw(w, simDt, { attract: false, realDt, modal: this.state === 'paused' });
+    if (this.state === 'playing' && party.done) this.closeRound();
   }
 
   private pause(note = ''): void {
@@ -991,6 +1135,7 @@ export class App {
     this.state = 'title';
     this.house = [];
     this.world = this.log = null;
+    this.night = null;
     this.dropReel();
     this.coop = null;
     this.lobby = null;
@@ -1007,12 +1152,14 @@ export class App {
   // ───────────────────────── co-op lobby ─────────────────────────
 
   /** Opens the co-op lobby (optionally with devices already joined, e.g. after "Play again"). */
-  private openCoop(prejoin: RosterEntry[] = []): void {
+  private openCoop(prejoin: RosterEntry[] = [], party = false): void {
     if (this.state !== 'title' && this.state !== 'results') return;
     this.audio.unlock();
     const remembered = this.save.coop.lastRoster.filter((r): r is RosterEntry => isRosterDevice(r.device));
     const short = this.house.includes('coffee');
-    const lobby = new CoopLobby(unlockedShips(this.save), this.save.ship, remembered, short || doorOpen(this.save, 'break'));
+    // On the ring every ship flies the same, so any of them may be borrowed for the evening.
+    const ships = party ? SHIP_IDS.filter((id) => !SHIPS[id].secret || isShipUnlocked(this.save, id)) : unlockedShips(this.save);
+    const lobby = new CoopLobby(ships, this.save.ship, remembered, !party && (short || doorOpen(this.save, 'break')), party);
     lobby.short = short;
     for (const r of prejoin) lobby.join(r.device, r.ship);
     this.lobby = lobby;
@@ -1047,7 +1194,8 @@ export class App {
         else this.audio.uiClick();
         this.renderLobby();
       } else if (action === 'back' && l.indexOf(slot) < 0 && l.joined().length === 0) {
-        this.toTitle();
+        if (l.party) this.openParty();
+        else this.toTitle();
       }
       return;
     }
@@ -1060,6 +1208,10 @@ export class App {
     if (roster.length < 2) return;
     this.save.coop.lastRoster = roster.filter((r) => r.device !== 'bot').map((r) => ({ device: r.device, ship: r.ship, assist: r.assist }));
     writeSave(this.save);
+    if (this.lobby!.party) {
+      this.startNight(roster, this.lobby!.crew);
+      return;
+    }
     this.house = tidyRules([...this.house.filter((id) => id !== 'coffee'), ...(this.lobby!.short ? ['coffee'] : [])]);
     this.startRun(false, roster);
   }
@@ -1115,7 +1267,7 @@ export class App {
     if (lost.length) {
       const who = names(lost);
       const one = lost.length === 1;
-      return `${who}'s controller${one ? '' : 's'} disconnected. Reconnect ${one ? 'it' : 'them'} to keep flying; until then ${who}'s ship${one ? '' : 's'} hold${one ? 's' : ''} position and keep${one ? 's' : ''} firing.`;
+      return `${who}'s controller${one ? '' : 's'} disconnected. Reconnect ${one ? 'it' : 'them'} to keep flying; until then ${who}'s ship${one ? '' : 's'} hold${one ? 's' : ''} position${this.night ? '' : ` and keep${one ? 's' : ''} firing`}.`;
     }
     return back.length ? `${names(back)}'s controller ${back.length === 1 ? 'is' : 'are'} back. Resume when ready.` : '';
   }
@@ -1245,7 +1397,7 @@ export class App {
     this.renderer.beat = this.audio.music?.beatPulse() ?? 0;
     this.ui.chase(!!this.world?.engine && this.state !== 'title' && this.state !== 'results');
     // Whenever the run waits for the player, so does the band.
-    this.audio.music?.muffle(this.state === 'levelup' || this.state === 'paused' || this.state === 'dying' || this.state === 'victory' || (this.state === 'playing' && !!this.world?.engine));
+    this.audio.music?.muffle(this.state === 'levelup' || this.state === 'paused' || this.state === 'board' || this.state === 'dying' || this.state === 'victory' || (this.state === 'playing' && !!this.world?.engine));
 
     try {
       if (this.link.presenceDue(realDt)) this.link.setPresence(this.presenceSnapshot());
@@ -1258,7 +1410,9 @@ export class App {
           if (this.lobby.update(realDt) === 'start') this.launchCoop();
           else if (this.lobby.countdown >= 0) this.ui.lobbyTick();
         }
-      } else if (this.world) {
+      } else if (this.state === 'board') this.stepBoard(realDt);
+      else if (this.night) this.stepParty(this.night, realDt);
+      else if (this.world) {
         this.stepGame(realDt);
       }
     } catch (err) {
@@ -1582,7 +1736,7 @@ export class App {
 /** Under house rules a run counts for nothing but itself. */
 const forFun = (w: World): boolean => w.cfg.rules.length > 0 && !w.cfg.daily;
 
-function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bots: boolean; trial: TrialId | null; noFx: boolean; seed: number | null; fxq: 0 | 1 | 2 | 3 | 'auto'; storm: number | null; house: RuleId[] | null } {
+function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bots: boolean; trial: TrialId | null; party: PartyId | null; noFx: boolean; seed: number | null; fxq: 0 | 1 | 2 | 3 | 'auto'; storm: number | null; house: RuleId[] | null } {
   try {
     const q = new URLSearchParams(window.location.search);
     const seed = q.has('seed') && /^\d+$/.test(q.get('seed')!) ? Number(q.get('seed')) : NaN;
@@ -1593,12 +1747,13 @@ function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bot
       coop: Math.min(MAX_PLAYERS, Math.max(0, Math.floor(Number(q.get('coop') ?? 0) || 0))),
       bots: q.has('bots'),
       trial: TRIAL_IDS.find((id) => id === q.get('trial')) ?? null,
+      party: PARTY_IDS.find((id) => id === q.get('party')) ?? null,
       noFx: q.get('fx') === '0',
       fxq: /^[0-3]$/.test(q.get('fxq') ?? '') ? Number(q.get('fxq')) as 0 | 1 | 2 | 3 : 'auto',
       storm: /^\d+$/.test(q.get('storm') ?? '') ? Number(q.get('storm')) : null,
       house: q.has('house') ? tidyRules(q.get('house')!.split(',')) : null,
     };
   } catch {
-    return { autoplay: false, warp: 0, coop: 0, bots: false, trial: null, noFx: false, seed: null, fxq: 'auto', storm: null, house: null };
+    return { autoplay: false, warp: 0, coop: 0, bots: false, trial: null, party: null, noFx: false, seed: null, fxq: 'auto', storm: null, house: null };
   }
 }

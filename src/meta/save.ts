@@ -10,6 +10,7 @@ import { normalizeBoard, normalizePace, type BoardState, type PaceLine } from '.
 import { normalizeDares, type DareRecord } from './darecode';
 import { normalizeGhosts, type GhostState } from './ghosts';
 import { normalizeHouse, type HouseState } from './house';
+import { defaultParty, normalizeParty, type PartyState } from './party';
 import { normalizeMates, type MateState } from './mates';
 import { normalizeModules, type ModuleState } from './modules';
 import { PAINT_IDS, type PaintId } from './paint';
@@ -250,6 +251,7 @@ export interface SaveData {
   dares: DareRecord[];
   /** House rules: the mix that is on, and the best runs under each. */
   house: HouseState;
+  party: PartyState;
   /** Paw prints found, in that order (./paws). */
   paws: string[];
   /** The best attempt at each trial and at today's Daily, to race against. */
@@ -331,6 +333,7 @@ export function defaultSave(): SaveData {
     pace: {},
     dares: [],
     house: { on: [], best: {} },
+    party: defaultParty(),
     paws: [],
     ghosts: { trials: {}, daily: null, met: { ship: false, gap: false } },
   };
@@ -435,6 +438,7 @@ export function migrate(raw: unknown): SaveData {
   out.pace = normalizePace(r.pace);
   out.dares = normalizeDares(r.dares);
   out.house = normalizeHouse(r.house);
+  out.party = normalizeParty(r.party);
   out.ghosts = normalizeGhosts(r.ghosts);
   out.paws = Array.isArray(r.paws) ? [...new Set(r.paws.filter((p): p is string => typeof p === 'string' && p.length < 24))].slice(0, 32) : [];
   // The old Nightmare switch became a rung of the ladder.

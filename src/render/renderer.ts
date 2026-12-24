@@ -2,6 +2,7 @@ import { TAU, clamp, formatNumber, lerp, formatTime } from '../core/math';
 import { dashLayout, TOUCH_RADIUS, ultLayout } from '../core/touch';
 import { COMBO_TIERS } from '../game/combo';
 import { MAX_PLAYERS, PLAYER_COLORS, PLAYER_MARKS, ZOOM_MAX } from '../game/content/coop';
+import { PARTY, POTATO } from '../game/content/party';
 import { BALL, SHIPS, livesLeft } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
@@ -21,7 +22,7 @@ import { ROUTES } from '../game/content/routes';
 import { GATES, SIGNALS } from '../game/content/signals';
 import { ULT_COLOR, drawArenaHud, type ArenaHudState } from './arenahud';
 import { Arcs, Callouts, FloatTexts, type FloatText, SectorCard, Shake } from './effects';
-import { followCamera, viewOf } from './camera';
+import { followCamera, partyView, viewOf } from './camera';
 import { PilotOverlay } from './pilots';
 import { EntityFx, DOWNED_ACCENT, pilotColors } from './entityfx';
 import { ArsenalFx } from './arsenalfx';
@@ -33,7 +34,7 @@ import { SECTORS, type GalaxyEvent } from './galaxy';
 import { gridEvent, gridFrame } from './gridfx';
 import { WARP_LEAD, anticipatedSector } from './sectorwarp';
 import { DARE_COLOR, rivalColor, type Rival } from '../meta/board';
-import { coopHudBand, drawHud, type HudState } from './hud';
+import { coopHudBand, drawHud, touchControls, type HudState } from './hud';
 import { PAL, gemTier } from './palette';
 import { FusionFx } from './fusionfx';
 import { DarkFx } from './dark';
@@ -48,6 +49,8 @@ import { GRID_TINTS, WarpGrid, gridSpacingFor } from './warpgrid';
 import { WeatherFx } from './weatherfx';
 import { GHOST_COLOR, GhostFx } from './ghostfx';
 import { ENGINE_COLOR, OverboardFx } from './overboardfx';
+import { HAZARD, PartyFx, type PartyEvent } from './partyfx';
+import { drawPartyHud, partyLayout, type PartyTable } from './partyhud';
 
 /** What to call a wrecking ball at each of its sizes (`BALL.steps`). */
 const GERALD = ['GERALD IS GROWING', 'BIG GERALD', 'HUGE GERALD', 'COLOSSAL GERALD'];
@@ -134,6 +137,9 @@ export class Renderer {
   /** Set by the app after `reset`, for the one world it belongs to. */
   readonly ghosts = new GhostFx();
   private readonly overboard = new OverboardFx();
+  private readonly party = new PartyFx();
+  /** Names and stars for a party game. */
+  table: PartyTable = { names: [], stars: [], people: 0 };
   /** HUD additions beside the classic HUD (ultimate meters). */
   readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, race: null, chase: null };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
@@ -270,6 +276,18 @@ export class Renderer {
     return [(cssX * this.dpr - v.ox) / v.k, (cssY * this.dpr - v.oy) / v.k];
   }
 
+  /** Below the row of plates. */
+  private partyCam(): { zoom: number; camY: number } {
+    return partyView(PARTY.ring, this.cssW, this.cssH, this.scale, partyLayout(2, this.w, this.h, this.ui, this.hud.pauseInset).top / this.dpr);
+  }
+
+  private standStill(): void {
+    const { zoom, camY } = this.partyCam();
+    this.camZoom = zoom;
+    this.camX = 0;
+    this.camY = camY;
+  }
+
   get viewZoom(): number { return this.camZoom; }
 
   /** A place on the Fleet Board taken for the first time. */
@@ -343,6 +361,114 @@ export class Renderer {
     else this.texts.add(x, y - 34, text, color, 15, 0.8, true);
   }
 
+  private partyCue(ev: PartyEvent, world: World): void {
+    const g = world.party!, P = this.particles, { names } = this.table;
+    this.party.consume(ev, world);
+    const color = PLAYER_COLORS[Math.max(0, ev.pid) % 4]!, by = PLAYER_COLORS[Math.max(0, ev.by) % 4]!;
+    const say = (text: string, tint: string, size = 15): void => void this.texts.add(ev.x, ev.y - 38, text, tint, size, 0.9, true);
+    switch (ev.e) {
+      case 'count':
+        if (ev.n === 0) this.wave(0, 0, 520, 20, 0.6, 0.15, 40);
+        break;
+      case 'nudge':
+        P.burst(ev.x, ev.y, '#b9c8ff', 5, 120, 0.25, 1.8);
+        break;
+      case 'hit':
+        P.burst(ev.x, ev.y, by, 16, 320, 0.45, 3);
+        this.wave(ev.x, ev.y, 130, 14, 0.35, 0.15, 20);
+        this.shake.add(0.16);
+        break;
+      case 'clash':
+        P.burst(ev.x, ev.y, '#ffffff', 26, 420, 0.5, 3);
+        P.ring(ev.x, ev.y, 30, '#ffffff', 24);
+        this.wave(ev.x, ev.y, 220, 22, 0.45, 0.2, 26);
+        this.shake.add(0.3);
+        say('CLASH', '#ffffff', 17);
+        break;
+      case 'out':
+        P.burst(ev.x, ev.y, color, 50, 420, 0.9, 3.5);
+        this.wave(ev.x, ev.y, 260, 26, 0.6, 0.2, 34);
+        this.shake.add(0.4);
+        if (ev.n > 1) this.callouts.add(names[ev.pid] === 'YOU' ? 'YOU ARE OUT' : `${names[ev.pid]} OUT`, color, 0.6, ev.pid < this.table.people ? 'Now throw cushions: dash' : ev.by >= 0 ? `Thanks to ${names[ev.by]}` : '', 1.6);
+        break;
+      case 'pass':
+        P.burst(ev.x, ev.y, '#ff9a5a', 18, 260, 0.5, 3);
+        P.ring(ev.x, ev.y, 34, '#ff9a5a', 20);
+        say(`${names[ev.pid]}!`, '#ff9a5a', 17);
+        break;
+      case 'boom':
+        P.burst(ev.x, ev.y, '#ffe08a', 90, 620, 1, 4.5);
+        P.burst(ev.x, ev.y, '#ff5a3a', 50, 380, 0.9, 4);
+        this.blasts.push({ x: ev.x, y: ev.y, r: POTATO.blast, life: 0.5, max: 0.5, color: '#ffb35a' });
+        this.wave(ev.x, ev.y, 560, 48, 0.9, 0.25, 60, true);
+        this.shake.add(0.7);
+        this.addFlash('#ffb35a', 0.4);
+        break;
+      case 'crown':
+        P.burst(ev.x, ev.y, '#ffd76a', 14, 220, 0.6, 2.5);
+        break;
+      case 'loose':
+        P.burst(ev.x, ev.y, '#ffd76a', 26, 340, 0.7, 3);
+        break;
+      case 'grab':
+        P.burst(ev.x, ev.y, ev.n > 1 ? '#ffd76a' : '#b4ff6a', ev.n > 1 ? 18 : 4, 160, 0.35, 2);
+        if (ev.n > 1) say(`+${ev.n}`, '#ffd76a', 18);
+        break;
+      case 'spill':
+        say(`−${ev.n}`, '#ff9fb5', 19);
+        break;
+      case 'arm':
+        this.wave(0, 0, 340, 16, 0.6, 0.15, 30);
+        if (ev.n > 1) this.callouts.add('ANOTHER ONE', HAZARD, 0.6, ev.n % 2 ? '' : 'This one turns the other way', 1.4);
+        break;
+      case 'slip':
+        P.ring(ev.x, ev.y, 24, '#7ff9ff', 16);
+        say('CLEAN', '#7ff9ff', 13);
+        break;
+      case 'burn':
+      case 'splat':
+        P.burst(ev.x, ev.y, '#ff4d6d', 24, 340, 0.6, 3);
+        this.wave(ev.x, ev.y, 180, 20, 0.45, 0.2, 24);
+        this.shake.add(0.35);
+        if (ev.n > 0) say(ev.n > 1 ? `${ev.n} LEFT` : 'LAST ONE', '#ff9fb5', 16);
+        break;
+      case 'launch':
+        P.burst(ev.x, ev.y, color, 14, 260, 0.4, 2.5);
+        this.shake.add(0.1);
+        break;
+      case 'return':
+        P.burst(ev.x, ev.y, '#ffffff', 24, 380, 0.5, 3);
+        P.ring(ev.x, ev.y, 34, color, 24);
+        this.wave(ev.x, ev.y, 200, 20, 0.4, 0.2, 24);
+        this.shake.add(0.25);
+        say('RETURN!', '#ffffff', 17);
+        break;
+      case 'toss':
+        P.burst(ev.x, ev.y, color, 5, 90, 0.3, 2);
+        break;
+      case 'thump':
+      case 'bat':
+        // Feathers.
+        P.burst(ev.x, ev.y, '#ffffff', ev.e === 'thump' ? 14 : 8, 130, 0.9, 2.4);
+        P.burst(ev.x, ev.y, by, 6, 180, 0.5, 2.2);
+        if (ev.e === 'thump') this.shake.add(0.08);
+        break;
+      case 'last':
+        if (g.id === 'crown') this.callouts.add('ALMOST THERE', '#ffd76a', 0.7, `${names[ev.pid]} needs ${Math.ceil(ev.n)} more seconds`, 1.6);
+        else this.callouts.add('RUSH!', '#b4ff6a', 0.8, 'Twice the shards', 1.4);
+        break;
+      case 'win':
+        P.confetti(ev.x, ev.y - 20, [color, '#ffffff', PAL.gold], 90);
+        this.wave(ev.x, ev.y, 520, 30, 0.9, 0.25, 50, true);
+        this.postfx?.kickBloom(0.6);
+        this.callouts.clear();
+        this.callouts.add(ev.n > 1 ? 'SHARED' : `${names[ev.pid]} ${names[ev.pid] === 'YOU' ? 'WIN' : 'WINS'}`, ev.n > 1 ? '#ffffff' : color, 1.15, ev.n > 1 ? g.winners.map((pid) => names[pid]).join(' and ') : g.def.name, 2.6);
+        break;
+      case 'tick':
+        break;
+    }
+  }
+
   private hurtAberration(): void {
     if (this.hurtCaT > 0) return;
     this.postfx?.kickAberration(0.25);
@@ -350,7 +476,7 @@ export class Renderer {
   }
 
   reset(world: World): void {
-    this.gridZoom = world.coop ? ZOOM_MAX : 1;
+    this.gridZoom = world.party ? Math.max(ZOOM_MAX, this.partyCam().zoom) : world.coop ? ZOOM_MAX : 1;
     this.resizeGrid();
     this.grid.reset();
     for (let i = 0; i < world.players.length && i < MAX_PLAYERS; i++) {
@@ -382,6 +508,8 @@ export class Renderer {
     const c = world.teamCenter();
     this.camX = c.x; this.camY = c.y;
     this.camZoom = world.coop ? clamp(world.zoom, 1, ZOOM_MAX) : 1;
+    this.party.clear();
+    if (world.party) this.standStill();
     this.pilots.reset();
     this.hud.hpFlash.fill(0);
     this.hud.comboBreak = null;
@@ -716,6 +844,9 @@ export class Renderer {
           this.shake.add(0.8);
           this.addFlash('#ff2d55', 0.4);
           break;
+        case 'party':
+          this.partyCue(ev, world);
+          break;
         case 'overboard':
           this.wave(ev.x, ev.y, 620, 40, 1.1, 0.25, 70, true);
           this.postfx?.kickAberration(0.5);
@@ -944,7 +1075,10 @@ export class Renderer {
     const p = world.players[0]!;
     this.camZoom = world.coop ? clamp(world.zoom, 1, ZOOM_MAX) : 1;
     const pad = !opts.attract && world.coop ? coopHudBand(this.ui) * this.camZoom / (this.scale * this.dpr) : 0;
-    followCamera(this, world, rdt, this.cssW / 2 / this.scale * this.camZoom, this.cssH / 2 / this.scale * this.camZoom, pad);
+    if (world.party) {
+      this.standStill();
+      this.party.update(world, dt);
+    } else followCamera(this, world, rdt, this.cssW / 2 / this.scale * this.camZoom, this.cssH / 2 / this.scale * this.camZoom, pad);
 
     const fxMode = this.fxOn && this.postfx !== null;
     const w = fxMode ? this.worldCanvas.width : this.w;
@@ -985,6 +1119,11 @@ export class Renderer {
 
     const world2 = () => ctx.setTransform(k, 0, 0, k, ox, oy);
     world2();
+
+    if (world.party) {
+      this.party.drawGround(ctx, world, this.time, this.settings.flashes);
+      world2();
+    }
 
     // ── Rings (under everything) ──
     // Many at once share their brightness: a wall of rings hides what is inside it.
@@ -1139,8 +1278,20 @@ export class Renderer {
     const home = this.ghosts.draw(ctx, fx, world, pilotScale);
     if (home) this.texts.add(home.x, home.y - 30, home.result === null ? 'YOUR GHOST STOPS HERE' : `YOUR GHOST: ${home.result.toFixed(1)} s`, GHOST_COLOR, 13, 1.6, true);
     this.balls.draw(ctx, world, (q) => pilotColors(world, q.pid, '', fx.paint).accent);
+    if (world.party) {
+      for (const p of this.party.drawRim(ctx, world)) fx.drawVessel(ctx, p.ship, p.x, p.y, Math.atan2(p.facingY, p.facingX), { accent: PLAYER_COLORS[p.pid % 4]!, alpha: 0.85, scale: pilotScale * 0.62, thrust: 0.3 });
+      world2();
+    }
+    if (world.party) for (const f of this.party.falls) {
+      const k = f.t / 1.1;
+      fx.drawVessel(ctx, world.players[f.pid]!.ship, f.x, f.y, f.t * 11, { accent: PLAYER_COLORS[f.pid % 4]!, alpha: 1 - k * k, scale: pilotScale * (1 - 0.85 * k), thrust: 0 });
+    }
     fx.drawPlayers(ctx, world, dt, rdt, this.settings.trail);
     world2();
+    if (world.party) {
+      this.party.drawOver(ctx, world, this.time, pilotScale, this.settings.flashes);
+      world2();
+    }
     this.overboard.draw(ctx, world, this.time, pilotScale);
     this.mates.drawOver(ctx, world, this.time, view, this.settings.flashes);
     this.lattice.drawOver(ctx, world, this.time, this.settings.flashes, view);
@@ -1149,7 +1300,7 @@ export class Renderer {
     this.paws.drawOver(ctx, world, this.time, this.settings.flashes);
     world2();
     // Magnet hints retain their true world radius.
-    if (!opts.attract) for (const pilot of world.players) {
+    if (!opts.attract && !world.party) for (const pilot of world.players) {
       if (world.coop ? !world.isUp(pilot) : !pilot.alive) continue;
       ctx.globalAlpha = 0.04;
       ctx.strokeStyle = PAL.xp; ctx.lineWidth = 1;
@@ -1227,6 +1378,12 @@ export class Renderer {
       }
       this.hud.showFps = this.settings.showFps;
       this.hud.fxLabel = this.fxOn && this.postfx ? `FX q${this.postfx.quality}${this.worldScale < 1 ? ' ×' + this.worldScale : ''}` : this.fxWanted && this.postfx?.autoOff ? '2D (auto)' : '2D';
+      if (world.party) {
+        drawPartyHud(hud, world, v, HW, HH, this.ui, this.hud.pauseInset, pilotScale, this.table);
+        touchControls(hud, world, this.ui, this.hud);
+        this.callouts.draw(hud, HW, HH, this.ui, v.oy - PARTY.ring * 0.5 * v.k);
+        return;
+      }
       if (world.coop) this.pilots.draw(hud, world, v, HW, HH, this.ui, pilotScale, this.time, this.settings.flashes);
       this.hud.view = v; this.hud.flashes = this.settings.flashes;
       this.hud.minTextPx = this.phone || (this.cssW >= 1000 && this.cssH >= 800) ? 9 * this.dpr : 0;

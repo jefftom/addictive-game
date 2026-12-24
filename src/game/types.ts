@@ -682,9 +682,53 @@ export interface RunConfig {
   routes: boolean;
   /** A trial instead of a run. */
   trial: TrialId | null;
+  /** One round of a party game instead of a run. */
+  party: PartyId | null;
 }
 
+export type PartyId = 'shove' | 'potato' | 'crown' | 'shards' | 'beams' | 'dodge';
+
+/** What can happen in a party game; what `n` counts is up to the cue. */
+export type PartyCue =
+  /** Seconds to the start; 0 = go. */
+  | 'count'
+  /** Two hulls touched; n = how hard. */
+  | 'nudge'
+  /** `by` dashed into `pid`. */
+  | 'hit'
+  /** Two dashes met head on. */
+  | 'clash'
+  /** Out of the round. */
+  | 'out'
+  /** The hot engine went from `by` to `pid`, it knocked, and it blew up. */
+  | 'pass'
+  | 'tick'
+  | 'boom'
+  /** The crown was picked up, or knocked loose. */
+  | 'crown'
+  | 'loose'
+  /** A shard picked up (n = its worth), and n of them dropped. */
+  | 'grab'
+  | 'spill'
+  /** A beam switched on, was dashed through, or hit. */
+  | 'arm'
+  | 'slip'
+  | 'burn'
+  /** A comet sent off, sent back, or landed. */
+  | 'launch'
+  | 'return'
+  | 'splat'
+  /** A cushion thrown by somebody who is out, landed, or knocked aside by a dash. */
+  | 'toss'
+  | 'thump'
+  | 'bat'
+  /** Few seconds left, or somebody is about to win. */
+  | 'last'
+  /** Round over; one cue per winner. */
+  | 'win';
+
 export type GameEvent =
+  | { t: 'party'; e: PartyCue; x: number; y: number; pid: number; by: number; n: number }
   | { t: 'hit'; x: number; y: number; dmg: number; crit: boolean; ward?: boolean }
   | {
       t: 'kill';

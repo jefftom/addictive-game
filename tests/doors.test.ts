@@ -20,7 +20,7 @@ describe('the title screen opens up', () => {
 
   it('every one of the first runs brings something new, and says so', () => {
     for (const n of [1, 2, 3, 4]) expect(open(flown(n)).length).toBeGreaterThan(open(flown(n - 1)).length);
-    expect([0, 1, 2, 3, 4, 5].map((n) => doorNews(flown(n))?.name ?? null)).toEqual([null, 'NEW ON THE TITLE SCREEN', 'TRIALS', null, 'HOUSE RULES', null]);
+    expect([0, 1, 2, 3, 4, 5].map((n) => doorNews(flown(n))?.name ?? null)).toEqual([null, 'NEW ON THE TITLE SCREEN', 'TRIALS', 'PARTY GAMES', 'HOUSE RULES', null]);
     // The text counts them.
     expect(doorNews(flown(4))!.text).toContain('Seventeen');
     expect(RULE_IDS).toHaveLength(17);

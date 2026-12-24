@@ -17,6 +17,13 @@ export function viewOf(camX: number, camY: number, zoom: number, scale: number, 
   return { k, ox: tw / 2 - camX * k + shakeX * dpr * s, oy: th / 2 - camY * k + shakeY * dpr * s };
 }
 
+/** A party game's camera stands still: the ring as large as it goes under what is on top, and clear of the thumbs on a tall phone. In CSS pixels. */
+export function partyView(ring: number, cssW: number, cssH: number, scale: number, top: number): { zoom: number; camY: number } {
+  const bottom = cssH > cssW * 1.2 ? cssH * 0.2 : 8, tall = Math.max(120, cssH - top - bottom);
+  const zoom = Math.max((ring + 14) / (cssW / 2 / scale), (ring + 14) / (tall / 2 / scale));
+  return { zoom, camY: ((bottom - top) / 2 / scale) * zoom };
+}
+
 /** Follow without allocating player lists or retaining the world's scratch objects. */
 export function followCamera(cam: { camX: number; camY: number }, world: World, rdt: number,
   halfW: number, halfH: number, bottomPad: number): void {

@@ -150,7 +150,7 @@ earns *Good Catch*.
 
 A first visit asks one question: Play, Co-op, Ship's Log and Settings, and nothing about ranks or missions yet. The
 first runs then bring the rest (`src/meta/doors.ts`): Coffee Break, the Daily Run, Hangar, Workshop and Records after one,
-Trials after two, the Storm Levels (still locked, as something to aim for) after three, House Rules after four. The
+Trials after two, Party Games and the Storm Levels (still locked, as something to aim for) after three, House Rules after four. The
 results screen says what is new. A door opens early for whoever already has something behind it, such as a dare from a
 friend, and none ever shuts again. A dare can also be pasted straight onto the title screen.
 
@@ -353,6 +353,35 @@ others. A squad switches between the long storm and the short one in the lobby, 
 - **Awards.** The results screen gives every captain one award with a number and a remark from the cast (`src/meta/awards.ts`): Guardian Angel, Battering Ram, Scenic Route and twelve more. Each goes to the pilot it says the most about compared with the rest of the squad, so nobody sweeps the board and nobody leaves empty-handed. They also go on the copied run card.
 - **Tag team.** When a captain fires an ultimate, every squadmate with a full meter sees NOW! and a ring that runs out in two seconds. Fire inside it and a burning rope ties the ships together for five seconds: it cuts whatever it is swung through, swallows shots, hauls in aliens close to its middle (never towards the ships) and lets go with a blast between everybody on it. Each captain still gets their own ultimate as well. A third captain closes the rope into a ring, and each one who joins starts the five seconds again. It tears if fewer than two are left flying. The first three times two meters are full together, a call-out says what to do with them. Bots answer the call too. Counts for the *Rope Artist* award, the *Same Time!* achievement and the highlights. `TAG` in `content/ults.ts`, `game/tagteam.ts`.
 - **Meta.** One shared save. Lifetime totals, best time/level, victories, missions and ship unlocks count team values; the solo best score and best combo do not move, and the squad's score goes to a separate co-op best per pilot count. Cores and rank XP use score ÷ the co-op spawn multiplier. The score and Daily missions ignore co-op, perfect-dash goals use the best single captain, and the Daily Run is solo-only. Achievements: *Squad Goals* (win a co-op run) and *No Pilot Left Behind* (10 revives).
+
+### 3.6 Party Games (1–4 captains, the crew takes the empty seats)
+
+Half a minute a round, no storm, no upgrades, two controls: steer and dash. Every ship flies the same, so a
+six-year-old in the first ship and a veteran in the seventh start even. The first to win three rounds takes the cup.
+
+| Game | Rule | How it ends |
+|---|---|---|
+| Shove Off | Dash into the others | The ring shrinks from 3 s to 36 s; last one on it wins |
+| Hot Engine | Touch somebody to hand over the engine | It goes off after 9–14 s and takes its holder along, each one sooner than the last |
+| Crown Duty | Wear the crown | Ten seconds in all; a dash knocks it off |
+| Shard Rush | Grab the most shards | 35 s; a dash makes the others drop 40% of theirs, gold ones count five |
+| Lighthouse | Dash through the light | Four beams switch on one by one and speed up; three burns and you are out |
+| Comet Tennis | Dash into a comet to send it at somebody | Three hits and you are out; a returned comet flies faster |
+
+- **Nobody watches.** Whoever is out rides the rim and throws a cushion every two seconds (dash). It shoves, that is
+  all, and a dash bats it aside. It can still decide a round, and who fell to it knows whom to thank.
+- **The crew.** Empty seats go to the fleet's captains, flying their own ships and marked by name. They are the game's
+  characters and never pass for people online. Three levels: Half asleep, Awake, After coffee. The bots
+  (`src/game/partybot.ts`) see what a player sees and look at it less often the sleepier they are.
+- **The night** (`src/meta/party.ts`, `partynight.ts`). Every game comes up once before any comes back, any can be taken out
+  of the hat, a tie gives everybody in it a star. The board between two rounds goes on by itself after six seconds.
+- **What it pays.** No cores and no rank: it is a place to play, not to earn. The save counts nights, cups and
+  rounds won against the crew, and two achievements belong to it.
+- **Helping hand** from the lobby works here too: softer shoves, and one more life per step.
+
+Measured over 200 rounds per game with four crew members on Awake: a round takes 26–35 s (median), each seat wins
+19–35% of them, and 8 in 200 rounds of Comet Tennis run into its limit. The best of a mixed table wins 36–75%, so
+everybody gets a star now and then. Against one rival who is half asleep a captain on their third coffee wins 77–100%.
 
 ---
 

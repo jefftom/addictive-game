@@ -7,7 +7,7 @@ import { BOSS_SCHEDULE } from '../game/content/enemies';
 import type { ShipId } from '../game/types';
 import type { BossId } from '../story/script';
 
-export type PresenceMode = 'menu' | 'hangar' | 'run' | 'boss' | 'victory' | 'overtime' | 'results' | 'trial' | 'dare';
+export type PresenceMode = 'menu' | 'hangar' | 'run' | 'boss' | 'victory' | 'overtime' | 'results' | 'trial' | 'dare' | 'party';
 
 export interface Presence {
   mode: PresenceMode;
@@ -22,7 +22,7 @@ export interface Presence {
   boss?: BossId;
 }
 
-export const PRESENCE_MODES: readonly PresenceMode[] = ['menu', 'hangar', 'run', 'boss', 'victory', 'overtime', 'results', 'trial', 'dare'];
+export const PRESENCE_MODES: readonly PresenceMode[] = ['menu', 'hangar', 'run', 'boss', 'victory', 'overtime', 'results', 'trial', 'dare', 'party'];
 const SHIPS: readonly ShipId[] = ['spark', 'vanguard', 'tempest', 'bastion', 'phantom', 'carton', 'tug'];
 const BOSSES: readonly BossId[] = ['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome', 'facetius'];
 
@@ -77,10 +77,10 @@ export interface RunPresenceInput {
   overtime?: boolean;
   /** A capital ship is on the field. */
   boss?: BossId | null;
-  special?: 'trial' | 'dare' | null;
+  special?: 'trial' | 'dare' | 'party' | null;
 }
 
-/** A Trial or a dare is always just that. Otherwise the Overlord beats Overtime, which beats the victory screen, which beats a boss fight, which beats a plain run. */
+/** A Trial, a dare or a party game is always just that. Otherwise the Overlord beats Overtime, which beats the victory screen, which beats a boss fight, which beats a plain run. */
 export function runPresence(r: RunPresenceInput): Presence {
   const mode: PresenceMode = r.special ? r.special : r.boss === 'facetius' ? 'boss' : r.overtime ? 'overtime' : r.victory ? 'victory' : r.boss ? 'boss' : 'run';
   const out: Presence = {

@@ -1,4 +1,4 @@
-import type { GameEvent, UltId } from '../game/types';
+import type { GameEvent, PartyCue, PartyId, UltId } from '../game/types';
 import { STRIKE } from '../game/content/comets';
 import { BALL } from '../game/content/ships';
 import { OVERBOARD } from '../game/overboard';
@@ -6,6 +6,8 @@ import { comboTier } from '../game/combo';
 import type { World } from '../game/world';
 import { Music } from './music';
 import { SECTOR_SONGS, type SongId } from './score';
+
+const PARTY_SONGS: Record<PartyId, SongId> = { shove: 'garnet', potato: 'waltz', crown: 'poem', shards: 'whorl', beams: 'abyss', dodge: 'gate' };
 
 /** Pentatonic scale (A minor pentatonic, two octaves) for the pickup streak. */
 const PICKUP_SCALE = [880, 1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637, 3136, 3520];
@@ -221,6 +223,91 @@ export class AudioEngine {
     if (this.ok('count', 0.04)) this.tone(600 + pitch * 900, 0.05, { type: 'triangle', vol: 0.06 });
   }
 
+  private partyCue(e: PartyCue, n: number): void {
+    switch (e) {
+      case 'count':
+        if (n > 0) this.tone(392, 0.16, { type: 'square', vol: 0.08 });
+        else [523, 784, 1046].forEach((f) => this.tone(f, 0.42, { type: 'square', vol: 0.06 }));
+        break;
+      case 'nudge':
+        if (this.ok('nudge', 0.08)) this.tone(170, 0.07, { type: 'triangle', vol: 0.12, to: 110 });
+        break;
+      case 'hit':
+        this.noiseBurst(0.18, { freq: 1100, to: 180, vol: 0.32 });
+        this.tone(240, 0.2, { type: 'triangle', vol: 0.26, to: 60 });
+        break;
+      case 'clash':
+        this.noiseBurst(0.12, { type: 'highpass', freq: 2600, vol: 0.2 });
+        [1245, 1865].forEach((f) => this.tone(f, 0.4, { type: 'triangle', vol: 0.12, to: f * 0.97 }));
+        break;
+      case 'out':
+        this.tone(740, 0.75, { type: 'triangle', vol: 0.2, to: 90 });
+        this.noiseBurst(0.35, { freq: 900, to: 120, vol: 0.22, delay: 0.1 });
+        break;
+      case 'pass':
+        this.tone(300, 0.14, { type: 'square', vol: 0.09, to: 640 });
+        this.tone(110, 0.16, { type: 'triangle', vol: 0.26, to: 60 });
+        break;
+      case 'tick':
+        // The engine knocks; higher and harder towards the end.
+        this.tone(74 + 40 * n, 0.12, { type: 'sine', vol: 0.24 + 0.2 * n, to: 46 });
+        if (n > 0.6) this.tone(880 + 500 * n, 0.05, { type: 'square', vol: 0.03 + 0.03 * n });
+        break;
+      case 'boom':
+        this.noiseBurst(1.1, { freq: 2600, to: 60, vol: 0.55 });
+        this.tone(130, 0.9, { type: 'sawtooth', vol: 0.24, to: 28 });
+        break;
+      case 'crown':
+        [659, 880, 1175].forEach((f, i) => this.tone(f, 0.2, { type: 'triangle', vol: 0.13, delay: i * 0.055 }));
+        break;
+      case 'loose':
+        [988, 740, 554].forEach((f, i) => this.tone(f, 0.12, { type: 'square', vol: 0.05, delay: i * 0.05 }));
+        break;
+      case 'grab':
+        if (n > 1) [1175, 1568, 2093].forEach((f, i) => this.tone(f, 0.2, { type: 'triangle', vol: 0.1, delay: i * 0.05 }));
+        else if (this.ok('grab', 0.05)) this.tone(PICKUP_SCALE[Math.floor(Math.random() * 6)]!, 0.09, { type: 'sine', vol: 0.09 });
+        break;
+      case 'spill':
+        [1047, 831, 659, 494].forEach((f, i) => this.tone(f, 0.09, { type: 'square', vol: 0.05, delay: i * 0.045 }));
+        break;
+      case 'arm':
+        this.tone(120, 1.2, { type: 'sawtooth', vol: 0.07, to: 480, attack: 0.6 });
+        break;
+      case 'slip':
+        this.tone(1319, 0.14, { type: 'sine', vol: 0.09, to: 1976 });
+        break;
+      case 'burn':
+      case 'splat':
+        this.noiseBurst(0.3, { type: 'bandpass', freq: 2400, to: 300, q: 1.5, vol: 0.34 });
+        this.tone(320, 0.3, { type: 'sawtooth', vol: 0.13, to: 70 });
+        break;
+      case 'launch':
+        this.noiseBurst(0.3, { type: 'bandpass', freq: 600, to: 2600, q: 2, vol: 0.2 });
+        this.tone(330, 0.12, { type: 'triangle', vol: 0.2, to: 180 });
+        break;
+      case 'return':
+        this.tone(988, 0.12, { type: 'square', vol: 0.09, to: 1480 });
+        this.tone(220, 0.2, { type: 'triangle', vol: 0.26, to: 90 });
+        break;
+      case 'toss':
+        this.noiseBurst(0.16, { type: 'bandpass', freq: 700, to: 1700, q: 2, vol: 0.14 });
+        break;
+      case 'thump':
+        this.noiseBurst(0.12, { freq: 520, to: 140, vol: 0.34 });
+        this.tone(150, 0.1, { type: 'sine', vol: 0.2, to: 90 });
+        break;
+      case 'bat':
+        this.tone(620, 0.08, { type: 'triangle', vol: 0.12, to: 900 });
+        break;
+      case 'last':
+        [784, 988, 784, 988].forEach((f, i) => this.tone(f, 0.13, { type: 'square', vol: 0.06, delay: i * 0.1 }));
+        break;
+      case 'win':
+        this.fanfare();
+        break;
+    }
+  }
+
   fanfare(): void {
     const notes = [523, 659, 784, 1046, 784, 1046];
     notes.forEach((n, i) => this.tone(n, 0.22, { type: 'triangle', vol: 0.14, delay: i * 0.09 }));
@@ -286,6 +373,10 @@ export class AudioEngine {
 
   /** Tells the band what the run is like. `intensity` is 0..1, how hectic it is. */
   follow(w: World, intensity: number): void {
+    if (w.party) {
+      this.music?.follow({ song: PARTY_SONGS[w.party.id], tier: 1 + Math.round(intensity * 3), hurt: false }, intensity);
+      return;
+    }
     const b = w.boss && !w.boss.dead ? w.boss : null;
     const song: SongId = b ? (b.kind === 'facetius' ? 'poem' : b.kind === 'metronome' ? 'waltz' : 'gate') : SECTOR_SONGS[w.sector] ?? 'throne';
     this.music?.follow({ song, tier: comboTier(w.combo), hurt: !!b && b.hp < b.maxHp / 2 }, intensity);
@@ -560,6 +651,9 @@ export class AudioEngine {
             this.tone(74, 0.16, { type: 'sine', vol: 0.4, to: 48, delay: 0.45 + i * 0.7 });
             this.tone(74, 0.14, { type: 'sine', vol: 0.28, to: 48, delay: 0.63 + i * 0.7 });
           }
+          break;
+        case 'party':
+          this.partyCue(ev.e, ev.n);
           break;
         case 'overboard':
           this.tone(520, 0.7, { type: 'sawtooth', vol: 0.14, to: 55 });

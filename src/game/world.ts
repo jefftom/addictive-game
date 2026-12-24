@@ -46,6 +46,7 @@ import { OVERBOARD, throwEngine, updateEngine, type LooseEngine } from './overbo
 import { Routes } from './routes';
 import { Signals } from './signals';
 import { computeStats, xpForLevel } from './stats';
+import { Party } from './party';
 import { Trial } from './trials';
 import { Weather } from './weather';
 import { growDisc, steerDisc, updateArsenal } from './arsenal';
@@ -281,6 +282,8 @@ export class World {
   readonly mounts: number;
   /** Set in a trial: it replaces the director, signals, levels and drops. */
   readonly trial: Trial | null;
+  /** Set in a party game: it is the whole round, and nothing else in here moves. */
+  readonly party: Party | null;
   victory = false;
   /**
    * Galaxy sector 0..3 (backdrop and story). Sector i is left behind when its boss
@@ -367,7 +370,7 @@ export class World {
     this.players = cfg.players.map((pc, pid) => this.makePlayer(pid, pc, n));
     for (const p of this.players) {
       if (this.trial) this.fitTrial(p, this.trial.def);
-      else this.addWeapon(SHIPS[p.ship].weapon, p.pid);
+      else if (!cfg.party) this.addWeapon(SHIPS[p.ship].weapon, p.pid);
       if (guns) this.arm(p, guns);
       this.refreshStats(p.pid);
       p.hp = p.stats.maxHp;
@@ -381,6 +384,7 @@ export class World {
       for (let i = 0; i < levels; i++) this.levelUp();
       for (const p of this.players) p.pendingCaches += caches;
     }
+    this.party = cfg.party ? new Party(this, cfg.party, root.fork(10)) : null;
   }
 
   /** Somebody new flies along: with `pid`, from (x, y). */
@@ -696,6 +700,10 @@ export class World {
   update(dt: number, input: ControlInput | readonly ControlInput[]): void {
     if (this.gameOver) return;
     this.time += dt;
+    if (this.party) {
+      this.party.update(this, dt, input);
+      return;
+    }
     if (this.overdriveT > 0) this.overdriveT -= dt;
 
     if (!this.trial) {

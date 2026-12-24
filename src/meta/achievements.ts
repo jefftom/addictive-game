@@ -2,6 +2,7 @@ import { GATEKEEPERS, VICTORY_TIME } from '../game/content/enemies';
 import { RULE } from '../game/content/rules';
 import { MATE_IDS, MAX_STARS } from '../game/content/mates';
 import { MODULE_IDS } from '../game/content/modules';
+import { PARTY_IDS } from '../game/content/party';
 import { ROUTE_IDS } from '../game/content/routes';
 import { SHIP_IDS } from '../game/content/ships';
 import { TRIAL_IDS } from '../game/content/trials';
@@ -9,6 +10,7 @@ import { RIVALS, passedBy } from './board';
 import { GUIDE, guideFound } from './guide';
 import { MAX_MASTERY, shipMastery } from './mastery';
 import { mateStars, matesFound } from './mates';
+import { roundsWon } from './party';
 import { PAWS, pawsFound } from './paws';
 import type { RunResult } from './result';
 import type { SaveData } from './save';
@@ -96,6 +98,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ninelives', name: 'Nine Lives', text: 'Find all nine paw prints (unlocks something)', check: (s) => pawsFound(s) >= PAWS.length, progress: (s) => [pawsFound(s), PAWS.length] },
   { id: 'forecast', name: 'Local Forecast', text: 'Light a gas cloud, fly a slingshot and catch lightning in one run', check: (_s, r) => has(r, (x) => (x.weathers ?? 0) >= 3) },
   { id: 'jackpot', name: 'Three of a Kind', text: 'Open a cache with three picks inside', check: (_s, r) => has(r, (x) => (x.bestHaul ?? 1) >= 3) },
+  { id: 'lifeofparty', name: 'Life of the Party', text: 'Win a party night against the crew', check: (s) => s.party.wins >= 1 },
+  { id: 'allrounder', name: 'All-Rounder', text: 'Win a round of every party game against the crew', check: (s) => roundsWon(s.party) >= PARTY_IDS.length, progress: (s) => [roundsWon(s.party), PARTY_IDS.length] },
   // Co-op (ids match the Steam names ACH_SQUAD / ACH_MEDIC in src/platform/achievements.ts).
   { id: 'tagteam', name: 'Same Time!', text: 'Fire two ultimates together in co-op', check: (_s, r) => has(r, (x) => (x.tags ?? 0) >= 1) },
   { id: 'squad', name: 'Squad Goals', text: 'Win a co-op run', check: (s) => s.coop.victories >= 1 },

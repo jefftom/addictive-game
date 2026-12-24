@@ -303,6 +303,10 @@ h3 {
   --c: #e8b98a;
 }
 
+.btn-party {
+  --c: #ff9ff3;
+}
+
 .btn-sm {
   min-height: 36px;
   font-size: 12px;
@@ -3915,6 +3919,93 @@ button.crawl-skip:focus-visible {
 
 .rule-card.dealt { animation: rule-dealt 0.34s calc(var(--i) * 0.16s) backwards cubic-bezier(0.2, 1.5, 0.5, 1); }
 
+/* ───────── Party games ───────── */
+
+.party-now b { font-size: 21px; }
+.party-crew { display: grid; gap: 8px; }
+.party-won { margin-left: 8px; font: 700 12px/1 var(--font-mono); color: var(--gold); }
+
+.segs { display: grid; gap: 6px; }
+
+.seg {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  display: grid;
+  gap: 3px;
+  min-height: 44px;
+  align-content: center;
+  padding: 8px 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: rgba(11, 9, 32, 0.76);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.seg b { font: 700 15px/1.1 var(--font-body); color: var(--text); }
+.seg span { font-size: 13px; color: var(--dim); }
+.seg:hover, .seg:focus-visible { outline: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ice) 60%, transparent); }
+.seg.on { background: color-mix(in srgb, var(--ice) 17%, rgba(11, 9, 32, 0.9)); box-shadow: inset 0 0 0 2px var(--ice); }
+.seg.on:focus-visible { box-shadow: inset 0 0 0 2px var(--ice), 0 0 0 2px #fff; }
+
+.party-table { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+
+.party-table li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 14px 4px 8px;
+  background: color-mix(in srgb, var(--pc) 9%, rgba(8, 7, 26, 0.7));
+  box-shadow: inset 4px 0 0 var(--pc);
+}
+
+.party-table li.won { background: color-mix(in srgb, var(--pc) 26%, rgba(8, 7, 26, 0.7)); }
+.party-art { display: grid; place-items: center; height: 46px; }
+.party-art canvas { width: 46px; height: 46px; }
+.party-name { font: 800 18px/1.1 var(--font-display); overflow-wrap: anywhere; }
+.party-name i { font-style: normal; color: var(--pc); }
+.party-stars { display: flex; gap: 4px; }
+.party-stars i { font: 400 25px/1 var(--font-body); color: rgba(255, 255, 255, 0.16); }
+.party-stars i.on { color: var(--gold); }
+.party-stars i.new { animation: star-in 0.55s 0.25s backwards cubic-bezier(0.2, 1.6, 0.4, 1); }
+
+@keyframes star-in {
+  from { transform: scale(3.2) rotate(-50deg); opacity: 0; }
+}
+
+.party-line { margin: 0; padding-left: 12px; border-left: 3px solid var(--cc); line-height: 1.4; }
+.party-line b { display: block; font-size: 13px; color: var(--cc); }
+.party-close { margin: 0; font-weight: 600; color: var(--gold); }
+
+.party-next {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--oc) 13%, rgba(8, 7, 26, 0.7));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oc) 50%, transparent);
+}
+
+/* The button drains: when it is empty, the next round starts. */
+.party-go { background: linear-gradient(90deg, rgba(127, 249, 255, 0.95) calc(var(--k, 1) * 100%), rgba(127, 249, 255, 0.5) 0); }
+
+.podium h2 { color: var(--gold); }
+
+/* A phone on its side: two captains to a row, and everything on one screen. */
+@media (max-height: 480px) and (min-width: 600px) {
+  .party-board { width: min(780px, 100%); gap: 8px; padding-block: 12px; }
+  .party-board h2 { font-size: 24px; }
+  .party-table { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .party-table li { padding-block: 0; }
+  .party-board .modal-actions { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+  .party-board .btn-primary { min-height: 48px; font-size: 18px; }
+  .party-next { padding-block: 6px; }
+  .party-next .trial-icon { height: 40px; }
+}
+
 @keyframes rule-dealt {
   from { transform: scale(0.86); background: rgba(11, 9, 32, 0.76); }
 }
@@ -4302,7 +4393,8 @@ button.crawl-skip:focus-visible {
   }
 
   /* The launch buttons stay in reach while the thumb goes down the list. */
-  .house-now {
+  .house-now,
+  .party-now {
     order: 1;
     position: sticky;
     top: auto;
@@ -4314,7 +4406,13 @@ button.crawl-skip:focus-visible {
   }
 
   .house-now .rank-row,
+  .party-now .rank-row,
   .house-now .house-best { display: none; }
+
+  .party-now { grid-template-columns: minmax(0, 1fr); }
+  .party-now .segs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .party-now .seg { justify-items: center; text-align: center; }
+  .party-now .seg span { display: none; }
 
   .house-now .house-mix { grid-column: 1 / -1; font-size: 14px; }
 

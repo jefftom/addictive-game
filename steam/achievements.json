@@ -373,6 +373,20 @@
       "hidden": false
     },
     {
+      "id": "lifeofparty",
+      "apiName": "ACH_LIFEOFPARTY",
+      "displayName": "Life of the Party",
+      "description": "Win a party night against the crew",
+      "hidden": false
+    },
+    {
+      "id": "allrounder",
+      "apiName": "ACH_ALLROUNDER",
+      "displayName": "All-Rounder",
+      "description": "Win a round of every party game against the crew",
+      "hidden": false
+    },
+    {
       "id": "tagteam",
       "apiName": "ACH_TAGTEAM",
       "displayName": "Same Time!",

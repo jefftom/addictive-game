@@ -280,7 +280,7 @@ function topRight(ctx: CanvasRenderingContext2D, world: World, w: number, ui: nu
 
 }
 
-function touchControls(ctx: CanvasRenderingContext2D, world: World, ui: number, st: HudState): void {
+export function touchControls(ctx: CanvasRenderingContext2D, world: World, ui: number, st: HudState): void {
   const p = world.players[0]!, stats = p.stats;
   // ── Touch controls ──
   if (st.touch) {
@@ -304,7 +304,7 @@ function touchControls(ctx: CanvasRenderingContext2D, world: World, ui: number, 
     ctx.textBaseline = 'middle';
     ctx.font = `800 ${st.stickRadius ? db.r * 0.34 : 13 * ui}px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('DASH', db.x, db.y);
+    ctx.fillText(world.party && !p.alive ? 'THROW' : 'DASH', db.x, db.y);
     if (st.stick.active) {
       ctx.beginPath();
       const radius = st.stickRadius ?? 56 * ui;

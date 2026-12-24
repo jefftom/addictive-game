@@ -12,6 +12,50 @@ const LAST = '#ff9fb5';
 /** How far the rest of the arena steps back. */
 const VEIL = 0.42;
 
+/** A pump on top, a bell below and a pipe down either side, round the origin, nozzle down. */
+export function paintEngine(ctx: CanvasRenderingContext2D, heat: string): void {
+  ctx.fillStyle = '#141230';
+  ctx.strokeStyle = heat;
+  ctx.lineWidth = 2.2;
+  ctx.lineJoin = 'round';
+  // The fire it still has in it.
+  ctx.save();
+  ctx.fillStyle = heat;
+  ctx.globalAlpha *= 0.75;
+  ctx.beginPath();
+  ctx.moveTo(-6.5, 13);
+  ctx.quadraticCurveTo(-4, 21, 0, 27);
+  ctx.quadraticCurveTo(4, 21, 6.5, 13);
+  ctx.fill();
+  ctx.restore();
+  ctx.beginPath();
+  for (const s of [-1, 1]) {
+    ctx.moveTo(s * 6, -11);
+    ctx.bezierCurveTo(s * 15, -10, s * 14, 1, s * 6.5, 3);
+  }
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-3.5, -3);
+  ctx.quadraticCurveTo(-5, 7, -12, 14);
+  ctx.lineTo(12, 14);
+  ctx.quadraticCurveTo(5, 7, 3.5, -3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-6.6, 8.5);
+  ctx.lineTo(6.6, 8.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -10, 8, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = heat;
+  ctx.beginPath();
+  ctx.arc(0, -10, 3.6, 0, TAU);
+  ctx.fill();
+}
+
 /** The ship's engine, out in the open: the one thing on screen that matters for four seconds. */
 export class OverboardFx {
   private veil = 0;
@@ -88,32 +132,7 @@ export class OverboardFx {
     ctx.restore();
     ctx.rotate(g.t * 5 * Math.exp(-g.t * 0.6) + 0.4);
     ctx.scale(scale, scale);
-    ctx.fillStyle = '#141230';
-    ctx.strokeStyle = heat;
-    ctx.lineWidth = 2.2;
-    // A block with two cylinders on one side and a nozzle on the other.
-    ctx.beginPath();
-    ctx.moveTo(-15, -9);
-    ctx.lineTo(8, -9);
-    ctx.lineTo(8, -5);
-    ctx.lineTo(18, -10);
-    ctx.lineTo(18, 10);
-    ctx.lineTo(8, 5);
-    ctx.lineTo(8, 9);
-    ctx.lineTo(-15, 9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    for (const x of [-11, -2]) {
-      ctx.beginPath();
-      ctx.rect(x, -15, 6, 6);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.fillStyle = heat;
-    ctx.beginPath();
-    ctx.arc(-4, 0, 4.5, 0, TAU);
-    ctx.fill();
+    paintEngine(ctx, heat);
     ctx.restore();
 
     ctx.save();
