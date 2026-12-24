@@ -37,6 +37,8 @@ import { MAGPIE } from './understudies';
 import { affixDeath, applyAffixes, soakWard, updateHoarders } from './affixes';
 import { GATES } from './content/signals';
 import { makeMate, pointedAt, savesCombo, updateMates } from './mates';
+import { FUSION } from './content/fusions';
+import { breakWave, openParcel, swim } from './fusions';
 import { bankShot, chill, crawl, popSparks, scorch } from './refits';
 import { Routes } from './routes';
 import { Signals } from './signals';
@@ -51,6 +53,7 @@ import type {
   Bullet,
   ControlInput,
   Enemy,
+  Fusion,
   EnemyKind,
   GameEvent,
   Hazard,
@@ -131,6 +134,7 @@ export interface RunStats {
 
 export interface Build {
   weapons: WeaponInstance[];
+  fusions: Fusion[];
   passives: Partial<Record<PassiveId, number>>;
   relics: RelicId[];
   tunes: Partial<Record<TuneId, number>>;
@@ -405,7 +409,7 @@ export class World {
       reviveT: 0,
       downs: 0,
       stats: computeStats(this.cfg, {}, [], ship),
-      build: { weapons: [], passives: {}, relics: [], tunes: {} },
+      build: { weapons: [], fusions: [], passives: {}, relics: [], tunes: {} },
       rerolls: 0,
       jettisons: 0,
       jettisoned: [],
@@ -1624,12 +1628,14 @@ export class World {
         steerDisc(this, pr, dt);
         if (pr.dead) continue;
       }
+      if (pr.bite !== undefined) swim(this, pr, dt);
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
       pr.life -= dt;
       if (pr.life <= 0) {
         if (pr.kind === 'missile') this.explode(pr.x, pr.y, pr.splash, pr.damage * 0.6, '#ffb3f0', -1, pr.owner);
         if (pr.sparks) popSparks(this, pr, -1);
+        if (pr.parcel) openParcel(this, pr);
         pr.dead = true;
         continue;
       }
@@ -1647,6 +1653,7 @@ export class World {
           this.damageEnemy(e, dmg, crit, pr.vx / pr.speed, pr.vy / pr.speed, 120, false, pr.owner);
           this.explode(pr.x, pr.y, pr.splash, pr.damage * 0.6, '#ffb3f0', e.id, pr.owner);
           if (pr.sparks) popSparks(this, pr, e.id);
+          if (pr.parcel) openParcel(this, pr);
           pr.dead = true;
           break;
         }
@@ -1655,6 +1662,7 @@ export class World {
         // Sparks sting; they do not shove a crowd out of everyone else's reach.
         this.damageEnemy(e, dmg, crit, pr.vx / sp, pr.vy / sp, pr.weapon === 'seeker' ? 15 : 90, false, pr.owner);
         pr.hits.push(e.id);
+        if (pr.bite !== undefined) pr.bite = FUSION.shoal.again;
         if (pr.kind === 'disc') growDisc(this, pr);
         pr.pierce--;
         if (pr.pierce < 0) {
@@ -1723,6 +1731,10 @@ export class World {
           pk.magnetized = true;
           pk.owner = ring.owner;
         }
+      }
+      if (ring.ends && ring.t >= ring.duration) {
+        breakWave(this, ring);
+        ring.ends = undefined;
       }
     }
     this.rings = this.rings.filter((r) => r.t < r.duration + 0.25);

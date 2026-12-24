@@ -2,6 +2,7 @@ import { TAU, clamp, formatNumber } from '../core/math';
 import { COMET } from '../game/content/comets';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { BOSS_KINDS, ENEMIES } from '../game/content/enemies';
+import { FUSIONS, FUSION_COLOR } from '../game/content/fusions';
 import { GATEWAY, ROUTES } from '../game/content/routes';
 import { SHIPS, livesLeft } from '../game/content/ships';
 import { SIGNALS } from '../game/content/signals';
@@ -217,6 +218,19 @@ function routeTab(ctx: CanvasRenderingContext2D, world: World, w: number, h: num
   ctx.fillStyle = def.color;
   ctx.fillRect(x, y, 3 * ui, bh);
   ctx.fillText(text, x + 10 * ui, y + bh / 2);
+}
+
+/** A fused pair shares one gold frame. */
+function fusedFrames(ctx: CanvasRenderingContext2D, p: PlayerState, ui: number): void {
+  ctx.lineWidth = 2 * ui;
+  ctx.strokeStyle = FUSION_COLOR;
+  for (const f of p.build.fusions) {
+    const i = p.build.weapons.findIndex((w) => w.id === FUSIONS[f.id].needs[0]);
+    const x = (16 + i * 32 - 3) * ui, y = 78 * ui, w = 64 * ui, h = 37 * ui, r = 5 * ui;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.stroke();
+  }
 }
 
 /** A violet stud in the corner of a weapon's icon for every refit it carries. */
@@ -446,6 +460,7 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
     }
   } else {
     const p = world.players[0]!;
+    fusedFrames(ctx, p, ui);
     refitStuds(ctx, p, ui);
     if (st.touch) gauge(ctx, p, arena.ultButton.x, arena.ultButton.y, arena.ultButton.r, ui, world.time, flashes);
     if (SHIPS[p.ship].lives) lives(ctx, livesLeft(p), (st.touch ? 214 : 262) * ui, 47 * ui, ui);

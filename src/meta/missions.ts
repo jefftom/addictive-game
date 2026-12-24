@@ -34,6 +34,7 @@ export const MISSIONS: MissionDef[] = [
   { id: 'nohit', scope: 'run', targets: [30, 60, 120, 180], text: (n) => `Go ${formatTime(n)} without taking damage`, metric: (r) => Math.floor(r.longestNoHit) },
   { id: 'boss', scope: 'run', targets: [1, 2, 3], text: (n) => `Defeat ${n} ${plural(n, 'boss', 'bosses')} in one run`, metric: (r) => r.bossesKilled.length },
   { id: 'evolve', scope: 'run', targets: [1, 2, 3], text: (n) => `Evolve ${n} ${plural(n, 'weapon', 'weapons')} in one run`, metric: (r) => r.evolutions },
+  { id: 'fuse_run', scope: 'run', targets: [1], text: () => 'Fuse two weapons', metric: (r) => r.fusions ?? 0, minRank: 3 },
   { id: 'arsenal', scope: 'run', targets: [3, 4], text: (n) => `Hold ${n} weapons at once`, metric: (r) => r.maxWeapons },
   { id: 'elites_total', scope: 'total', targets: [2, 6, 12, 25, 50], text: (n) => `Destroy ${n} elites`, metric: (r) => r.elites },
   { id: 'dashkills_total', scope: 'total', targets: [15, 50, 120, 250, 500], text: (n) => `Dash through ${n} enemies`, metric: (r) => r.dashKills },

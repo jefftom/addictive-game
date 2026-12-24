@@ -67,6 +67,8 @@ export interface RunResult {
   /** Most relics and resonances held by one pilot. */
   relics?: number;
   resonances?: number;
+  /** Most fused pairs on one ship. */
+  fusions?: number;
   /** Field Guide entries met, by key. */
   finds?: Record<string, number>;
   /** The score as it climbed (`PaceTape`). */
@@ -129,6 +131,7 @@ export function resultFromWorld(world: World): RunResult {
     sulks: s.sulks,
     bestHaul: s.bestHaul,
     relics: Math.max(...ps.map((p) => p.build.relics.length)),
+    fusions: Math.max(...ps.map((p) => p.build.fusions.length)),
     resonances: Math.max(...ps.map((p) => activeResonances(p.build.relics).length)),
     finds: guideFinds(world),
     ship: world.cfg.ship,

@@ -68,6 +68,8 @@ export class ArsenalFx {
     ctx.lineCap = 'round';
     for (const b of beams) {
       if (b.t < 0) continue;
+      // A lamp is always on, so it burns lower than a flash does.
+      const lamp = b.lamp === undefined ? 1 : 0.62;
       const k = b.t / b.duration;
       const fade = k > 1 ? Math.max(0, 1 - (b.t - b.duration) / 0.2) : 1;
       const width = b.width * (k < 0.15 ? k / 0.15 : 1);
@@ -80,18 +82,18 @@ export class ArsenalFx {
         ctx.stroke();
       };
       ctx.strokeStyle = WEAPONS.lance.color;
-      ctx.globalAlpha = 0.13 * fade * share;
+      ctx.globalAlpha = 0.13 * fade * share * lamp;
       ctx.lineWidth = width * 1.8;
       line(BEAM_GAP + width);
-      ctx.globalAlpha = 0.34 * fade * share;
+      ctx.globalAlpha = 0.34 * fade * share * lamp;
       ctx.lineWidth = width * 0.9;
       line(BEAM_GAP + width * 0.4);
       ctx.strokeStyle = '#fffbe8';
-      ctx.globalAlpha = 0.9 * fade;
+      ctx.globalAlpha = 0.9 * fade * lamp;
       ctx.lineWidth = Math.max(1.5, width * 0.2);
       line(BEAM_GAP);
       if (!flashes) continue;
-      ctx.globalAlpha = 0.5 * fade * share;
+      ctx.globalAlpha = 0.5 * fade * share * lamp;
       ctx.lineWidth = width * 0.42;
       ctx.setLineDash([b.length * 0.05, b.length * 0.2]);
       ctx.lineDashOffset = -time * b.length * 2.2;

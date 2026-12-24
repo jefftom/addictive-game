@@ -38,6 +38,7 @@ export const REFITS: Record<RefitId, RefitDef> = {
   twinkle: r('starfall', 'twinkle', 'Twinkle, Twinkle', 'A star that destroys something has a 50% chance to call the next one'),
 };
 
+export const MAX_REFITS = 2;
 export const REFIT_IDS = Object.keys(REFITS) as RefitId[];
 
 /** What the refits do, in numbers the text above has to match. */

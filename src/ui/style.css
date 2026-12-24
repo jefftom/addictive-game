@@ -940,9 +940,15 @@ select {
 .evolution-state { color: var(--gold); }
 .evolution-hint { display: grid; gap: 5px; font-size: 12px; line-height: 1.4; }
 .evolution-hint strong { color: var(--gold); }
+.fusion-hint { display: grid; gap: 3px; font-size: 12px; line-height: 1.4; padding: 8px 10px; background: rgba(255, 217, 160, 0.1); border-left: 3px solid #ffd9a0; }
+.fusion-hint strong { color: #ffd9a0; }
+.offer.fusion { background: linear-gradient(135deg, color-mix(in srgb, #ffd9a0 30%, var(--panel-solid)), var(--panel-solid) 65%); box-shadow: inset 0 0 0 2px #ffd9a0; }
+.offer.fusion .glyph { width: 84px; grid-auto-flow: column; justify-content: space-evenly; }
+.offer.fusion .glyph i { font-style: normal; text-shadow: 0 0 12px currentColor; }
 .resonance-hint { display: grid; gap: 4px; font-size: 12px; line-height: 1.4; padding: 8px 10px; background: rgba(217, 184, 255, 0.12); border-left: 3px solid #d9b8ff; }
 .resonance-hint strong { color: #d9b8ff; }
 .resonance { color: #d9b8ff; }
+.fused { color: #ffd9a0; }
 
 .modal-actions {
   display: grid;

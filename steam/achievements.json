@@ -289,6 +289,20 @@
       "hidden": false
     },
     {
+      "id": "bettertogether",
+      "apiName": "ACH_BETTERTOGETHER",
+      "displayName": "Better Together",
+      "description": "Fuse two weapons",
+      "hidden": false
+    },
+    {
+      "id": "doubledate",
+      "apiName": "ACH_DOUBLEDATE",
+      "displayName": "Double Date",
+      "description": "Fuse two pairs of weapons in one run",
+      "hidden": false
+    },
+    {
       "id": "allaboard",
       "apiName": "ACH_ALLABOARD",
       "displayName": "All Aboard",

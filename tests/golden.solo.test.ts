@@ -34,6 +34,8 @@ import { World } from '../src/game/world';
  * coming, every run and checkpoint stayed bit-identical.
  * Re-captured for local weather: gas, sinkholes and lightning in the sectors past the first gate. It draws from its own
  * stream: with a clear sky everywhere, every run and checkpoint stayed bit-identical.
+ * Re-captured for weapon fusions: two finished weapons of a pair are offered as one, which frees a mount. With no fusion on offer,
+ * every run and checkpoint stayed bit-identical.
  * Solo play must stay bit-for-bit identical, so these values must never change
  * unless a deliberate gameplay change is made (and then re-captured on purpose,
  * see `capture` below).
@@ -69,7 +71,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 2140, kills: 85, level: 5, x: 509.990776, y: -424.957735, hp: 100, enemies: 50, combo: 85, weapons: 'pulse3 disc1', next: 0.46943064220249653 },
       { T: 120, t: 120, score: 27554, kills: 656, level: 11, x: 803.830904, y: 435.52776, hp: 100, enemies: 24, combo: 485, weapons: 'pulse3 disc5 nova2 orbit1', next: 0.059853302547708154 },
-      { T: 'death', t: 556.05, score: 1769408, kills: 12827, level: 45, x: -1498.527522, y: 2767.356754, hp: 0, enemies: 90, combo: 60, weapons: 'pulse5 disc* nova* orbit5', next: 0.9982963802758604 },
+      { T: 'death', t: 662.1333, score: 1371350, kills: 14853, level: 48, x: 2238.7377, y: 1142.432983, hp: 0, enemies: 255, combo: 348, weapons: 'pulse5 nova5 arc5 orbit* disc*', next: 0.8609617960173637 },
     ],
   },
   {
@@ -87,7 +89,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 2930, kills: 108, level: 5, x: 10.648563, y: 750.089284, hp: 70, enemies: 23, combo: 108, weapons: 'seeker2 mines1 starfall1', next: 0.7505576279945672 },
       { T: 120, t: 120, score: 37438, kills: 708, level: 12, x: -1597.455025, y: 920.825488, hp: 70, enemies: 16, combo: 708, weapons: 'seeker5 mines2 starfall5 wake2', next: 0.971367625053972 },
-      { T: 'death', t: 415.6833, score: 406924, kills: 4992, level: 31, x: -1849.101969, y: 540.773178, hp: 0, enemies: 114, combo: 183, weapons: 'seeker5 mines5 starfall5 wake*', next: 0.5012593953870237 },
+      { T: 'death', t: 753.9, score: 3812511, kills: 22149, level: 64, x: 721.773533, y: 1191.79394, hp: 0, enemies: 241, combo: 912, weapons: 'seeker* mines5 starfall5 orbit* wake* arc5', next: 0.019481156254187226 },
     ],
   },
   {
@@ -105,7 +107,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 4245, kills: 152, level: 7, x: 832.914302, y: -368.129924, hp: 80, enemies: 51, combo: 152, weapons: 'arc4 seeker1 nova1', next: 0.12478033569641411 },
       { T: 120, t: 120, score: 64418, kills: 1182, level: 16, x: 1997.932416, y: -575.636039, hp: 80, enemies: 16, combo: 1182, weapons: 'arc5 seeker2 nova4 orbit3', next: 0.37298852973617613 },
-      { T: 300, t: 300, score: 478299, kills: 5735, level: 34, x: 2994.239722, y: -3334.254816, hp: 80, enemies: 80, combo: 4383, weapons: 'arc5 seeker* nova* orbit5', next: 0.40805669757537544 },
+      { T: 300, t: 300, score: 477293, kills: 5755, level: 34, x: 1858.50681, y: -199.757869, hp: 80, enemies: 62, combo: 4403, weapons: 'seeker* nova* arc5 orbit5 pulse1', next: 0.564215753460303 },
     ],
   },
 ];

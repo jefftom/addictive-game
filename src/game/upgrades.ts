@@ -1,14 +1,17 @@
 import { pow } from '../core/dmath';
 import { MAX_PASSIVE_LEVEL, MAX_PASSIVES, MAX_RELICS, PASSIVES, PASSIVE_IDS, RARITY_WEIGHT, RELICS, RELIC_IDS, TUNES, TUNE_IDS } from './content/passives';
 import { REFITS, REFIT_IDS } from './content/refits';
+import { FUSIONS, FUSION_COLOR } from './content/fusions';
 import { MAX_WEAPON_LEVEL, WEAPONS } from './content/weapons';
+import { availableFusions, fuse, mountsUsed } from './fusions';
 import { activeResonances, wouldResonate } from './content/resonances';
-import type { PassiveId, Rarity, RefitId, RelicId, TuneId, WeaponId } from './types';
+import type { FusionId, PassiveId, Rarity, RefitId, RelicId, TuneId, WeaponId } from './types';
 import type { World } from './world';
 
 export type Offer =
   | { kind: 'weapon'; id: WeaponId; level: number; isNew: boolean }
   | { kind: 'evolve'; id: WeaponId }
+  | { kind: 'fuse'; id: FusionId }
   | { kind: 'refit'; id: RefitId }
   | { kind: 'passive'; id: PassiveId; level: number; isNew: boolean }
   | { kind: 'relic'; id: RelicId }
@@ -25,6 +28,7 @@ export function offerKey(o: Offer): string {
   switch (o.kind) {
     case 'weapon':
     case 'evolve':
+    case 'fuse':
     case 'passive':
     case 'relic':
     case 'refit':
@@ -37,7 +41,7 @@ export function offerKey(o: Offer): string {
 
 export function offerRarity(o: Offer): Rarity {
   if (o.kind === 'relic') return RELICS[o.id].rarity;
-  if (o.kind === 'evolve') return 'legendary';
+  if (o.kind === 'evolve' || o.kind === 'fuse') return 'legendary';
   if (o.kind === 'refit') return 'rare';
   if (o.kind === 'tune') return o.size === 4 ? 'epic' : o.size === 2 ? 'rare' : 'common';
   return 'common';
@@ -82,7 +86,7 @@ export function offerCandidates(world: World, cache: boolean, pid = 0): Candidat
       for (const id of REFIT_IDS) if (REFITS[id].weapon === w.id && !w.refits.includes(id)) out.push({ offer: { kind: 'refit', id }, weight: REFIT_WEIGHT });
     }
   }
-  if (build.weapons.length < world.mounts) {
+  if (mountsUsed(build) < world.mounts) {
     const fresh = cfg.weaponPool.filter((id) => !ownedWeapons.has(id));
     const weight = Math.min(7, NEW_WEAPON_SHELF / fresh.length);
     for (const id of fresh) out.push({ offer: { kind: 'weapon', id, level: 1, isNew: true }, weight });
@@ -135,7 +139,7 @@ export function jettison(world: World, offers: readonly Offer[], i: number, cach
 }
 
 /**
- * Builds a set of distinct offers. Evolutions (if available) are always
+ * Builds a set of distinct offers. Fusions and evolutions (if available) are always
  * included first; caches guarantee one relic when relics are unlocked.
  */
 export function generateOffers(world: World, count: number, cache = false, pid = 0): Offer[] {
@@ -143,9 +147,12 @@ export function generateOffers(world: World, count: number, cache = false, pid =
   const offers: Offer[] = [];
   const used = new Set<string>();
 
-  for (const id of availableEvolutions(world, pid)) {
+  const best: Offer[] = [
+    ...availableFusions(world.players[pid]!.build).map((id): Offer => ({ kind: 'fuse', id })),
+    ...availableEvolutions(world, pid).map((id): Offer => ({ kind: 'evolve', id })),
+  ];
+  for (const o of best) {
     if (offers.length >= count) break;
-    const o: Offer = { kind: 'evolve', id };
     offers.push(o);
     used.add(offerKey(o));
   }
@@ -172,7 +179,7 @@ export function generateOffers(world: World, count: number, cache = false, pid =
   }
 
   // Keep power growth steady: make sure at least one weapon card is on offer when any exists.
-  const isWeapon = (o: Offer) => o.kind === 'weapon' || o.kind === 'evolve' || o.kind === 'refit';
+  const isWeapon = (o: Offer) => o.kind === 'weapon' || o.kind === 'evolve' || o.kind === 'refit' || o.kind === 'fuse';
   if (!offers.some(isWeapon)) {
     const weaponPool = candidates.filter((c) => c.offer.kind === 'weapon');
     const idx = rng.weightedIndex(weaponPool.map((c) => c.weight));
@@ -213,7 +220,7 @@ export function applyOffer(world: World, offer: Offer, pid = 0): void {
     case 'weapon': {
       const existing = build.weapons.find((w) => w.id === offer.id);
       if (existing) existing.level = Math.min(MAX_WEAPON_LEVEL, existing.level + 1);
-      else if (build.weapons.length < world.mounts) world.addWeapon(offer.id, pid);
+      else if (mountsUsed(build) < world.mounts) world.addWeapon(offer.id, pid);
       break;
     }
     case 'evolve': {
@@ -226,6 +233,9 @@ export function applyOffer(world: World, offer: Offer, pid = 0): void {
       }
       break;
     }
+    case 'fuse':
+      if (fuse(build, offer.id)) world.events.push({ t: 'fusion', id: offer.id, pid });
+      break;
     case 'refit': {
       const w = build.weapons.find((x) => x.id === REFITS[offer.id].weapon);
       if (w && !w.refits.includes(offer.id)) w.refits.push(offer.id);
@@ -272,6 +282,8 @@ export function offerTitle(o: Offer): string {
       return WEAPONS[o.id].name;
     case 'evolve':
       return WEAPONS[o.id].evolvedName;
+    case 'fuse':
+      return FUSIONS[o.id].name;
     case 'passive':
       return PASSIVES[o.id].name;
     case 'relic':
@@ -295,6 +307,8 @@ export function offerText(o: Offer): string {
       return o.isNew ? WEAPONS[o.id].blurb : WEAPONS[o.id].levelText[o.level - 2] ?? '';
     case 'evolve':
       return WEAPONS[o.id].evolvedBlurb;
+    case 'fuse':
+      return `${FUSIONS[o.id].text}. Both weapons keep firing and share one mount, so there is room for a new one.`;
     case 'passive':
       return PASSIVES[o.id].text;
     case 'relic':
@@ -317,6 +331,8 @@ export function offerIcon(o: Offer): string {
     case 'weapon':
     case 'evolve':
       return WEAPONS[o.id].icon;
+    case 'fuse':
+      return FUSIONS[o.id].needs.map((id) => WEAPONS[id].icon).join('');
     case 'passive':
       return PASSIVES[o.id].icon;
     case 'relic':
@@ -339,6 +355,8 @@ export function offerColor(o: Offer): string {
     case 'weapon':
     case 'evolve':
       return WEAPONS[o.id].color;
+    case 'fuse':
+      return FUSION_COLOR;
     case 'passive':
       return PASSIVES[o.id].color;
     case 'relic':

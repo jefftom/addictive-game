@@ -263,9 +263,9 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
   return { mx, my, dash, ult };
 }
 
-/** Picks an offer: prefers evolutions, then upgrades to owned weapons, otherwise random. */
+/** Picks an offer: prefers fusions and evolutions, then upgrades to owned weapons, otherwise random. */
 export function botPick(world: World, offers: Offer[], rng: Rng, pid = 0): Offer {
-  const evo = offers.find((o) => o.kind === 'evolve');
+  const evo = offers.find((o) => o.kind === 'fuse' || o.kind === 'evolve');
   if (evo) return evo;
   const refit = offers.find((o) => o.kind === 'refit');
   if (refit && rng.chance(0.7)) return refit;

@@ -83,6 +83,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'encore', name: 'Encore', text: 'Fire 100 ultimates in total', check: (s) => s.stats.ults >= 100, progress: (s) => [Math.min(100, s.stats.ults), 100] },
   { id: 'repo', name: 'Repossessed', text: 'Catch 10 Loot Couriers', check: (s) => s.stats.couriers >= 10, progress: (s) => [Math.min(10, s.stats.couriers), 10] },
   { id: 'aftermarket', name: 'Aftermarket Parts', text: 'Fit six refits in one run', check: (_s, r) => has(r, (x) => Object.keys(x.finds ?? {}).filter((k) => k.startsWith('refit:')).length >= 6) },
+  { id: 'bettertogether', name: 'Better Together', text: 'Fuse two weapons', check: (_s, r) => has(r, (x) => (x.fusions ?? 0) >= 1) },
+  { id: 'doubledate', name: 'Double Date', text: 'Fuse two pairs of weapons in one run', check: (_s, r) => has(r, (x) => (x.fusions ?? 0) >= 2) },
   { id: 'allaboard', name: 'All Aboard', text: 'Rescue all eight wingmates', check: (s) => matesFound(s) >= MATE_IDS.length, progress: (s) => [matesFound(s), MATE_IDS.length] },
   { id: 'bestfriends', name: 'Best Friends', text: 'Reach three stars with a wingmate', check: (s) => MATE_IDS.some((id) => mateStars(s, id) >= MAX_STARS) },
   { id: 'harmony', name: 'In Harmony', text: 'Set off 3 resonances in one run', check: (_s, r) => has(r, (x) => (x.resonances ?? 0) >= 3) },

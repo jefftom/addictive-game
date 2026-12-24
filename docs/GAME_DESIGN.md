@@ -152,7 +152,7 @@ level 5 the white one. Paints are solo-only (co-op hulls keep their P1–P4 colo
 cool, because warm hulls belong to the Lattice.
 
 **Field Guide** (Ship's Log): one entry per enemy, captain, twist, signal, wingmate, weapon,
-evolution, refit, relic and resonance. Entries stay "?" with a hint on how to find them; pay-outs come at 25, 50,
+evolution, refit, fusion, relic and resonance. Entries stay "?" with a hint on how to find them; pay-outs come at 25, 50,
 75 and 100%.
 
 ### The Fleet Board and the pace line
@@ -391,6 +391,28 @@ Each changes what the weapon does (`src/game/content/refits.ts`, effects in `src
 
 Violet studs on a weapon's HUD icon count its refits. Captains cannot be slowed. Fly Swatter has a limit
 because without one it decided runs by itself: bots with it won three co-op runs in four.
+
+**Fusions.** A finished weapon (top level, both refits; evolved or not) can be wired to its match
+(`src/game/content/fusions.ts`, effects in `src/game/fusions.ts`). Both keep firing with everything they
+had, the pair does something neither can do alone, and from then on they share one mount, so there is room
+for a new weapon in the last half of a run. The card always comes first in the hand. A weapon goes into one
+fusion only, so Orbit Blades have to choose between the disc and the wake.
+
+| Fusion | Pair | What it adds |
+| --- | --- | --- |
+| *Merry-Go-Round* | Orbit Blades + Rebound Disc | Every 3 s the whole ring of blades flies out, and comes home |
+| *Thunderhead* | Nova + Arc Lightning | Every wave ends in lightning, all the way round its edge |
+| *The Shoal* | Pulse Blaster + Seeker Swarm | Bolts swim after enemies and turn round for another bite |
+| *Special Delivery* | Seeker Swarm + Gravity Mines | Every third volley brings one big missile with a black hole inside |
+| *Lighthouse* | Pulse Blaster + Prism Lance | One beam never goes out. It swings to wherever you fly |
+| *Power Grid* | Arc Lightning + Sentry Buoys | Every buoy catches the lightning and passes it on |
+| *Ring of Fire* | Orbit Blades + Plasma Wake | Fly a loop through your own trail and everything inside it burns |
+| *Grand Finale* | Nova + Starfall | Stars come down all along the edge of every wave |
+
+Ring of Fire is the one that is flown rather than fired: a cool "close here" mark shows where to cross the
+trail. Bots finish a pair around 5:00 to 6:00 in most runs. Asking for two *evolved* weapons was tried first
+and was far too rare (one bot run in forty). Weapon and refit cards name the fusion they lead to, the pause
+screen lists what is still missing, and a gold frame joins a fused pair in the HUD.
 
 **Tuning cards.** Once a build is full, level-ups offer small upgrades that stack forever
 (+4% damage, −2% cooldown, +8 hull) next to repairs, cores and score. Most are single; with average

@@ -52,6 +52,8 @@ export type RefitId =
   | 'repairdock' | 'deadman'
   | 'afterburner' | 'stickyfloor'
   | 'bigone' | 'twinkle';
+/** Two finished weapons wired together (content/fusions.ts). */
+export type FusionId = 'carousel' | 'thunderhead' | 'shoal' | 'delivery' | 'lighthouse' | 'powergrid' | 'ringoffire' | 'finale';
 /** Bonuses unlocked by holding two particular relics. */
 export type ResonanceId =
   | 'glasshouse'
@@ -146,6 +148,13 @@ export interface WeaponInstance {
   refits: RefitId[];
   timer: number;
   /** Generic per-weapon scratch value (e.g. orbit angle). */
+  phase: number;
+}
+
+/** A fused pair, with a clock and a counter for whatever it does. */
+export interface Fusion {
+  id: FusionId;
+  timer: number;
   phase: number;
 }
 
@@ -299,6 +308,11 @@ export interface Projectile {
   /** Missile: bursts into sparks, and hits elites and captains harder. */
   sparks?: boolean;
   biggame?: boolean;
+  /** Fusions. Bolt: swims after enemies; seconds until it may bite the same one again, and until its next look round. */
+  bite?: number;
+  look?: number;
+  /** Missile: brings a black hole. */
+  parcel?: boolean;
 }
 
 /** Sentry Buoy: a parked gun. */
@@ -329,6 +343,8 @@ export interface Patch {
   sticky?: boolean;
   hot?: boolean;
   pool?: boolean;
+  /** Fusion: has been part of a closed loop. */
+  spent?: boolean;
 }
 
 export type WeatherId = 'gas' | 'sinkhole' | 'thunder';
@@ -453,6 +469,8 @@ export interface Ring {
   /** Refits: slows whoever it hits, and sends the shards it crosses to the pilot. */
   cold?: boolean;
   undertow?: boolean;
+  /** Fusion: what it does when it has run its course. */
+  ends?: 'thunderhead' | 'finale';
 }
 
 export interface Mine {
@@ -470,6 +488,8 @@ export interface Mine {
   /** Refits: chases the nearest enemy, and leaves burning ground. */
   crawls?: boolean;
   scorches?: boolean;
+  /** Fusion: came by special delivery. */
+  giant?: boolean;
 }
 
 export interface Beam {
@@ -489,6 +509,8 @@ export interface Beam {
   owner: number;
   /** Refit: turns at this rate while it burns (rad/s). */
   sweep?: number;
+  /** Fusion: a beam that stays lit, and the seconds until it may cut the same enemy again. */
+  lamp?: number;
 }
 
 export interface Player {
@@ -721,6 +743,10 @@ export type GameEvent =
   | { t: 'jackpot'; n: number; x: number; y: number; pid: number }
   /** Two relics found each other. */
   | { t: 'resonance'; id: ResonanceId; pid: number }
+  | { t: 'fusion'; id: FusionId; pid: number }
+  | { t: 'fusionfx'; id: FusionId; x: number; y: number; pid: number }
+  /** A closed loop of trail (x, y, x, y, …) and how many it caught. */
+  | { t: 'loop'; points: number[]; n: number; pid: number }
   | { t: 'surge' }
   /** A trial's count just reached a medal. */
   | { t: 'medal'; medal: number }

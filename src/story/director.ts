@@ -172,6 +172,7 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   sig_won: { priority: R, chance: 0.6, cooldown: 20, banter: true },
   jackpot: { priority: R, chance: 0.7, cooldown: 90, banter: true },
   resonance: { priority: R, chance: 1, cooldown: 10 },
+  fusion: { priority: R, chance: 1, cooldown: 10 },
   route: { priority: R, chance: 1, cooldown: 0 },
   sulk: { priority: R, chance: 1, cooldown: 6 },
   strike: { priority: R, chance: 0.6, cooldown: 120, banter: true },
@@ -504,6 +505,9 @@ export class StoryDirector {
         break;
       case 'resonance':
         this.bark('resonance', ctx);
+        break;
+      case 'fusion':
+        this.bark('fusion', ctx);
         break;
       case 'route':
         this.bark('route', ctx);

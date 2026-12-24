@@ -3,6 +3,8 @@ import { TAU } from '../core/math';
 import { weaponStats, type WeaponStats } from './content/weapons';
 import { REFIT } from './content/refits';
 import { fireBuoys, fireDisc, fireStarfall, fireWake } from './arsenal';
+import { FUSION } from './content/fusions';
+import { closeLoop, fused, passItOn, sendParcel, updateFusions } from './fusions';
 import { hasRefit, swat } from './refits';
 import { echoChance } from './relics';
 import type { Enemy, WeaponInstance } from './types';
@@ -31,7 +33,9 @@ export function updateWeapons(world: World, dt: number): void {
       w.timer = !fired ? 0.1 : w.id === 'wake' ? (burner ? 0.03 : st.cooldown) : st.cooldown * cdMult;
       if (fired && echo > 0 && w.id !== 'wake' && world.rng.chance(echo)) w.timer = Math.min(w.timer, 0.09);
       if (fired) world.events.push({ t: 'shoot', weapon: w.id });
+      if (fired && w.id === 'wake' && fused(p.build, 'ringoffire')) closeLoop(world, p, world.patches[world.patches.length - 1]!);
     }
+    if (p.build.fusions.length > 0) updateFusions(world, p, dt, cdMult);
   }
 }
 
@@ -73,6 +77,7 @@ function firePulse(world: World, p: PlayerState, w: WeaponInstance, st: WeaponSt
   const speed = st.speed * s.projSpeed;
   const volleys = hasRefit(w, 'rearguard') ? 2 : 1;
   const bounce = hasRefit(w, 'bankshot');
+  const shoal = fused(p.build, 'shoal') ? FUSION.shoal : null;
   for (let i = 0; i < count * volleys; i++) {
     const off = ((i % count) - (count - 1) / 2) * spread + (w.evolved ? (w.phase - 0.5) * 0.05 : 0);
     const a = base + off + (i < count ? 0 : Math.PI);
@@ -85,8 +90,8 @@ function firePulse(world: World, p: PlayerState, w: WeaponInstance, st: WeaponSt
       vy: sin(a) * speed,
       r: 5 * st.area * Math.sqrt(s.area),
       damage: st.damage,
-      pierce: st.pierce,
-      life: st.duration * s.duration,
+      pierce: st.pierce + (shoal?.pierce ?? 0),
+      life: st.duration * s.duration * (shoal?.life ?? 1),
       speed,
       turn: 0,
       splash: 0,
@@ -96,6 +101,7 @@ function firePulse(world: World, p: PlayerState, w: WeaponInstance, st: WeaponSt
       dead: false,
       owner: p.pid,
       bounce,
+      bite: shoal ? 0 : undefined,
     });
   }
   return true;
@@ -149,6 +155,7 @@ function fireNova(world: World, p: PlayerState, w: WeaponInstance, st: WeaponSta
     const ring = world.addRing(p.x, p.y, radius, st.duration, st.damage, st.extra, true, w.evolved ? '#ffffff' : '#6fd2ff', i * 0.25, p.pid);
     ring.cold = hasRefit(w, 'coldfront');
     ring.undertow = hasRefit(w, 'undertow');
+    ring.ends = fused(p.build, 'thunderhead') ? 'thunderhead' : fused(p.build, 'finale') ? 'finale' : undefined;
   }
   return true;
 }
@@ -186,6 +193,7 @@ function fireArc(world: World, p: PlayerState, w: WeaponInstance, st: WeaponStat
     world.events.push({ t: 'arc', points, evolved: w.evolved });
     if (finish) world.explode(from.x, from.y, REFIT.finish.r * Math.sqrt(s.area), st.damage * REFIT.finish.damage, '#c9b8ff', -1, p.pid);
   }
+  if (fused(p.build, 'powergrid')) passItOn(world, p);
   return true;
 }
 
@@ -221,6 +229,7 @@ function fireSeeker(world: World, p: PlayerState, w: WeaponInstance, st: WeaponS
       biggame: hasRefit(w, 'biggame'),
     });
   }
+  sendParcel(world, p, target, w.evolved);
   return true;
 }
 

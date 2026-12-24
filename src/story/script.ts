@@ -24,7 +24,7 @@ export type BarkTrigger =
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
-  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'route' | 'sulk' | 'strike' | 'volley'
+  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'fusion' | 'route' | 'sulk' | 'strike' | 'volley'
   | 'paw' | 'wx_gas' | 'wx_sinkhole' | 'wx_thunder' | 'flashover' | 'charged';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
@@ -619,6 +619,13 @@ export const STORY: StoryScript = {
       { speaker: AI, text: 'Jackpot! Statistically you should be crying right now! I am!' },
       { speaker: COM, text: 'There were MORE boxes in the box! Best box!' },
       { speaker: SCI, text: 'One cache. Several upgrades. The packing is illegal and I respect it.' },
+    ],
+    fusion: [
+      { speaker: ENG, text: 'Two guns, one mount! It holds as long as nobody asks what the glue—' },
+      { speaker: COM, text: 'They got MARRIED! I always carry confetti! It is FINALLY time!' },
+      { speaker: SCI, text: 'Both weapons now share a mount, a power line and an opinion.' },
+      { speaker: AI, text: 'They said never let those two touch! So I did! 10/10!' },
+      { speaker: V, text: 'TWO WEAPONS IN ONE? WHO IS YOUR SUPPLIER? ASKING FOR A FOE!' },
     ],
     resonance: [
       { speaker: SCI, text: 'Your relics are resonating. That is either a synergy or a fire.' },

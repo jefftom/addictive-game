@@ -132,6 +132,7 @@ const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   sig_pod: (d) => d.onEvent({ t: 'signal', id: 'pod', x: 0, y: 0 }),
   jackpot: (d) => d.onEvent({ t: 'jackpot', n: 3, x: 0, y: 0, pid: 0 }),
   resonance: (d) => d.onEvent({ t: 'resonance', id: 'glasshouse', pid: 0 }),
+  fusion: (d) => d.onEvent({ t: 'fusion', id: 'lighthouse', pid: 0 }),
   strike: (d) => d.onEvent({ t: 'cometend', x: 0, y: 0, kills: 12, n: 1, pid: 0 }),
   volley: (d) => d.onEvent({ t: 'cometend', x: 0, y: 0, kills: 4, n: 3, pid: 0 }),
   paw: (d) => d.signal({ kind: 'paw' }),

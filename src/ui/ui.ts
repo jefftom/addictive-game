@@ -4,7 +4,8 @@ import { PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
 import { ENEMIES } from '../game/content/enemies';
 import { MAX_RELICS, PASSIVES, RARITY_COLOR, RELICS } from '../game/content/passives';
 import { activeResonances, wouldResonate } from '../game/content/resonances';
-import { REFITS } from '../game/content/refits';
+import { FUSIONS } from '../game/content/fusions';
+import { MAX_REFITS, REFITS } from '../game/content/refits';
 import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
@@ -45,7 +46,7 @@ import type { Moment } from '../meta/moments';
 import type { Reel } from '../meta/reel';
 import { heardCount, heardHtml } from './heard';
 import { pawSvg, pawsHtml } from './paws';
-import { evolutionPath } from './evolution';
+import { evolutionPath, fusionPartners, fusionPaths } from './evolution';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
 import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
@@ -1161,6 +1162,9 @@ export class UI {
         if (o.kind === 'evolve') {
           tag = 'EVOLUTION';
           foot = `<span>${esc(WEAPONS[o.id].name)} + ${esc(PASSIVES[WEAPONS[o.id].evolvesWith].name)}</span>`;
+        } else if (o.kind === 'fuse') {
+          tag = 'FUSION';
+          foot = `<span>${FUSIONS[o.id].needs.map((id) => esc(WEAPONS[id].name)).join(' + ')}</span>`;
         } else if (o.kind === 'weapon') {
           tag = o.isNew ? 'NEW WEAPON' : 'WEAPON';
           foot = `${pips(o.level - 1, 5, o.level - 1)}<span>LV ${o.level}</span>`;
@@ -1175,7 +1179,7 @@ export class UI {
         } else if (o.kind === 'refit') {
           const { weapon } = REFITS[o.id];
           const w = opts.world.players[pid]!.build.weapons.find((x) => x.id === weapon)!;
-          tag = `REFIT ${w.refits.length + 1} OF 2`;
+          tag = `REFIT ${w.refits.length + 1} OF ${MAX_REFITS}`;
           foot = `<span>${esc(w.evolved ? WEAPONS[weapon].evolvedName : WEAPONS[weapon].name)}</span>`;
         } else if (o.kind === 'tune') {
           tag = 'TUNING';
@@ -1185,11 +1189,12 @@ export class UI {
           tag = 'BONUS';
         }
         const stays = opts.tossing && !canJettison(o);
-        return `<button class="offer ${rarity}" data-pick="${i}" ${stays ? 'disabled' : ''} style="--oc:${offerColor(o) === '#ffffff' ? RARITY_COLOR[rarity] : offerColor(o)}">
-          <div class="o-top"><div class="glyph">${esc(offerIcon(o))}</div><span class="o-tag">${tag}</span></div>
+        return `<button class="offer ${rarity}${o.kind === 'fuse' ? ' fusion' : ''}" data-pick="${i}" ${stays ? 'disabled' : ''} style="--oc:${offerColor(o) === '#ffffff' ? RARITY_COLOR[rarity] : offerColor(o)}">
+          <div class="o-top"><div class="glyph">${o.kind === 'fuse' ? FUSIONS[o.id].needs.map((id) => `<i style="color:${WEAPONS[id].color}">${esc(WEAPONS[id].icon)}</i>`).join('') : esc(offerIcon(o))}</div><span class="o-tag">${tag}</span></div>
           <div class="o-name">${esc(offerTitle(o))}</div>
           <div class="o-text">${esc(offerText(o))}</div>
           ${o.kind === 'weapon' || o.kind === 'evolve' ? this.evolutionHint(opts.world, pid, o.id) : ''}
+          ${o.kind === 'weapon' || o.kind === 'refit' ? this.fusionHint(opts.world, pid, o.kind === 'refit' ? REFITS[o.id].weapon : o.id) : ''}
           ${o.kind === 'relic' ? this.resonanceHint(opts.world, pid, o.id) : ''}
           <div class="o-foot">${foot}${pickKey(i)}</div>
         </button>`;
@@ -1274,6 +1279,16 @@ export class UI {
     return `<div class="evolution-hint"><strong>→ ${esc(path.evolvedName)}</strong><span>Current ${path.level}/${path.maxLevel} · ${esc(path.partner)} ${path.partnerOwned ? '✓' : 'needed'}</span><span>${esc(path.state === 'building' ? path.description : path.requirements)}</span></div>`;
   }
 
+  /** Shown only when the other half is on board: what the two would make, and what it still takes. */
+  private fusionHint(world: World, pid: number, id: WeaponId): string {
+    return fusionPartners(world.players[pid]!.build, id)
+      .map((f) => {
+        const other = f.halves.find((h) => h.id !== id)!;
+        return `<div class="fusion-hint"><strong>${esc(f.def.name)}</strong><span>Fuses with ${esc(other.name)} once both have their top level and refits</span></div>`;
+      })
+      .join('');
+  }
+
   /** Shown only when this relic would complete a pair, so it always reads as good news. */
   private resonanceHint(world: World, pid: number, id: RelicId): string {
     return wouldResonate(world.players[pid]!.build.relics, id)
@@ -1295,7 +1310,9 @@ export class UI {
           <p class="evolution-state" data-state="${p.state}">${esc(p.state === 'building' ? `Needs: ${p.requirements}` : p.requirements)}</p>
           ${w.refits.map((id) => `<p><b>${esc(REFITS[id].name)}</b>: ${esc(REFITS[id].text)}</p>`).join('')}
           ${pinnable && p.state !== 'evolved' && p.state !== 'blocked' ? `<button class="btn btn-sm" data-pin="${w.id}" aria-pressed="${pinned}">${pinned ? 'Unpin' : 'Pin'} ${esc(p.evolvedName)}</button>` : ''}</article>`;
-      }).join('')}<p class="dim">A goal helps plan your picks; it does not change which cards appear.</p></div></section>`;
+      }).join('')}${fusionPaths(build).map((f) => `<article class="evolution-path fusion-path" data-fusion="${f.def.id}"><h3>${f.halves.map((h) => esc(h.name)).join(' + ')} → ${esc(f.def.name)}</h3>
+          <p>${esc(f.def.text)}.</p>
+          <p class="evolution-state" data-state="${f.fused ? 'evolved' : 'building'}">${f.fused ? 'Fused' : f.halves.map((h) => `${esc(h.name)}: ${h.needs}`).join(' · ')}</p></article>`).join('')}<p class="dim">A goal helps plan your picks; it does not change which cards appear.</p></div></section>`;
   }
 
   private bindEvolution(root: HTMLElement): void {
@@ -1327,6 +1344,7 @@ export class UI {
       ...b.weapons.map((w) => `<span style="color:${w.evolved ? 'var(--gold)' : WEAPONS[w.id].color}">${esc(w.evolved ? WEAPONS[w.id].evolvedName : WEAPONS[w.id].name)} ${w.evolved ? '★' : `LV${w.level}`}</span>`),
       ...(Object.keys(b.passives) as PassiveId[]).map((id) => `<span style="color:${PASSIVES[id].color}">${esc(PASSIVES[id].name)} LV${b.passives[id]}</span>`),
       ...b.relics.map((id) => `<span style="color:${RARITY_COLOR[RELICS[id].rarity]}">${esc(RELICS[id].name)}</span>`),
+      ...b.fusions.map((f) => `<span class="fused" title="${esc(FUSIONS[f.id].text)}">${esc(FUSIONS[f.id].name)}</span>`),
       ...activeResonances(b.relics).map((r) => `<span class="resonance" title="${esc(r.text)}">⧉ ${esc(r.name)}</span>`),
     ].join('');
   }

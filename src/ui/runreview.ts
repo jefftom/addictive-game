@@ -2,6 +2,7 @@ import { formatNumber, formatTime } from '../core/math';
 import { ENEMIES } from '../game/content/enemies';
 import { PASSIVES, RELICS } from '../game/content/passives';
 import { MODULES } from '../game/content/modules';
+import { FUSIONS } from '../game/content/fusions';
 import { REFITS } from '../game/content/refits';
 import { ROUTES } from '../game/content/routes';
 import { WEAPONS } from '../game/content/weapons';
@@ -32,6 +33,7 @@ export function reviewRun(w: World, save: SaveData, pinned: WeaponId | null): Ru
   const out: RunReview = {
     weapons: b.weapons.map(v => [v.evolved ? `${WEAPONS[v.id].evolvedName} · Evolved` : `${WEAPONS[v.id].name} · Lv ${v.level}`, ...v.refits.map(id => REFITS[id].name)].join(' + ')),
     equipment: [
+      ...b.fusions.map(f => `Fusion: ${FUSIONS[f.id].name}`),
       ...Object.entries(b.passives).map(([id, level]) => `${PASSIVES[id as PassiveId].name} · Lv ${level}`),
       ...b.relics.map(id => RELICS[id].name),
     ],

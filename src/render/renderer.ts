@@ -11,6 +11,7 @@ import type { World } from '../game/world';
 import { Background, hexAlpha } from './background';
 import { AFFIXES } from '../game/content/affixes';
 import { ENEMIES } from '../game/content/enemies';
+import { FUSIONS, FUSION_COLOR } from '../game/content/fusions';
 import { RESONANCES } from '../game/content/resonances';
 import { MEDAL_NAMES } from '../game/content/trials';
 import { STRIKE } from '../game/content/comets';
@@ -34,6 +35,7 @@ import { anticipatedSector } from './sectorwarp';
 import { DARE_COLOR, rivalColor, type Rival } from '../meta/board';
 import { coopHudBand, drawHud, type HudState } from './hud';
 import { PAL, gemTier } from './palette';
+import { FusionFx } from './fusionfx';
 import { PawFx } from './pawfx';
 import { Particles } from './particles';
 import { PostFx, flashBudget, lowHpPressure, type FxQuality } from './postfx';
@@ -116,6 +118,7 @@ export class Renderer {
   private readonly mates = new MateFx();
   private readonly lattice = new LatticeFx();
   private readonly arsenal = new ArsenalFx();
+  private readonly fusions = new FusionFx();
   private readonly comets = new CometFx();
   private readonly weather = new WeatherFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
@@ -351,6 +354,7 @@ export class Renderer {
     this.fx.warmPilots(world, this.settings.trail);
     this.blasts = [];
     this.paws.clear();
+    this.fusions.clear();
     this.flash.a = 0;
     for (const s of this.shaves) { s.n = s.until = 0; s.text = null; }
     this.shake.trauma = 0;
@@ -450,6 +454,21 @@ export class Renderer {
           this.callouts.add(RESONANCES[ev.id].name.toUpperCase(), '#d9b8ff', 0.9, `Resonance · ${RESONANCES[ev.id].text}`, 2.4);
           P.ring(at(ev.pid).x, at(ev.pid).y, 40, '#d9b8ff', 40);
           break;
+        case 'fusion':
+          this.callouts.add(FUSIONS[ev.id].name.toUpperCase(), FUSION_COLOR, 1.1, `Fusion · ${FUSIONS[ev.id].text}`, 3);
+          this.fusions.join(ev.id, ev.pid);
+          break;
+        case 'fusionfx':
+          if (ev.id === 'carousel') P.ring(ev.x, ev.y, 60, WEAPONS.orbit.color, 30);
+          else this.wave(ev.x, ev.y, 380, -14, 1, 0.1, 60);
+          break;
+        case 'loop': {
+          const evolved = world.players[ev.pid]!.build.weapons.some((w) => w.id === 'wake' && w.evolved);
+          this.fusions.loop(ev.points, evolved);
+          if (ev.n > 0) this.texts.add(at(ev.pid).x, at(ev.pid).y - 46, `RING OF FIRE ×${ev.n}`, evolved ? '#ffc46a' : WEAPONS.wake.color, 16, 1.1, true);
+          this.shake.add(Math.min(0.3, 0.05 + ev.n * 0.01));
+          break;
+        }
         case 'levelup':
           if (coop) { for (const p of world.players) if (p.alive) P.ring(p.x, p.y, 30, PAL.xp, 36); }
           else P.ring(at(0).x, at(0).y, 30, PAL.xp, 36);
@@ -831,6 +850,7 @@ export class Renderer {
     if (this.hud.comboBreak) this.hud.comboBreak.t -= rdt * 0.8;
     for (const b of this.blasts) b.life -= dt;
     this.paws.update(world, dt);
+    this.fusions.update(dt);
     this.blasts = this.blasts.filter((b) => b.life > 0);
 
     const p = world.players[0]!;
@@ -901,6 +921,7 @@ export class Renderer {
     for (const m of world.mines) {
       if (!visible(m.x, m.y, m.radius)) continue;
       const pulse = 1 + Math.sin(this.time * 10) * 0.15;
+      if (m.giant) continue;
       if (m.triggered && m.pull) {
         world2();
         ctx.globalAlpha = 0.5;
@@ -951,6 +972,7 @@ export class Renderer {
     this.field.drawGround(ctx, world, this.time, view, this.settings.flashes);
     this.weather.drawGround(ctx, world, this.time, view);
     this.paws.drawGround(ctx, world);
+    this.fusions.drawGround(ctx, world, this.time, view, this.settings.flashes);
     this.lattice.drawGround(ctx, world, this.time, view);
     this.mates.drawGround(ctx, world, this.time, view, this.settings.flashes);
     world2();
@@ -982,6 +1004,8 @@ export class Renderer {
     fx.drawProjectiles(ctx, world, PAL.bolt);
     world2();
     this.arsenal.drawOver(ctx, world, this.time, view, this.settings.flashes);
+    world2();
+    this.fusions.drawOver(ctx, world, this.time, view, this.settings.flashes);
     this.comets.draw(ctx, world, this.time, view);
     for (const bl of world.blades) {
       this.drawSprite('blade', '#a6ffef', bl.r, 'normal', bl.x, bl.y, this.time * 14, k, ox, oy);

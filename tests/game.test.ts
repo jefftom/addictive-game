@@ -74,12 +74,21 @@ describe('upgrade offers', () => {
 
   it('falls back to bonus cards when the build is complete', () => {
     const w = newWorld(3, 1);
+    const finish = (): void => {
+      for (const wp of w.build.weapons) {
+        wp.level = 5;
+        wp.evolved = true;
+        wp.refits = REFIT_IDS.filter((id) => REFITS[id].weapon === wp.id);
+      }
+    };
     for (const id of ['orbit', 'nova', 'arc'] as const) w.addWeapon(id);
-    for (const wp of w.build.weapons) {
-      wp.level = 5;
-      wp.evolved = true;
-      wp.refits = REFIT_IDS.filter((id) => REFITS[id].weapon === wp.id);
-    }
+    finish();
+    // Nova and Arc fuse; the mount that frees takes the last weapon of rank 1, and that one finds its match too.
+    applyOffer(w, { kind: 'fuse', id: 'thunderhead' }, 0);
+    w.addWeapon('disc');
+    finish();
+    applyOffer(w, { kind: 'fuse', id: 'carousel' }, 0);
+    expect(w.build.fusions).toHaveLength(2);
     for (const id of ['power', 'amp', 'crit', 'thrusters'] as PassiveId[]) w.build.passives[id] = 5;
     w.refreshStats();
     for (let i = 0; i < 30; i++) {

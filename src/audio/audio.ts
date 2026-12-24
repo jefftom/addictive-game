@@ -361,6 +361,22 @@ export class AudioEngine {
             this.tone(n * 1.005, 1.1, { type: 'triangle', vol: 0.06, delay: i * 0.1 });
           });
           break;
+        case 'fusion':
+          // Two notes slide into one, and the song starts over with it.
+          this.tone(330, 0.62, { type: 'sawtooth', vol: 0.07, to: 659 });
+          this.tone(1318, 0.62, { type: 'sawtooth', vol: 0.05, to: 659 });
+          [659, 988, 1318, 1976].forEach((n) => this.tone(n, 1.3, { type: 'triangle', vol: 0.09, delay: 0.6 }));
+          this.noiseBurst(0.7, { type: 'lowpass', freq: 1800, to: 90, vol: 0.3 });
+          this.music?.drop();
+          break;
+        case 'fusionfx':
+          if (ev.id === 'carousel') this.noiseBurst(0.35, { type: 'bandpass', freq: 900, to: 3200, q: 3, vol: 0.12 });
+          else this.tone(160, 1.2, { type: 'sine', vol: 0.2, to: 34 });
+          break;
+        case 'loop':
+          this.noiseBurst(0.5, { type: 'lowpass', freq: 2600, to: 160, vol: 0.32 });
+          if (ev.n >= 5) [784, 988, 1318].forEach((n, i) => this.tone(n, 0.22, { type: 'triangle', vol: 0.08, delay: i * 0.05 }));
+          break;
         case 'levelup':
           [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.16, { type: 'triangle', vol: 0.13, delay: i * 0.055 }));
           this.tone(1568, 0.4, { type: 'sine', vol: 0.08, delay: 0.22 });

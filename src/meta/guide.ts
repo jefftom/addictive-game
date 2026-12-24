@@ -5,6 +5,7 @@ import { OVERLORD_AT } from '../game/facetius';
 import { COMET } from '../game/content/comets';
 import { MATES, MATE_IDS } from '../game/content/mates';
 import { PASSIVES, RELICS, RELIC_IDS } from '../game/content/passives';
+import { FUSIONS, FUSION_COLOR, FUSION_IDS } from '../game/content/fusions';
 import { REFITS, REFIT_IDS } from '../game/content/refits';
 import { RESONANCES, RESONANCE_IDS } from '../game/content/resonances';
 import { ROUTES, ROUTE_IDS } from '../game/content/routes';
@@ -16,7 +17,7 @@ import type { EnemyKind, WeatherId } from '../game/types';
 import type { World } from '../game/world';
 import type { SaveData } from './save';
 
-export type GuideGroup = 'enemy' | 'captain' | 'twist' | 'signal' | 'mate' | 'route' | 'weapon' | 'evolution' | 'refit' | 'relic' | 'resonance';
+export type GuideGroup = 'enemy' | 'captain' | 'twist' | 'signal' | 'mate' | 'route' | 'weapon' | 'evolution' | 'refit' | 'fusion' | 'relic' | 'resonance';
 
 export interface GuideEntry {
   /** `group:id`; also the key in `save.guide`. */
@@ -96,6 +97,11 @@ export const GUIDE: readonly GuideEntry[] = [
     const w = WEAPONS[REFITS[id].weapon];
     return { key: `refit:${id}`, group: 'refit', name: REFITS[id].name, icon: w.icon, color: w.color, text: `${REFITS[id].text}.`, hint: `Get ${w.name} to its top level` };
   }),
+  ...FUSION_IDS.map((id): GuideEntry => {
+    const f = FUSIONS[id];
+    const [a, b] = f.needs.map((n) => WEAPONS[n]) as [typeof WEAPONS.pulse, typeof WEAPONS.pulse];
+    return { key: `fusion:${id}`, group: 'fusion', name: f.name, icon: a.icon + b.icon, color: FUSION_COLOR, text: `${f.text}.`, hint: `Give ${a.name} and ${b.name} their top level and both refits` };
+  }),
   ...RELIC_IDS.map((id): GuideEntry => ({ key: `relic:${id}`, group: 'relic', ...pickDef({ color: '#ffe08a', ...RELICS[id] }), hint: 'Found in caches and, from rank 3, level-ups' })),
   ...RESONANCE_IDS.map((id): GuideEntry => {
     const r = RESONANCES[id];
@@ -117,6 +123,7 @@ export const GUIDE_GROUPS: readonly { id: GuideGroup; title: string }[] = [
   { id: 'weapon', title: 'Weapons' },
   { id: 'evolution', title: 'Evolutions' },
   { id: 'refit', title: 'Refits' },
+  { id: 'fusion', title: 'Fusions' },
   { id: 'relic', title: 'Relics' },
   { id: 'resonance', title: 'Resonances' },
 ];
@@ -154,6 +161,7 @@ export function guideFinds(world: World): Record<string, number> {
       if (w.evolved) out[`evolution:${w.id}`] = 1;
       for (const id of w.refits) out[`refit:${id}`] = 1;
     }
+    for (const f of p.build.fusions) out[`fusion:${f.id}`] = 1;
     for (const id of p.build.relics) out[`relic:${id}`] = 1;
     for (const id of RESONANCE_IDS) if (RESONANCES[id].needs.every((r) => p.build.relics.includes(r))) out[`resonance:${id}`] = 1;
   }
