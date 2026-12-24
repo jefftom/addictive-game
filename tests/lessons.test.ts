@@ -60,6 +60,14 @@ describe('first-encounter lessons', () => {
     expect(l.over(w)).toBe(true);
   });
 
+  it('explains the wrecking ball on its first flight only', () => {
+    const w = new World(makeRunConfig({ seed: 2, ship: 'tug' }));
+    const save = defaultSave();
+    expect(listen(new Lessons(save), w, 20).map((x) => x.key)).toEqual(['ball']);
+    save.mastery.tug = 120;
+    expect(listen(new Lessons(save), w, 20)).toEqual([]);
+  });
+
   it('stays quiet about anything already in the Field Guide', () => {
     const w = world();
     put(w, 'warden');

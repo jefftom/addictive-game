@@ -23,7 +23,7 @@ import { ULT_COLOR, drawArenaHud, type ArenaHudState } from './arenahud';
 import { Arcs, Callouts, FloatTexts, type FloatText, SectorCard, Shake } from './effects';
 import { followCamera, viewOf } from './camera';
 import { PilotOverlay } from './pilots';
-import { EntityFx, DOWNED_ACCENT } from './entityfx';
+import { EntityFx, DOWNED_ACCENT, pilotColors } from './entityfx';
 import { ArsenalFx } from './arsenalfx';
 import { COMET_COLORS, CometFx, cometColor } from './cometfx';
 import { FieldFx } from './fieldfx';
@@ -39,12 +39,16 @@ import { FusionFx } from './fusionfx';
 import { DarkFx } from './dark';
 import { PawFx } from './pawfx';
 import { TagFx } from './tagfx';
+import { BallFx } from './ballfx';
+import { BALL } from '../game/content/ships';
 import { Particles } from './particles';
 import { PostFx, flashBudget, lowHpPressure, type FxQuality } from './postfx';
 import { SpriteCache, makeGlowDot, type SpriteShape } from './sprites';
 import { GRID_TINTS, WarpGrid, gridSpacingFor } from './warpgrid';
 import { WeatherFx } from './weatherfx';
 
+/** What to call a wrecking ball at each of its sizes (`BALL.steps`). */
+const GERALD = ['GERALD IS GROWING', 'BIG GERALD', 'HUGE GERALD', 'COLOSSAL GERALD'];
 const MEDAL_TINTS = ['', '#e0935a', '#cfd8ea', '#ffd23f'];
 
 export interface RenderSettings {
@@ -123,6 +127,7 @@ export class Renderer {
   private readonly fusions = new FusionFx();
   private readonly comets = new CometFx();
   private readonly tags = new TagFx();
+  private readonly balls = new BallFx();
   private readonly weather = new WeatherFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
   readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, chase: null };
@@ -362,6 +367,7 @@ export class Renderer {
     this.paws.clear();
     this.dark.clear();
     this.tags.clear();
+    this.balls.clear();
     this.tagHints = 0;
     this.fusions.clear();
     this.flash.a = 0;
@@ -570,6 +576,18 @@ export class Renderer {
           this.texts.add(ev.x, ev.y - 44, 'CHARGED', WEATHER.thunder.color, 20, 0.9, true);
           P.ring(ev.x, ev.y, 40, WEATHER.thunder.color, 26);
           break;
+        case 'clang': {
+          // A tap is a tap; a proper swing lands like one.
+          this.balls.hit(ev.pid, ev.v);
+          const k = clamp(ev.v / BALL.max, 0, 1);
+          P.burst(ev.x, ev.y, '#eef4ff', 3 + Math.round(9 * k), 160 + 420 * k, 0.35, 2);
+          if (ev.v > BALL.swat * 1.7) this.shake.add(0.05 + 0.1 * k);
+          break;
+        }
+        case 'grown':
+          P.ring(at(ev.pid).ball!.x, at(ev.pid).ball!.y, 40, SHIPS.tug.color, 26);
+          this.callouts.add(GERALD[ev.step - 1]!, SHIPS.tug.color, 0.8, ev.step === 1 ? 'He grows on every alien he flattens' : '', 1.5);
+          break;
         case 'cometend':
           if (ev.kills >= STRIKE) this.callouts.add(`${ev.kills >= STRIKE * 2.5 ? 'PERFECT GAME' : 'STRIKE'} · ${ev.kills}`, COMET_COLORS[1], 0.85, coop ? `${ev.kills} with one comet · P${ev.pid + 1}` : `${ev.kills} with one comet`, 1.5);
           break;
@@ -616,6 +634,12 @@ export class Renderer {
             this.wave(ev.x, ev.y, r * 2.2, 46, 0.9, 0.2, 70, true);
             this.shake.add(0.7);
             P.burst(ev.x, ev.y, '#ffe9c4', 60, 520, 0.8, 3);
+          } else if (ev.id === 'swing') {
+            const r = BALL.blast * at(ev.pid).stats.area;
+            this.wave(ev.x, ev.y, r * 2.4, 50, 1, 0.25, 70, true);
+            this.shake.add(0.75);
+            this.blasts.push({ x: ev.x, y: ev.y, r, life: 0.5, max: 0.5, color: SHIPS.tug.color });
+            P.burst(ev.x, ev.y, SHIPS.tug.color, 60, 560, 0.8, 3);
           } else P.ring(ev.x, ev.y, 30, ULT_COLOR, 18);
           break;
         case 'downed':
@@ -877,6 +901,7 @@ export class Renderer {
     if (this.hud.comboBreak) this.hud.comboBreak.t -= rdt * 0.8;
     for (const b of this.blasts) b.life -= dt;
     this.paws.update(world, dt);
+    this.balls.update(world, dt);
     this.fusions.update(dt);
     this.blasts = this.blasts.filter((b) => b.life > 0);
 
@@ -1073,6 +1098,7 @@ export class Renderer {
     const pilotScale = Math.sqrt(this.camZoom);
     fx.pilotScale = pilotScale;
     fx.crown = this.settings.crown;
+    this.balls.draw(ctx, world, (q) => pilotColors(world, q.pid, '', fx.paint).accent);
     fx.drawPlayers(ctx, world, dt, rdt, this.settings.trail);
     world2();
     this.mates.drawOver(ctx, world, this.time, view, this.settings.flashes);

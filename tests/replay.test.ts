@@ -49,6 +49,7 @@ function fly(input: RunConfigInput, seconds: number): { w: World; log: RunLog } 
 
 const RUNS: [string, RunConfigInput, number][] = [
   ['solo, with captains and Overtime', { seed: 77, rank: 9, workshop: { hull: 3, might: 3, reach: 3, haste: 2, growth: 3, airlock: 2 } }, 700],
+  ['a wrecking ball in tow', { seed: 12, rank: 6, ship: 'tug' }, 200],
   ['a squad of three', { seed: 5, rank: 6, players: [{ ship: 'spark' }, { ship: 'bastion' }, { ship: 'phantom' }] }, 260],
 ];
 

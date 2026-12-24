@@ -19,7 +19,7 @@ const start = (page: Page) => expect.poll(() => on(page, (a) => (a.state === 'pl
 
 test('a trial is flown, wins its medals, opens the next one and restarts at a press', async ({ page, isMobile }) => {
   await open(page);
-  await expect(page.locator('[data-trial]:not([disabled])')).toHaveCount(3);
+  await expect(page.locator('[data-trial]:not([disabled])')).toHaveCount(4);
   expect(await page.locator('#screen-trials').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   await page.locator('[data-trial="contact"]').click();
   await start(page).toBe('contact');

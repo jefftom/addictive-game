@@ -7,7 +7,7 @@
  * No Electron imports here, so `tests/desktop.test.ts` can load this file in Node.
  */
 
-const SHIP_IDS = Object.freeze(['spark', 'vanguard', 'tempest', 'bastion', 'phantom', 'carton']);
+const SHIP_IDS = Object.freeze(['spark', 'vanguard', 'tempest', 'bastion', 'phantom', 'carton', 'tug']);
 const BOSS_IDS = Object.freeze(['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome', 'facetius']);
 const PRESENCE_MODES = Object.freeze(['menu', 'hangar', 'run', 'boss', 'victory', 'overtime', 'results', 'trial', 'dare']);
 /** Steam rich presence tokens per mode (see steam/rich_presence_english.vdf). */

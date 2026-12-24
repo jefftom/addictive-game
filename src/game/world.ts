@@ -30,7 +30,7 @@ import { Comets } from './comets';
 import { MODULES } from './content/modules';
 import { REFIT } from './content/refits';
 import { RULE } from './content/rules';
-import { SHIPS } from './content/ships';
+import { BALL, SHIPS } from './content/ships';
 import { Director } from './director';
 import { updateEnemies, separateEnemies, driftFrozen } from './enemyai';
 import { PARASOL, sheltered, specialistDeath } from './specialists';
@@ -87,6 +87,7 @@ import { STORM, stormScore } from './content/storm';
 import { SHAVE, SHIP_ULT, ULT_CHARGE } from './content/ults';
 import { MAX_WEAPONS } from './content/weapons';
 import type { TrialDef } from './content/trials';
+import { lob, newBall, updateBalls } from './ball';
 import { TagTeam } from './tagteam';
 import { RAM_SPEED, chargeForKill, chargeUlt, startUlt, ultNeed, ultReady, updateUlts } from './ultimates';
 import { updateWeapons } from './weapons';
@@ -391,12 +392,13 @@ export class World {
   }
 
   private makePlayer(pid: number, { ship, ult, assist }: PlayerConfig, n: number): PlayerState {
+    const x = n > 1 ? (pid - (n - 1) / 2) * SPAWN_SPACING : 0;
     return {
       pid,
       taken: ASSIST[assist ?? 0]!.taken,
       ship,
       ult: ult ?? SHIP_ULT[ship],
-      x: n > 1 ? (pid - (n - 1) / 2) * SPAWN_SPACING : 0,
+      x,
       y: 0,
       vx: 0,
       vy: 0,
@@ -421,6 +423,7 @@ export class World {
       ultTick: 0,
       ultPhase: 0,
       ultAt: -99,
+      ball: SHIPS[ship].ball ? newBall(x - BALL.chain, 0) : null,
       dotX: 0,
       dotY: 0,
       slipT: 0,
@@ -710,6 +713,7 @@ export class World {
     this.grid.build(this.enemies, c.x, c.y);
     if (this.freezeT <= 0) separateEnemies(this);
     updateUlts(this, dt);
+    updateBalls(this, dt);
     updateWeapons(this, dt);
     this.updateProjectiles(dt);
     this.updateRings(dt);
@@ -811,6 +815,7 @@ export class World {
       p.perfectThisDash = false;
       p.dashBuffer = 0;
       this.events.push({ t: 'dash', x: p.x, y: p.y, dx, dy, pid: p.pid });
+      lob(p);
     }
 
     if (p.dashT > 0) {

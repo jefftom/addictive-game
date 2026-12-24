@@ -35,6 +35,10 @@ export const ULTS: Record<UltId, UltDef> = {
     id: 'reddot', name: 'The Red Dot', icon: '•', duration: 3.4,
     text: 'A red dot dances for 3.4 s and every alien near it gives chase. Then the paw comes down.',
   },
+  swing: {
+    id: 'swing', name: 'Mind Your Heads', icon: '◍', duration: 3.4,
+    text: 'A wrecking ball swings round you in ever wider circles for 3.4 s, then lands. Hard.',
+  },
 };
 
 export const SHIP_ULT: Record<ShipId, UltId> = {
@@ -44,6 +48,7 @@ export const SHIP_ULT: Record<ShipId, UltId> = {
   bastion: 'hug',
   phantom: 'timeout',
   carton: 'reddot',
+  tug: 'swing',
 };
 
 /** Charge points: what fills the meter. */

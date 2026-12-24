@@ -29,7 +29,8 @@ export function pulseOf(ev: GameEvent): { pulse: Pulse; pid: number | null } | n
     case 'charged': return { pulse: p(0.6, 1, 190), pid: ev.pid };
     case 'ultready': return { pulse: p(0, 0.5, 45), pid: ev.pid };
     case 'ult': return { pulse: p(0.9, 0.9, 240), pid: ev.pid };
-    case 'ultend': return ev.id === 'reddot' ? { pulse: p(1, 0.6, 200), pid: ev.pid } : null;
+    case 'clang': return ev.v > 700 ? { pulse: p(0.5, 0.3, 45), pid: ev.pid } : null;
+    case 'ultend': return ev.id === 'reddot' || ev.id === 'swing' ? { pulse: p(1, 0.6, 200), pid: ev.pid } : null;
     case 'tagteam': return { pulse: p(1, 1, 320), pid: null };
     case 'tagend': return ev.r > 0 ? { pulse: p(1, 0.6, 260), pid: null } : null;
     case 'hurt': return { pulse: p(0.8, 0.5, 130), pid: ev.pid };

@@ -188,6 +188,7 @@ seed, no levels, no loot, no ultimate. Restarting takes one key (R).
 | Ring Road | Fly 36 gates, fastest | 45 / 34 / 27 s | open |
 | Full Contact | Kills with the dash only, 60 s | 130 / 230 / 340 | open |
 | Cease Fire | No guns; survive inside a circle | 25 / 40 / 60 s | open |
+| Demolition Derby | No guns; Gerald the wrecking ball does it, 60 s | 150 / 300 / 500 | open |
 | Don't Let Go | Longest combo, 75 s | 90 / 170 / 250 | 1 medal |
 | Ten-Pin Alley | No guns; ten comets to bowl them over with | 130 / 220 / 330 | 2 medals |
 | Repo Day | Loot Couriers shot down, 75 s | 8 / 14 / 20 | 3 medals |
@@ -200,7 +201,7 @@ seed, no levels, no loot, no ultimate. Restarting takes one key (R).
   is never the best way to farm. An attempt does not touch runs, records, missions, rank or mastery.
 - Medals are called out the moment they are reached, and the HUD track shows all three plus the pilot's best.
 - The result screen always says how far off the next medal was. Leaving through the pause menu books nothing.
-- 20 of the 27 medals open the Laurel trail; nothing that affects a run is behind a medal.
+- 20 of the 30 medals open the Laurel trail; nothing that affects a run is behind a medal.
 - The thresholds were set from bot runs, not people: expect to retune them after playtests.
 
 ### First encounters
@@ -346,6 +347,14 @@ animate in play. The Hangar, lobby, Ship's Log and results use the same art.
 | **Big Warm Hug** (`bastion`) | Citadel-class shield dreadnought · Capt. Rampart | Nova | dash releases a shockwave, +20 HP | defeat the Warden |
 | **Definitely Not Here** (`phantom`) | Whisper-class stealth raider · Capt. Nocturne | Seeker Swarm | 2 dash charges, −30% dash cooldown, −30 HP | 10 perfect dashes in one run |
 | **Cardboard Box** (`carton`, secret) | a box · Captain Biscuit, self-promoted | Rebound Disc | nine lives, on a quarter of a hull each | all nine paw prints (§5.14) |
+| **Wide Load** (`tug`) | Trundle-class salvage tug · Capt. Wallop | Gravity Mines | tows a wrecking ball called Gerald (below), −6% speed | destroy 10,000 aliens in total |
+
+**Gerald** (`ball.ts`, `BALL` in `content/ships.ts`) is the one weapon in the game you aim by flying. He trails on a
+chain and keeps his momentum, so a hard turn whips him round and tight circles wind him up. A dash throws him ahead at
+full speed on five times the chain, and the chain snaps him back through whatever was left. He hurts by speed (from
+nothing at a crawl to one hit for anything ordinary), follows enemy hull growth, knocks shots away on a good swing, and
+bounces off captains, who take 40%. Every alien he flattens makes him bigger, quickly at first and never quite 2.6
+times, with a call-out at four sizes. He starts each run small again.
 
 Each ship's **ultimate** (`content/ults.ts`, `ultimates.ts`). Damage follows enemy
 hull growth so a late ultimate clears a screen like an early one; capital ships take
@@ -359,6 +368,7 @@ hull growth so a late ultimate clears a screen like an early one; capital ships 
 | Big Warm Hug | **Group Hug** | pulls the crowd in for 1.3 s, detonates, repairs 25% hull |
 | Definitely Not Here | **Time Out** | every enemy and shot freezes for 4 s; the ship keeps moving and firing |
 | Cardboard Box | **The Red Dot** | a dot dances near the ship for 3.4 s and everything but the captains chases it; then a giant paw lands on it and swats every shot in reach |
+| Wide Load | **Mind Your Heads** | the ball doubles in size and swings round the ship in ever wider circles for 3.4 s, then lands with a blast. Lent to another ship, it brings its own ball |
 
 ### 5.2 Weapons (max level 5 + Evolution)
 

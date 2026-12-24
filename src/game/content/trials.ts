@@ -53,6 +53,12 @@ export const TRIALS: Record<TrialId, TrialDef> = {
     needs: 0, age: 60, sector: 0, seed: 1603, ship: 'spark', weapons: [],
     tune: (s) => { s.maxHp = 60; },
   },
+  derby: {
+    id: 'derby', name: 'Demolition Derby', icon: '◍', color: '#d2ff7a', goal: 'most', unit: 'flattened', limit: 60, medals: [150, 300, 500],
+    text: 'No guns, one wrecking ball. Flatten them', tip: 'Dash at a crowd and the ball goes through it, then comes back through the rest. It grows as you go.',
+    needs: 0, age: 50, sector: 1, seed: 1610, ship: 'tug', weapons: [],
+    tune: (s) => { s.dashCooldown = 1.4; s.maxHp = 120; },
+  },
   chain: {
     id: 'chain', name: "Don't Let Go", icon: '∞', color: '#ffb3f0', goal: 'most', unit: 'combo', limit: 75, medals: [90, 170, 250],
     text: 'Build the longest combo', tip: 'The next group always lights up before the last one is gone. A hit halves the chain.',

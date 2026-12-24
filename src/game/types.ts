@@ -69,12 +69,12 @@ export type ResonanceId =
   | 'doublevision'
   | 'toughlove'
   | 'insurance';
-export type ShipId = 'spark' | 'vanguard' | 'tempest' | 'bastion' | 'phantom' | 'carton';
-export type UltId = 'finale' | 'ram' | 'thunder' | 'hug' | 'timeout' | 'reddot';
+export type ShipId = 'spark' | 'vanguard' | 'tempest' | 'bastion' | 'phantom' | 'carton' | 'tug';
+export type UltId = 'finale' | 'ram' | 'thunder' | 'hug' | 'timeout' | 'reddot' | 'swing';
 /** Twists an elite can carry. */
 export type AffixId = 'warded' | 'volatile' | 'swift' | 'commander' | 'hoarder';
 /** Short solo challenges (content/trials.ts). */
-export type TrialId = 'rings' | 'contact' | 'ceasefire' | 'chain' | 'bowl' | 'repo' | 'rocks' | 'duel' | 'glass';
+export type TrialId = 'rings' | 'contact' | 'ceasefire' | 'chain' | 'bowl' | 'derby' | 'repo' | 'rocks' | 'duel' | 'glass';
 /** Ways on after a captain falls (content/routes.ts). */
 /** Parts bolted on before launch: one gain, one catch. */
 export type ModuleId = 'grabby' | 'tank' | 'canopy' | 'ram' | 'drum' | 'salvage' | 'breakfast' | 'speaker' | 'dice' | 'amp' | 'guns' | 'shelf';
@@ -513,6 +513,19 @@ export interface Beam {
   lamp?: number;
 }
 
+/** A wrecking ball on a chain. `hits`: aliens it has only just hit, and for how long they are left alone. */
+export interface Ball {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Chain let out right now: the ultimate pays out far more, and it takes a moment to wind in. */
+  len: number;
+  /** Aliens it has flattened: it grows on them. */
+  fed: number;
+  hits: { id: number; t: number }[];
+}
+
 export interface Player {
   /** 0..3, index into world.players. */
   pid: number;
@@ -549,6 +562,8 @@ export interface Player {
   /** World time of the last one fired: a squadmate who follows quickly makes it a tag team. */
   ultAt: number;
   /** The Red Dot's place in the world while it dances. */
+  /** The wrecking ball in tow, or null. */
+  ball: Ball | null;
   dotX: number;
   dotY: number;
   /** Slipstream speed boost left (s). */
@@ -715,6 +730,10 @@ export type GameEvent =
   | { t: 'charged'; x: number; y: number; pid: number }
   /** The ultimate meter just filled. */
   | { t: 'ultready'; pid: number }
+  /** The wrecking ball hit something at speed `v`. */
+  | { t: 'clang'; x: number; y: number; v: number; pid: number }
+  /** The ball reached the next size worth shouting about, 1 up. */
+  | { t: 'grown'; step: number; pid: number }
   | { t: 'tagteam'; pids: number[] }
   /** `r` is 0 when the rope tore because a captain went down. */
   | { t: 'tagend'; x: number; y: number; r: number; kills: number }

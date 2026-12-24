@@ -379,6 +379,9 @@ function turret(ctx: CanvasRenderingContext2D, x: number, y: number, rad: number
   ctx.stroke();
 }
 
+/** A salvage tug: a wide blunt bumper, broad shoulders, and a winch where other ships keep their manners. */
+const TUG_HULL = mirrorHalf([11, 0, 11, -8.6, 8, -11.4, 3.4, -11.4, 1.4, -8.2, -3.6, -8.2, -6, -12.6, -12.4, -12.6, -14, -10.4, -14, -5.6, -10.8, -4.2, -10.8, 0]);
+
 /** A cardboard box, open at the front, flaps out. */
 const CARTON_HULL = mirrorHalf([10.5, 0, 10.5, -4.4, 17, -10.8, 13.6, -14.4, 9, -10.6, -12.6, -10.6, -12.6, 0]);
 
@@ -647,6 +650,40 @@ export const SHIP_ART: Record<ShipId, ShipArt> = {
     extent: 17.5,
     shieldR: 21,
   },
+  tug: {
+    id: 'tug',
+    klass: 'Salvage tug',
+    hull: TUG_HULL,
+    extra: () => {},
+    details: (ctx, color) => {
+      seams(ctx, [[8, -11.4, 8, 11.4], [-6, -8.2, -6, 8.2], [-6, -10.4, -13.4, -10.4], [-6, 10.4, -13.4, 10.4]]);
+      // Warning stripes along the bumper.
+      stripe(ctx, [-9, -5.4, -1.8, 1.8, 5.4, 9].map((y) => [8.7, y - 1.1, 10.3, y + 1.1]), color, 1.3);
+      // The winch: a drum across the stern, and the arm the chain runs out over.
+      ctx.fillStyle = '#26324a';
+      ctx.fillRect(-9.4, -4.6, 4.6, 9.2);
+      strokeLines(ctx, [[-8.2, -4.4, -8.2, 4.4], [-6.9, -4.4, -6.9, 4.4]], color, 0.8, 0.8);
+      strokeLines(ctx, [[-4.8, 0, -15.4, 0]], FLEET_RIM, 0.9, 1.5);
+      turret(ctx, -15.2, 0, 1.3, Math.PI, color);
+      // The cab sits to one side, with a beacon opposite.
+      canopy(ctx, [6.4, -6.6, 6.4, -1.4, 1.2, -1.4, 0, -4, 1.2, -6.6], color);
+      ctx.beginPath();
+      ctx.arc(3, 5, 2, 0, TAU);
+      ctx.fillStyle = mix(color, WHITE, 0.35);
+      ctx.fill();
+    },
+    nozzles: [
+      { x: -14, y: -8, w: 3.4, len: 0.85 },
+      { x: -14, y: 8, w: 3.4, len: 0.85 },
+    ],
+    lights: [
+      { x: -9, y: -12.4, color: PORT, blink: 1 },
+      { x: -9, y: 12.4, color: STAR, blink: 1 },
+      { x: 3, y: 5, color: STROBE, blink: 2 },
+    ],
+    extent: 17,
+    shieldR: 22,
+  },
 };
 
 // Design units → world units for everything the draw code places around the hull.
@@ -662,6 +699,34 @@ for (const a of Object.values(SHIP_ART)) {
   }
   a.extent *= SHIP_SCALE;
   a.shieldR = Math.round(a.shieldR * SHIP_SCALE);
+}
+
+/** Gerald: a ball of fleet alloy with a face somebody painted on by hand. `heat` (0..1) lights his rim. */
+export function paintBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, heat = 0): void {
+  // Lit from the upper left like every hull in the fleet.
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, '#6d7d9c');
+  g.addColorStop(0.55, '#2b3850');
+  g.addColorStop(1, '#141c2e');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+  ctx.lineWidth = Math.min(2, r * 0.12) + heat * 1.6;
+  ctx.strokeStyle = mix(color, WHITE, 0.15 + 0.6 * heat);
+  ctx.stroke();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = r * 0.17;
+  ctx.strokeStyle = rgba(color, 0.75);
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.56, 0.5, Math.PI - 0.5);
+  ctx.stroke();
+  ctx.fillStyle = rgba(color, 0.9);
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(x + s * r * 0.3, y - r * 0.2, r * 0.1, 0, TAU);
+    ctx.fill();
+  }
 }
 
 function paintShip(ctx: CanvasRenderingContext2D, art: ShipArt, color: string, o: PaintOpts): void {
@@ -898,6 +963,14 @@ export function paintVessel(ctx: CanvasRenderingContext2D, art: VesselArt, ship:
 export function vesselIcon(art: VesselArt, ship: ShipId, accent: string, px: number, opts: { locked?: boolean; angle?: number } = {}): HTMLCanvasElement {
   const canvas = makeCanvas(px, px), ctx = canvas.getContext('2d')!;
   const scale = px * 0.4 / SHIP_ART[ship].extent;
+  if (ship === 'tug') {
+    // Never seen without him.
+    ctx.globalAlpha = opts.locked ? 0.35 : 1;
+    strokeLines(ctx, [[px * 0.46, px * 0.7, px * 0.6, px * 0.86, px * 0.8, px * 0.8]], mix(accent, WHITE, 0.3), 0.8, Math.max(1, px * 0.018));
+    paintBall(ctx, px * 0.81, px * 0.76, px * 0.15, accent);
+    ctx.globalAlpha = 1;
+    ctx.translate(-px * 0.08, -px * 0.06);
+  }
   ctx.translate(px / 2, px / 2);
   ctx.rotate(opts.angle ?? -Math.PI / 2);
   ctx.scale(scale, scale);

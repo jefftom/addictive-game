@@ -38,7 +38,7 @@ import {
 } from '../src/story/logbook';
 import { BOSS_IDS, STORY, type BarkTrigger, type Line } from '../src/story/script';
 
-const SHIPS: ShipId[] = ['spark', 'vanguard', 'tempest', 'bastion', 'phantom', 'carton'];
+const SHIPS: ShipId[] = ['spark', 'vanguard', 'tempest', 'bastion', 'phantom', 'carton', 'tug'];
 const CAPTAINS: Record<ShipId, string> = {
   spark: 'starling',
   vanguard: 'ironwake',
@@ -46,6 +46,7 @@ const CAPTAINS: Record<ShipId, string> = {
   bastion: 'rampart',
   phantom: 'nocturne',
   carton: 'captain_biscuit',
+  tug: 'wallop',
 };
 const TRIGGERS = Object.keys(STORY.barks) as BarkTrigger[];
 const CHAR_IDS = new Set(STORY.characters.map((c) => c.id));
@@ -110,6 +111,7 @@ const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   evolve: (d) => d.signal({ kind: 'evolve' }),
   route: (d) => d.onEvent({ t: 'route', id: 'rush', x: 0, y: 0, pid: 0 }),
   tag: (d) => d.onEvent({ t: 'tagteam', pids: [0, 1] }),
+  grown: (d) => d.onEvent({ t: 'grown', step: 1, pid: 0 }),
   sulk: (d) => d.onEvent({ t: 'heckle', x: 0, y: 0, pid: 0, sulk: true }),
   relic: (d) => d.signal({ kind: 'relic' }),
   cache: (d) => d.onEvent({ t: 'pickup', kind: 'cache', value: 1, pid: 0 }),

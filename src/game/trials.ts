@@ -59,6 +59,9 @@ export class Trial {
       case 'bowl':
         this.value = world.players[0]!.run.cometKills;
         break;
+      case 'derby':
+        this.value = world.players[0]!.ball!.fed;
+        break;
       case 'chain':
         this.value = s.maxCombo;
         break;
@@ -129,6 +132,13 @@ export class Trial {
           else this.pack(world, this.waves % 3 === 2 ? 'swarmling' : 'drifter', 9 + Math.floor(t / 7), 60);
         }
         this.lanes(world, dt);
+        break;
+      case 'derby':
+        if (wave) {
+          this.waveT = Math.max(0.5, 1.05 - t / 80);
+          if (this.waves % 6 === 4) this.pack(world, 'brute', 1 + Math.floor(t / 30), 30);
+          else this.pack(world, this.waves % 3 === 2 ? 'swarmling' : 'drifter', 10 + Math.floor(t / 5), 70);
+        }
         break;
       case 'repo': {
         const live = world.enemies.reduce((n, e) => n + (e.kind === 'courier' && !e.dead ? 1 : 0), 0);

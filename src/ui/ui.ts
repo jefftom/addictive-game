@@ -787,7 +787,8 @@ export class UI {
   showHangar(save: SaveData, launch = false, focus?: string): void {
     const s = this.screen('hangar');
     s.className = 'screen scrim-heavy';
-    const cards = SHIP_IDS.map((id) => {
+    // Whatever is scratching at the door waits at the end of the row.
+    const cards = [...SHIP_IDS].sort((a, b) => Number(!!SHIPS[a].secret) - Number(!!SHIPS[b].secret)).map((id) => {
       const def = SHIPS[id];
       const unlocked = isShipUnlocked(save, id);
       if (def.secret && !unlocked) return `<div class="panel card ship-card locked unknown" data-ship="${id}">
@@ -2040,7 +2041,7 @@ export class UI {
         <div class="vessel-status">${unlocked ? 'In service' : `🔒 ${esc(def.unlockText)}`}</div>
       </div>`;
     }).join('');
-    return `<p class="dim log-fleet-intro">${esc(STORY.fleetName)}: ${knownShips(save).length > 5 ? 'five small ships and a box' : 'five small ships'} against ${esc(STORY.enemyName.replace(/^The /, 'the '))}. Choose yours in the Hangar.</p>
+    return `<p class="dim log-fleet-intro">${esc(STORY.fleetName)}: six small ships${knownShips(save).includes('carton') ? ' and a box' : ''} against ${esc(STORY.enemyName.replace(/^The /, 'the '))}. Choose yours in the Hangar.</p>
       <div class="grid-cards fleet">${cards}</div>`;
   }
 }

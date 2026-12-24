@@ -11,7 +11,7 @@ import { STORY, type CharacterDef } from '../story/script';
 export function castRole(c: Pick<CharacterDef, 'name' | 'role'>): string {
   const name = c.name.toLowerCase();
   const out = c.role
-    .replace(/\s*\((spark|vanguard|tempest|bastion|phantom|carton)\)/g, '')
+    .replace(/\s*\((spark|vanguard|tempest|bastion|phantom|carton|tug)\)/g, '')
     .split(/;\s*/)
     .map((p) => p.trim())
     .filter((p) => p && !name.startsWith(p.toLowerCase()))

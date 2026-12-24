@@ -9,7 +9,7 @@ import type { ControlInput, GameEvent, TrialId } from '../src/game/types';
 import { World } from '../src/game/world';
 import { defaultSave, migrate } from '../src/meta/save';
 import { MAX_MEDALS, applyTrial, medalCount, nextMedal, trailOpen, trialOpen } from '../src/meta/trials';
-import { trialVerdict } from '../src/ui/trials';
+import { keepShip, trialVerdict } from '../src/ui/trials';
 
 const DT = 1 / 60;
 
@@ -98,6 +98,24 @@ describe('trials', () => {
     expect(w.time).toBeLessThan(w.trial!.def.limit);
   });
 
+  it('Demolition Derby lends everyone the wrecking ball, and only what it flattens counts', () => {
+    const w = new World(makeTrialConfig('derby'));
+    const p = w.players[0]!;
+    expect(p.ball).not.toBeNull();
+    w.killEnemy(w.spawnEnemy('drifter', 300, 0)!);
+    w.update(DT, { mx: 0, my: 0, dash: false });
+    expect(w.trial!.value).toBe(0);
+    while (!w.gameOver && w.time < 100) {
+      p.invuln = 1;
+      const e = w.nearestEnemy(p.x, p.y, 500);
+      const d = e ? hypot(e.x - p.x, e.y - p.y) || 1 : 1;
+      w.update(DT, e ? { mx: (e.x - p.x) / d, my: (e.y - p.y) / d, dash: d < 200 } : { mx: 0, my: 0, dash: false });
+      w.events.length = 0;
+    }
+    expect(w.trial!.value).toBe(p.ball!.fed);
+    expect(w.trial!.medal).toBeGreaterThan(0);
+  });
+
   it('a kill on the tick the hull goes still counts', () => {
     const w = new World(makeTrialConfig('glass'));
     w.update(DT, { mx: 0, my: 0, dash: false });
@@ -152,9 +170,18 @@ describe('trial medals', () => {
     expect(save.trials.rings!.best).toBe(40);
   });
 
+  it('says how to keep a ship that is not in the hangar yet', () => {
+    const save = defaultSave();
+    save.stats.kills = 3044;
+    expect(keepShip(save, 'derby')).toBe('Want to keep the Wide Load? Destroy 10,000 aliens in total (3,044/10,000).');
+    save.achievements.kills10k = 1;
+    expect(keepShip(save, 'derby')).toBe('');
+    expect(keepShip(save, 'rings')).toBe('');
+  });
+
   it('medals open the next trials and the trail, and every trial can be reached', () => {
     const save = defaultSave();
-    expect(TRIAL_IDS.filter((id) => trialOpen(save, id))).toEqual(['rings', 'contact', 'ceasefire']);
+    expect(TRIAL_IDS.filter((id) => trialOpen(save, id))).toEqual(['rings', 'contact', 'ceasefire', 'derby']);
     expect(applyTrial(save, 'contact', 130, false).opened).toEqual(['chain']);
     for (const id of TRIAL_IDS) {
       expect(trialOpen(save, id), id).toBe(true);

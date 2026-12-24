@@ -260,6 +260,8 @@ export class AudioEngine {
       this.noiseBurst(1.3, { type: 'bandpass', freq: 300, to: 3000, q: 2, vol: 0.2, attack: 1.1 });
     } else if (id === 'ram') this.tone(82, 3.6, { type: 'sawtooth', vol: 0.06, to: 165 });
     else if (id === 'reddot') for (let i = 0; i < 9; i++) this.tone(1200 + (i % 3) * 260, 0.07, { type: 'sine', vol: 0.05, to: 1700 + (i % 2) * 300, delay: 0.2 + i * 0.34 });
+    // Round and round, faster and higher: one whoosh a turn.
+    else if (id === 'swing') for (let i = 0; i < 5; i++) this.noiseBurst(0.5, { type: 'bandpass', freq: 260 + i * 70, to: 700 + i * 220, q: 2.2, vol: 0.2, attack: 0.25, delay: 0.1 + i * 0.68 });
     else if (id === 'finale') for (let i = 0; i < 12; i++) this.tone(660 + (i % 4) * 165, 0.12, { type: 'square', vol: 0.025, delay: i * 0.24 });
   }
 
@@ -467,6 +469,20 @@ export class AudioEngine {
           this.noiseBurst(0.4, { type: 'highpass', freq: 2600, to: 6000, q: 0.8, vol: 0.14 });
           [2637, 3136, 2093].forEach((f, i) => this.tone(f, 0.25, { type: 'sine', vol: 0.05, delay: 0.03 + i * 0.045 }));
           break;
+        case 'clang':
+          if (this.ok('clang', 0.06)) {
+            // A great big ball of iron: two notes that never quite agree, lower and longer the harder it lands.
+            const k = Math.min(1, ev.v / 1500);
+            this.tone(430 - 130 * k, 0.16 + 0.3 * k, { type: 'triangle', vol: 0.05 + 0.13 * k, to: 400 - 130 * k });
+            this.tone(1187 - 300 * k, 0.1 + 0.24 * k, { type: 'sine', vol: 0.02 + 0.06 * k });
+            this.noiseBurst(0.05 + 0.08 * k, { type: 'bandpass', freq: 1500 - 700 * k, q: 0.9, vol: 0.05 + 0.22 * k });
+          }
+          break;
+        case 'grown':
+          // One step deeper for every size.
+          [196, 262, 330].forEach((f, i) => this.tone(f / (1 + 0.12 * ev.step), 0.3, { type: 'square', vol: 0.055, delay: i * 0.08 }));
+          this.tone(70 - 6 * ev.step, 0.8, { type: 'sine', vol: 0.26, to: 34 });
+          break;
         case 'cometend':
           if (ev.kills >= STRIKE) [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.24, { type: 'square', vol: 0.045, delay: 0.1 + i * 0.07 }));
           break;
@@ -486,6 +502,10 @@ export class AudioEngine {
             this.noiseBurst(0.6, { freq: 700, to: 40, vol: 0.55 });
             this.tone(120, 0.7, { type: 'sine', vol: 0.36, to: 30 });
             this.tone(520, 0.32, { type: 'triangle', vol: 0.09, to: 780, delay: 0.42 });
+          } else if (ev.id === 'swing') {
+            this.noiseBurst(0.8, { freq: 1100, to: 40, vol: 0.55 });
+            this.tone(104, 0.9, { type: 'sine', vol: 0.36, to: 28 });
+            [311, 466, 831].forEach((f, i) => this.tone(f, 1.1, { type: 'triangle', vol: 0.07, delay: i * 0.012, to: f * 0.97 }));
           } else if (ev.id === 'timeout') this.tone(220, 0.35, { type: 'triangle', vol: 0.12, to: 880 });
           break;
         case 'hurt':

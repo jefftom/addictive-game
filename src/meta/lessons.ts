@@ -111,6 +111,9 @@ export class Lessons {
     };
     const captain = foe('captain', CAPTAINS) ?? this.half(world, here);
     if (captain || busy) return captain;
+    if (p.ball && !this.save.mastery[p.ship] && !this.taught.has('ball')) {
+      return { key: 'ball', title: 'DASH TO THROW THE BALL', text: 'The chain snaps it back, and a hard turn swings it. It grows on what it flattens.' };
+    }
     const s = world.signals.active;
     if (s && this.fresh(`signal:${s.id}`)) {
       const def = SIGNALS[s.id];

@@ -126,7 +126,7 @@ test('menus open and close', async ({ page }) => {
     await page.locator(`#screen-title [data-act="${screen}"]`).click();
     await expect(page.locator(`#screen-${screen}`)).toBeVisible();
     if (screen === 'hangar') {
-      await expect(page.locator('#screen-hangar .ship-art canvas')).toHaveCount(5);
+      await expect(page.locator('#screen-hangar .ship-art canvas')).toHaveCount(6);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     }
     await page.locator(`#screen-${screen} [data-act="back"]`).click();

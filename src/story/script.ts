@@ -24,7 +24,7 @@ export type BarkTrigger =
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
-  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'fusion' | 'tag' | 'route' | 'sulk' | 'strike' | 'volley'
+  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'fusion' | 'tag' | 'grown' | 'route' | 'sulk' | 'strike' | 'volley'
   | 'paw' | 'wx_gas' | 'wx_sinkhole' | 'wx_thunder' | 'flashover' | 'charged';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
@@ -94,6 +94,11 @@ export const STORY: StoryScript = {
       shipName: 'the Cardboard Box',
       blurb: 'It arrived with a spare engine in it. Now it has a pilot in it. Nobody is asking.',
     },
+    tug: {
+      className: 'Trundle-class salvage tug',
+      shipName: 'the Wide Load',
+      blurb: 'Tows a wrecking ball called Gerald. Swing him by flying. Apologise afterwards.',
+    },
   },
 
   characters: [
@@ -152,6 +157,14 @@ export const STORY: StoryScript = {
       color: '#ffb3f0',
       glyph: '☾',
       voice: 'whispers everything, so only ever speaks in lowercase. thinks nobody sees him.',
+    },
+    {
+      id: 'wallop',
+      name: 'Captain Winifred Wallop',
+      role: 'Captain of the Wide Load (tug)',
+      color: '#d2ff7a',
+      glyph: '⚭',
+      voice: 'Painfully polite. Apologises to everything Gerald (the ball) hits. Leaves a note.',
     },
     {
       id: 'warden',
@@ -250,6 +263,7 @@ export const STORY: StoryScript = {
     bastion: 'rampart',
     phantom: 'nocturne',
     carton: 'captain_biscuit',
+    tug: 'wallop',
   },
   aiId: 'wink',
   villainId: 'facetius',
@@ -634,6 +648,15 @@ export const STORY: StoryScript = {
       { speaker: AI, text: 'Teamwork! It makes the scream work! 9/10!' },
       { speaker: V, text: 'TWO ON ONE? THAT IS CHEATING! WHERE IS MY ROPE?' },
     ],
+    // Gerald, the Wide Load's wrecking ball, has put on weight.
+    grown: [
+      { speaker: 'wallop', text: "Oh, Gerald. You'll spoil your dinner. So sorry, everyone!" },
+      { speaker: ENG, text: 'Is that ball BIGGER? I only greased the CHAIN, Captain!' },
+      { speaker: SCI, text: 'Gerald has gained two tons. He is mostly triangles now.' },
+      { speaker: AI, text: 'Gerald is on a roll! He is also on a chain. 8/10.' },
+      { speaker: V, text: 'THAT BALL IS WEARING MY SOLDIERS! MAKE IT TAKE THEM OFF!' },
+      { speaker: 'wallop', text: "He's a growing lad! I'm terribly sorry about the growing!" },
+    ],
     resonance: [
       { speaker: SCI, text: 'Your relics are resonating. That is either a synergy or a fire.' },
       { speaker: AI, text: 'Those two relics are getting along! Should we give them a moment?' },
@@ -875,6 +898,25 @@ export const STORY: StoryScript = {
         { speaker: 'nocturne', text: 'nobody saw that. a shame, honestly. it was incredible.' },
       ],
     },
+    wallop: {
+      run_start: [
+        { speaker: 'wallop', text: 'Morning, all! Wide Load coming through! So sorry! Mind Gerald!' },
+        { speaker: 'wallop', text: "Beep. Beep. Beep. Oh, don't mind us, we're only reversing." },
+        { speaker: 'wallop', text: 'Everybody strapped in? Lovely. Off you go, Gerald, dear.' },
+      ],
+      perfect: [
+        { speaker: 'wallop', text: "Oh! Did I nearly bump you? I'm SO sorry. This is Gerald." },
+        { speaker: 'wallop', text: 'Pardon me! Excuse me! Just squeezing by! Thank you! Sorry!' },
+      ],
+      low_hp: [
+        { speaker: 'wallop', text: "Only a scrape, crew! Lick of paint! Possibly a new ship! Sorry!" },
+        { speaker: 'wallop', text: 'Oh dear. Could somebody ask them to stop? Nicely, of course.' },
+      ],
+      new_best: [
+        { speaker: 'wallop', text: 'A new best! Oh, I feel dreadful for whoever had the old one.' },
+        { speaker: 'wallop', text: 'That was all Gerald, really. Well done, Gerald. Sit.' },
+      ],
+    },
     captain_biscuit: {
       run_start: [
         { speaker: 'captain_biscuit', text: 'Mrrp. (The box is launching. The box was always launching.)' },
@@ -1041,6 +1083,12 @@ export const STORY: StoryScript = {
       title: 'Regarding the Box',
       unlock: { kind: 'ship', value: 'carton' },
       text: "Ship's log, addendum. A spare engine arrived in a cardboard box. Chief Engineer Gasket put the engine on a shelf. Biscuit got into the box. The engine then fell off the shelf, for reasons the inquiry could not establish, and landed in the box as well. By the time Lt. Gauge had found the form for this, the box had left the hangar. It has since been shot down eight times and got up eight times. Fleet Command asked who authorised it. We sent a photograph. They approved it and asked for more.",
+    },
+    {
+      id: 'wide-load',
+      title: 'A Note Under the Windscreen',
+      unlock: { kind: 'ship', value: 'tug' },
+      text: "Captain Winifred Wallop flies the Wide Load, a salvage tug, and is the politest person ever to flatten a battle fleet. The wrecking ball on the back is called Gerald. Wallop apologises to everything Gerald hits and leaves a note with our insurance details. The Lattice has now received eleven thousand notes. Overlord Facetius answered one. He wrote that the damage was unacceptable, the handwriting was lovely, and might he keep the pen? Wallop sent him the whole box. It was, he admits, his first present in a thousand years.",
     },
     {
       id: 'the-light-holds',

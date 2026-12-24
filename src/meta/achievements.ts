@@ -58,7 +58,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'evolve', name: 'Metamorphosis', text: 'Evolve a weapon', check: (s) => s.stats.evolutions >= 1 },
   { id: 'arsenal', name: 'Full Arsenal', text: 'Hold 4 weapons at once', check: (_s, r) => has(r, (x) => x.maxWeapons >= 4) },
   { id: 'kills1k', name: 'Thousand Cuts', text: 'Destroy 1,000 enemies in total', check: (s) => s.stats.kills >= 1000, progress: (s) => [Math.min(1000, s.stats.kills), 1000] },
-  { id: 'kills10k', name: 'Shardstorm', text: 'Destroy 10,000 enemies in total', check: (s) => s.stats.kills >= 10000, progress: (s) => [Math.min(10000, s.stats.kills), 10000] },
+  { id: 'kills10k', name: 'Shardstorm', text: 'Destroy 10,000 enemies in total (unlocks the Wide Load)', check: (s) => s.stats.kills >= 10000, progress: (s) => [Math.min(10000, s.stats.kills), 10000] },
   { id: 'nohit2', name: 'Ghost', text: 'Go 2:00 without taking damage', check: (_s, r) => has(r, (x) => x.longestNoHit >= 120) },
   { id: 'daily3', name: 'Ritual', text: 'Reach a 3-day Daily Run streak', check: (s) => s.daily.streak >= 3, progress: (s) => [Math.min(3, s.daily.streak), 3] },
   { id: 'investor', name: 'Investor', text: 'Buy 10 workshop upgrades', check: (s) => s.stats.upgradesBought >= 10, progress: (s) => [Math.min(10, s.stats.upgradesBought), 10] },

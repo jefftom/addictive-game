@@ -28,6 +28,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Highlights: the run's best moments, replayed from its recording, and as a video file | `game/replay.ts`, `meta/moments.ts`, `meta/reel.ts`, `ui/reel.ts`, `ui/clip.ts` |
 | Vibration on phones and gamepads | `core/haptics.ts`, `outlet` in `core/input.ts` |
 | Music that answers the run: a song per sector, players that join with the combo, drops | `audio/score.ts` (what is played), `audio/music.ts` (how), `follow` in `audio/audio.ts` |
+| The Wide Load, a seventh ship with a wrecking ball you swing by flying and throw by dashing | `game/ball.ts`, `render/ballfx.ts`, `BALL` in `content/ships.ts` |
 | Paw prints: nine riddles, and the secret sixth ship they unlock (nine lives, the Red Dot) | `meta/paws.ts`, `ui/paws.ts`, `render/pawfx.ts`, `carton` in `content/ships.ts` |
 | Local weather past the first gate: gas to light, sinkholes, lightning to catch | `content/weather.ts`, `game/weather.ts`, `render/weatherfx.ts` |
 | Stray comets: dash into one to bowl it through the swarm, volley it off a captain | `content/comets.ts`, `game/comets.ts`, `render/cometfx.ts` |

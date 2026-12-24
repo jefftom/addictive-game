@@ -1,6 +1,7 @@
 import { cos, hypot, sin } from '../core/dmath';
 import { TAU, clamp } from '../core/math';
 import { ULTS, ULT_BOSS_DAMAGE, ULT_CHARGE, ULT_COOP_NEED } from './content/ults';
+import { endSwing, startSwing, swing } from './ball';
 import { relicUltEnd, relicUltStart } from './relics';
 import type { Enemy } from './types';
 import type { PlayerState, World } from './world';
@@ -86,6 +87,7 @@ export function startUlt(world: World, p: PlayerState): void {
     p.dotX = p.x + (v > 20 ? p.vx / v : 1) * 240;
     p.dotY = p.y + (v > 20 ? p.vy / v : 0) * 240;
   }
+  if (id === 'swing') startSwing(p);
   if (id === 'timeout') world.freezeT = Math.max(world.freezeT, p.ultT);
   world.hitstop = Math.max(world.hitstop, world.coop ? 0.05 : 0.1);
   relicUltStart(world, p);
@@ -122,11 +124,15 @@ export function updateUlts(world: World, dt: number): void {
       case 'reddot':
         redDot(world, p, dt);
         break;
+      case 'swing':
+        swing(world, p, ULTS.swing.duration, dt);
+        break;
     }
     if (p.ultT <= 0) {
       relicUltEnd(world, p);
-      const dot = p.ult === 'reddot';
-      world.events.push({ t: 'ultend', id: p.ult, x: dot ? p.dotX : p.x, y: dot ? p.dotY : p.y, pid: p.pid });
+      const at = p.ult === 'reddot' ? { x: p.dotX, y: p.dotY } : p.ult === 'swing' ? p.ball! : p;
+      world.events.push({ t: 'ultend', id: p.ult, x: at.x, y: at.y, pid: p.pid });
+      if (p.ult === 'swing') endSwing(p);
     }
   }
 }
