@@ -112,13 +112,18 @@ function signalStrip(ctx: CanvasRenderingContext2D, world: World, w: number, h: 
 }
 
 function signalArrow(ctx: CanvasRenderingContext2D, s: Signal, w: number, h: number, ui: number, st: HudState): void {
-  const def = SIGNALS[s.id];
-  if (s.id === 'hunt' || s.id === 'meteors' || !st.view) return;
+  if (s.id !== 'hunt' && s.id !== 'meteors') edgeArrow(ctx, s, SIGNALS[s.id], w, h, ui, st);
+}
+
+/** Points at something out of view from the edge of the screen. */
+function edgeArrow(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, def: { icon: string; color: string }, w: number, h: number, ui: number, st: HudState): void {
+  if (!st.view) return;
   const { k: zk, ox, oy } = st.view;
-  const edge = edgeIndicator(s.x * zk + ox, s.y * zk + oy, w, h, 46 * ui);
+  const edge = edgeIndicator(at.x * zk + ox, at.y * zk + oy, w, h, 46 * ui);
   if (!edge) return;
   ctx.save();
-  ctx.translate(edge.x, edge.y);
+  // Clear of the hull bar, build icons and boss bar along the top.
+  ctx.translate(edge.x, Math.max(edge.y, 158 * ui));
   ctx.beginPath();
   ctx.arc(0, 0, 17 * ui, 0, TAU);
   ctx.fillStyle = 'rgba(8,7,26,0.8)';
@@ -260,6 +265,9 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
   const second = secondCaptain(world);
   if (second) secondBossBar(ctx, second, w, h, ui, st);
   signalStrip(ctx, world, w, h, ui, st);
+  for (const e of world.enemies) {
+    if (e.boss && !e.dead) edgeArrow(ctx, e, { icon: '♛', color: ENEMIES[e.kind].color }, w, h, ui, st);
+  }
   ctx.globalAlpha = 1;
   if (world.trial) trialPanel(ctx, world, w, h, ui, st, arena.trialBest);
   else if (world.coop) {

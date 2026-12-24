@@ -351,6 +351,10 @@ everyone; Overtime rotates through all six.
 | 6:00 | The Hydra | The Magpie | swallows loose shards while circling, telegraphs a swoop and lays eggs along it. Pays back ×1.5 when it breaks |
 | 9:00 | Void Heart | The Metronome | fires a wall of notes on every beat with one lit gap (two below half hull); every fourth beat marks the ground instead |
 
+Capital ships fly at a crawl next to a pilot, so one that is left behind burns after its target (`CHASE`: from
+430 units, flat out by 640). Before this, bot runs had the captain off screen for a third of the fight, and for half of
+it on a phone. An arrow with a crown points to any captain out of view.
+
 Capital ships have armour (`BOSS_ARMOUR`): a steady burn lands in full, but once a tenth of
 the hull goes in a couple of seconds only 15% of the rest gets through. A runaway build still wins
 quickly, in about 20–40 s, and gets to see the fight.

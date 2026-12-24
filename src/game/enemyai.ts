@@ -11,6 +11,8 @@ import { loomBeams, updateLoom, updateMagpie, updateMetronome } from './understu
 import type { World } from './world';
 
 const KNOCK_DECAY = 9;
+/** Captains are slow, so one that is left behind burns after its target: from `near`, at full `speed` by `far`. */
+export const CHASE = { near: 430, far: 640, speed: 300 } as const;
 const HYST2 = TARGET_HYSTERESIS * TARGET_HYSTERESIS;
 
 /**
@@ -152,6 +154,13 @@ export function updateEnemies(world: World, dt: number): void {
         if (e.kind === 'drifter') e.angle = atan2(uy, ux);
         else e.angle += e.spin * dt;
         break;
+    }
+
+    // `near` is outside every arm and beam, so an attack is never dragged onto the pilot.
+    if (e.boss && d > CHASE.near && e.spawnT <= 0) {
+      const burn = CHASE.speed * Math.min(1, (d - CHASE.near) / (CHASE.far - CHASE.near)) * dt;
+      e.x += ux * burn;
+      e.y += uy * burn;
     }
 
     e.x += e.kx * dt;

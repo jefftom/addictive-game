@@ -189,8 +189,9 @@ describe('Madame Loom', () => {
 describe('The Magpie', () => {
   it('swallows loose shards and gives them back with interest', () => {
     const w = arena();
-    const e = put(w, 'magpie', 700, 0, { stateT: 99, fireT: 99, speed: 0 });
-    w.dropXp(760, 0, 40);
+    // Inside the range where a captain holds its own pace (further out it would give chase).
+    const e = put(w, 'magpie', 400, 0, { stateT: 99, fireT: 99, speed: 0 });
+    w.dropXp(460, 0, 40);
     run(w, 1);
     expect(w.pickups.filter((p) => p.kind === 'xp')).toHaveLength(0);
     expect(e.hoard).toBeCloseTo(40);
