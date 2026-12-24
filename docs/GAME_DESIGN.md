@@ -454,8 +454,10 @@ achievements) never change; only display text is themed.
 | Victory | The ending card ("The Light Holds"), then the Overtime choice; continuing plays the post-credits comms | `src/ui/ui.ts` |
 | Title menu | **Ship's Log**: 14 entries that unlock across the meta arc (with hints and progress), unread badges, briefing replay, the cast and the vessel classes | `src/ui/ui.ts`, `src/story/logbook.ts` |
 
-Pacing is the director's job: at most one common bark every 4–6 s, rare lines
-queue briefly, and story lines take priority. `StoryRunLink` feeds it from the
+Pacing is the director's job. Everyday lines (level-ups, combos, milestones, surges,
+elites, caches) are said on the spot after five seconds of quiet, or not at all, so nobody
+comments on something that is long over. Lines about something special (signals, relics, a
+rival overtaken) queue briefly, and story lines, a rescued wingmate among them, cut in. `StoryRunLink` feeds it from the
 simulation each frame: events go through with their own `pid` (so co-op lines
 resolve per pilot's captain), `sector`/`downed`/`revived` events become
 signals, and it detects low-HP crossings per pilot and the boss crossing 50%.

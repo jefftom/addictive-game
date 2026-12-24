@@ -130,6 +130,8 @@ export interface TriggerRule {
   chance: number;
   /** Seconds before the same trigger may bark again. */
   cooldown: number;
+  /** Happens all the time: said on the spot after a quiet spell, or not at all. It never waits in line. */
+  banter?: boolean;
 }
 
 const C = PRIORITY.common;
@@ -144,26 +146,26 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   levelup: { priority: C, chance: 0.5, cooldown: 10 },
   evolve: { priority: R, chance: 1, cooldown: 3 },
   relic: { priority: R, chance: 1, cooldown: 3 },
-  cache: { priority: R, chance: 1, cooldown: 6 },
+  cache: { priority: R, chance: 1, cooldown: 30, banter: true },
   combo_x2: { priority: C, chance: 0.7, cooldown: 30 },
-  combo_x5: { priority: R, chance: 1, cooldown: 20 },
-  combo_x10: { priority: R, chance: 1, cooldown: 30 },
-  milestone: { priority: R, chance: 1, cooldown: 15 },
-  overdrive: { priority: R, chance: 1, cooldown: 20 },
+  combo_x5: { priority: R, chance: 1, cooldown: 45, banter: true },
+  combo_x10: { priority: R, chance: 1, cooldown: 60, banter: true },
+  milestone: { priority: R, chance: 1, cooldown: 45, banter: true },
+  overdrive: { priority: R, chance: 1, cooldown: 45, banter: true },
   perfect: { priority: C, chance: 0.6, cooldown: 8 },
   low_hp: { priority: R, chance: 1, cooldown: 25 },
   heal: { priority: C, chance: 0.35, cooldown: 20 },
   shield_break: { priority: C, chance: 0.7, cooldown: 15 },
-  elite: { priority: R, chance: 0.8, cooldown: 20 },
-  surge: { priority: R, chance: 1, cooldown: 20 },
-  rout: { priority: R, chance: 0.8, cooldown: 25 },
+  elite: { priority: R, chance: 0.8, cooldown: 45, banter: true },
+  surge: { priority: R, chance: 1, cooldown: 60, banter: true },
+  rout: { priority: R, chance: 0.8, cooldown: 45, banter: true },
   sig_beacon: { priority: R, chance: 1, cooldown: 0 },
   sig_hunt: { priority: R, chance: 1, cooldown: 0 },
   sig_meteors: { priority: R, chance: 1, cooldown: 0 },
   sig_slipstream: { priority: R, chance: 1, cooldown: 0 },
   sig_courier: { priority: R, chance: 1, cooldown: 0 },
   sig_pod: { priority: R, chance: 1, cooldown: 0 },
-  sig_won: { priority: R, chance: 0.6, cooldown: 20 },
+  sig_won: { priority: R, chance: 0.6, cooldown: 20, banter: true },
   jackpot: { priority: R, chance: 0.7, cooldown: 30 },
   resonance: { priority: R, chance: 1, cooldown: 10 },
   route: { priority: R, chance: 1, cooldown: 0 },
@@ -182,6 +184,8 @@ export interface DirectorConfig {
   /** Gap (s) after any shown line before the next common bark may start. */
   commonGapMin: number;
   commonGapMax: number;
+  /** Silence (s) after a line ends before common barks and banter may speak up. */
+  breath: number;
   /** Chance a trigger with a captain entry uses the captain's own line. */
   pilotMix: number;
   /** Seconds without a kill before the idle bark. */
@@ -199,6 +203,7 @@ export interface DirectorConfig {
 export const DEFAULT_DIRECTOR_CONFIG: DirectorConfig = {
   commonGapMin: 4,
   commonGapMax: 6,
+  breath: 5,
   pilotMix: 0.5,
   idleAfter: 12,
   overtimeBarkEvery: 75,
@@ -277,6 +282,8 @@ export class StoryDirector {
   private shown: CommsMessage[] = [];
   private seq = 0;
   private nextCommonAt = 0;
+  /** Everyday lines hold their tongue until then. */
+  private quietUntil = 0;
   private cooldownUntil = new Map<BarkTrigger, number>();
   private bags = new Map<string, ShuffleBag>();
 
@@ -357,6 +364,7 @@ export class StoryDirector {
     this.shown = [];
     this.cooldownUntil.clear();
     this.nextCommonAt = this.time;
+    this.quietUntil = this.time;
     this.idleT = 0;
     this.overtimeActive = false;
     this.overtimeT = 0;
@@ -371,6 +379,8 @@ export class StoryDirector {
   /** Dismisses the current message (e.g. the player tapped it). */
   skipCurrent(): void {
     if (!this.cur) return;
+    // A line the chatter setting filters out was never heard.
+    if (this.time > this.curStart) this.quietUntil = this.time + this.config.breath;
     this.cur = null;
     this.advance();
   }
@@ -387,7 +397,10 @@ export class StoryDirector {
         if (this.overtimeT >= this.config.overtimeBarkEvery && this.bark('overtime', this.ctx())) this.overtimeT = 0;
       }
     }
-    if (this.cur && this.time >= this.curStart + this.cur.duration) this.cur = null;
+    if (this.cur && this.time >= this.curStart + this.cur.duration) {
+      this.cur = null;
+      this.quietUntil = this.time + this.config.breath;
+    }
     if (!this.cur && this.queue.length > 0) this.advance();
   }
 
@@ -497,8 +510,10 @@ export class StoryDirector {
         this.bark('low_hp', this.ctx(s.player));
         break;
       case 'rival':
+        if (!this.rareBlocked()) this.enqueue(this.message(resolveLine(s, this.shipOf(), `rival.${s.speaker}`), 'rival', PRIORITY.rare, this.local));
+        break;
       case 'mate':
-        if (!this.rareBlocked()) this.enqueue(this.message(resolveLine(s, this.shipOf(), `${s.kind}.${s.speaker}`), s.kind, PRIORITY.rare, this.local));
+        this.enqueue(this.message(resolveLine(s, this.shipOf(), `mate.${s.speaker}`), 'mate', PRIORITY.story, this.local));
         break;
       case 'bossHalf': {
         const id = s.boss ?? this.currentBoss;
@@ -625,7 +640,7 @@ export class StoryDirector {
   }
 
   private canShowCommon(): boolean {
-    return !this.cur && this.queue.length === 0 && this.time >= this.nextCommonAt;
+    return !this.cur && this.queue.length === 0 && this.time >= Math.max(this.nextCommonAt, this.quietUntil);
   }
 
   /** Tries to play a bark for `trigger`. Returns true when a line was shown or queued. */
@@ -633,6 +648,7 @@ export class StoryDirector {
     const rule = TRIGGER_RULES[trigger];
     if (this.time < (this.cooldownUntil.get(trigger) ?? -Infinity)) return false;
     if (rule.priority === PRIORITY.common && !this.canShowCommon()) return false;
+    if (rule.banter && (this.cur || this.queue.length > 0 || this.time < this.quietUntil)) return false;
     if (rule.priority === PRIORITY.rare && this.rareBlocked()) return false;
     if (rule.chance < 1 && !this.rng.chance(rule.chance)) return false;
     const [line, voice] = this.pickBark(trigger, ctx);

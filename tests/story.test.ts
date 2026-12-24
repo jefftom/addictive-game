@@ -417,6 +417,44 @@ describe('StoryDirector pacing', () => {
     expect(msgs).toHaveLength(STORY.bosses.hydra.intro.length);
   });
 
+  it('says banter on the spot after a quiet spell, or not at all', () => {
+    const d = fresh(2);
+    const surge = (): void => d.onEvent({ t: 'surge' });
+    d.signal({ kind: 'evolve' });
+    surge();
+    expect(d.pending).toBe(0);
+    run(d, d.current!.duration + d.config.breath - 0.5);
+    surge();
+    expect(d.current).toBeNull();
+    run(d, 1);
+    surge();
+    expect(d.current!.source).toBe('surge');
+  });
+
+  it('leaves the radio quiet for a good part of a busy run', () => {
+    const d = fresh(4);
+    let talking = 0;
+    for (let i = 0; i < 3000; i++) {
+      if (i % 100 === 0) d.onEvent({ t: 'milestone', name: i % 200 ? 'OVERDRIVE' : 'NOVA BURST', combo: i });
+      if (i % 450 === 0) d.onEvent({ t: 'surge' });
+      if (i % 150 === 0) d.onEvent({ t: 'levelup', level: 3 });
+      if (i % 280 === 0) d.onEvent({ t: 'elite', x: 0, y: 0 });
+      if (i % 220 === 0) d.onEvent({ t: 'pickup', kind: 'cache', value: 1, pid: 0 });
+      d.update(0.1);
+      if (d.current) talking++;
+    }
+    expect(talking / 3000).toBeGreaterThan(0.2);
+    expect(talking / 3000).toBeLessThan(0.55);
+  });
+
+  it('lets a rescued wingmate cut in on whatever is being said', () => {
+    const d = fresh(2);
+    d.onEvent({ t: 'signal', id: 'pod', x: 0, y: 0 });
+    d.signal({ kind: 'relic' });
+    d.signal({ kind: 'mate', speaker: 'static', text: 'A kitten!' });
+    expect(d.current!.text).toBe('A kitten!');
+  });
+
   it('caps the number of waiting rare lines', () => {
     const d = fresh(2, { maxRareQueue: 2, rareTtl: 100 });
     d.onEvent({ t: 'boss', name: 'The Hydra', title: '' });
