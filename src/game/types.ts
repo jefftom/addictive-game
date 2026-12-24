@@ -24,6 +24,10 @@ export type RelicId =
   | 'bounty';
 export type ShipId = 'spark' | 'vanguard' | 'tempest' | 'bastion' | 'phantom';
 export type UltId = 'finale' | 'ram' | 'thunder' | 'hug' | 'timeout';
+/** Twists an elite can carry. */
+export type AffixId = 'warded' | 'volatile' | 'swift' | 'commander' | 'hoarder';
+/** Optional mid-run objectives. */
+export type SignalId = 'beacon' | 'hunt' | 'meteors' | 'slipstream' | 'courier';
 export type EnemyKind =
   | 'drifter'
   | 'swarmling'
@@ -32,6 +36,7 @@ export type EnemyKind =
   | 'splitling'
   | 'shooter'
   | 'brute'
+  | 'courier'
   | 'warden'
   | 'hydra'
   | 'voidheart';
@@ -109,6 +114,51 @@ export interface Enemy {
   dashHitId: number[];
   spawnT: number;
   dead: boolean;
+  /** Elite twists (empty for everyone else). */
+  affixes: readonly AffixId[];
+  /** Warded: shield left and at full strength. */
+  ward: number;
+  wardMax: number;
+  /** Hoarder: shard value swallowed so far. */
+  hoard: number;
+}
+
+/** A telegraphed blast: hurts pilots and aliens alike when the fuse runs out. */
+export interface Hazard {
+  kind: 'volatile' | 'meteor';
+  x: number;
+  y: number;
+  r: number;
+  /** Seconds left, and at the start. */
+  fuse: number;
+  fuseMax: number;
+  /** Damage to pilots, and to aliens (before the owner's stats: fixed). */
+  hurt: number;
+  damage: number;
+  owner: number;
+}
+
+/** The running mid-run objective. */
+export interface Signal {
+  id: SignalId;
+  /** Seconds since it began, and when it is lost. */
+  t: number;
+  limit: number;
+  progress: number;
+  goal: number;
+  /** Where the arrow points: beacon, next gate, courier. */
+  x: number;
+  y: number;
+  r: number;
+  gates: { x: number; y: number }[];
+  /** Kills on the board when it began (Kill Order). */
+  base: number;
+  tick: number;
+  /** Beacon: someone has reached it. Courier: it was shot down. */
+  lit: boolean;
+  /** Times a pilot was struck by a meteor. */
+  hits: number;
+  targetId: number;
 }
 
 export interface Projectile {
@@ -243,6 +293,8 @@ export interface Player {
   /** Countdown to the ultimate's next pulse, and its scratch value (e.g. spiral angle). */
   ultTick: number;
   ultPhase: number;
+  /** Slipstream speed boost left (s). */
+  slipT: number;
   /** False only after a team wipe (or solo death). Stays true while downed. */
   alive: boolean;
   revivesUsed: number;
@@ -302,7 +354,7 @@ export interface RunConfig {
 }
 
 export type GameEvent =
-  | { t: 'hit'; x: number; y: number; dmg: number; crit: boolean }
+  | { t: 'hit'; x: number; y: number; dmg: number; crit: boolean; ward?: boolean }
   | {
       t: 'kill';
       x: number;
@@ -350,7 +402,17 @@ export type GameEvent =
   | { t: 'ring'; x: number; y: number; r: number; color: string }
   | { t: 'arc'; points: number[]; evolved: boolean }
   | { t: 'explode'; x: number; y: number; r: number; color: string }
-  | { t: 'elite'; x: number; y: number }
+  | { t: 'elite'; x: number; y: number; affixes?: readonly AffixId[] }
+  /** An elite's ward gave way (`dash` = shattered by a dash). */
+  | { t: 'wardbreak'; x: number; y: number; r: number; dash: boolean }
+  /** A Commander fell and its escort broke. */
+  | { t: 'rout'; x: number; y: number; r: number; n: number }
+  /** A telegraphed blast went off. */
+  | { t: 'blast'; kind: Hazard['kind']; x: number; y: number; r: number }
+  | { t: 'signal'; id: SignalId; x: number; y: number }
+  /** Beacon reached (n = 0) or gate `n` cleared. */
+  | { t: 'signalstep'; id: SignalId; x: number; y: number; n: number }
+  | { t: 'signalend'; id: SignalId; ok: boolean; x: number; y: number }
   | { t: 'surge' }
   | { t: 'victory' }
   | { t: 'sector'; index: number }

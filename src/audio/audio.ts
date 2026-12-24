@@ -364,6 +364,33 @@ export class AudioEngine {
         case 'elite':
           this.tone(98, 0.8, { type: 'sawtooth', vol: 0.08, to: 73 });
           break;
+        case 'wardbreak':
+          this.tone(1660, 0.35, { type: 'triangle', vol: 0.12, to: 620 });
+          this.noiseBurst(0.22, { type: 'highpass', freq: 2600, vol: 0.14 });
+          break;
+        case 'rout':
+          [330, 262, 196].forEach((n, i) => this.tone(n, 0.25, { type: 'sawtooth', vol: 0.07, delay: i * 0.09 }));
+          break;
+        case 'blast':
+          if (this.ok('blast', 0.06)) {
+            const small = ev.kind === 'meteor';
+            this.noiseBurst(small ? 0.35 : 0.6, { freq: small ? 900 : 1300, to: 60, vol: small ? 0.24 : 0.42 });
+            this.tone(small ? 95 : 75, 0.45, { type: 'sine', vol: small ? 0.14 : 0.26, to: 32 });
+          }
+          break;
+        case 'signal':
+          // Three radio pips, then the channel opens.
+          for (let i = 0; i < 3; i++) this.tone(1175, 0.06, { type: 'square', vol: 0.05, delay: i * 0.11 });
+          this.tone(1568, 0.3, { type: 'triangle', vol: 0.1, delay: 0.36 });
+          break;
+        case 'signalstep':
+          this.tone(587 * Math.pow(1.122, ev.n * 2), 0.22, { type: 'triangle', vol: 0.14 });
+          this.tone(1175 * Math.pow(1.122, ev.n * 2), 0.28, { type: 'sine', vol: 0.07, delay: 0.04 });
+          break;
+        case 'signalend':
+          if (ev.ok) [659, 784, 988, 1318, 1568].forEach((n, i) => this.tone(n, 0.22, { type: 'triangle', vol: 0.11, delay: i * 0.06 }));
+          else this.tone(392, 0.4, { type: 'triangle', vol: 0.08, to: 247 });
+          break;
         case 'surge':
           this.tone(110, 1, { type: 'sawtooth', vol: 0.07, to: 220 });
           break;

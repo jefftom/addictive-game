@@ -1,5 +1,6 @@
 import { cos, pow, sin } from '../core/dmath';
 import { TAU, clamp } from '../core/math';
+import { rollAffixes } from './affixes';
 import { coopScaling, type CoopScaling } from './content/coop';
 import { BOSS_SCHEDULE, ENEMIES, SPAWNABLE, VICTORY_TIME } from './content/enemies';
 import type { Rng } from '../core/rng';
@@ -21,6 +22,7 @@ export class Director {
   private packSize = 6;
   private surgeT = 40;
   private eliteT = 45;
+  private eliteCount = 0;
   private bossIdx = 0;
   private overtimeCycle = 0;
   private nextOvertimeBoss = VICTORY_TIME + OVERTIME_BOSS_INTERVAL;
@@ -155,7 +157,7 @@ export class Director {
       const options = SPAWNABLE.filter((k) => k !== 'swarmling' && ENEMIES[k].unlockAt <= t);
       const kind = options.length > 0 ? rng.pick(options) : 'drifter';
       const pt = world.spawnPoint(80);
-      world.spawnEnemy(kind, pt.x, pt.y, true);
+      world.spawnEnemy(kind, pt.x, pt.y, true, rollAffixes(rng, this.eliteCount++, t, this.cfg.hardMode));
     }
   }
 

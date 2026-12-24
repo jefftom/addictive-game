@@ -362,7 +362,7 @@ export class EntityFx {
   private queueWarm(): void {
     const A = this.art;
     const w: (() => void)[] = [];
-    const kinds: EnemyKind[] = ['drifter', 'swarmling', 'dasher', 'splitter', 'splitling', 'shooter', 'brute'];
+    const kinds: EnemyKind[] = ['drifter', 'swarmling', 'dasher', 'splitter', 'splitling', 'shooter', 'brute', 'courier'];
     for (const k of kinds) {
       const d = ENEMIES[k];
       for (const [r, v] of [[d.r, 'normal'], [d.r, 'flash'], [d.r * 1.35, 'elite'], [d.r * 1.35, 'flash']] as const) {
@@ -528,6 +528,9 @@ export class EntityFx {
       case 'explode':
         this.explosion(ev.x, ev.y, ev.r, ev.color, P);
         break;
+      case 'blast':
+        this.explosion(ev.x, ev.y, ev.r, '#ff9f43', P);
+        break;
       case 'enemyshoot':
         this.booms.add(0, ev.x, ev.y, 16, 0.12, '#ff4f7a');
         break;
@@ -540,6 +543,9 @@ export class EntityFx {
         pf.ghostT = 0;
         break;
       }
+      case 'wardbreak':
+        this.wardShards(ev.x, ev.y, ev.r * 1.9);
+        break;
       case 'shieldbreak': {
         const pf = this.pilot(ev.pid);
         pf.shieldHit = 1;
@@ -560,6 +566,19 @@ export class EntityFx {
       default:
         break;
     }
+  }
+
+  /** A Warded elite's shell breaking into six big panes. */
+  private wardShards(x: number, y: number, R: number): void {
+    for (let i = 0; i < 6; i++) {
+      const a0 = (i / 6) * TAU;
+      const a1 = ((i + 1) / 6) * TAU;
+      const am = (a0 + a1) / 2;
+      const cx = Math.cos(am) * R * 0.7;
+      const cy = Math.sin(am) * R * 0.7;
+      this.shards.shard(x + cx, y + cy, Math.cos(a0) * R - cx, Math.sin(a0) * R - cy, Math.cos(a1) * R - cx, Math.sin(a1) * R - cy, -cx * 0.4, -cy * 0.4, Math.cos(am) * 190, Math.sin(am) * 190, (Math.random() - 0.5) * 9, 0.5, 0.14, '#7ff9ff');
+    }
+    this.booms.add(1, x, y, R * 1.8, 0.35, '#7ff9ff', 3);
   }
 
   private pilot(pid: number): PilotFx {

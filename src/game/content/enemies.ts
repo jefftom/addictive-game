@@ -50,6 +50,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     kind: 'brute', name: 'Bulwark Hauler', shape: 'square', color: '#ff5233',
     r: 26, hp: 110, speed: 52, damage: 18, xp: 6, score: 40, mass: 4, cost: 6, unlockAt: 150, weight: 2,
   },
+  // Unarmed: spawned only by the Loot Courier signal.
+  courier: {
+    kind: 'courier', name: 'Loot Courier', shape: 'dart', color: '#ffc93c',
+    r: 17, hp: 300, speed: 158, damage: 0, xp: 10, score: 300, mass: 3, cost: 0, unlockAt: 9999, weight: 0,
+  },
   warden: {
     kind: 'warden', name: 'The Warden', shape: 'boss_hex', color: '#ff2d55',
     r: 52, hp: 3500, speed: 46, damage: 25, xp: 150, score: 5000, mass: 40, cost: 0, unlockAt: 9999, weight: 0,

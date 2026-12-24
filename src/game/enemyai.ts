@@ -1,6 +1,8 @@
 import { atan2, cos, exp, hypot, sin } from '../core/dmath';
 import { TAU } from '../core/math';
+import { COMMANDER } from './content/affixes';
 import { TARGET_HYSTERESIS } from './content/coop';
+import { COURIER } from './content/signals';
 import type { Enemy, Player } from './types';
 import type { World } from './world';
 
@@ -47,6 +49,7 @@ export function updateEnemies(world: World, dt: number): void {
   const center = world.teamCenter();
   const cx = center.x;
   const cy = center.y;
+  const commanders = world.enemies.filter((e) => !e.dead && e.affixes.includes('commander'));
 
   for (const e of world.enemies) {
     if (e.dead) continue;
@@ -60,7 +63,7 @@ export function updateEnemies(world: World, dt: number): void {
 
     // Enemies left far behind the team view are recycled ahead of the team.
     const far = coop ? hypot(e.x - cx, e.y - cy) : d;
-    if (!e.boss && far > farLimit) {
+    if (!e.boss && e.kind !== 'courier' && far > farLimit) {
       const sp = world.spawnPoint(60);
       e.x = sp.x;
       e.y = sp.y;
@@ -78,7 +81,8 @@ export function updateEnemies(world: World, dt: number): void {
 
     const ux = dx / d;
     const uy = dy / d;
-    const speed = e.speed * slow * (e.spawnT > 0 ? 0.3 : 1);
+    let speed = e.speed * slow * (e.spawnT > 0 ? 0.3 : 1);
+    if (commanders.length > 0 && inCommand(commanders, e)) speed *= COMMANDER.speed;
 
     switch (e.kind) {
       case 'swarmling': {
@@ -96,6 +100,9 @@ export function updateEnemies(world: World, dt: number): void {
         break;
       case 'shooter':
         updateShooter(world, e, ux, uy, d, speed, dt);
+        break;
+      case 'courier':
+        updateCourier(world, e, ux, uy, d, speed, dt);
         break;
       case 'warden':
         updateWarden(world, e, ux, uy, speed, dt);
@@ -119,6 +126,18 @@ export function updateEnemies(world: World, dt: number): void {
     e.kx *= decay;
     e.ky *= decay;
   }
+}
+
+/** True if a Commander's aura hurries this (ordinary) alien along. */
+function inCommand(commanders: readonly Enemy[], e: Enemy): boolean {
+  if (e.elite || e.boss || e.kind === 'courier') return false;
+  const r2 = COMMANDER.radius * COMMANDER.radius;
+  for (const c of commanders) {
+    const dx = c.x - e.x;
+    const dy = c.y - e.y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
 }
 
 /** Time Out: frozen enemies only fade their hit flash and slide with knockback. */
@@ -233,6 +252,28 @@ function updateShooter(world: World, e: Enemy, ux: number, uy: number, d: number
     }
     world.events.push({ t: 'enemyshoot', x: e.x, y: e.y });
   }
+}
+
+/** Loot Courier: circles just out of reach, shies away from a chase, then bolts when its time is up. */
+function updateCourier(world: World, e: Enemy, ux: number, uy: number, d: number, speed: number, dt: number): void {
+  e.stateT -= dt;
+  const bolting = e.stateT <= 0;
+  let mx = -ux;
+  let my = -uy;
+  let sp: number = COURIER.flee;
+  if (!bolting) {
+    // Radial pull back onto its circle, plus a weave so it never flies a clean arc.
+    const pull = d > COURIER.orbit ? Math.min(1.4, (d - COURIER.orbit) / 90) : Math.max(-0.8, (d - COURIER.orbit) / 160);
+    const weave = 1 + 0.35 * sin(world.time * 2.3 + e.id);
+    mx = -uy * e.state * weave + ux * pull;
+    my = ux * e.state * weave + uy * pull;
+    sp = speed;
+  }
+  const m = hypot(mx, my) || 1;
+  e.x += (mx / m) * sp * dt;
+  e.y += (my / m) * sp * dt;
+  e.angle = atan2(my, mx);
+  if (bolting && d > Math.max(world.effHalfW(), world.effHalfH()) + 120) e.dead = true;
 }
 
 function burst(world: World, e: Enemy, n: number, speed: number, offset: number, damage: number): void {

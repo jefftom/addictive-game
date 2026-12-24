@@ -28,14 +28,19 @@ import { BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enem
 import { SHIPS } from './content/ships';
 import { Director } from './director';
 import { updateEnemies, separateEnemies, driftFrozen } from './enemyai';
+import { affixDeath, applyAffixes, soakWard, updateHoarders } from './affixes';
+import { GATES } from './content/signals';
+import { Signals } from './signals';
 import { computeStats, xpForLevel } from './stats';
 import type {
+  AffixId,
   Beam,
   Bullet,
   ControlInput,
   Enemy,
   EnemyKind,
   GameEvent,
+  Hazard,
   Mine,
   PassiveId,
   Pickup,
@@ -79,6 +84,9 @@ export interface RunStats {
   maxWeapons: number;
   /** Ultimates fired (team total). */
   ults: number;
+  /** Mid-run signals answered, and couriers among them. */
+  signals: number;
+  couriers: number;
 }
 
 export interface Build {
@@ -102,6 +110,8 @@ export interface PickRequest {
   cache: boolean;
 }
 
+const NO_AFFIXES: readonly AffixId[] = [];
+
 const NO_INPUT: ControlInput = { mx: 0, my: 0, dash: false };
 
 export interface WorldOptions {
@@ -110,7 +120,7 @@ export interface WorldOptions {
 }
 
 /** Descriptive only; never used to calculate damage or control the simulation. */
-export type DamageCause = { kind: 'contact'; enemy: EnemyKind } | { kind: 'projectile' } | { kind: 'unknown' };
+export type DamageCause = { kind: 'contact'; enemy: EnemyKind } | { kind: 'projectile' } | { kind: 'blast'; hazard: Hazard['kind'] } | { kind: 'unknown' };
 
 export class World {
   readonly cfg: RunConfig;
@@ -144,6 +154,7 @@ export class World {
   rings: Ring[] = [];
   mines: Mine[] = [];
   beams: Beam[] = [];
+  hazards: Hazard[] = [];
   /** Orbit blade positions this tick (for rendering). */
   blades: { x: number; y: number; r: number; pid: number }[] = [];
   events: GameEvent[] = [];
@@ -174,6 +185,8 @@ export class World {
 
   boss: Enemy | null = null;
   readonly director: Director;
+  /** Mid-run objectives (their own seeded stream). */
+  readonly signals: Signals;
   victory = false;
   /**
    * Galaxy sector 0..3 (backdrop and story). Sector i is left behind when its boss
@@ -204,6 +217,8 @@ export class World {
     longestNoHit: 0,
     maxWeapons: 1,
     ults: 0,
+    signals: 0,
+    couriers: 0,
   };
   private noHitT = 0;
   private nextId = 1;
@@ -230,6 +245,7 @@ export class World {
     this.maxEnemies = this.scaling.maxEnemies;
     this.xpNext = Math.round(xpForLevel(1) * this.scaling.xpReq);
     this.director = new Director(cfg);
+    this.signals = new Signals(root.fork(5));
     const n = cfg.players.length;
     this.coop = n > 1;
     this.players = cfg.players.map((pc, pid) => this.makePlayer(pid, pc.ship, n));
@@ -270,6 +286,7 @@ export class World {
       ultT: 0,
       ultTick: 0,
       ultPhase: 0,
+      slipT: 0,
       alive: true,
       revivesUsed: 0,
       downed: false,
@@ -494,6 +511,7 @@ export class World {
     if (p.ultT > 0 && SHIP_ULT[p.ship] === 'ram') s *= RAM_SPEED;
     if (this.combo >= 40 && this.hasRelic('fever', p.pid)) s *= 1.15;
     if (this.cfg.daily === 'hyper') s *= 1.1;
+    if (p.slipT > 0) s *= GATES.boost;
     return s;
   }
 
@@ -513,6 +531,7 @@ export class World {
     if (this.overdriveT > 0) this.overdriveT -= dt;
 
     this.director.update(this, dt);
+    this.signals.update(this, dt);
     const many = Array.isArray(input);
     let anyUp = false;
     if (this.coop) {
@@ -546,8 +565,12 @@ export class World {
     this.updateRings(dt);
     this.updateMines(dt);
     this.updateBeams(dt);
-    if (this.freezeT <= 0) this.updateBullets(dt);
+    if (this.freezeT <= 0) {
+      this.updateBullets(dt);
+      this.updateHazards(dt);
+    }
     this.playerContacts();
+    updateHoarders(this, dt);
     this.updatePickups(dt);
     this.updateCombo(dt);
 
@@ -656,6 +679,7 @@ export class World {
 
     if (p.invuln > 0) p.invuln -= dt;
     if (p.hurtT > 0) p.hurtT -= dt;
+    if (p.slipT > 0) p.slipT -= dt;
     if (st.regen > 0 && p.hp < st.maxHp) p.hp = Math.min(st.maxHp, p.hp + st.regen * dt);
 
     if (this.hasRelic('shield', p.pid) && !p.shieldReady) {
@@ -720,7 +744,7 @@ export class World {
             const [dmg, crit] = this.rollDamage(DASH_BASE_DAMAGE * p.stats.dashDamage, p.pid);
             this.damageEnemy(e, dmg, crit, p.dashDirX, p.dashDirY, 420, true, p.pid);
           }
-        } else if (e.spawnT <= 0 && this.freezeT <= 0) {
+        } else if (e.spawnT <= 0 && this.freezeT <= 0 && e.damage > 0) {
           this.hurtPlayer(e.damage, e.x, e.y, p.pid, { kind: 'contact', enemy: e.kind });
         }
       }
@@ -772,6 +796,15 @@ export class World {
         this.defeat = { pid, cause };
         this.teamWipe(p);
       }
+    }
+  }
+
+  /** Slipstream gate: a burst of speed and a dash back. */
+  slipstream(p: PlayerState, time: number): void {
+    p.slipT = Math.max(p.slipT, time);
+    if (p.dashCharges < p.stats.dashCharges) {
+      p.dashRecharge = 0;
+      this.settleDashRecharge(p);
     }
   }
 
@@ -947,7 +980,7 @@ export class World {
 
   // ───────────────────────────── enemies ─────────────────────────────
 
-  spawnEnemy(kind: EnemyKind, x: number, y: number, elite = false): Enemy | null {
+  spawnEnemy(kind: EnemyKind, x: number, y: number, elite = false, affixes: readonly AffixId[] = NO_AFFIXES): Enemy | null {
     const def = ENEMIES[kind];
     const isBoss = BOSS_KINDS.has(kind);
     if (!isBoss && this.enemies.length >= this.maxEnemies) return null;
@@ -1014,12 +1047,19 @@ export class World {
       dashHitId: new Array<number>(this.players.length).fill(-1),
       spawnT: isBoss ? 0.8 : 0.35,
       dead: false,
+      affixes: NO_AFFIXES,
+      ward: 0,
+      wardMax: 0,
+      hoard: 0,
     };
     this.enemies.push(e);
     if (isBoss) {
       this.boss = e;
     }
-    if (elite) this.events.push({ t: 'elite', x, y });
+    if (elite) {
+      if (affixes.length > 0) applyAffixes(this, e, affixes);
+      this.events.push({ t: 'elite', x, y, affixes });
+    }
     return e;
   }
 
@@ -1045,6 +1085,15 @@ export class World {
   ): void {
     if (e.dead) return;
     const p = this.players[owner]!;
+    if (e.ward > 0) {
+      const through = soakWard(this, e, dmg, viaDash);
+      p.run.damage += Math.max(0, dmg - through);
+      if (through <= 0) {
+        this.events.push({ t: 'hit', x: e.x, y: e.y - e.r, dmg, crit, ward: true });
+        return;
+      }
+      dmg = through;
+    }
     p.run.damage += Math.min(dmg, Math.max(0, e.hp));
     e.hp -= dmg;
     e.flash = 0.08;
@@ -1054,8 +1103,18 @@ export class World {
       e.ky += dy * k;
     }
     this.events.push({ t: 'hit', x: e.x, y: e.y - e.r, dmg, crit });
+    if (e.kind === 'courier' && e.hp > 0) this.shakeLoose(e);
     if (e.hp > 0 && !e.boss && this.hasRelic('exec', owner) && e.hp < e.maxHp * 0.12) e.hp = 0;
     if (e.hp <= 0) this.killEnemy(e, viaDash, owner);
+  }
+
+  /** A Loot Courier spills shards and a core for every sixth of its hull it loses. */
+  private shakeLoose(e: Enemy): void {
+    while (e.summonT > 0 && e.hp < (e.maxHp * e.summonT) / 6) {
+      e.summonT--;
+      this.dropPickup('core', e.x, e.y, 1);
+      for (let i = 0; i < 3; i++) this.dropXp(e.x, e.y, this.xpNext * 0.02);
+    }
   }
 
   killEnemy(e: Enemy, viaDash = false, owner = 0): void {
@@ -1097,6 +1156,15 @@ export class World {
       const cores = this.hasRelic('bounty', owner) ? 6 : 3;
       this.dropPickup('core', e.x, e.y, cores);
       this.hitstop = Math.max(this.hitstop, 0.05);
+      affixDeath(this, e, owner);
+    } else if (e.kind === 'courier') {
+      this.runStats.couriers++;
+      this.signals.courierDown(e.id);
+      this.dropPickup('cache', e.x, e.y, 1);
+      for (let i = 0; i < 4; i++) this.dropPickup('core', e.x, e.y, 2);
+      for (let i = 0; i < 8; i++) this.dropXp(e.x, e.y, (this.xpNext * 0.35) / 8);
+      this.hitstop = Math.max(this.hitstop, 0.08);
+      this.slowmo(0.4, 0.35);
     } else {
       const luck = killer.stats.luck;
       const roll = this.rng.next();
@@ -1288,6 +1356,44 @@ export class World {
       owner,
     });
     if (delay <= 0) this.events.push({ t: 'ring', x, y, r: maxRadius, color });
+  }
+
+  addHazard(h: Omit<Hazard, 'fuseMax'>): void {
+    this.hazards.push({ ...h, fuseMax: h.fuse });
+  }
+
+  private updateHazards(dt: number): void {
+    if (this.hazards.length === 0) return;
+    // Blasts can kill a Volatile elite and add a hazard: only this tick's list is walked.
+    const due: Hazard[] = [];
+    for (const h of this.hazards) {
+      h.fuse -= dt;
+      if (h.fuse <= 0) due.push(h);
+    }
+    if (due.length === 0) return;
+    this.hazards = this.hazards.filter((h) => h.fuse > 0);
+    for (const h of due) this.detonate(h);
+  }
+
+  private detonate(h: Hazard): void {
+    this.events.push({ t: 'blast', kind: h.kind, x: h.x, y: h.y, r: h.r });
+    const buf = this.queryBuf;
+    const n = this.grid.query(h.x, h.y, h.r + 64, buf);
+    const hits: Enemy[] = [];
+    for (let k = 0; k < n; k++) {
+      const e = this.enemies[buf[k]!]!;
+      if (!e.dead && hypot(e.x - h.x, e.y - h.y) <= h.r + e.r) hits.push(e);
+    }
+    for (const e of hits) {
+      const d = hypot(e.x - h.x, e.y - h.y) || 1;
+      this.damageEnemy(e, h.damage * (e.boss ? 0.5 : 1), false, (e.x - h.x) / d, (e.y - h.y) / d, 260, false, h.owner);
+    }
+    for (const p of this.players) {
+      if (!this.isUp(p) || hypot(p.x - h.x, p.y - h.y) > h.r + p.r * 0.5) continue;
+      if (this.isPlayerInvulnerable(p.pid)) continue;
+      if (h.kind === 'meteor') this.signals.struck();
+      this.hurtPlayer(h.hurt * (1 + this.time / 600), h.x, h.y, p.pid, { kind: 'blast', hazard: h.kind });
+    }
   }
 
   newFxId(): number {

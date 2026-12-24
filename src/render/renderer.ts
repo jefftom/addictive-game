@@ -7,6 +7,8 @@ import { WEAPONS } from '../game/content/weapons';
 import type { GameEvent } from '../game/types';
 import type { World } from '../game/world';
 import { Background, hexAlpha } from './background';
+import { AFFIXES } from '../game/content/affixes';
+import { GATES, SIGNALS } from '../game/content/signals';
 import { ULT_COLOR, drawArenaHud, type ArenaHudState } from './arenahud';
 import { Arcs, Callouts, FloatTexts, SectorCard, Shake } from './effects';
 import { followCamera, viewOf } from './camera';
@@ -352,7 +354,7 @@ export class Renderer {
         case 'hit':
           P.spray(ev.x, ev.y, 0, -1, ev.crit ? '#ffd23f' : '#ffffff', ev.crit ? 4 : 1, 260, Math.PI);
           if (this.settings.damageNumbers) {
-            this.texts.add(ev.x, ev.y, String(Math.round(ev.dmg)), ev.crit ? '#ffd23f' : '#eaf2ff', ev.crit ? 15 : 10.5, ev.crit ? 0.75 : 0.5);
+            this.texts.add(ev.x, ev.y, String(Math.round(ev.dmg)), ev.ward ? AFFIXES.warded.color : ev.crit ? '#ffd23f' : '#eaf2ff', ev.crit ? 15 : 10.5, ev.crit ? 0.75 : 0.5);
           }
           break;
         case 'kill': {
@@ -501,8 +503,45 @@ export class Renderer {
           this.shake.add(0.05);
           break;
         case 'elite':
-          this.callouts.add('ELITE', PAL.gold, 0.6, 'Drops a cache', 0.9);
+          if (ev.affixes?.length) {
+            const defs = ev.affixes.map((id) => AFFIXES[id]);
+            this.callouts.add(`${defs.map((d) => d.name).join(' ').toUpperCase()} ELITE`, defs[0]!.color, 0.6, defs[0]!.hint, 1.5);
+          } else this.callouts.add('ELITE', PAL.gold, 0.6, 'Drops a cache', 0.9);
           break;
+        case 'wardbreak':
+          this.texts.add(ev.x, ev.y - ev.r * 2, ev.dash ? 'SHATTERED' : 'SHIELD DOWN', AFFIXES.warded.color, 15, 0.9, true);
+          P.ring(ev.x, ev.y, ev.r * 1.9, AFFIXES.warded.color, 22);
+          this.wave(ev.x, ev.y, ev.r * 5, 12, 0.4, 0.1, 20);
+          this.shake.add(ev.dash ? 0.25 : 0.1);
+          break;
+        case 'rout':
+          this.texts.add(ev.x, ev.y - 40, 'ESCORT BROKEN', AFFIXES.commander.color, 17, 1.1, true);
+          this.wave(ev.x, ev.y, ev.r * 1.3, 18, 0.6, 0.15, 30);
+          P.ring(ev.x, ev.y, 60, AFFIXES.commander.color, 30);
+          break;
+        case 'blast':
+          this.wave(ev.x, ev.y, ev.r * 1.9, 14, 0.45, 0.1, 26);
+          P.burst(ev.x, ev.y, AFFIXES.volatile.color, 18, 160 + ev.r * 2, 0.55, 3);
+          this.shake.add(ev.kind === 'meteor' ? 0.1 : 0.3);
+          break;
+        case 'signal': {
+          const def = SIGNALS[ev.id];
+          this.callouts.add(def.name.toUpperCase(), def.color, 0.75, def.text, 1.9);
+          break;
+        }
+        case 'signalstep':
+          P.ring(ev.x, ev.y, 50, SIGNALS[ev.id].color, 26);
+          if (ev.id === 'slipstream') this.texts.add(ev.x, ev.y - 30, `${ev.n} / ${GATES.count}`, '#e6d8ff', 18, 0.8, true);
+          break;
+        case 'signalend': {
+          const def = SIGNALS[ev.id];
+          if (ev.ok) {
+            this.callouts.add('SIGNAL ANSWERED', def.color, 0.8, def.reward, 1.5);
+            P.confetti(cx, cy - 20, [def.color, '#ffffff', PAL.gold], 40);
+            this.wave(cx, cy, 420, 16, 0.6, 0.15, 40);
+          } else this.callouts.add('SIGNAL LOST', PAL.textDim, 0.5, ev.id === 'courier' ? 'It got away' : 'Another will come', 1.1);
+          break;
+        }
         case 'surge':
           this.callouts.add('SURGE', '#ff6b8a', 0.75, 'They are closing in', 1);
           break;
@@ -676,7 +715,7 @@ export class Renderer {
     }
     world2();
 
-    this.field.drawGround(ctx, world, this.time, { x: minX, y: minY, w: maxX - minX, h: maxY - minY });
+    this.field.drawGround(ctx, world, this.time, { x: minX, y: minY, w: maxX - minX, h: maxY - minY }, this.settings.flashes);
     world2();
 
     // ── Telegraphs (ground layer) ──

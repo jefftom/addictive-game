@@ -1,8 +1,11 @@
 import { TAU, clamp } from '../core/math';
 import { PLAYER_COLORS } from '../game/content/coop';
+import { SIGNALS } from '../game/content/signals';
 import { SHIP_ULT, ULTS } from '../game/content/ults';
 import type { PlayerState, World } from '../game/world';
+import type { Signal } from '../game/types';
 import { coopPanelLayout, type HudState } from './hud';
+import { edgeIndicator } from './pilots';
 import { FONT_BODY, FONT_DISPLAY, FONT_MONO, PAL } from './palette';
 
 export const ULT_COLOR = '#ffe08a';
@@ -18,6 +21,85 @@ export interface ArenaHudState {
 /** 0..1: charge while filling, time left while running. */
 export function ultGauge(p: PlayerState): number {
   return clamp(p.ultT > 0 ? p.ultT / ULTS[SHIP_ULT[p.ship]].duration : p.ultCharge, 0, 1);
+}
+
+function signalCount(s: Signal): { k: number; text: string } {
+  switch (s.id) {
+    case 'hunt':
+    case 'slipstream':
+      return { k: s.progress / s.goal, text: `${s.progress} / ${s.goal}` };
+    case 'beacon':
+      return { k: s.progress / s.goal, text: s.progress > 0 ? `${Math.floor((s.progress / s.goal) * 100)}%` : 'REACH IT' };
+    case 'courier':
+      return { k: s.progress, text: `HULL ${Math.ceil((1 - s.progress) * 100)}%` };
+    case 'meteors':
+      return { k: s.progress / s.goal, text: s.hits === 0 ? 'UNTOUCHED' : 'HOLD ON' };
+  }
+}
+
+/** The running signal: a strip under the timer, and an arrow at the screen edge when its target is out of view. */
+function signalStrip(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState): void {
+  const s = world.signals.active;
+  if (!s) return;
+  const def = SIGNALS[s.id];
+  const portrait = !!st.stickRadius && w < h;
+  const slide = clamp(s.t / 0.35, 0, 1);
+  const bw = Math.min((portrait ? 250 : 300) * ui, w * 0.5);
+  // Portrait phones: under the build rows on the left, clear of the combo and the comms panel.
+  const cx = portrait ? 16 * ui + bw / 2 : w / 2;
+  const y = (portrait ? 146 : world.boss ? 96 : 72) * ui - (1 - slide) * 14 * ui;
+  const { k, text } = signalCount(s);
+  const left = Math.max(0, s.limit - s.t);
+  ctx.globalAlpha = slide;
+  ctx.fillStyle = 'rgba(8,7,26,0.72)';
+  ctx.fillRect(cx - bw / 2, y, bw, 34 * ui);
+  ctx.fillStyle = def.color;
+  ctx.fillRect(cx - bw / 2, y, 3 * ui, 34 * ui);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.font = `800 ${12 * ui}px ${FONT_DISPLAY}`;
+  ctx.fillText(`${def.icon}  ${def.name.toUpperCase()}`, cx - bw / 2 + 11 * ui, y + 12 * ui, bw * 0.6);
+  ctx.textAlign = 'right';
+  ctx.font = `700 ${12 * ui}px ${FONT_MONO}`;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(text, cx + bw / 2 - 8 * ui, y + 12 * ui);
+  const bx = cx - bw / 2 + 11 * ui;
+  const bwIn = bw - 19 * ui;
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(bx, y + 22 * ui, bwIn, 4 * ui);
+  ctx.fillStyle = def.color;
+  ctx.fillRect(bx, y + 22 * ui, bwIn * clamp(k, 0, 1), 4 * ui);
+  if (s.id !== 'meteors') {
+    // Time left: a thin line that turns red for the last five seconds.
+    ctx.fillStyle = left < 5 ? '#ff6b8a' : 'rgba(255,255,255,0.5)';
+    ctx.fillRect(bx, y + 28 * ui, bwIn * clamp(left / Math.max(def.limit, 0.1), 0, 1), 1.5 * ui);
+  }
+
+  if (s.id === 'hunt' || s.id === 'meteors' || !st.view) return;
+  const { k: zk, ox, oy } = st.view;
+  const edge = edgeIndicator(s.x * zk + ox, s.y * zk + oy, w, h, 46 * ui);
+  if (!edge) return;
+  ctx.save();
+  ctx.translate(edge.x, edge.y);
+  ctx.beginPath();
+  ctx.arc(0, 0, 17 * ui, 0, TAU);
+  ctx.fillStyle = 'rgba(8,7,26,0.8)';
+  ctx.fill();
+  ctx.lineWidth = 2 * ui;
+  ctx.strokeStyle = def.color;
+  ctx.stroke();
+  ctx.fillStyle = def.color;
+  ctx.textAlign = 'center';
+  ctx.font = `800 ${16 * ui}px ${FONT_BODY}`;
+  ctx.fillText(def.icon, 0, 1 * ui);
+  ctx.rotate(edge.angle);
+  ctx.beginPath();
+  ctx.moveTo(33 * ui, 0);
+  ctx.lineTo(21 * ui, -8 * ui);
+  ctx.lineTo(21 * ui, 8 * ui);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 function gauge(ctx: CanvasRenderingContext2D, p: PlayerState, x: number, y: number, r: number, ui: number, time: number, flashes: boolean): void {
@@ -49,7 +131,7 @@ function gauge(ctx: CanvasRenderingContext2D, p: PlayerState, x: number, y: numb
 }
 
 /**
- * Ultimate meters, drawn over the classic HUD: a badge beside the hull bar in
+ * The running signal and the ultimate meters, drawn over the classic HUD: a badge beside the hull bar in
  * solo, the button itself on touch, and a strip inside each co-op panel.
  */
 export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState, arena: ArenaHudState): void {
@@ -57,6 +139,8 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
   const flashes = st.flashes !== false;
+  signalStrip(ctx, world, w, h, ui, st);
+  ctx.globalAlpha = 1;
   if (world.coop) {
     const panels = coopPanelLayout(world.players.length, w, h, ui);
     for (const p of world.players) {

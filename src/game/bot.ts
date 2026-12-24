@@ -1,6 +1,7 @@
 import { cos, hypot, sin } from '../core/dmath';
 import type { Rng } from '../core/rng';
 import { REVIVE_RADIUS } from './content/coop';
+import { BEACON } from './content/signals';
 import type { ControlInput } from './types';
 import { ultReady } from './ultimates';
 import { generateOffers, type Offer } from './upgrades';
@@ -63,6 +64,18 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
     if (d < 34) threat++;
   }
 
+  // Marked blasts: get out, harder as the fuse runs down.
+  for (const h of world.hazards) {
+    const dx = p.x - h.x;
+    const dy = p.y - h.y;
+    const d = hypot(dx, dy) || 1;
+    if (d > h.r + 26) continue;
+    const w = (2 + 3 * opts.skill) * (1.4 - Math.min(1, h.fuse));
+    fx += (dx / d) * w;
+    fy += (dy / d) * w;
+    if (h.fuse < 0.15) threat++;
+  }
+
   const pressure = hypot(fx, fy);
   let reviving = false;
   if (world.coop) {
@@ -95,7 +108,21 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
       fy += ((c.y - p.y) / dc) * 0.8;
     }
   }
-  if (pressure < 1.2 && !reviving) {
+  // Signals: a sharp bot chases them even with a few hostiles about.
+  const s = world.signals.active;
+  let onSignal = false;
+  if (s && (s.id === 'beacon' || s.id === 'slipstream' || s.id === 'courier') && pressure < 1.2 + 2.4 * opts.skill && !reviving) {
+    const dx = s.x - p.x;
+    const dy = s.y - p.y;
+    const d = hypot(dx, dy) || 1;
+    if (d > (s.id === 'beacon' ? BEACON.radius * 0.45 : 1)) {
+      onSignal = true;
+      const pull = 1.1 + 1.3 * opts.skill;
+      fx += (dx / d) * pull;
+      fy += (dy / d) * pull;
+    }
+  }
+  if (pressure < 1.2 && !reviving && !onSignal) {
     // Safe: go collect shards.
     let best = Infinity;
     let gx = 0;

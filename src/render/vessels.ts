@@ -673,6 +673,14 @@ export const ALIEN_ART: Record<EnemyKind, AlienArt> = {
   splitling: { outline: ngon(7, 1, 0.3, 0.78), cx: -0.06, cy: 0.05, core: { x: 0, y: 0, r: 0.3, sx: 1 }, extent: 1.05 },
   shooter: { outline: ngon(6, 1, Math.PI / 6), cx: -0.1, cy: 0.04, core: { x: 0, y: 0, r: 0.22, sx: 1 }, extent: 1.55 },
   brute: { outline: ngon(8, 0.98, Math.PI / 8), cx: 0, cy: 0, core: { x: 0.05, y: 0, r: 0.2, sx: 1 }, extent: 1.12 },
+  // Loot Courier: a fat faceted strongbox with a stubby prow and two swept tail fins.
+  courier: {
+    outline: mirrorHalf([1.12, 0, 0.74, -0.42, 0.12, -0.7, -0.5, -0.56, -1.06, -0.98, -0.84, -0.3, -0.96, 0]),
+    cx: 0.04,
+    cy: 0,
+    core: { x: 0.1, y: 0, r: 0.34, sx: 1.2 },
+    extent: 1.3,
+  },
   warden: { outline: ngon(6, 1, 0), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.12 },
   hydra: { outline: ngon(12, 0.8, 0, 0.44), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.0 },
   voidheart: { outline: ngon(16, 1, 0, 0.8), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.25, sx: 1 }, extent: 1.12 },
@@ -838,7 +846,7 @@ export type PartId =
  * Bakes and caches every vessel sprite. Keys include colour, size and variant.
  * Cleared when the resolution changes (zoom / DPR change).
  */
-const KIND_IDX: Record<EnemyKind, number> = { drifter: 0, swarmling: 1, dasher: 2, splitter: 3, splitling: 4, shooter: 5, brute: 6, warden: 7, hydra: 8, voidheart: 9 };
+const KIND_IDX: Record<EnemyKind, number> = { drifter: 0, swarmling: 1, dasher: 2, splitter: 3, splitling: 4, shooter: 5, brute: 6, warden: 7, hydra: 8, voidheart: 9, courier: 10 };
 const VARIANT_IDX: Record<Variant, number> = { normal: 0, flash: 1, elite: 2, ghost: 3 };
 const PART_IDX: Record<PartId, number> = {
   splitRing: 0, shooterHex: 1, brutePlate: 2, bruteFrontPlate: 3, wardenHull: 4, wardenOuter: 5, wardenInner: 6, hydraBody: 7, hydraHead: 8, hydraSeg: 9, voidHull: 10, voidSpires: 11,

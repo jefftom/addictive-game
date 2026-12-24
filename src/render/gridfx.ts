@@ -36,6 +36,19 @@ export function gridEvent(g: WarpGrid, ev: GameEvent, world: GridWorldView): voi
         g.shock(ev.x, ev.y, ev.r * 1.7, 2000, 650, 3);
       } else g.impulse(ev.x, ev.y, 50 + ev.r * 1.5, 260 + ev.r * 3, 2);
       break;
+    case 'blast':
+      g.impulse(ev.x, ev.y, 60 + ev.r, 340 + ev.r * 2, 3);
+      g.shock(ev.x, ev.y, ev.r * 1.8, 2200, 700, 3);
+      break;
+    case 'wardbreak':
+      g.impulse(ev.x, ev.y, 80 + ev.r * 3, 380, 3);
+      break;
+    case 'rout':
+      g.shock(ev.x, ev.y, ev.r * 1.4, 2800, 800, 4);
+      break;
+    case 'signalend':
+      if (ev.ok) for (const p of world.players) if (p.alive && !p.downed) g.shock(p.x, p.y, 420, 2800, 800, 3);
+      break;
     case 'bossdead':
       // Capital-ship death: a screen-crossing front (only the front glows), flare allowed.
       g.impulse(ev.x, ev.y, 260, 900, 5);

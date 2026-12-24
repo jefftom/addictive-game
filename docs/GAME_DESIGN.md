@@ -91,7 +91,11 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
   A max-level weapon plus its paired passive unlocks an **Evolution** card
   (gold, guaranteed in the next offer).
 - **Elites** (gold-rimmed) appear every ~50 s and drop a **Cache**: a bonus
-  level-up with boosted relic odds.
+  level-up with boosted relic odds. After the first one each carries a **twist**,
+  and from 5:00 two of them. See §5.5.
+- **Signals:** between capital ships, one short optional objective at a time, first
+  at 0:55 and then about 40 s after the last one ended. Missing one costs nothing.
+  See §5.7.
 - **Bosses** at 3:00 (Warden), 6:00 (Hydra) and 9:00 (Void Heart), each with a
   "WARNING" intro and their own attack patterns.
 - **10:00 = Victory**, then optional **Overtime**: endless scaling for score.
@@ -217,6 +221,19 @@ The Resplendent Lattice's crystal ships (display names; code ids in brackets):
 | Gunship (`shooter`) | aimed hull with counter-rotating hex and charging muzzles | keeps distance, fires slow bolts | 2:00 |
 | Bulwark Hauler (`brute`) | armoured hauler, plates shed at 75/50/25% HP | slow, tanky, heavy hitter | 2:30 |
 | *Elite* ("Employee of the Month") | any, gold rim | ×6 HP, drops a Cache | every ~50 s |
+| Loot Courier (`courier`) | gold strongbox with swept fins | unarmed; circles out of reach, spills loot as it is hit, then bolts | signal only |
+
+Elite twists (`AFFIXES`), shown as an icon over the hull and named in the call-out:
+
+| Twist | What it does | How to beat it |
+| --- | --- | --- |
+| Warded | a shield worth 60% of its hull soaks up fire | dash through it: the shield shatters at once |
+| Volatile | leaves a marked blast 1.1 s after it dies; hurts everyone | lure the crowd in, get clear |
+| Swift | half again as fast, thinner hull | |
+| Commander | arrives with an escort and hurries everything near it | kill it and the escort loses 75% of its hull |
+| Hoarder | vacuums up loose shards | kill it to get them back ×1.6 |
+
+Twists come from the seeded spawn stream, so a Daily Run's elites are the same for everyone.
 
 Capital ships (bosses): **The Warden**, a gate fortress with rotating rings
 (radial bursts + minion rings), **The Hydra**, a three-necked hunter-cruiser
@@ -250,6 +267,24 @@ queue briefly, and story lines take priority. `StoryRunLink` feeds it from the
 simulation each frame: events go through with their own `pid` (so co-op lines
 resolve per pilot's captain), `sector`/`downed`/`revived` events become
 signals, and it detects low-HP crossings per pilot and the boss crossing 50%.
+
+### 5.7 Signals
+
+Optional mid-run objectives (`SIGNALS`), dealt from a shuffled bag so every kind comes
+up before one repeats. The channel stays quiet from 22 s before a capital ship until
+it falls. A strip under the timer shows progress and time left, and an arrow at the
+screen edge points to a target that is out of view.
+
+| Signal | Objective | Reward |
+| --- | --- | --- |
+| Distress Beacon | reach the circle and hold it for 6.5 s while a wave closes in | Cache |
+| Kill Order | destroy a number set from your recent kill rate within 20 s; it brings its own prey | 8 s of Overdrive, cores, a quarter of the ultimate meter |
+| Meteor Shower | dodge marked strikes for 13 s; they hit aliens too | repairs and cores, doubled for a clean dodge |
+| Slipstream | fly through six gates; each one buys time, speed and a dash | magnet, shards, cores |
+| Loot Courier | shoot it down before it bolts | Cache, cores and shards (some just for hitting it) |
+
+Signals run on their own seeded stream and never touch the spawn timeline. In co-op
+several captains hold a beacon faster, and the courier's hull grows with the squad.
 
 ---
 
@@ -314,6 +349,9 @@ toward 10:00).
 | Dash | vessel afterimages, engine flames and exhaust ribbon | whoosh |
 | Perfect dash | 0.3 s slow-mo, ring, "PERFECT" | bright chime |
 | Ultimate ready / fired | gold orbiting arcs and HUD ring; name call-out, one shockwave, a per-ship field (steady with reduced flashing) | rising triad / deep hit plus a per-ship signature |
+| Elite twist | icon over the hull and one tell each: hex shell, orange ticks, magenta aura, gold vortex; steady with reduced flashing | shield: glassy crack; escort: falling horn |
+| Marked blast | orange circle that fills as the fuse runs down; meteors streak in from the upper left | thud, louder for a Volatile elite |
+| Signal starts / step / ends | name call-out, HUD strip, edge arrow; gate count; "SIGNAL ANSWERED" with confetti, or a small "SIGNAL LOST" | radio pips / rising note per gate / fanfare or a falling note |
 | Player hurt | solo red edge; co-op panel and ship HP arc, smaller screen flash; shake, brief colour fringe with enhanced graphics | crunch |
 | Captain down (co-op) | ghost hull, dashed revive circle, marked P# DOWN callout and panel; screen-reader announcement | follow-up |
 | Revived | coloured ring, marked P# BACK IN THE FIGHT, reviving captain credited; screen-reader announcement | follow-up |

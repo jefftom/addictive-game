@@ -23,7 +23,8 @@ export type BarkTrigger =
   | 'run_start' | 'daily_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
-  | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive';
+  | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
+  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_won' | 'sig_lost' | 'rout';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
 export type BossId = 'warden' | 'hydra' | 'voidheart';
@@ -447,6 +448,52 @@ export const STORY: StoryScript = {
       { speaker: COM, text: "A gold-rimmed hostile is hailing! It just said 'AHEM' really loud." },
       { speaker: AI, text: 'Gold-plated bad guy! My bling-dar says: pop it for loot.' },
       { speaker: V, text: 'BEHOLD MY ELITE, RIMMED IN GOLD! ITS FACETS: MANY. ITS TEMPER: BOLD.' },
+    ],
+    rout: [
+      { speaker: SCI, text: 'Commander destroyed. Its escort has stopped following orders.' },
+      { speaker: V, text: 'WHO WILL COMMAND THEM NOW? NOT ME! I DELEGATE!' },
+      { speaker: COM, text: "They're scattering! It's chaos over there! I can hear them arguing!" },
+    ],
+    sig_beacon: [
+      { speaker: COM, text: 'Distress beacon! Someone is calling! It is so nice to be called!' },
+      { speaker: SCI, text: 'Beacon located. Stand in the circle. That is the whole plan.' },
+      { speaker: P, text: 'A light in the dark, crew. We go to it... and we stay.' },
+      { speaker: AI, text: 'Beacon ahead! Hold the circle. Like yoga, but with lasers.' },
+    ],
+    sig_hunt: [
+      { speaker: COM, text: 'Kill order from Command! They underlined it! Twice!' },
+      { speaker: SCI, text: 'Quota received. Destroy that many. Then stop. Or do not.' },
+      { speaker: V, text: 'A QUOTA? ON MY LATTICE? HOW DARE YOU COUNT US!' },
+      { speaker: AI, text: "Kill order! I'll keep count. I am, like, 80% calculator." },
+    ],
+    sig_meteors: [
+      { speaker: SCI, text: 'Meteors inbound. The circles are where not to be.' },
+      { speaker: ENG, text: "Big rocks! Mabel hates big rocks! Mind the circles, Captain!" },
+      { speaker: V, text: 'EVEN THE SKY THROWS THINGS AT YOU! I DID NOT ASK IT TO!' },
+      { speaker: AI, text: 'Rock concert! Do not stand at the front.' },
+    ],
+    sig_slipstream: [
+      { speaker: ENG, text: 'A slipstream! Open her up, Captain! Mabel was BORN for this!' },
+      { speaker: SCI, text: 'Gates ahead. Fly through them. In order. Quickly.' },
+      { speaker: AI, text: 'Free speed! Follow the purple arrows. Arrows never lie.' },
+      { speaker: COM, text: "A racing lane opened up! I'll do the commentary! Vroom!" },
+    ],
+    sig_courier: [
+      { speaker: COM, text: 'Loot Courier! It is carrying everything and it looks nervous!' },
+      { speaker: AI, text: 'Piggy bank with engines at large! Crack it open!' },
+      { speaker: V, text: 'THAT COURIER CARRIES MY PRIVATE JEWELS! DO NOT LOOK AT IT!' },
+      { speaker: SCI, text: 'Unarmed courier. Very full. Leaving shortly. Hurry.' },
+    ],
+    sig_won: [
+      { speaker: COM, text: 'Signal answered! They said thank you! I said YOU ARE WELCOME!' },
+      { speaker: SCI, text: 'Objective complete. Reward issued. Paperwork waived.' },
+      { speaker: AI, text: 'Side quest done! Main quest still very much on fire.' },
+      { speaker: P, text: 'We answered the call, crew. We always... pick up.' },
+    ],
+    sig_lost: [
+      { speaker: COM, text: "Signal lost... It's okay. They'll call back. They always do." },
+      { speaker: SCI, text: 'Opportunity expired. Morale impact: minor. Snack budget: same.' },
+      { speaker: V, text: 'TOO SLOW! I WOULD CLAP, BUT I HAVE FACETS, NOT HANDS!' },
     ],
     surge: [
       { speaker: COM, text: 'Red alert! Redder than usual! Everything is incoming!' },

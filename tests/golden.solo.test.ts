@@ -11,6 +11,8 @@ import { World } from '../src/game/world';
  * so runs are identical on every CPU architecture.
  * Re-captured for the ship ultimates: the bot now fires them, which changes every run after the
  * first full meter (with the bot's ultimates switched off, the previous values still matched).
+ * Re-captured for elite affixes and mid-run signals. The 45 s checkpoints (before the first elite
+ * and the first signal) stayed bit-identical; everything after them changes on purpose.
  * Solo play must stay bit-for-bit identical, so these values must never change
  * unless a deliberate gameplay change is made (and then re-captured on purpose,
  * see `capture` below).
@@ -45,8 +47,8 @@ const CASES: Case[] = [
     input: { seed: 77, rank: 1 },
     checkpoints: [
       { T: 45, t: 45, score: 2395, kills: 94, level: 5, x: 449.371294, y: -320.430724, hp: 100, enemies: 41, combo: 94, weapons: 'pulse3 arc1', next: 0.4707469723653048 },
-      { T: 120, t: 120, score: 23450, kills: 623, level: 12, x: 465.440621, y: -640.474167, hp: 100, enemies: 36, combo: 470, weapons: 'pulse5 arc3 orbit4', next: 0.5896309621166438 },
-      { T: 'death', t: 257.4, score: 110070, kills: 2197, level: 22, x: 438.493293, y: -3665.545909, hp: 0, enemies: 55, combo: 90, weapons: 'pulse5 arc5 orbit* nova5', next: 0.7414143439382315 },
+      { T: 120, t: 120, score: 25074, kills: 639, level: 12, x: -1125.729677, y: 328.624699, hp: 100, enemies: 37, combo: 165, weapons: 'pulse4 arc3 orbit2', next: 0.7761568995192647 },
+      { T: 'death', t: 506.3333, score: 638929, kills: 9233, level: 39, x: 1062.960738, y: -2400.110385, hp: 0, enemies: 170, combo: 88, weapons: 'pulse5 arc* orbit* nova5', next: 0.22171299485489726 },
     ],
   },
   {
@@ -54,8 +56,8 @@ const CASES: Case[] = [
     input: { seed: 1001, rank: 6, ship: 'vanguard', workshop: { hull: 3, might: 2 } },
     checkpoints: [
       { T: 45, t: 45, score: 265, kills: 4, level: 1, x: -433.497459, y: -3581.225211, hp: 170, enemies: 140, combo: 1, weapons: 'orbit1', next: 0.7677986866328865 },
-      { T: 120, t: 120, score: 26395, kills: 617, level: 10, x: 2166.567065, y: -4279.902926, hp: 170, enemies: 55, combo: 522, weapons: 'orbit3 mines1 lance3 pulse1', next: 0.10547632002271712 },
-      { T: 300, t: 300, score: 202115, kills: 2934, level: 24, x: 864.075967, y: -6132.032384, hp: 128, enemies: 73, combo: 1176, weapons: 'orbit5 mines5 lance5 pulse*', next: 0.19222110649570823 },
+      { T: 120, t: 120, score: 715, kills: 17, level: 2, x: 349.524, y: -2034.872386, hp: 170, enemies: 420, combo: 0, weapons: 'orbit1', next: 0.25450349412858486 },
+      { T: 'death', t: 283.9333, score: 63652, kills: 1567, level: 15, x: 1288.543792, y: -2302.489442, hp: 0, enemies: 73, combo: 42, weapons: 'orbit4 mines3 arc1 lance1', next: 0.2108260071836412 },
     ],
   },
   {
@@ -63,8 +65,8 @@ const CASES: Case[] = [
     input: { seed: 2024, rank: 10, ship: 'phantom', workshop: { revival: 1, reflex: 2 } },
     checkpoints: [
       { T: 45, t: 45, score: 3045, kills: 114, level: 5, x: 1423.415625, y: -514.493781, hp: 70, enemies: 17, combo: 114, weapons: 'seeker2 arc1 lance1', next: 0.9613311791326851 },
-      { T: 120, t: 120, score: 31135, kills: 648, level: 11, x: 770.252005, y: -108.551904, hp: 70, enemies: 21, combo: 648, weapons: 'seeker5 arc2 lance4', next: 0.4479181228671223 },
-      { T: 'death', t: 1132.45, score: 6478230, kills: 60106, level: 86, x: 3583.98762, y: 8525.63679, hp: 0, enemies: 415, combo: 525, weapons: 'seeker5 arc5 lance5 nova*', next: 0.06376468460075557 },
+      { T: 120, t: 120, score: 35992, kills: 708, level: 13, x: 1836.49465, y: 1262.44447, hp: 70, enemies: 14, combo: 708, weapons: 'seeker* arc3 lance3 pulse1', next: 0.6810618499293923 },
+      { T: 'death', t: 724.1667, score: 2260141, kills: 21329, level: 54, x: 5318.030587, y: -2297.561301, hp: 0, enemies: 214, combo: 414, weapons: 'seeker* arc5 lance5 pulse*', next: 0.6568932177033275 },
     ],
   },
   {
@@ -72,8 +74,8 @@ const CASES: Case[] = [
     input: { seed: 31337, rank: 8, ship: 'bastion', hardMode: true },
     checkpoints: [
       { T: 45, t: 45, score: 4299, kills: 123, level: 6, x: 414.334708, y: -280.918789, hp: 120, enemies: 26, combo: 109, weapons: 'nova2 mines2 pulse1', next: 0.9545216944534332 },
-      { T: 120, t: 120, score: 34984, kills: 683, level: 12, x: 499.737295, y: -1029.318464, hp: 120, enemies: 19, combo: 275, weapons: 'nova4 mines3 pulse3 lance2', next: 0.5208000657148659 },
-      { T: 'death', t: 213.0833, score: 91760, kills: 1632, level: 18, x: 177.285914, y: -4488.3452, hp: 0, enemies: 35, combo: 38, weapons: 'nova5 mines4 pulse5 lance3', next: 0.8988225497305393 },
+      { T: 120, t: 120, score: 56636, kills: 687, level: 13, x: -1462.859818, y: -442.653519, hp: 120, enemies: 30, combo: 676, weapons: 'nova4 mines3 pulse2 seeker3', next: 0.4718698284123093 },
+      { T: 'death', t: 888.4667, score: 6949801, kills: 45800, level: 70, x: -2132.424916, y: -2936.239534, hp: 0, enemies: 301, combo: 1475, weapons: 'nova5 mines* pulse* seeker5', next: 0.38711878890171647 },
     ],
   },
   {
@@ -81,8 +83,8 @@ const CASES: Case[] = [
     input: { seed: 4242, rank: 3, ship: 'tempest', daily: 'swarm' },
     checkpoints: [
       { T: 45, t: 45, score: 4630, kills: 158, level: 7, x: 497.883627, y: -226.757463, hp: 80, enemies: 45, combo: 158, weapons: 'arc5 seeker1', next: 0.44685144373215735 },
-      { T: 120, t: 120, score: 60665, kills: 1183, level: 16, x: 7.079629, y: 348.55668, hp: 80, enemies: 17, combo: 1183, weapons: 'arc5 seeker* nova1 orbit1', next: 0.3553592630196363 },
-      { T: 300, t: 300, score: 504165, kills: 6265, level: 33, x: -648.8558, y: -2076.987567, hp: 80, enemies: 53, combo: 5026, weapons: 'arc5 seeker* nova5 orbit*', next: 0.9172296703327447 },
+      { T: 120, t: 120, score: 64398, kills: 1180, level: 15, x: 3199.251623, y: 67.922837, hp: 80, enemies: 20, combo: 1180, weapons: 'arc5 seeker* nova1 orbit1', next: 0.05640617571771145 },
+      { T: 300, t: 300, score: 495864, kills: 6054, level: 37, x: -2782.366442, y: -1907.259852, hp: 60, enemies: 205, combo: 6054, weapons: 'arc5 seeker* nova5 orbit5', next: 0.12685258872807026 },
     ],
   },
 ];

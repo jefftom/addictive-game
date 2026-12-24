@@ -1,11 +1,20 @@
 import { TAU, clamp } from '../core/math';
+import { AFFIXES, COMMANDER, HOARDER } from '../game/content/affixes';
+import { GATES, SIGNALS } from '../game/content/signals';
 import { SHIP_ULT, ULTS } from '../game/content/ults';
+import type { Enemy, Hazard, Signal } from '../game/types';
 import { HUG_RADIUS, ultReady } from '../game/ultimates';
 import type { PlayerState, World } from '../game/world';
 import { ULT_COLOR } from './arenahud';
-import { PAL } from './palette';
+import { FONT_BODY, PAL } from './palette';
 
 const FROST = '#bfe9ff';
+
+interface ViewRect { x: number; y: number; w: number; h: number }
+
+function seen(v: ViewRect, x: number, y: number, r: number): boolean {
+  return x > v.x - r && x < v.x + v.w + r && y > v.y - r && y < v.y + v.h + r;
+}
 
 function ring(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
   ctx.beginPath();
@@ -21,10 +30,10 @@ function hexPath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number,
   }
 }
 
-/** World-space dressing for ultimates. Reads the sim, never changes it; the caller sets the world transform. */
+/** World-space dressing for ultimates, elite twists, blast markers and signals. Reads the sim, never changes it; the caller sets the world transform. */
 export class FieldFx {
   /** Under the enemies: fields, pull zones, the frozen-time wash. */
-  drawGround(ctx: CanvasRenderingContext2D, world: World, time: number, view: { x: number; y: number; w: number; h: number }): void {
+  drawGround(ctx: CanvasRenderingContext2D, world: World, time: number, view: ViewRect, flashes: boolean): void {
     ctx.save();
     if (world.freezeT > 0) {
       const left = clamp(world.freezeT / 0.6, 0, 1);
@@ -32,7 +41,16 @@ export class FieldFx {
       ctx.fillStyle = '#4fa8ff';
       ctx.fillRect(view.x, view.y, view.w, view.h);
     }
+    for (const h of world.hazards) if (seen(view, h.x, h.y, h.r)) this.hazard(ctx, h);
     ctx.globalCompositeOperation = 'lighter';
+    const s = world.signals.active;
+    if (s?.id === 'beacon') this.beacon(ctx, s, time);
+    else if (s?.id === 'slipstream') this.gates(ctx, s, time, flashes);
+    for (const e of world.enemies) {
+      if (e.dead || e.affixes.length === 0 || !seen(view, e.x, e.y, COMMANDER.radius)) continue;
+      if (e.affixes.includes('commander')) this.aura(ctx, e, time);
+      if (e.affixes.includes('hoarder')) this.vacuum(ctx, e, time);
+    }
     for (const p of world.players) {
       if (p.ultT <= 0 || !p.alive) continue;
       const id = SHIP_ULT[p.ship];
@@ -92,8 +110,15 @@ export class FieldFx {
       for (const e of world.enemies) if (!e.dead) hexPath(ctx, e.x, e.y, e.r * 1.3, e.id);
       ctx.stroke();
     }
+    for (const e of world.enemies) {
+      if (e.dead) continue;
+      if (e.affixes.length > 0) this.affixMarks(ctx, e, time, flashes);
+      else if (e.kind === 'courier') this.courier(ctx, e, world.signals.active, time);
+    }
+    for (const h of world.hazards) if (h.kind === 'meteor') this.falling(ctx, h);
     for (const p of world.players) {
       if (!world.isUp(p)) continue;
+      if (p.slipT > 0) this.slipWake(ctx, p, time);
       if (p.ultT > 0 && SHIP_ULT[p.ship] === 'ram') this.ramShell(ctx, p, time, flashes);
       else if (ultReady(p)) this.readyHalo(ctx, p, time, flashes);
       if (p.ultT > 0) {
@@ -106,6 +131,264 @@ export class FieldFx {
       }
     }
     ctx.restore();
+  }
+
+  /** Blast marker: the outline is the reach, the disc fills it as the fuse runs down. */
+  private hazard(ctx: CanvasRenderingContext2D, h: Hazard): void {
+    const k = clamp(1 - h.fuse / h.fuseMax, 0, 1);
+    const color = AFFIXES.volatile.color;
+    ctx.globalAlpha = 0.1 + 0.08 * k;
+    ctx.fillStyle = '#ff5a2a';
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.r, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 0.16 + 0.12 * k;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.r * k, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 0.55 + 0.4 * k;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2 + 2 * k;
+    ring(ctx, h.x, h.y, h.r);
+  }
+
+  /** The rock itself, coming in from the upper left. */
+  private falling(ctx: CanvasRenderingContext2D, h: Hazard): void {
+    const left = clamp(h.fuse / h.fuseMax, 0, 1);
+    const x = h.x - left * 300;
+    const y = h.y - left * 480;
+    const g = ctx.createLinearGradient(x, y, x - 60, y - 96);
+    g.addColorStop(0, '#ffd9a0');
+    g.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.globalAlpha = 0.9 - 0.5 * left;
+    ctx.strokeStyle = g;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - 60, y - 96);
+    ctx.stroke();
+    ctx.fillStyle = '#fff1d6';
+    ctx.beginPath();
+    hexPath(ctx, x, y, 8, h.x);
+    ctx.fill();
+    ctx.lineCap = 'butt';
+  }
+
+  private beacon(ctx: CanvasRenderingContext2D, s: Signal, time: number): void {
+    const color = SIGNALS.beacon.color;
+    const k = clamp(s.progress / s.goal, 0, 1);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.05 + 0.1 * k;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.45;
+    ctx.setLineDash([16, 12]);
+    ctx.lineDashOffset = -time * 26;
+    ring(ctx, s.x, s.y, s.r);
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+    if (k > 0) {
+      ctx.globalAlpha = 0.95;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, -Math.PI / 2, -Math.PI / 2 + TAU * k);
+      ctx.stroke();
+    }
+    // Radio pings, then the buoy: a tall crystal mast between two solar vanes.
+    for (let i = 0; i < 2; i++) {
+      const f = (time * 0.55 + i / 2) % 1;
+      ctx.globalAlpha = 0.4 * (1 - f);
+      ctx.lineWidth = 1.5;
+      ring(ctx, s.x, s.y, 14 + f * (s.r - 14));
+    }
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(0.12 * Math.sin(time * 1.3));
+    ctx.globalAlpha = 0.95;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -24);
+    ctx.lineTo(7, 0);
+    ctx.lineTo(0, 16);
+    ctx.lineTo(-7, 0);
+    ctx.closePath();
+    ctx.rect(-26, -5, 14, 10);
+    ctx.rect(12, -5, 14, 10);
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(12, 0);
+    ctx.stroke();
+    ctx.globalAlpha = 0.35;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  private gates(ctx: CanvasRenderingContext2D, s: Signal, time: number, flashes: boolean): void {
+    ctx.strokeStyle = SIGNALS.slipstream.color;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.22;
+    ctx.setLineDash([10, 14]);
+    ctx.lineDashOffset = -time * 90;
+    ctx.beginPath();
+    for (let i = s.progress; i < s.gates.length; i++) {
+      const g = s.gates[i]!;
+      if (i === s.progress) ctx.moveTo(g.x, g.y);
+      else ctx.lineTo(g.x, g.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+    for (let i = s.progress; i < s.gates.length; i++) {
+      const g = s.gates[i]!;
+      const live = i === s.progress;
+      const from = s.gates[i - 1] ?? null;
+      const to = s.gates[i + 1] ?? null;
+      const a = to ? Math.atan2(to.y - g.y, to.x - g.x) : from ? Math.atan2(g.y - from.y, g.x - from.x) : 0;
+      ctx.globalAlpha = live ? 0.95 : 0.3;
+      ctx.lineWidth = live ? 4 : 2;
+      ctx.strokeStyle = live ? '#e6d8ff' : SIGNALS.slipstream.color;
+      const spin = flashes ? time * 1.6 : time * 0.5;
+      ctx.beginPath();
+      for (let j = 0; j < 4; j++) {
+        const b = spin + (j / 4) * TAU;
+        ctx.moveTo(g.x + Math.cos(b) * GATES.radius, g.y + Math.sin(b) * GATES.radius);
+        ctx.arc(g.x, g.y, GATES.radius, b, b + 1.1);
+      }
+      ctx.stroke();
+      // Chevrons point down the course.
+      ctx.beginPath();
+      const slide = live ? (time * 1.8) % 1 : 0;
+      for (let j = 0; j < 3; j++) {
+        const d = -26 + (j + slide) * 18;
+        const cx = g.x + Math.cos(a) * d;
+        const cy = g.y + Math.sin(a) * d;
+        ctx.moveTo(cx + Math.cos(a + 2.4) * 16, cy + Math.sin(a + 2.4) * 16);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(a - 2.4) * 16, cy + Math.sin(a - 2.4) * 16);
+      }
+      ctx.lineWidth = live ? 3 : 1.5;
+      ctx.stroke();
+      if (live) {
+        ctx.globalAlpha = 0.07;
+        ctx.fillStyle = SIGNALS.slipstream.color;
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, GATES.radius, 0, TAU);
+        ctx.fill();
+      }
+    }
+  }
+
+  private slipWake(ctx: CanvasRenderingContext2D, p: PlayerState, time: number): void {
+    const v = Math.hypot(p.vx, p.vy);
+    if (v < 30) return;
+    const ux = p.vx / v;
+    const uy = p.vy / v;
+    ctx.globalAlpha = 0.6 * clamp(p.slipT / 0.5, 0, 1);
+    ctx.strokeStyle = SIGNALS.slipstream.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = -2; i <= 2; i++) {
+      const len = 34 + 14 * Math.sin(time * 17 + i * 2);
+      const sx = p.x - ux * 18 - uy * i * 8;
+      const sy = p.y - uy * 18 + ux * i * 8;
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - ux * len, sy - uy * len);
+    }
+    ctx.stroke();
+  }
+
+  private aura(ctx: CanvasRenderingContext2D, e: Enemy, time: number): void {
+    ctx.strokeStyle = AFFIXES.commander.color;
+    ctx.fillStyle = AFFIXES.commander.color;
+    ctx.globalAlpha = 0.045;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, COMMANDER.radius, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 0.4;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 20]);
+    ctx.lineDashOffset = time * 40;
+    ring(ctx, e.x, e.y, COMMANDER.radius);
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+  }
+
+  private vacuum(ctx: CanvasRenderingContext2D, e: Enemy, time: number): void {
+    ctx.strokeStyle = AFFIXES.hoarder.color;
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 3; i++) {
+      const k = 1 - ((time * 0.8 + i / 3) % 1);
+      const a = time * 1.4 + (i / 3) * TAU;
+      ctx.globalAlpha = 0.32 * (1 - k) + 0.05;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r + (HOARDER.radius - e.r) * k, a, a + 1.5);
+      ctx.stroke();
+    }
+  }
+
+  /** Icons above the hull, plus one tell per twist that reads without them. */
+  private affixMarks(ctx: CanvasRenderingContext2D, e: Enemy, time: number, flashes: boolean): void {
+    const size = Math.max(15, e.r * 0.8);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${size}px ${FONT_BODY}`;
+    e.affixes.forEach((id, i) => {
+      const def = AFFIXES[id];
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = def.color;
+      ctx.fillText(def.icon, e.x + (i - (e.affixes.length - 1) / 2) * size * 1.2, e.y - e.r * 1.6 - size * 0.75);
+      ctx.strokeStyle = def.color;
+      if (id === 'warded' && e.ward > 0) {
+        const k = e.ward / e.wardMax;
+        ctx.lineWidth = 1.5 + 2.5 * k;
+        ctx.globalAlpha = 0.45 + 0.45 * k;
+        ctx.beginPath();
+        hexPath(ctx, e.x, e.y, e.r * 1.9, time * 0.5);
+        ctx.stroke();
+        ctx.globalAlpha = 0.1 * k;
+        ctx.fill();
+      } else if (id === 'volatile') {
+        ctx.lineWidth = 2.5;
+        ctx.globalAlpha = 0.5 + (flashes ? 0.35 : 0.1) * Math.sin(time * 7);
+        ctx.beginPath();
+        for (let j = 0; j < 8; j++) {
+          const a = (j / 8) * TAU + time * 0.7;
+          ctx.moveTo(e.x + Math.cos(a) * e.r * 1.75, e.y + Math.sin(a) * e.r * 1.75);
+          ctx.lineTo(e.x + Math.cos(a) * e.r * 2.05, e.y + Math.sin(a) * e.r * 2.05);
+        }
+        ctx.stroke();
+      }
+    });
+  }
+
+  private courier(ctx: CanvasRenderingContext2D, e: Enemy, s: Signal | null, time: number): void {
+    ctx.strokeStyle = SIGNALS.courier.color;
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.r * 1.9, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(e.hp / e.maxHp, 0, 1));
+    ctx.stroke();
+    // Its getaway clock.
+    if (s) {
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r * 2.3, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(1 - s.t / s.limit, 0, 1));
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#fff1c2';
+    for (let i = 0; i < 5; i++) {
+      const f = (time * 1.3 + i / 5) % 1;
+      const a = e.angle + Math.PI + Math.sin(i * 9.7) * 0.5;
+      const d = e.r + f * 46;
+      ctx.globalAlpha = 0.8 * (1 - f);
+      ctx.beginPath();
+      hexPath(ctx, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, 2.6 * (1 - f) + 0.8, i);
+      ctx.fill();
+    }
   }
 
   private ramShell(ctx: CanvasRenderingContext2D, p: PlayerState, time: number, flashes: boolean): void {

@@ -28,7 +28,8 @@ export function reviewRun(w: World, save: SaveData, pinned: WeaponId | null): Ru
   if (w.gameOver && !w.victory) {
     const hit = w.defeat;
     const source = hit?.cause.kind === 'contact' ? `contact with ${ENEMIES[hit.cause.enemy].name}`
-      : hit?.cause.kind === 'projectile' ? 'a hostile projectile' : null;
+      : hit?.cause.kind === 'projectile' ? 'a hostile projectile'
+        : hit?.cause.kind === 'blast' ? (hit.cause.hazard === 'meteor' ? 'a meteor' : 'a Volatile elite going off') : null;
     out.cause = source ? `${w.coop ? `Final pilot P${hit!.pid + 1} lost to` : 'Lethal hit:'} ${source}.`
       : 'Lethal hit source unavailable.';
   }
