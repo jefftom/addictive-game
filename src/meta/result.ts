@@ -2,6 +2,7 @@ import { activeResonances } from '../game/content/resonances';
 import type { EnemyKind, ShipId } from '../game/types';
 import type { World } from '../game/world';
 import { guideFinds } from './guide';
+import { mateLines, type MateRunLine } from './mates';
 
 /** One pilot's line on the co-op results screen. */
 export interface PilotResult {
@@ -45,6 +46,8 @@ export interface RunResult {
   storm?: number;
   /** Modules fitted. */
   modules?: number;
+  /** Wingmates in formation, in order of joining. */
+  mates?: MateRunLine[];
   /** Ultimates fired, signals answered, couriers caught, best cache haul (team values). */
   ults?: number;
   signals?: number;
@@ -103,6 +106,7 @@ export function resultFromWorld(world: World): RunResult {
     daily: world.cfg.daily !== null,
     storm: world.cfg.storm,
     modules: world.cfg.modules.length,
+    mates: mateLines(world),
     ults: s.ults,
     signals: s.signals,
     couriers: s.couriers,

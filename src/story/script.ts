@@ -24,7 +24,7 @@ export type BarkTrigger =
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
-  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'route' | 'sulk';
+  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'route' | 'sulk';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
 export type BossId = 'warden' | 'hydra' | 'voidheart' | 'loom' | 'magpie' | 'metronome' | 'facetius';
@@ -593,6 +593,12 @@ export const STORY: StoryScript = {
       { speaker: AI, text: 'Piggy bank with engines at large! Crack it open!' },
       { speaker: V, text: 'THAT COURIER CARRIES MY PRIVATE JEWELS! DO NOT LOOK AT IT!' },
       { speaker: SCI, text: 'Unarmed courier. Very full. Leaving shortly. Hurry.' },
+    ],
+    sig_pod: [
+      { speaker: COM, text: 'A pod! Frozen solid! Someone is KNOCKING from the inside!' },
+      { speaker: SCI, text: 'Pod in crystal. Dash through it. Repeat until friend.' },
+      { speaker: ENG, text: "There's somebody in that rock! Ram it, Captain! Gently! But RAM it!" },
+      { speaker: AI, text: 'Life sign in the crystal! Dash through it and say hi!' },
     ],
     jackpot: [
       { speaker: AI, text: 'Jackpot! Statistically you should be crying right now! I am!' },

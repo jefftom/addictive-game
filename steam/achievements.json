@@ -289,6 +289,20 @@
       "hidden": false
     },
     {
+      "id": "allaboard",
+      "apiName": "ACH_ALLABOARD",
+      "displayName": "All Aboard",
+      "description": "Rescue all eight wingmates",
+      "hidden": false
+    },
+    {
+      "id": "bestfriends",
+      "apiName": "ACH_BESTFRIENDS",
+      "displayName": "Best Friends",
+      "description": "Reach three stars with a wingmate",
+      "hidden": false
+    },
+    {
       "id": "harmony",
       "apiName": "ACH_HARMONY",
       "displayName": "In Harmony",

@@ -35,8 +35,13 @@ export const SIGNALS: Record<SignalId, SignalDef> = {
     id: 'courier', name: 'Loot Courier', icon: '◆', color: '#ffc93c', limit: 19, from: 0,
     text: 'Shoot it down before it gets away', reward: 'Cache + cores',
   },
+  pod: {
+    id: 'pod', name: 'Stranded Pod', icon: '♥', color: '#7dffb2', limit: 36, from: 0,
+    text: 'Dash through the crystal to crack it', reward: 'A wingmate',
+  },
 };
 
+/** Dealt from a shuffled bag. The pod is not in it: it comes when there is somebody to rescue. */
 export const SIGNAL_IDS: readonly SignalId[] = ['beacon', 'hunt', 'meteors', 'slipstream', 'courier'];
 
 /** First signal, pause between signals, and how long before a capital ship the channel goes quiet. */

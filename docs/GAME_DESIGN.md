@@ -147,8 +147,8 @@ Level 2 pays cores, level 3 lets any ship fit its ultimate, level 4 opens a raci
 level 5 the white one. Paints are solo-only (co-op hulls keep their P1–P4 colours) and always
 cool, because warm hulls belong to the Lattice.
 
-**Field Guide** (Ship's Log): one entry per enemy, captain, twist, signal, weapon, evolution,
-refit, relic and resonance. Entries stay "?" with a hint on how to find them; pay-outs come at 25, 50,
+**Field Guide** (Ship's Log): one entry per enemy, captain, twist, signal, wingmate, weapon,
+evolution, refit, relic and resonance. Entries stay "?" with a hint on how to find them; pay-outs come at 25, 50,
 75 and 100%.
 
 ### The Fleet Board and the pace line
@@ -474,9 +474,11 @@ screen edge points to a target that is out of view.
 | Meteor Shower | dodge marked strikes for 13 s; they hit aliens too | repairs and cores, doubled for a clean dodge |
 | Slipstream | fly through six gates; each one buys time, speed and a dash | magnet, shards, cores |
 | Loot Courier | shoot it down before it bolts | Cache, cores and shards (some just for hitting it) |
+| Stranded Pod | dash through the crystal three times | a wingmate (see 5.11) and cores |
 
 Signals run on their own seeded stream and never touch the spawn timeline. In co-op
-several captains hold a beacon faster, and the courier's hull grows with the squad.
+several captains hold a beacon faster, and the courier's hull grows with the squad. The Stranded
+Pod is not in the bag: it takes the first free slot after 1:45, once per run.
 
 ### 5.8 Routes
 
@@ -550,6 +552,32 @@ A minute into Overtime (11:00) the overlord arrives in person, once, having fini
 him, usually in 40–60 seconds.
 
 ---
+
+### 5.11 Wingmates
+
+Eight friends are stuck in crystal pods somewhere in the storm (`content/mates.ts`, `game/mates.ts`,
+`meta/mates.ts`, `story/mates.ts`). A pod turns up as a signal in every normal and co-op run, no earlier
+than 1:45. **Dash through it three times** (one more per extra captain) and whoever is inside flies along for
+the rest of the run, and can be picked in the Hangar for every run after that. A missed pod drifts off, costs
+nothing and comes round once more after 4:15. The first rescue is always Crumb, the kitten, who stays aboard
+unless you choose otherwise. After that it is anyone still missing, and once all eight are safe, a friend who
+got stuck again and flies along as a guest: from then on most runs have two.
+
+| Wingmate | Who | Helps by |
+| --- | --- | --- |
+| Crumb | a kitten in a fishbowl | fetching loot you flew past, every 6 / 5 / 4 s |
+| Pip | cadet gunner | shooting at whoever is closest, 16 / 20 / 25 damage that grows with the run |
+| Dot | retired repair drone | 6 / 8 / 10 HP when you are below 65%, every 22 / 18 / 14 s |
+| Big Marge | tugboat captain | shoving a crowd of five or more back, every 9 / 7.5 / 6 s, no damage |
+| Nana Purl | knits force fields | catching a shot about to hit you, every 7 / 6 / 5 s |
+| Old Moss | prospector | digging up two cores every 48 / 40 / 32 s |
+| DJ Halflight | pirate radio | saving a combo that is about to break, every 75 / 60 / 45 s |
+| Kevin | a swarmling who changed sides | pointing out the toughest alien, which takes 20 / 28 / 36% more damage |
+
+**Stars come from flying together**: the second after 25 minutes, the third after 80. Each one makes the wingmate
+better and adds a line to their file. There is no rarity, no duplicates and nothing to buy, and time apart never
+costs a star. They are small help on purpose, never a second gun: in 32 bot runs a weak pilot with Crumb reached
+10:00 fourteen times instead of six, and a fair one 21 times instead of 19. The Daily Run and Trials fly without them.
 
 ## 6. Balance targets
 

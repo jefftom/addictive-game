@@ -35,6 +35,7 @@ import { READING } from './facetius';
 import { MAGPIE } from './understudies';
 import { affixDeath, applyAffixes, soakWard, updateHoarders } from './affixes';
 import { GATES } from './content/signals';
+import { makeMate, pointedAt, savesCombo, updateMates } from './mates';
 import { bankShot, chill, crawl, popSparks, scorch } from './refits';
 import { Routes } from './routes';
 import { Signals } from './signals';
@@ -51,6 +52,8 @@ import type {
   EnemyKind,
   GameEvent,
   Hazard,
+  Mate,
+  MateConfig,
   Mine,
   PassiveId,
   Patch,
@@ -190,6 +193,8 @@ export class World {
   hazards: Hazard[] = [];
   /** Living Parasols, refreshed every tick: damage looks their domes up. */
   parasols: Enemy[] = [];
+  /** Wingmates in flight: the one that took off with the pilot, then anyone rescued on the way. */
+  mates: Mate[] = [];
   /** Newer weapons' leavings: parked guns, burning trail, falling stars. */
   sentries: Sentry[] = [];
   patches: Patch[] = [];
@@ -315,11 +320,18 @@ export class World {
       p.rerolls = p.stats.rerolls;
       p.jettisons = p.stats.jettisons;
     }
+    if (cfg.mate) this.mates.push(makeMate(this, cfg.mate.id, cfg.mate.stars, this.players[0]!.x, this.players[0]!.y, 0));
     for (const id of cfg.modules) {
       const { levels = 0, caches = 0 } = MODULES[id];
       for (let i = 0; i < levels; i++) this.levelUp();
       for (const p of this.players) p.pendingCaches += caches;
     }
+  }
+
+  /** Somebody new flies along: with `pid`, from (x, y). */
+  addMate(mate: MateConfig, x: number, y: number, pid: number): void {
+    this.mates.push(makeMate(this, mate.id, mate.stars, x, y, pid));
+    this.events.push({ t: 'mate', id: mate.id, x, y, pid });
   }
 
   private fitTrial(p: PlayerState, def: TrialDef): void {
@@ -651,6 +663,7 @@ export class World {
     this.updateBeams(dt);
     updateArsenal(this, dt);
     updateRelics(this, dt);
+    if (this.mates.length > 0) updateMates(this, dt);
     if (this.freezeT <= 0) {
       this.updateBullets(dt);
       this.updateHazards(dt);
@@ -1201,6 +1214,7 @@ export class World {
     // Domes stop shots, not ships: a dash goes straight through.
     const covered = !viaDash && this.parasols.length > 0 && sheltered(this, e);
     if (covered) dmg *= PARASOL.through;
+    if (this.mates.length > 0) dmg *= pointedAt(this, e);
     if (e.kind === 'facetius' && e.state === 2) dmg *= READING.sulkDamage;
     if (e.boss) {
       const room = Math.max(0, e.maxHp * BOSS_ARMOUR.room - e.heat);
@@ -2064,6 +2078,7 @@ export class World {
   private updateCombo(dt: number): void {
     if (this.combo <= 0) return;
     this.comboTimer -= dt;
+    if (this.comboTimer <= 0 && this.mates.length > 0 && savesCombo(this)) this.comboTimer = this.comboWindow();
     if (this.comboTimer <= 0) {
       this.events.push({ t: 'combobreak', combo: this.combo });
       this.combo = 0;

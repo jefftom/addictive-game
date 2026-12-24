@@ -10,6 +10,7 @@ import { checkAchievements, type AchievementDef } from './achievements';
 import { applyBoard, type BoardResult } from './board';
 import { recordDaily, dailyBonus } from './daily';
 import { applyGuide, type GuideEntry } from './guide';
+import { applyMates, type MateGain } from './mates';
 import { applyRunToMissions, missionDef, missionReward, missionText, refillMissions } from './missions';
 import { MASTERY_XP, MAX_MASTERY, masteryCores, masteryFraction, masteryLevel, masteryReward } from './mastery';
 import { modulesForSale } from './modules';
@@ -48,6 +49,8 @@ export interface RunSummary {
   mastery: MasteryGain[];
   /** Field Guide entries met for the first time. */
   discoveries: GuideEntry[];
+  /** Wingmates flown with, and what it did for the friendship. */
+  mates: MateGain[];
   /** Where the score landed on the Fleet Board. */
   board: BoardResult;
 }
@@ -184,6 +187,8 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
   const guide = applyGuide(save, r.finds);
   if (guide.cores > 0) rewards.push({ label: 'Field Guide pay-out', amount: guide.cores });
 
+  const mates = applyMates(save, r.mates);
+
   const board = applyBoard(save, r.score);
   if (board.cores > 0) rewards.push({ label: `Fleet Board: ${board.fresh.length} ${board.fresh.length === 1 ? 'place' : 'places'} up`, amount: board.cores });
   if (r.pace && r.score > prevBest.score) save.pace[String(n)] = { at: r.pace, time: Math.round(r.time), score: r.score };
@@ -218,6 +223,7 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
     storm,
     mastery,
     discoveries: guide.fresh,
+    mates,
     board,
   };
 }

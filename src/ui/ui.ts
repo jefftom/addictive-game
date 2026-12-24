@@ -9,7 +9,7 @@ import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import { WORKSHOP } from '../game/content/workshop';
-import type { ModuleId, PassiveId, RelicId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
+import type { MateId, ModuleId, PassiveId, RelicId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
 import { canJettison, offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
@@ -37,6 +37,7 @@ import { OpeningCrawl } from './crawl';
 import { $, copyText, el, esc, focusables, moveFocus, pips, portrait } from './dom';
 import { evolutionPath } from './evolution';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
+import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
 
@@ -149,6 +150,8 @@ export interface UiCallbacks {
   /** Storm Level for the next runs. */
   setStorm(level: number): void;
   fitUlt(ship: ShipId, ult: UltId): void;
+  /** Takes a wingmate along (null: flies alone). */
+  setMate(id: MateId | null): void;
   setPaint(ship: ShipId, paint: PaintId): void;
   settingsChanged(s: Settings): void;
   resetSave(): void;
@@ -678,7 +681,8 @@ export class UI {
     return c;
   }
 
-  showHangar(save: SaveData, launch = false): void {
+  /** `focus`: selector of the button that keeps the focus when the screen is only being redrawn. */
+  showHangar(save: SaveData, launch = false, focus?: string): void {
     const s = this.screen('hangar');
     s.className = 'screen scrim-heavy';
     const cards = SHIP_IDS.map((id) => {
@@ -709,9 +713,11 @@ export class UI {
     s.innerHTML = `<div class="sub">
       <div class="sub-head"><div><div class="eyebrow">Allied Beacon Fleet · Choose your ship</div><h2>Hangar</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">ESC</span></button></div>
       ${launch ? '<button class="btn btn-primary" data-act="launch">Launch solo · Normal run</button>' : ''}
+      ${matesHtml(save)}
       <div class="grid-cards">${cards}</div>
       <p class="hint">${esc(lendHint)}</p>
     </div>`;
+    paintMates(s, save);
     s.querySelectorAll<HTMLElement>('[data-art]').forEach((n) => {
       const id = n.dataset.art as ShipId;
       n.appendChild(this.shipArt(id, isShipUnlocked(save, id) ? paintOf(id, wornPaint(save, id)).color : '#4a4a66', !isShipUnlocked(save, id)));
@@ -719,21 +725,21 @@ export class UI {
     this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
     this.bind(s, '[data-act="launch"]', () => this.cb.play(false));
     // Swapping keeps the page where it is and the focus on the button just used.
-    const swap = (b: HTMLElement, sel: string, apply: () => void) => {
+    const swap = (sel: string, apply: () => void) => {
       const top = s.scrollTop;
       apply();
-      this.showHangar(save, launch);
+      this.showHangar(save, launch, sel);
       s.scrollTop = top;
-      this.focusFirst('hangar', `[data-ship="${b.dataset.ship}"] ${sel}`);
     };
-    this.bind(s, '[data-ult]', (b) => swap(b, `[data-ult="${b.dataset.ult}"]`, () => this.cb.fitUlt(b.dataset.ship as ShipId, b.dataset.ult as UltId)));
-    this.bind(s, '[data-paint]', (b) => swap(b, `[data-paint="${b.dataset.paint}"]`, () => this.cb.setPaint(b.dataset.ship as ShipId, b.dataset.paint as PaintId)));
+    this.bind(s, '[data-mate]', (b) => swap(`[data-mate="${b.dataset.mate}"]`, () => this.cb.setMate(save.mates.aboard === b.dataset.mate ? null : (b.dataset.mate as MateId))));
+    this.bind(s, '[data-ult]', (b) => swap(`[data-ship="${b.dataset.ship}"] [data-ult="${b.dataset.ult}"]`, () => this.cb.fitUlt(b.dataset.ship as ShipId, b.dataset.ult as UltId)));
+    this.bind(s, '[data-paint]', (b) => swap(`[data-ship="${b.dataset.ship}"] [data-paint="${b.dataset.paint}"]`, () => this.cb.setPaint(b.dataset.ship as ShipId, b.dataset.paint as PaintId)));
     this.bind(s, '[data-select]', (b) => {
       this.cb.selectShip(b.dataset.select as ShipId);
       this.showHangar(save, launch);
     });
     this.show('hangar');
-    this.focusFirst('hangar');
+    this.focusFirst('hangar', focus);
   }
 
   // ───────────────────────── Co-op lobby ─────────────────────────
@@ -1281,6 +1287,7 @@ export class UI {
       ${note ? `<div class="pause-note${noteOk ? ' ok' : ''}" role="status">${esc(note)}</div>` : ''}
       ${build}
       ${world.cfg.modules.length ? `<p class="dim">Modules: ${esc(moduleNames(world.cfg.modules))}</p>` : ''}
+      ${world.mates.length ? `<p class="dim">Flying along: ${esc(mateNames(world))}</p>` : ''}
       ${world.coop || trial ? '' : this.evolutionGuide(world, 0, true, 'pause')}
       <div class="modal-actions">
         <button class="btn btn-primary" data-act="resume">Resume <span class="key">${world.coop ? 'ESC · START' : 'ESC'}</span></button>
@@ -1463,8 +1470,10 @@ export class UI {
         <button class="btn btn-gold" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : goal ? `${formatNumber(goal.missing)} ◈ to go` : ''}</span></button>
         <button class="btn" data-act="menu">Return to title</button>
       </div>
+      ${sum.mates.some((m) => m.first) ? mateResultHtml(sum.mates, save) : ''}
       ${coop ? '' : boardResultHtml(sum.board, false)}
       ${review && !coop ? `<div class="panel res-review"><h3>Final build</h3><p>${review.weapons.map(esc).join(' · ')}</p>${review.equipment.length ? `<p class="dim">${review.equipment.map(esc).join(' · ')}</p>` : ''}${review.routes.length ? `<p class="dim">Route: ${review.routes.map(esc).join(' → ')}</p>` : ''}${review.modules.length ? `<p class="dim">Modules: ${review.modules.map(esc).join(' + ')}</p>` : ''}${review.goal ? `<div class="res-goal"><h3>${esc(review.goal.title)}</h3><p>${esc(review.goal.detail)}</p></div>` : ''}</div>` : ''}
+      ${sum.mates.some((m) => m.first) ? '' : mateResultHtml(sum.mates, save)}
       ${!coop && !r.daily && save.transmission?.unlocked ? '<div class="panel signal-invite"><span>A transmission is available. Decode it now or come back from the title screen.</span><button class="btn" data-act="transmission">Transmission · Optional</button></div>' : ''}
       ${story.taunt ? `<div class="res-taunt" style="--cc:${story.taunt.speaker.color}">${portrait(story.taunt.speaker, 'md')}<div><div class="res-taunt-name">${esc(story.taunt.speaker.name)}</div><q>${esc(story.taunt.text)}</q></div></div>` : ''}
       ${!story.taunt && story.quip ? `<div class="res-quip" style="--cc:${story.quip.speaker.color}">${portrait(story.quip.speaker, 'sm')}<div><span class="res-quip-name">${esc(story.quip.speaker.name)}</span><q>${esc(story.quip.text)}</q></div></div>` : ''}
@@ -1499,6 +1508,7 @@ export class UI {
       <div class="panel"><div class="rank-row"><h3>Missions</h3></div>${missions}</div>
     </div>`;
 
+    paintMates(s, save);
     s.querySelector('.res-ship')?.appendChild(this.shipArt(r.ship, paintOf(r.ship, wornPaint(save, r.ship)).color));
     s.querySelectorAll<HTMLElement>('[data-pilot-ship]').forEach(n => {
       const i = Number(n.dataset.pilotShip), pilot = r.team?.[i];
@@ -1512,6 +1522,7 @@ export class UI {
       else this.cb.play(r.daily);
     });
     this.bind(s, '[data-act="workshop"]', () => this.showWorkshop(save));
+    this.bind(s, '[data-act="mates"]', () => { if (!this.inGrace()) this.showHangar(save, !coop); });
     this.bind(s, '[data-act="change-ship"]', () => { if (!this.inGrace()) this.showHangar(save, true); });
     this.bind(s, '[data-act="transmission"]', () => { if (!this.inGrace()) this.showTransmission(save); });
     this.bind(s, '[data-act="storm"]', () => {

@@ -5,6 +5,7 @@ import { clamp } from './core/math';
 import { Rng, randomSeed } from './core/rng';
 import { botInput, botPick, botResolvePending } from './game/bot';
 import { MAX_PLAYERS } from './game/content/coop';
+import { MATES } from './game/content/mates';
 import { ULTS } from './game/content/ults';
 import { makeTrialConfig, makeRunConfig } from './game/runconfig';
 import { TRIALS, TRIAL_IDS } from './game/content/trials';
@@ -15,6 +16,7 @@ import { ultReady } from './game/ultimates';
 import { World, type PickRequest } from './game/world';
 import { checkAchievements } from './meta/achievements';
 import { dailyInfo } from './meta/daily';
+import { isFound, mateAboard, setMate, strandedMate } from './meta/mates';
 import { missionReward, missionText, missionsSatisfiedLive, refillMissions } from './meta/missions';
 import { buyModule, toggleModule } from './meta/modules';
 import { applyRun, buyUpgrade, coopBest, isShipUnlocked, unlockedShips } from './meta/progression';
@@ -33,6 +35,7 @@ import { Renderer } from './render/renderer';
 import { StoryDirector, bossIdFromName, pickBossVictoryTaunt, pickGameOverQuip, sectorInfo } from './story/director';
 import { checkLogbook, markIntroSeen, recordQuip } from './story/logbook';
 import { StoryRunLink } from './story/runlink';
+import { MATE_STORY } from './story/mates';
 import type { BossId } from './story/script';
 import { CommsPanel, chatterAllows, gameplayUnder } from './ui/comms';
 import { CoopLobby, type RosterDevice, type RosterEntry } from './ui/lobby';
@@ -186,6 +189,9 @@ export class App {
       fitUlt: (ship, ult) => {
         this.save.loadout.ult[ship] = ult;
         writeSave(this.save);
+      },
+      setMate: (id) => {
+        if (setMate(this.save, id)) writeSave(this.save);
       },
       setPaint: (ship, paint) => {
         this.save.loadout.paint[ship] = paint;
@@ -390,13 +396,16 @@ export class App {
     const squad = roster && roster.length > 1 ? roster.slice(0, MAX_PLAYERS) : null;
     if (squad) daily = false;
     const debugSeed = daily ? null : this.debug.seed;
+    const seed = daily ? info.seed : debugSeed ?? randomSeed();
     const cfg = trial ? makeTrialConfig(trial) : makeRunConfig({
-      seed: daily ? info.seed : debugSeed ?? randomSeed(),
+      seed,
       ship: squad ? squad[0]!.ship : this.save.ship,
       players: squad ? squad.map((r) => ({ ship: r.ship, ult: fittedUlt(this.save, r.ship) })) : undefined,
       ult: fittedUlt(this.save, this.save.ship),
       workshop: this.save.workshop,
       modules: this.save.modules.fitted,
+      mate: mateAboard(this.save),
+      rescue: strandedMate(this.save, seed),
       rank: this.save.rank,
       daily: daily ? info.modifier.id : null,
       storm: this.debug.storm ?? this.save.storm.level,
@@ -934,6 +943,16 @@ export class App {
     this.startRun(false, roster);
   }
 
+  /** Someone climbed out of a pod: the crew has something to say about it. */
+  private hailMates(events: readonly GameEvent[]): void {
+    for (const ev of events) {
+      if (ev.t !== 'mate') continue;
+      const { hail, again } = MATE_STORY[ev.id];
+      this.story.signal({ kind: 'mate', ...(isFound(this.save, ev.id) ? again : hail) });
+      this.ui.announce(`${MATES[ev.id].name} joins you. ${MATES[ev.id].text}.`);
+    }
+  }
+
   /** Visible feedback is in-world; keep every cue available to screen readers. */
   private announceCoop(events: readonly GameEvent[]): void {
     for (const ev of events) {
@@ -1083,6 +1102,7 @@ export class App {
 
     // Feedback.
     if (this.coop) this.announceCoop(w.events);
+    this.hailMates(w.events);
     // The Overlord leaves his crown to whoever beat him, there and then.
     if (w.events.some((ev) => ev.t === 'kill' && ev.kind === 'facetius')) this.renderer.settings.crown = this.save.settings.crown;
     this.renderer.consume(w.events, w);

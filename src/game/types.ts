@@ -78,7 +78,15 @@ export type TrialId = 'rings' | 'contact' | 'ceasefire' | 'chain' | 'repo' | 'ro
 export type ModuleId = 'grabby' | 'tank' | 'canopy' | 'ram' | 'drum' | 'salvage' | 'breakfast' | 'speaker' | 'dice' | 'amp' | 'guns' | 'shelf';
 export type RouteId = 'rubble' | 'rush' | 'thinice' | 'tailwind' | 'mess' | 'yard' | 'quiet' | 'livewire';
 /** Optional mid-run objectives. */
-export type SignalId = 'beacon' | 'hunt' | 'meteors' | 'slipstream' | 'courier';
+export type SignalId = 'beacon' | 'hunt' | 'meteors' | 'slipstream' | 'courier' | 'pod';
+/** Wingmates (content/mates.ts). */
+export type MateId = 'crumb' | 'pip' | 'dot' | 'marge' | 'nana' | 'moss' | 'deejay' | 'kevin';
+
+/** A wingmate and the stars earned by flying together (1 to 3). */
+export interface MateConfig {
+  id: MateId;
+  stars: number;
+}
 export type EnemyKind =
   | 'drifter'
   | 'swarmling'
@@ -517,6 +525,24 @@ export interface ControlInput {
 
 export type DailyModifierId = 'swarm' | 'glass' | 'hyper' | 'bounty' | 'rich' | 'blitz' | 'giants';
 
+/** A wingmate in flight. */
+export interface Mate extends MateConfig {
+  /** pid of the pilot it follows. */
+  owner: number;
+  x: number;
+  y: number;
+  angle: number;
+  /** Seconds until it can act again, and what is left of its last flourish. */
+  wait: number;
+  act: number;
+  /** Kevin: the alien he is pointing at (-1: nobody). */
+  targetId: number;
+  /** Crumb: the pickup being chased. */
+  prey: Pickup | null;
+  /** Run time at which it came aboard. */
+  joined: number;
+}
+
 export interface RunConfig {
   seed: number;
   /** Always equals players[0].ship (meta and achievements read it). */
@@ -536,6 +562,9 @@ export interface RunConfig {
   storm: number;
   /** Alternate capital ships can hold a gate. */
   understudies: boolean;
+  /** Flies along from the start, and who may be waiting in a stranded pod. Off in the Daily and in Trials. */
+  mate: MateConfig | null;
+  rescue: MateConfig | null;
   /** Gates open when a captain falls. Off where every pilot must meet the same storm. */
   routes: boolean;
   /** A trial instead of a run. */
@@ -604,6 +633,9 @@ export type GameEvent =
   /** Beacon reached (n = 0) or gate `n` cleared. */
   | { t: 'signalstep'; id: SignalId; x: number; y: number; n: number }
   | { t: 'signalend'; id: SignalId; ok: boolean; x: number; y: number }
+  /** A rescued wingmate joins, and a wingmate does its thing (`r`: reach, 0 for a point). */
+  | { t: 'mate'; id: MateId; x: number; y: number; pid: number }
+  | { t: 'mateact'; id: MateId; x: number; y: number; r: number }
   /** A cache held more than one pick. */
   | { t: 'jackpot'; n: number; x: number; y: number; pid: number }
   /** Two relics found each other. */

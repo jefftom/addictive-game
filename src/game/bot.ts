@@ -153,7 +153,7 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
   // Signals: a sharp bot chases them even with a few hostiles about.
   const s = world.signals.active;
   let onSignal = false;
-  if (s && (s.id === 'beacon' || s.id === 'slipstream' || s.id === 'courier') && pressure < 1.2 + 2.4 * opts.skill && !reviving) {
+  if (s && (s.id === 'beacon' || s.id === 'slipstream' || s.id === 'courier' || s.id === 'pod') && pressure < 1.2 + 2.4 * opts.skill && !reviving) {
     const dx = s.x - p.x;
     const dy = s.y - p.y;
     const d = hypot(dx, dy) || 1;
@@ -164,6 +164,8 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
       fy += (dy / d) * pull;
     }
   }
+  // A pod in crystal: line up, then dash through it.
+  const ram = onSignal && s?.id === 'pod' && p.dashT <= 0 && hypot(s.x - p.x, s.y - p.y) < 110;
   // Open gates: the nearest one will do.
   if (world.routes.gates.length > 0 && pressure < 1.2 + 2.4 * opts.skill && !reviving) {
     let dx = 0;
@@ -206,7 +208,7 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
   const m = hypot(fx, fy);
   const mx = m > 0.05 ? fx / m : 0;
   const my = m > 0.05 ? fy / m : 0;
-  const dash = threat > 0 && rng.chance(0.25 + 0.6 * opts.skill);
+  const dash = (threat > 0 && rng.chance(0.25 + 0.6 * opts.skill)) || ram;
   // Ultimates: a sharp bot waits for a crowd or trouble; a clumsy one often sits on it.
   const ult = ultReady(p) && (crowd >= 18 || p.hp < p.stats.maxHp * 0.35) && rng.chance(0.02 + 0.1 * opts.skill);
   return { mx, my, dash, ult };

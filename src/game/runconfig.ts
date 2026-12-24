@@ -3,7 +3,7 @@ import { MAX_PLAYERS } from './content/coop';
 import { MODULE_BAYS } from './content/modules';
 import { MAX_STORM, STORM } from './content/storm';
 import { TRIALS } from './content/trials';
-import type { DailyModifierId, ModuleId, PlayerConfig, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
+import type { DailyModifierId, MateConfig, ModuleId, PlayerConfig, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
 
 export interface RunConfigInput {
   seed: number;
@@ -13,6 +13,9 @@ export interface RunConfigInput {
   workshop?: Record<string, number>;
   /** Fitted modules; the Daily Run ignores them. */
   modules?: readonly ModuleId[];
+  /** Wingmate aboard, and one to be found; the Daily Run has neither. */
+  mate?: MateConfig | null;
+  rescue?: MateConfig | null;
   rank?: number;
   daily?: DailyModifierId | null;
   hardMode?: boolean;
@@ -50,6 +53,8 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
     hardMode: (input.hardMode ?? false) || storm >= STORM.nightmare,
     storm,
     understudies: rank >= UNDERSTUDY_RANK,
+    mate: daily ? null : (input.mate ?? null),
+    rescue: daily ? null : (input.rescue ?? null),
     routes: !daily,
     trial: null,
   };

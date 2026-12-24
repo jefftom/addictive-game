@@ -37,6 +37,7 @@ function signalCount(s: Signal): { k: number; text: string } {
   switch (s.id) {
     case 'hunt':
     case 'slipstream':
+    case 'pod':
       return { k: s.progress / s.goal, text: `${s.progress} / ${s.goal}` };
     case 'beacon':
       return { k: s.progress / s.goal, text: s.progress > 0 ? `${Math.floor((s.progress / s.goal) * 100)}%` : 'REACH IT' };

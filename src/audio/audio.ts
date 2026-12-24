@@ -478,7 +478,23 @@ export class AudioEngine {
           for (let i = 0; i < 3; i++) this.tone(1175, 0.06, { type: 'square', vol: 0.05, delay: i * 0.11 });
           this.tone(1568, 0.3, { type: 'triangle', vol: 0.1, delay: 0.36 });
           break;
+        case 'mate':
+          // A hatch, a chord, and whatever the new friend says first.
+          this.noiseBurst(0.35, { type: 'highpass', freq: 5200, to: 1800, q: 1, vol: 0.12 });
+          [523, 659, 784, 1047, 1319].forEach((n, i) => this.tone(n, 0.3, { type: 'triangle', vol: 0.12, delay: 0.1 + i * 0.07 }));
+          if (ev.id === 'crumb') {
+            this.tone(620, 0.16, { type: 'triangle', vol: 0.16, to: 1040, delay: 0.62 });
+            this.tone(1040, 0.3, { type: 'triangle', vol: 0.15, to: 560, delay: 0.77 });
+          }
+          break;
+        case 'mateact':
+          if (ev.id === 'marge') this.tone(156, 0.32, { type: 'sawtooth', vol: 0.08, to: 147 });
+          else if (ev.id === 'nana') this.tone(1319, 0.16, { type: 'sine', vol: 0.1, to: 1760 });
+          else if (ev.id === 'moss') for (let i = 0; i < 2; i++) this.tone(1760, 0.09, { type: 'triangle', vol: 0.07, delay: i * 0.12 });
+          else if (ev.id === 'deejay') this.noiseBurst(0.28, { type: 'bandpass', freq: 900, to: 2600, q: 5, vol: 0.18 });
+          break;
         case 'signalstep':
+          if (ev.id === 'pod') this.noiseBurst(0.22, { type: 'highpass', freq: 3200, to: 6400, q: 1, vol: 0.16 });
           this.tone(587 * Math.pow(1.122, ev.n * 2), 0.22, { type: 'triangle', vol: 0.14 });
           this.tone(1175 * Math.pow(1.122, ev.n * 2), 0.28, { type: 'sine', vol: 0.07, delay: 0.04 });
           break;

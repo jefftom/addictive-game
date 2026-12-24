@@ -1,4 +1,5 @@
 import { GATEKEEPERS } from '../game/content/enemies';
+import { MATE_IDS, MAX_STARS } from '../game/content/mates';
 import { MODULE_IDS } from '../game/content/modules';
 import { ROUTE_IDS } from '../game/content/routes';
 import { SHIP_IDS } from '../game/content/ships';
@@ -6,6 +7,7 @@ import { TRIAL_IDS } from '../game/content/trials';
 import { RIVALS, passedBy } from './board';
 import { GUIDE, guideFound } from './guide';
 import { MAX_MASTERY, shipMastery } from './mastery';
+import { mateStars, matesFound } from './mates';
 import type { RunResult } from './result';
 import type { SaveData } from './save';
 
@@ -80,6 +82,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'encore', name: 'Encore', text: 'Fire 100 ultimates in total', check: (s) => s.stats.ults >= 100, progress: (s) => [Math.min(100, s.stats.ults), 100] },
   { id: 'repo', name: 'Repossessed', text: 'Catch 10 Loot Couriers', check: (s) => s.stats.couriers >= 10, progress: (s) => [Math.min(10, s.stats.couriers), 10] },
   { id: 'aftermarket', name: 'Aftermarket Parts', text: 'Fit six refits in one run', check: (_s, r) => has(r, (x) => Object.keys(x.finds ?? {}).filter((k) => k.startsWith('refit:')).length >= 6) },
+  { id: 'allaboard', name: 'All Aboard', text: 'Rescue all eight wingmates', check: (s) => matesFound(s) >= MATE_IDS.length, progress: (s) => [matesFound(s), MATE_IDS.length] },
+  { id: 'bestfriends', name: 'Best Friends', text: 'Reach three stars with a wingmate', check: (s) => MATE_IDS.some((id) => mateStars(s, id) >= MAX_STARS) },
   { id: 'harmony', name: 'In Harmony', text: 'Set off 3 resonances in one run', check: (_s, r) => has(r, (x) => (x.resonances ?? 0) >= 3) },
   { id: 'jackpot', name: 'Three of a Kind', text: 'Open a cache with three picks inside', check: (_s, r) => has(r, (x) => (x.bestHaul ?? 1) >= 3) },
   // Co-op (ids match the Steam names ACH_SQUAD / ACH_MEDIC in src/platform/achievements.ts).

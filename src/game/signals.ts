@@ -4,6 +4,7 @@ import { Rng } from '../core/rng';
 import {
   BEACON, GATES, METEOR, SIGNALS, SIGNAL_BOSS_QUIET, SIGNAL_FIRST, SIGNAL_GAP, SIGNAL_IDS,
 } from './content/signals';
+import { POD } from './content/mates';
 import type { Enemy, Signal, SignalId } from './types';
 import { chargeUlt, ultNeed } from './ultimates';
 import type { World } from './world';
@@ -21,6 +22,10 @@ export class Signals {
   /** Kills per second, smoothed over about 15 s; sets a fair Kill Order. */
   private rate = 1;
   private seenKills = 0;
+  /** Pods seen so far, the one that was opened, and the last dash each pilot spent on it. */
+  private pods = 0;
+  private rescued = false;
+  private readonly podDash: number[] = [];
 
   constructor(private readonly rng: Rng) {}
 
@@ -31,7 +36,7 @@ export class Signals {
 
     const s = this.active;
     if (!s) {
-      if (world.time >= this.nextT && this.clearSky(world)) this.start(world, this.draw(world.time));
+      if (world.time >= this.nextT && this.clearSky(world)) this.start(world, this.podDue(world) ? 'pod' : this.draw(world.time));
       return;
     }
     s.t += dt;
@@ -53,7 +58,15 @@ export class Signals {
       case 'courier':
         this.courier(world, s);
         break;
+      case 'pod':
+        this.pod(world, s);
+        break;
     }
+  }
+
+  /** One pod a run, and a second chance if the first drifts off. */
+  private podDue(world: World): boolean {
+    return !!world.cfg.rescue && !this.rescued && this.pods < POD.tries && world.time >= POD.from + this.pods * POD.again;
   }
 
   /** Quiet around capital ships: never during one, nor right before one arrives, nor while the gates are open. */
@@ -109,6 +122,13 @@ export class Signals {
       }
       case 'meteors':
         s.goal = def.limit;
+        break;
+      case 'pod':
+        this.pods++;
+        s.x = cx + cos(a) * POD.distance;
+        s.y = cy + sin(a) * POD.distance;
+        s.r = POD.radius;
+        s.goal = POD.cracks + world.players.length - 1;
         break;
       case 'slipstream': {
         // A gentle S through open space, first gate ahead of the squad.
@@ -217,6 +237,29 @@ export class Signals {
     if (s.t >= s.limit) this.finish(world, s, false);
   }
 
+  /** Every dash through the crystal cracks it once. The first crack wakes the neighbourhood. */
+  private pod(world: World, s: Signal): void {
+    for (const p of world.players) {
+      if (!world.isUp(p) || p.dashT <= 0 || this.podDash[p.pid] === p.dashId) continue;
+      if (hypot(p.x - s.x, p.y - s.y) > s.r + p.r + 8) continue;
+      this.podDash[p.pid] = p.dashId;
+      s.progress++;
+      s.limit = Math.max(s.limit, s.t + POD.perCrack);
+      if (!s.lit) {
+        s.lit = true;
+        this.wave(world, s.x, s.y, this.rng.next() * TAU, 10 + world.time / 16);
+      }
+      world.events.push({ t: 'signalstep', id: s.id, x: s.x, y: s.y, n: s.progress });
+      if (s.progress >= s.goal) {
+        this.rescued = true;
+        s.targetId = p.pid;
+        this.finish(world, s, true);
+        return;
+      }
+    }
+    if (s.t >= s.limit) this.finish(world, s, false);
+  }
+
   private courier(world: World, s: Signal): void {
     let e: Enemy | null = null;
     for (const o of world.enemies) if (o.id === s.targetId) e = o;
@@ -277,6 +320,10 @@ export class Signals {
         break;
       case 'courier':
         // Its own hold spills where it was shot down (World.killEnemy).
+        break;
+      case 'pod':
+        if (world.cfg.rescue) world.addMate(world.cfg.rescue, s.x, s.y, s.targetId);
+        for (let i = 0; i < 3; i++) world.dropPickup('core', s.x, s.y, 2);
         break;
     }
   }

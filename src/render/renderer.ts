@@ -11,6 +11,7 @@ import { AFFIXES } from '../game/content/affixes';
 import { ENEMIES } from '../game/content/enemies';
 import { RESONANCES } from '../game/content/resonances';
 import { MEDAL_NAMES } from '../game/content/trials';
+import { MATES } from '../game/content/mates';
 import { ROUTES } from '../game/content/routes';
 import { GATES, SIGNALS } from '../game/content/signals';
 import { ULT_COLOR, drawArenaHud, type ArenaHudState } from './arenahud';
@@ -20,6 +21,7 @@ import { PilotOverlay } from './pilots';
 import { EntityFx, DOWNED_ACCENT } from './entityfx';
 import { ArsenalFx } from './arsenalfx';
 import { FieldFx } from './fieldfx';
+import { MateFx } from './matefx';
 import { LatticeFx } from './latticefx';
 import { SECTORS, type GalaxyEvent } from './galaxy';
 import { gridEvent, gridFrame } from './gridfx';
@@ -102,6 +104,7 @@ export class Renderer {
   private readonly pilots = new PilotOverlay();
   /** Ultimates (fields, shells, frozen time). */
   private readonly field = new FieldFx();
+  private readonly mates = new MateFx();
   private readonly lattice = new LatticeFx();
   private readonly arsenal = new ArsenalFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
@@ -603,12 +606,35 @@ export class Renderer {
           this.wave(ev.x, ev.y, 700, 30, 0.8, 0.25, 60);
           break;
         }
+        case 'mate': {
+          const def = MATES[ev.id];
+          this.callouts.add(`${def.name.toUpperCase()} JOINS YOU`, def.color, 0.9, def.text, 2.6);
+          P.confetti(ev.x, ev.y, [def.color, '#ffffff', PAL.xp], 50);
+          P.burst(ev.x, ev.y, PAL.xp, 26, 300, 0.7, 3);
+          this.wave(ev.x, ev.y, 480, 20, 0.7, 0.2, 46);
+          break;
+        }
+        case 'mateact': {
+          const { color } = MATES[ev.id];
+          if (ev.r > 0) {
+            P.ring(ev.x, ev.y, ev.r * 0.6, color, 30);
+            this.wave(ev.x, ev.y, ev.r * 1.6, 12, 0.4, 0.08, 30);
+          } else P.ring(ev.x, ev.y, 16, color, 10);
+          if (ev.id === 'deejay') this.texts.add(ev.x, ev.y - 26, 'ONE MORE BAR!', color, 17, 1, true);
+          break;
+        }
         case 'signalstep':
           P.ring(ev.x, ev.y, 50, SIGNALS[ev.id].color, 26);
+          if (ev.id === 'pod') {
+            P.burst(ev.x, ev.y, PAL.xp, 16, 260, 0.5, 3);
+            this.shake.add(0.12);
+          }
           if (ev.id === 'slipstream') this.texts.add(ev.x, ev.y - 30, world.trial ? String(ev.n) : `${ev.n} / ${GATES.count}`, '#e6d8ff', 18, 0.8, true);
           break;
         case 'signalend': {
           const def = SIGNALS[ev.id];
+          // The wingmate introduces itself.
+          if (ev.id === 'pod' && ev.ok) break;
           if (ev.ok) {
             this.callouts.add('SIGNAL ANSWERED', def.color, 0.8, def.reward, 1.5);
             P.confetti(cx, cy - 20, [def.color, '#ffffff', PAL.gold], 40);
@@ -805,6 +831,7 @@ export class Renderer {
     this.arsenal.drawGround(ctx, world, this.time, view);
     this.field.drawGround(ctx, world, this.time, view, this.settings.flashes);
     this.lattice.drawGround(ctx, world, this.time, view);
+    this.mates.drawGround(ctx, world, this.time, view, this.settings.flashes);
     world2();
 
     // ── Telegraphs (ground layer) ──
@@ -884,6 +911,7 @@ export class Renderer {
     fx.crown = this.settings.crown;
     fx.drawPlayers(ctx, world, dt, rdt, this.settings.trail);
     world2();
+    this.mates.drawOver(ctx, world, this.time, view, this.settings.flashes);
     this.lattice.drawOver(ctx, world, this.time, this.settings.flashes, view);
     this.field.drawOver(ctx, world, this.time, this.settings.flashes);
     world2();

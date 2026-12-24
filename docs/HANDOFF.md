@@ -21,6 +21,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Overlord Facetius: the finale at 11:00, and his crown | `game/facetius.ts`, `content/verses.ts`, `render/latticefx.ts`, `render/entityfx.ts` |
 | Fleet Board (crew high scores to overtake) and the pace line against your best run | `meta/board.ts`, `ui/board.ts`, `render/arenahud.ts` |
 | Refits (two new behaviours for every maxed weapon) and sized tuning cards | `content/refits.ts`, `game/refits.ts`, `upgrades.ts` |
+| Wingmates: eight friends to rescue from pods, with stars for time flown together | `content/mates.ts`, `game/mates.ts`, `meta/mates.ts`, `story/mates.ts`, `ui/mates.ts`, `render/matefx.ts` |
 | First-encounter lessons, copyable run card | `meta/lessons.ts`, `meta/runcard.ts` |
 | Readability cap, toasts wait for picks, co-op down/revive sounds | `render/effects.ts`, `render/entityfx.ts`, `ui/ui.ts`, `audio/audio.ts` |
 

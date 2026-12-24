@@ -162,6 +162,7 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   sig_meteors: { priority: R, chance: 1, cooldown: 0 },
   sig_slipstream: { priority: R, chance: 1, cooldown: 0 },
   sig_courier: { priority: R, chance: 1, cooldown: 0 },
+  sig_pod: { priority: R, chance: 1, cooldown: 0 },
   sig_won: { priority: R, chance: 0.6, cooldown: 20 },
   jackpot: { priority: R, chance: 0.7, cooldown: 30 },
   resonance: { priority: R, chance: 1, cooldown: 10 },
@@ -230,8 +231,8 @@ export type StorySignal =
   /** Galaxy backdrop changed to sector `index` (0-3). Index 0 is covered by startRun. */
   | { kind: 'sector'; index: number }
   | { kind: 'overtime' }
-  /** A place taken on the Fleet Board for the first time: its old owner calls in. */
-  | { kind: 'rival'; speaker: Speaker; text: string }
+  /** A line of their own: a rival just overtaken on the Fleet Board, or news of a wingmate. */
+  | { kind: 'rival' | 'mate'; speaker: Speaker; text: string }
   /** Force an idle bark attempt (the director also detects idle time itself). */
   | { kind: 'idle' }
   /** Co-op: `player` went down; `by` = the ally expected to help (optional). */
@@ -440,7 +441,8 @@ export class StoryDirector {
         this.bark(`sig_${ev.id}`, ctx);
         break;
       case 'signalend':
-        this.bark(ev.ok ? 'sig_won' : 'sig_lost', ctx);
+        // Whoever was in the pod gets a line of their own.
+        if (!(ev.ok && ev.id === 'pod')) this.bark(ev.ok ? 'sig_won' : 'sig_lost', ctx);
         break;
       case 'jackpot':
         this.bark('jackpot', ctx);
@@ -495,7 +497,8 @@ export class StoryDirector {
         this.bark('low_hp', this.ctx(s.player));
         break;
       case 'rival':
-        if (!this.rareBlocked()) this.enqueue(this.message(resolveLine(s, this.shipOf(), `rival.${s.speaker}`), 'rival', PRIORITY.rare, this.local));
+      case 'mate':
+        if (!this.rareBlocked()) this.enqueue(this.message(resolveLine(s, this.shipOf(), `${s.kind}.${s.speaker}`), s.kind, PRIORITY.rare, this.local));
         break;
       case 'bossHalf': {
         const id = s.boss ?? this.currentBoss;
