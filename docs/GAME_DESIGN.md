@@ -215,6 +215,23 @@ flown (`src/meta/runcard.ts`). **Copy run card** puts the same strip on the clip
 text. On the Daily everyone meets the same storm, so two cards can be compared minute by minute. The game
 sends the card nowhere and adds no link; the player pastes it wherever they like.
 
+### Highlights
+
+**Highlights** on the results screen plays the run's best moments again: up to five, in order, each a few seconds
+long with a caption and its beat in slow motion. Candidates are captains falling, the biggest burst of kills, the
+lowest hull that flew on, a row of near misses, a co-op rescue and reaching 10:00; when the ship was lost, the last
+clip is always how it ended. A tap or → moves on, ← goes back, Esc returns to the results.
+
+- Nothing is filmed during the run. `RunLog` (`src/game/replay.ts`) keeps the pilots' input and every choice between
+  ticks, and the results screen flies the same run again in the background (`src/meta/reel.ts`), copying the world
+  at the start of each moment. Checksums taken during the run prove the rebuilt one is the same; if they ever
+  differ, the box disappears instead of showing something that did not happen.
+- **Anything new that changes the world between two ticks has to go into the `RunLog` as an `Act` too**, or
+  highlights stop appearing for runs that use it. `e2e/reel.spec.ts` flies such a run.
+- **Make a video** plays the reel once more and records it (720p, upright on a phone held upright) with captions and
+  sound. The browser does the recording and the file goes to the player's own share sheet or downloads. Nothing is
+  uploaded.
+
 ### Dares
 
 **Dare a friend** on the results screen of any normal solo run of a minute or more turns the run into a message

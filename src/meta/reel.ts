@@ -1,0 +1,138 @@
+import { Replay, type RunLog } from '../game/replay';
+import type { World } from '../game/world';
+import type { Moment } from './moments';
+
+/**
+ * A run's highlights. The run is flown again out of sight from its recording,
+ * a slice per frame, and a copy of the world is kept at the start of every
+ * moment, so that each can then be watched at once and as often as you like.
+ */
+export class Reel {
+  state: 'building' | 'ready' | 'failed' = 'building';
+  readonly starts: Replay[] = [];
+  private main: Replay;
+  private readonly until: number;
+
+  constructor(
+    log: RunLog,
+    readonly moments: readonly Moment[],
+  ) {
+    this.main = new Replay(log);
+    this.until = Math.min(log.ticks, Math.max(0, ...moments.map((m) => m.to)));
+    if (moments.length === 0) this.state = 'failed';
+  }
+
+  /** 0 to 1. */
+  get progress(): number {
+    return this.state === 'ready' ? 1 : this.until > 0 ? this.main.tick / this.until : 0;
+  }
+
+  /** Works for about `ms` milliseconds. */
+  build(ms: number, now: () => number = () => performance.now()): void {
+    if (this.state !== 'building') return;
+    const stop = now() + ms;
+    const { main, moments } = this;
+    do {
+      for (let i = 0; i < 20; i++) {
+        while (this.starts.length < moments.length && moments[this.starts.length]!.from <= main.tick) this.starts.push(main.fork());
+        if (main.tick >= this.until) {
+          this.state = main.ok ? 'ready' : 'failed';
+          return;
+        }
+        main.step();
+        main.world.events.length = 0;
+        main.world.hitstop = main.world.slowmoT = 0;
+      }
+      // What it shows would not be what happened.
+      if (!main.ok) {
+        this.state = 'failed';
+        return;
+      }
+    } while (now() < stop);
+  }
+}
+
+const DT = 1 / 60;
+/** Ticks around the beat of a moment that play in slow motion, and how slow. */
+const BEAT = 9;
+const SLOW = 0.35;
+/** Seconds the picture lingers after the ship is lost. */
+const AFTERGLOW = 1.4;
+
+/** Plays a reel, one moment after another. */
+export class ReelPlayer {
+  index = 0;
+  private replay: Replay;
+  private acc = 0;
+  private after = 0;
+
+  constructor(readonly reel: Reel) {
+    this.replay = reel.starts[0]!.fork();
+  }
+
+  get moment(): Moment {
+    return this.reel.moments[this.index]!;
+  }
+
+  get world(): World {
+    return this.replay.world;
+  }
+
+  /** Seconds this moment has been on screen. */
+  age = 0;
+
+  /** Seconds into the run. */
+  get time(): number {
+    return this.replay.world.time;
+  }
+
+  /** 0 to 1 through the moment on screen. */
+  get progress(): number {
+    const { from, to } = this.moment;
+    return Math.min(1, (this.replay.tick - from) / Math.max(1, to - from));
+  }
+
+  /** The moment has been shown to its end. */
+  get over(): boolean {
+    return this.replay.tick >= this.moment.to && (this.moment.kind !== 'end' || this.after >= AFTERGLOW);
+  }
+
+  /** Shows moment `i` from its start. False when there is no such moment. */
+  cut(i: number): boolean {
+    if (i < 0 || i >= this.reel.moments.length) return false;
+    this.index = i;
+    this.replay = this.reel.starts[i]!.fork();
+    this.acc = this.after = this.age = 0;
+    return true;
+  }
+
+  /** Advances by a frame and returns the seconds of the run it covered. Leaves the events for the caller. */
+  frame(realDt: number): number {
+    const w = this.replay.world;
+    const { at, to } = this.moment;
+    this.age += realDt;
+    if (this.replay.tick >= to) {
+      this.after += realDt;
+      return realDt * 0.3;
+    }
+    if (w.hitstop > 0) {
+      w.hitstop -= realDt;
+      return 0;
+    }
+    let scale = Math.abs(this.replay.tick - at) < BEAT ? SLOW : 1;
+    if (w.slowmoT > 0) {
+      scale = Math.min(scale, w.slowmoScale);
+      w.slowmoT -= realDt;
+      if (w.slowmoT <= 0) w.slowmoScale = 1;
+    }
+    this.acc += realDt * scale;
+    let dt = 0;
+    for (let steps = 0; this.acc >= DT && steps < 5 && this.replay.tick < to; steps++) {
+      this.replay.step();
+      this.acc -= DT;
+      dt += DT;
+    }
+    if (this.acc > DT) this.acc = 0;
+    return dt;
+  }
+}

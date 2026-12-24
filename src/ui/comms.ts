@@ -121,6 +121,12 @@ export class CommsPanel {
     if (this.gate.update(realDt, () => probe(this.rect!))) this.root.classList.toggle('under', this.gate.under);
   }
 
+  /** Bottom edge (CSS px) while the panel is docked in the upper half of the screen, else 0. */
+  get dockedBottom(): number {
+    const r = this.shownId === null ? null : this.rect;
+    return r && r.top + r.height / 2 < window.innerHeight / 2 ? r.bottom : 0;
+  }
+
   /** The pilots of the current run (call at run start). */
   setRun(ships: readonly ShipId[], coop: boolean): void {
     this.players = ships.length;

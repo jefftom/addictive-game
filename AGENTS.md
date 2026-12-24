@@ -39,6 +39,8 @@ the save has open), `?trial=id` (start that Trial at once). `window.shardstorm` 
 - `src/game/` deterministic fixed-step 60 Hz simulation. `World` (`world.ts`) holds the state; each tick
   pushes `GameEvent`s (`types.ts`) into `world.events`, which the renderer, audio and story consume.
   Seeded RNG streams in `src/core/rng.ts`. Content tables in `src/game/content/`. Bot in `bot.ts`.
+  `replay.ts` records a run's input and choices for the highlights: anything else that changes the world
+  between ticks must be recorded there too.
 - `src/render/` renderer (camera, draw order, `consume(events)`), sprites, particles, effects, background, HUD.
 - `src/app.ts` app state machine and loop; `src/ui/` DOM screens (`ui.ts`, `comms.ts`, `lobby.ts`, `crawl.ts`).
 - `src/meta/` saves, progression, achievements, missions, daily run. `src/story/` story script and director.

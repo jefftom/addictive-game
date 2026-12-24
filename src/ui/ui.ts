@@ -39,6 +39,9 @@ import { OpeningCrawl } from './crawl';
 import { $, copyText, el, esc, focusables, moveFocus, pips, portrait } from './dom';
 import { awardHtml } from './awards';
 import { dareEndHtml, dareHtml, daresHtml } from './dares';
+import { paintReel, paintReelBox, reelBoxHtml, reelHtml } from './reel';
+import type { Moment } from '../meta/moments';
+import type { Reel } from '../meta/reel';
 import { heardCount, heardHtml } from './heard';
 import { evolutionPath } from './evolution';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
@@ -46,7 +49,7 @@ import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
 
-export type ScreenId = 'title' | 'hangar' | 'storm' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'hud';
+export type ScreenId = 'title' | 'hangar' | 'storm' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'hud';
 
 /** Mouse/touch actions on a lobby slot card. */
 export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'leave';
@@ -142,6 +145,13 @@ export interface UiCallbacks {
   openDare(dare: Dare): void;
   flyDare(dare: Dare): void;
   continueOvertime(): void;
+  /** `record`: into a video file as well. */
+  watchReel(record: boolean): void;
+  /** The finished video, once there is one. */
+  saveClip(): Promise<'shared' | 'saved' | 'cancelled'> | null;
+  /** Moves on (or back) by a number of moments. */
+  cutReel(by: number): void;
+  closeReel(): void;
   cashOut(): void;
   buy(id: string): boolean;
   module(id: ModuleId): 'bought' | 'moved' | null;
@@ -211,7 +221,7 @@ export class UI {
     this.vessels.setResolution(4);
     this.cb = cb;
     this.desktop = desktop;
-    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results'];
+    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel'];
     for (const id of ids) {
       const s = el(`<section class="screen" id="screen-${id}" hidden></section>`);
       this.screens.set(id, s);
@@ -329,6 +339,15 @@ export class UI {
       return;
     }
     const activates = e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space';
+    if (id === 'reel') {
+      const by = activates || e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : 0;
+      // Enter on a button that has the focus is that button's.
+      if (activates && s.contains(document.activeElement)) return;
+      if (by) e.preventDefault();
+      if (by && !e.repeat) this.cb.cutReel(by);
+      else if (e.code === 'Escape' && !e.repeat) this.cb.closeReel();
+      return;
+    }
     if ((id === 'levelup' || id === 'results' || id === 'trialend') && (e.code === 'Space' || (activates && (e.repeat || this.inGrace())))) {
       e.preventDefault();
       return;
@@ -451,6 +470,12 @@ export class UI {
     if (id === 'hud') return;
     if (id === 'crawl') {
       if (nav.confirm || nav.back) this.crawl?.skip();
+      return;
+    }
+    if (id === 'reel') {
+      if (nav.back) this.cb.closeReel();
+      else if (nav.confirm || nav.right) this.cb.cutReel(1);
+      else if (nav.left) this.cb.cutReel(-1);
       return;
     }
     const s = this.screen(id as ScreenId);
@@ -1439,7 +1464,7 @@ export class UI {
 
   // ───────────────────────── Results ─────────────────────────
 
-  showResults(sum: RunSummary, save: SaveData, touch: boolean, story: ResultsStory = { newLog: [] }, review?: RunReview, card?: { marks: MinuteMark[]; text: string; dare: string | null }): void {
+  showResults(sum: RunSummary, save: SaveData, touch: boolean, story: ResultsStory = { newLog: [] }, review?: RunReview, card?: { marks: MinuteMark[]; moments: readonly Moment[]; text: string; dare: string | null }): void {
     for (const t of this.resultTimers) window.clearTimeout(t);
     this.resultTimers = [];
     const r = sum.result;
@@ -1503,6 +1528,7 @@ export class UI {
         <button class="btn btn-gold" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : goal ? `${formatNumber(goal.missing)} ◈ to go` : ''}</span></button>
         <button class="btn" data-act="menu">Return to title</button>
       </div>
+      ${card?.moments.length ? reelBoxHtml(card.moments) : ''}
       ${sum.mates.some((m) => m.first) ? mateResultHtml(sum.mates, save) : ''}
       ${coop ? '' : boardResultHtml(sum.board, false)}
       ${review && !coop ? `<div class="panel res-review"><h3>Final build</h3><p>${review.weapons.map(esc).join(' · ')}</p>${review.equipment.length ? `<p class="dim">${review.equipment.map(esc).join(' · ')}</p>` : ''}${review.routes.length ? `<p class="dim">Route: ${review.routes.map(esc).join(' → ')}</p>` : ''}${review.modules.length ? `<p class="dim">Modules: ${review.modules.map(esc).join(' + ')}</p>` : ''}${review.goal ? `<div class="res-goal"><h3>${esc(review.goal.title)}</h3><p>${esc(review.goal.detail)}</p></div>` : ''}</div>` : ''}
@@ -1565,6 +1591,12 @@ export class UI {
     });
     this.bind(s, '[data-act="guide"]', () => this.showLog(save, { tab: 'guide' }));
     this.bind(s, '[data-act="board"]', () => this.showLog(save, { tab: 'board' }));
+    this.bind(s, '[data-act="reel"]', () => { if (!this.inGrace()) this.cb.watchReel(false); });
+    this.bind(s, '[data-act="clip"]', (b) => {
+      const saved = this.cb.saveClip();
+      if (!saved && !this.inGrace()) this.cb.watchReel(true);
+      else void saved?.then((how) => { if (how === 'saved') b.textContent = 'Saved. Save again'; });
+    });
     this.bind(s, '[data-act="copy-card"]', (b) => {
       if (card) void this.copyCard(card.text, b);
     });
@@ -1603,6 +1635,45 @@ export class UI {
         if (sum.rankUps.length) this.cb.sfx.rankUp();
       }, 900),
     );
+  }
+
+  /** The results screen's box: how far the highlights are, then the button to watch them. */
+  reelProgress(reel: Reel): void {
+    const box = this.screen('results').querySelector<HTMLElement>('.res-reel');
+    if (box) paintReelBox(box, reel);
+  }
+
+  showReel(moments: readonly Moment[], i: number, time: number, recording: boolean): void {
+    const s = this.screen('reel');
+    const first = this.current !== 'reel';
+    if (first) {
+      s.className = 'screen reel';
+      s.innerHTML = reelHtml(moments, recording);
+      this.bind(s, '[data-act="reel-close"]', () => this.cb.closeReel());
+      // The rest of the picture is one big "next".
+      s.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) this.cb.cutReel(1); };
+      this.show('reel');
+      (document.activeElement as HTMLElement | null)?.blur?.();
+    }
+    paintReel(s, moments, i, time);
+  }
+
+  reelAt(k: number): void {
+    this.screen('reel').style.setProperty('--k', k.toFixed(3));
+  }
+
+  backToResults(): void {
+    this.show('results');
+    this.focusFirst('results', '[data-act="reel"]');
+  }
+
+  /** The video is done: the button that made it now saves it. */
+  clipReady(bytes: number): void {
+    const b = this.screen('results').querySelector<HTMLButtonElement>('[data-act="clip"]');
+    if (!b) return;
+    b.textContent = `Save video · ${(bytes / 1e6).toFixed(1)} MB`;
+    b.classList.add('btn-gold');
+    if (this.current === 'results') b.focus({ preventScroll: true });
   }
 
   /** Phones have a share sheet; everywhere else the message goes on the clipboard. */

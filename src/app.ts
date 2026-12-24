@@ -1,12 +1,13 @@
 import { AudioEngine } from './audio/audio';
 import { INPUT_SLOTS, deviceLabels, isPadSlot, padIndex, type InputSlot, type MenuAction } from './core/bindings';
 import { Input } from './core/input';
-import { clamp } from './core/math';
+import { clamp, formatTime } from './core/math';
 import { Rng, dateKey, randomSeed } from './core/rng';
 import { botInput, botPick, botResolvePending } from './game/bot';
 import { MAX_PLAYERS } from './game/content/coop';
 import { MATES } from './game/content/mates';
 import { ULTS } from './game/content/ults';
+import { RunLog } from './game/replay';
 import { makeTrialConfig, makeRunConfig } from './game/runconfig';
 import { TRIALS, TRIAL_IDS } from './game/content/trials';
 import type { Trial } from './game/trials';
@@ -26,6 +27,8 @@ import { LESSON, Lessons } from './meta/lessons';
 import { Chase, RIVALS, type PaceLine } from './meta/board';
 import { applyDare, dareConfig, dareFrom, dareLink, dareRival, dareText, keepDare } from './meta/dare';
 import { decodeDare, encodeDare, type Dare } from './meta/darecode';
+import { MomentTape } from './meta/moments';
+import { Reel, ReelPlayer } from './meta/reel';
 import { SquadTape, squadAwards } from './meta/awards';
 import { RunTape, markStrip, runCard, type MinuteMark } from './meta/runcard';
 import { applyTrial, trialOpen } from './meta/trials';
@@ -45,10 +48,13 @@ import { CommsPanel, chatterAllows, gameplayUnder } from './ui/comms';
 import { CoopLobby, type RosterDevice, type RosterEntry } from './ui/lobby';
 import { reviewRun } from './ui/runreview';
 import { earnTransmission } from './meta/transmission';
+import { ClipRecorder, clipType, saveClip } from './ui/clip';
 import { UI, pilotLabel, type DesktopUi, type LobbyMouseAction, type ResultsStory } from './ui/ui';
 
 export const DT = 1 / 60;
 const MAX_STEPS = 5;
+/** Milliseconds per frame for rebuilding a run's highlights. */
+const REEL_SLICE = 6;
 /** Seconds a bot pilot "thinks" on a co-op level-up before picking. */
 const BOT_PICK_DELAY = 0.6;
 
@@ -104,6 +110,16 @@ export class App {
   private nextBreak = 3600;
   private fps = 60;
   private tape = new RunTape();
+  /** The run being flown, as what was done in it, and its best moments: the highlights are made from both. */
+  private log: RunLog | null = null;
+  private moments = new MomentTape();
+  private reel: Reel | null = null;
+  private reelPaint: string | null = null;
+  /** The highlights are on screen. */
+  private showing: ReelPlayer | null = null;
+  /** Recording them, and the video that came out of it. */
+  private recorder: ClipRecorder | null = null;
+  private clip: Blob | null = null;
   private squadTape = new SquadTape();
   /** The climb up the Fleet Board; none in a Trial. */
   private chase: Chase | null = null;
@@ -186,6 +202,11 @@ export class App {
         if (this.state === 'title' || this.state === 'results' || (this.state === 'paused' && this.dare)) this.startRun(false, undefined, null, dare);
       },
       continueOvertime: () => this.continueOvertime(),
+      watchReel: (record) => this.watchReel(record),
+      saveClip: () => (this.clip ? saveClip(this.clip, `shardstorm-${formatTime(this.world?.time ?? 0).replace(':', '-')}`) : null),
+      // A video is made in one go.
+      cutReel: (by) => { if (!this.recorder) this.cutReel((this.showing?.index ?? 0) + by); },
+      closeReel: () => this.closeReel(),
       cashOut: () => this.endRun(),
       buy: (id) => this.buy(id),
       module: (id) => this.module(id),
@@ -367,6 +388,7 @@ export class App {
       w.viewHalfW = halfW;
       w.viewHalfH = halfH;
     }
+    this.log?.act({ t: 'view', halfW, halfH });
     this.input.stickRadius = this.renderer.hud.stickRadius ?? 56 * this.renderer.ui;
     this.input.releaseAll();
   }
@@ -437,7 +459,11 @@ export class App {
     this.botRngs = cfg.players.map((_, pid) => new Rng(debugSeed === null ? randomSeed() : cfg.seed ^ 0xabcdef ^ Math.imul(pid + 1, 0x9e3779b1)));
     if (debugSeed !== null) this.botRng = new Rng(cfg.seed ^ 0xabcdef);
     const best = trial || dare ? 0 : squad ? coopBest(this.save, squad.length) : daily ? this.save.daily.best[info.date] ?? 0 : this.save.stats.bestScore;
-    this.world = new World(cfg, { bestScore: best });
+    const opts = { bestScore: best };
+    this.world = new World(cfg, opts);
+    this.log = new RunLog(cfg, opts);
+    this.moments = new MomentTape();
+    this.dropReel();
     this.tape = new RunTape();
     this.squadTape = new SquadTape();
     // The Daily's best was flown under other rules than the best run on file.
@@ -497,10 +523,14 @@ export class App {
     if (this.debug.warp > 0) {
       const w = this.world;
       while (w.time < this.debug.warp && !w.gameOver) {
-        if (w.coop) w.update(DT, w.players.map((_, i) => botInput(w, this.botRngs[i]!, { skill: 1 }, i)));
-        else w.update(DT, botInput(w, this.botRng, { skill: 1 }, 0));
-        botResolvePending(w, this.botRng, (o, pid) => applyOffer(w, o, pid));
+        this.log.tick(w, w.coop ? w.players.map((_, i) => botInput(w, this.botRngs[i]!, { skill: 1 }, i)) : botInput(w, this.botRng, { skill: 1 }, 0));
+        while (w.hasPendingPicks()) {
+          const r = this.deal(w);
+          if (!r) break;
+          this.take(w, r.pid, this.offers.indexOf(botPick(w, this.offers, this.botRng, r.pid)));
+        }
         this.tape.frame(w);
+        this.moments.frame(w, this.log.ticks);
         if (w.coop) this.squadTape.frame(w, DT);
         w.events.length = 0;
       }
@@ -626,13 +656,12 @@ export class App {
   private openLevelUp(): void {
     const w = this.world;
     if (!w) return;
-    const r = w.beginPick();
+    const r = this.deal(w);
     if (!r) {
       this.resume();
       return;
     }
     this.currentPick = r;
-    this.offers = generateOffers(w, 3, r.cache, r.pid);
     this.state = 'levelup';
     this.botPickT = 0;
     this.tossing = false;
@@ -640,6 +669,20 @@ export class App {
     this.input.menuMode = this.coop ? 'pick' : 'none';
     this.input.releaseAll();
     this.showPick(false);
+  }
+
+  // Everything that reaches the world between two ticks goes into the run's recording as well.
+
+  private deal(w: World): PickRequest | null {
+    this.log?.act({ t: 'open' });
+    const r = w.beginPick();
+    if (r) this.offers = generateOffers(w, 3, r.cache, r.pid);
+    return r;
+  }
+
+  private take(w: World, pid: number, i: number): void {
+    this.log?.act({ t: 'take', i });
+    applyOffer(w, this.offers[i]!, pid);
   }
 
   private showPick(reroll: boolean): void {
@@ -709,6 +752,7 @@ export class App {
         this.audio.uiDeny();
         return;
       }
+      this.log?.act({ t: 'toss', i });
       this.tossing = false;
       this.offers = hand;
       this.audio.airlock();
@@ -716,7 +760,7 @@ export class App {
       this.showPick(false);
       return;
     }
-    applyOffer(w, offer, r.pid);
+    this.take(w, r.pid, i);
     this.storyLink.pick(offer.kind, r.cache, r.pid);
     this.audio.pick(offerRarity(offer));
     if (offer.kind === 'evolve') this.renderer.callouts.add('EVOLVED', '#ffc93c', 1, offer.id.toUpperCase(), 1.4);
@@ -753,6 +797,7 @@ export class App {
       this.audio.uiDeny();
       return;
     }
+    this.log?.act({ t: 'reroll' });
     p.rerolls--;
     this.tossing = false;
     this.offers = generateOffers(w, 3, r.cache, r.pid);
@@ -805,7 +850,15 @@ export class App {
     this.ui.tutorial(null);
     this.audio.music?.start('menu');
     this.attract = this.newAttractWorld();
-    this.ui.showResults(summary, this.save, this.isTouch(), story, reviewRun(w, this.save, this.ui.runGoal), { marks, text: runCard(result, marks), dare: this.chase ? this.dareMessage(w, { at: this.chase.tape.at, time: w.time, score: w.score }, marks) : null });
+    const review = reviewRun(w, this.save, this.ui.runGoal);
+    const log = this.log!;
+    log.close(w);
+    this.log = null;
+    const moments = this.moments.reel(log.ticks, w.gameOver ? review.cause ?? '' : null);
+    this.reel = moments.length > 0 ? new Reel(log, moments) : null;
+    this.clip = null;
+    this.reelPaint = w.coop ? null : paintOf(w.cfg.ship, wornPaint(this.save, w.cfg.ship)).color;
+    this.ui.showResults(summary, this.save, this.isTouch(), story, review, { marks, moments, text: runCard(result, marks), dare: this.chase ? this.dareMessage(w, { at: this.chase.tape.at, time: w.time, score: w.score }, marks) : null });
     if (this.save.settings.breakReminder && this.sessionPlay >= this.nextBreak) {
       this.nextBreak = this.sessionPlay + 3600;
       this.ui.toast("You've played for over an hour. A short stretch keeps your reflexes sharp.", '☕');
@@ -870,7 +923,8 @@ export class App {
     this.storyLink.endRun();
     this.comms.clear();
     this.state = 'title';
-    this.world = null;
+    this.world = this.log = null;
+    this.dropReel();
     this.coop = null;
     this.lobby = null;
     this.currentPick = null;
@@ -893,7 +947,8 @@ export class App {
     const lobby = new CoopLobby(unlockedShips(this.save), this.save.ship, remembered);
     for (const r of prejoin) lobby.join(r.device, r.ship);
     this.lobby = lobby;
-    this.world = null;
+    this.world = this.log = null;
+    this.dropReel();
     this.state = 'lobby';
     this.input.setMode('solo');
     this.input.gameActive = false;
@@ -1099,7 +1154,9 @@ export class App {
       if (this.link.presenceDue(realDt)) this.link.setPresence(this.presenceSnapshot());
       if (this.state === 'title' || this.state === 'results' || this.state === 'lobby') {
         this.input.consumePause();
-        this.stepAttract(realDt);
+        if (this.showing) this.stepReel(this.showing, realDt);
+        else this.stepAttract(realDt);
+        this.buildReel();
         if (this.state === 'lobby' && this.lobby) {
           if (this.lobby.update(realDt) === 'start') this.launchCoop();
           else if (this.lobby.countdown >= 0) this.ui.lobbyTick();
@@ -1133,8 +1190,83 @@ export class App {
     if (w.gameOver || w.time > 150) this.attract = this.newAttractWorld();
   }
 
+  /** The run just flown is put together again while the results are read. */
+  private buildReel(): void {
+    const { reel } = this;
+    if (!reel || reel.state !== 'building') return;
+    reel.build(REEL_SLICE);
+    this.ui.reelProgress(reel);
+  }
+
+  private watchReel(record: boolean): void {
+    if (this.state !== 'results' || this.showing || this.reel?.state !== 'ready') return;
+    this.showing = new ReelPlayer(this.reel);
+    const type = record ? clipType() : null;
+    if (type) {
+      const { width, height } = this.renderer.canvas;
+      this.recorder = new ClipRecorder(type, width >= height, this.audio.tap());
+    }
+    this.audio.music?.start('game');
+    this.audio.music?.setBoss(false);
+    this.audio.music?.setIntensity(0.7);
+    this.cutReel(0);
+  }
+
+  /** Shows a moment of the reel; past the last one, the results are back. */
+  private cutReel(i: number): void {
+    const s = this.showing;
+    if (!s) return;
+    if (!s.cut(Math.max(0, i))) {
+      this.closeReel(true);
+      return;
+    }
+    this.renderer.setPaint(this.reelPaint);
+    this.renderer.reset(s.world);
+    this.ui.showReel(s.reel.moments, s.index, s.time, !!this.recorder);
+  }
+
+  /** `whole`: it played to its end. A video that was cut short is thrown away. */
+  private closeReel(whole = false): void {
+    const { showing, recorder } = this;
+    if (!showing) return;
+    this.showing = this.recorder = null;
+    if (recorder) {
+      const reel = this.reel;
+      void recorder.finish().then((clip) => {
+        this.audio.untap();
+        // By now the next run may have started.
+        if (!whole || !clip || this.reel !== reel) return;
+        this.clip = clip;
+        if (!this.showing) this.ui.clipReady(clip.size);
+      });
+    }
+    this.audio.music?.start('menu');
+    this.attract = this.newAttractWorld();
+    this.ui.backToResults();
+  }
+
+  /** The last run's highlights are of no more use. */
+  private dropReel(): void {
+    if (this.recorder) void this.recorder.finish().then(() => this.audio.untap());
+    this.reel = this.showing = this.recorder = this.clip = null;
+  }
+
+  private stepReel(s: ReelPlayer, realDt: number): void {
+    const w = s.world;
+    const dt = s.frame(realDt);
+    this.renderer.intensity = clamp(w.enemies.length / 220 + w.combo / 250 + (w.boss ? 0.3 : 0), 0, 1);
+    this.renderer.consume(w.events, w);
+    this.audio.consume(w.events);
+    w.events.length = 0;
+    this.renderer.draw(w, dt, { attract: true, realDt });
+    this.recorder?.frame(this.renderer.layers, s.moment, s.time, s.age);
+    this.ui.reelAt(s.progress);
+    if (s.over) this.cutReel(s.index + 1);
+  }
+
   private stepGame(realDt: number): void {
     const w = this.world!;
+    const log = this.log!;
     let simDt = 0;
 
     // A controller that dropped on a level-up, victory or dying screen pauses as soon as play is back.
@@ -1161,7 +1293,7 @@ export class App {
         const [psx, psy] = mousePid >= 0 ? this.screenPos(w.players[mousePid]!) : [0, 0];
         while (this.acc >= DT && steps < MAX_STEPS) {
           if (co) {
-            w.update(DT, this.coopInputs(w, co.roster, mousePid, psx, psy));
+            log.tick(w, this.coopInputs(w, co.roster, mousePid, psx, psy));
           } else {
             const input = this.debug.autoplay ? botInput(w, this.botRng, { skill: 0.9 }, 0) : this.input.read(psx, psy);
             if (input.dash && this.tutorialStage === 2) {
@@ -1173,7 +1305,7 @@ export class App {
               this.ui.tutorial(null);
             }
             if (this.tutorialStage === 1 && (input.mx !== 0 || input.my !== 0) && this.tutorialT > 1.5) this.advanceTutorial();
-            w.update(DT, input);
+            log.tick(w, input);
           }
           this.acc -= DT;
           simDt += DT;
@@ -1204,6 +1336,7 @@ export class App {
     this.audio.consume(w.events);
     if (!w.trial) this.storyLink.frame(w, w.events);
     this.tape.frame(w);
+    this.moments.frame(w, log.ticks);
     if (this.coop) this.squadTape.frame(w, simDt);
     this.climb(w, simDt);
     w.events.length = 0;
@@ -1214,6 +1347,7 @@ export class App {
       const [maxX, maxY] = this.renderer.screenToWorld(r.right, r.bottom);
       return gameplayUnder(w, minX, minY, maxX, maxY);
     });
+    this.renderer.callouts.floor = this.comms.dockedBottom * this.renderer.dpr;
     const intensity = clamp(w.enemies.length / 220 + w.combo / 250 + (w.boss ? 0.3 : 0), 0, 1);
     this.renderer.intensity = intensity;
     this.audio.music?.setIntensity(intensity);

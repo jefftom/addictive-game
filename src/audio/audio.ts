@@ -17,6 +17,8 @@ const SHAVE_SCALE = [0, 2, 4, 7, 9] as const;
 
 export class AudioEngine {
   ctx: AudioContext | null = null;
+  private out!: AudioNode;
+  private tapNode: MediaStreamAudioDestinationNode | null = null;
   private master!: GainNode;
   private sfx!: GainNode;
   private musicBus!: GainNode;
@@ -45,6 +47,7 @@ export class AudioEngine {
     comp.attack.value = 0.003;
     comp.release.value = 0.2;
     comp.connect(ctx.destination);
+    this.out = comp;
     this.master = ctx.createGain();
     this.master.connect(comp);
     this.sfx = ctx.createGain();
@@ -57,6 +60,18 @@ export class AudioEngine {
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     this.music = new Music(ctx, this.musicBus, this.noise);
     this.applyVolumes();
+  }
+
+  /** What is being heard, as a track to record. Call `untap` when done with it. */
+  tap(): MediaStreamTrack[] {
+    if (!this.ctx) return [];
+    this.tapNode ??= this.ctx.createMediaStreamDestination();
+    this.out.connect(this.tapNode);
+    return this.tapNode.stream.getAudioTracks();
+  }
+
+  untap(): void {
+    if (this.tapNode) this.out.disconnect(this.tapNode);
   }
 
   setVolumes(master: number, music: number, sfx: number): void {

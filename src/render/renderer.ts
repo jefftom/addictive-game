@@ -15,7 +15,7 @@ import { MATES } from '../game/content/mates';
 import { ROUTES } from '../game/content/routes';
 import { GATES, SIGNALS } from '../game/content/signals';
 import { ULT_COLOR, drawArenaHud, type ArenaHudState } from './arenahud';
-import { Arcs, Callouts, FloatTexts, SectorCard, Shake } from './effects';
+import { Arcs, Callouts, FloatTexts, type FloatText, SectorCard, Shake } from './effects';
 import { followCamera, viewOf } from './camera';
 import { PilotOverlay } from './pilots';
 import { EntityFx, DOWNED_ACCENT } from './entityfx';
@@ -124,7 +124,7 @@ export class Renderer {
   private blasts: Blast[] = [];
   private flash = { color: '#ffffff', a: 0 };
   /** Close shaves in a row, per pilot, and when the row ends (sim time). */
-  private shaves = Array.from({ length: MAX_PLAYERS }, () => ({ n: 0, until: 0 }));
+  private shaves = Array.from({ length: MAX_PLAYERS }, () => ({ n: 0, until: 0, text: null as FloatText | null }));
   private bulletDot: HTMLCanvasElement;
   private time = 0;
   beat = 0;
@@ -265,6 +265,11 @@ export class Renderer {
 
   get postFxActive(): boolean { return this.fxOn; }
 
+  /** The canvases that make up the picture, bottom one first. */
+  get layers(): HTMLCanvasElement[] {
+    return this.fxOn && this.postfx ? [this.postfx.canvas, this.canvas] : [this.canvas];
+  }
+
   private applyFxMode(): void {
     const on = this.fxWanted && !!this.postfx && this.postfx.active;
     this.fxOn = on;
@@ -330,7 +335,7 @@ export class Renderer {
     this.fx.warmPilots(world, this.settings.trail);
     this.blasts = [];
     this.flash.a = 0;
-    for (const s of this.shaves) s.n = s.until = 0;
+    for (const s of this.shaves) { s.n = s.until = 0; s.text = null; }
     this.shake.trauma = 0;
     const c = world.teamCenter();
     this.camX = c.x; this.camY = c.y;
@@ -453,7 +458,9 @@ export class Renderer {
           s.n = world.time < s.until ? s.n + 1 : 1;
           s.until = world.time + SHAVE_ROW;
           P.burst(ev.x, ev.y, ULT_COLOR, 4, 120, 0.3, 1.8);
-          this.texts.add(p.x, p.y - 22, s.n > 1 ? `CLOSE ×${s.n}` : 'CLOSE', ULT_COLOR, Math.min(18, 11 + s.n), 0.6, true);
+          // One count over the ship, not a pile of them.
+          if (s.text) s.text.life = 0;
+          s.text = this.texts.add(p.x, p.y - 22, s.n > 1 ? `CLOSE ×${s.n}` : 'CLOSE', ULT_COLOR, Math.min(18, 11 + s.n), 0.6, true);
           if (s.n === 5 || s.n % 10 === 0) this.callouts.add(s.n >= 10 ? `CLOSE SHAVE ×${s.n}` : 'CLOSE SHAVE', ULT_COLOR, 0.7, 'Near misses charge your ultimate and hold your combo', 1.4);
           break;
         }

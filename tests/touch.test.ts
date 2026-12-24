@@ -69,6 +69,27 @@ describe('phone combat readability', () => {
     callouts.update(0.1);
     expect(shown()).toEqual([]);
   });
+  it('keeps call-outs below a crew message at the top, and the second one off the ship', () => {
+    const callouts = new Callouts(); callouts.compact = true;
+    const rows = (): number[] => {
+      const ys: number[] = [];
+      const ctx = new Proxy({ translate: (_: number, y: number) => ys.push(y) }, { get: (obj, key: string) => obj[key as keyof typeof obj] ?? (() => {}) }) as unknown as CanvasRenderingContext2D;
+      callouts.draw(ctx, 412, 839, 1);
+      return ys;
+    };
+    callouts.add('WARNING', '#fff', 1, '', 9);
+    callouts.add('JACKPOT', '#fff', 1, '', 9);
+    callouts.update(0.3);
+    expect(rows()).toHaveLength(2);
+    callouts.floor = 330;
+    for (let i = 0; i < 60; i++) callouts.update(1 / 60);
+    const pushed = rows();
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toBeGreaterThan(330 + 20);
+    callouts.floor = 0;
+    for (let i = 0; i < 60; i++) callouts.update(1 / 60);
+    expect(rows()).toHaveLength(2);
+  });
   it('never stacks more than three announcements, and applause makes room for news', () => {
     const callouts = new Callouts();
     const shown = () => callouts.items.map((c) => c.text);

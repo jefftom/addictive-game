@@ -1,7 +1,7 @@
 import { ease } from '../core/math';
 import { FONT_DISPLAY, FONT_MONO } from './palette';
 
-interface FloatText {
+export interface FloatText {
   x: number;
   y: number;
   vy: number;
@@ -18,14 +18,17 @@ export class FloatTexts {
   private budget = 0;
   compact = false;
 
-  add(x: number, y: number, text: string, color: string, size: number, life = 0.7, force = false): void {
+  /** Returns the text, so a newer one can take its place; null when there was no room for it. */
+  add(x: number, y: number, text: string, color: string, size: number, life = 0.7, force = false): FloatText | null {
     if (!force) {
-      if (this.budget <= 0) return;
-      if (this.compact && this.items.some(t => Math.abs(t.x - x) < 36 && Math.abs(t.y - y) < 24)) return;
+      if (this.budget <= 0) return null;
+      if (this.compact && this.items.some(t => Math.abs(t.x - x) < 36 && Math.abs(t.y - y) < 24)) return null;
       this.budget--;
     }
     if (this.items.length >= (this.compact ? 24 : 90)) this.items.shift();
-    this.items.push({ x: x + (Math.random() - 0.5) * 10, y, vy: -60 - Math.random() * 30, text, color, size, life, maxLife: life });
+    const item = { x: x + (Math.random() - 0.5) * 10, y, vy: -60 - Math.random() * 30, text, color, size, life, maxLife: life };
+    this.items.push(item);
+    return item;
   }
 
   update(dt: number): void {
@@ -87,6 +90,10 @@ function calloutRank(text: string): number {
 export class Callouts {
   items: Callout[] = [];
   compact = false;
+  /** Bottom edge of a crew message docked at the top of the screen (canvas px, 0 = none). */
+  floor = 0;
+  /** The floor in use: slides, so a call-out never jumps when a message comes or goes. */
+  private eased = 0;
   private held: { args: [string, string, number, string, number]; wait: number } | null = null;
 
   /** News that can wait: shown once nothing else is up, and dropped if that takes too long. */
@@ -117,6 +124,7 @@ export class Callouts {
   update(dt: number): void {
     for (const c of this.items) c.life -= dt;
     this.items = this.items.filter((c) => c.life > 0);
+    this.eased = this.items.length === 0 ? this.floor : this.eased + (this.floor - this.eased) * (1 - Math.exp(-10 * dt));
     if (!this.held) return;
     if (this.items.length === 0) this.add(...this.held.args);
     else if ((this.held.wait -= dt) > 0) return;
@@ -128,12 +136,15 @@ export class Callouts {
     ctx.textBaseline = 'middle';
     // Boss/survival warnings take priority over score celebrations on a phone.
     const visible = this.compact ? [...this.items].sort((a, b) => b.rank - a.rank).slice(0, 2) : this.items;
+    if (this.eased > 0) top = Math.max(top, this.eased + 30 * ui);
     for (const [index, c] of visible.entries()) {
       const age = c.maxLife - c.life;
       const inK = Math.min(1, age / 0.22);
       const outK = Math.min(1, c.life / 0.3);
       const s = ease.outBack(inK) * (1 + (1 - outK) * 0.15);
       const y = top + (this.compact ? index : c.slot) * 56 * ui;
+      // Pushed down by a message: the second line would sit on the ship.
+      if (this.compact && index > 0 && y > h * 0.43) break;
       const px = 40 * c.size * ui;
       ctx.save();
       ctx.globalAlpha = outK;
@@ -160,6 +171,7 @@ export class Callouts {
   clear(): void {
     this.items = [];
     this.held = null;
+    this.floor = this.eased = 0;
   }
 }
 

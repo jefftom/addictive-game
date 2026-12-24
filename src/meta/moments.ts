@@ -1,0 +1,120 @@
+import { ULTS } from '../game/content/ults';
+import type { World } from '../game/world';
+
+/** A stretch of a run worth watching again. Times are in ticks, as in the run's recording. */
+export interface Moment {
+  kind: 'burst' | 'captain' | 'escape' | 'shaves' | 'back' | 'won' | 'end';
+  from: number;
+  /** The beat it is all about: played in slow motion. */
+  at: number;
+  to: number;
+  title: string;
+  sub: string;
+}
+
+const SECOND = 60;
+/** Clips in a reel, the ending included. */
+export const REEL_CLIPS = 5;
+/** Kills are counted over this long for the biggest burst. */
+const BURST = 1.5 * SECOND;
+const MIN_BURST = 15;
+/** An escape is only one if the ship is still flying this much later. */
+const ESCAPED = 6 * SECOND;
+const LOW_HULL = 0.2;
+const SHAVE_GAP = 1.6 * SECOND;
+const MIN_SHAVES = 4;
+
+interface Scored extends Moment {
+  score: number;
+}
+
+const clip = (kind: Moment['kind'], at: number, title: string, sub: string, score: number, before = 3, after = 1.6): Scored => ({ kind, from: Math.max(0, at - before * SECOND), at, to: at + after * SECOND, title, sub, score });
+
+/** Watches a run from outside the simulation and remembers its best moments. */
+export class MomentTape {
+  private found: Scored[] = [];
+  private kills: { at: number; n: number }[] = [];
+  private recent = 0;
+  private best = 0;
+  private burst: Scored | null = null;
+  private ult: { at: number; name: string } | null = null;
+  private low: { at: number; hp: number; share: number }[] = [];
+  private escape: Scored | null = null;
+  private escapeShare = LOW_HULL;
+  private row = { n: 0, at: 0 };
+  private bestRow = MIN_SHAVES - 1;
+  private shaves: Scored | null = null;
+
+  /** Call after every batch of ticks, before the world's events are cleared. */
+  frame(w: World, tick: number): void {
+    let n = 0;
+    for (const ev of w.events) {
+      if (ev.t === 'kill') n++;
+      else if (ev.t === 'ult') this.ult = { at: tick, name: ULTS[ev.id].name };
+      else if (ev.t === 'bossdead') this.found.push(clip('captain', tick, `${ev.name} falls`, this.standing(w), 100 + this.found.length));
+      else if (ev.t === 'victory') this.found.push(clip('won', tick, 'Ten minutes. Still flying.', '', 95, 2.5, 2));
+      else if (ev.t === 'revived') this.found.push(clip('back', tick, `P${ev.pid + 1} back in the fight`, `Pulled out by P${ev.by + 1}`, 60));
+      else if (ev.t === 'shave') this.nearMiss(tick);
+      else if (ev.t === 'hurt') this.hurt(w, ev.pid, tick);
+    }
+    this.count(tick, n);
+    this.flewOn(w, tick);
+  }
+
+  private standing(w: World): string {
+    const up = w.players.filter((p) => w.isUp(p));
+    const left = Math.ceil(Math.min(...up.map((p) => p.hp)));
+    return up.length > 0 && left <= 25 ? `With ${left} hull left` : '';
+  }
+
+  private count(tick: number, n: number): void {
+    if (n > 0) this.kills.push({ at: tick, n });
+    this.recent += n;
+    while (this.kills.length > 0 && this.kills[0]!.at <= tick - BURST) this.recent -= this.kills.shift()!.n;
+    if (n === 0 || this.recent < MIN_BURST || this.recent <= this.best) return;
+    this.best = this.recent;
+    const start = this.kills[0]!.at;
+    const by = this.ult && this.ult.at > start - 2.5 * SECOND ? this.ult.name : '';
+    this.burst = { kind: 'burst', from: Math.max(0, start - 1.5 * SECOND), at: start + (tick - start) / 2, to: tick + SECOND, title: `${this.recent} gone in a blink`, sub: by, score: 90 };
+  }
+
+  private nearMiss(tick: number): void {
+    this.row.n = tick - this.row.at <= SHAVE_GAP ? this.row.n + 1 : 1;
+    this.row.at = tick;
+    if (this.row.n <= this.bestRow) return;
+    this.bestRow = this.row.n;
+    this.shaves = clip('shaves', tick, `${this.row.n} near misses in a row`, 'Not one dash', 40 + this.row.n * 4, 3.5, 1.2);
+  }
+
+  private hurt(w: World, pid: number, tick: number): void {
+    const p = w.players[pid]!;
+    const share = p.hp / p.stats.maxHp;
+    if (p.hp > 0 && share < LOW_HULL && share < (this.low[pid]?.share ?? this.escapeShare)) this.low[pid] = { at: tick, hp: Math.ceil(p.hp), share };
+  }
+
+  private flewOn(w: World, tick: number): void {
+    for (const p of w.players) {
+      const low = this.low[p.pid];
+      if (!low) continue;
+      if (!w.isUp(p)) delete this.low[p.pid];
+      else if (tick - low.at > ESCAPED) {
+        delete this.low[p.pid];
+        if (low.share >= this.escapeShare) continue;
+        this.escapeShare = low.share;
+        this.escape = clip('escape', low.at, `${low.hp} hull left`, 'And flew on', low.share < 0.1 ? 85 : 55, 2.5, 2.5);
+      }
+    }
+  }
+
+  /** The reel, in the order it happened. `lost` says what ended the run, when something did. */
+  reel(end: number, lost: string | null): Moment[] {
+    const all = [...this.found, this.burst, this.escape, this.shaves].filter((m) => m !== null).filter((m) => m.at <= end);
+    all.sort((a, b) => b.score - a.score || b.at - a.at);
+    const out: Moment[] = lost === null ? [] : [{ kind: 'end', from: Math.max(0, end - 4.5 * SECOND), at: end, to: end, title: 'How it ended', sub: lost }];
+    for (const { score: _, ...m } of all) {
+      if (out.length >= REEL_CLIPS) break;
+      if (out.every((o) => m.to <= o.from || m.from >= o.to)) out.push({ ...m, to: Math.min(m.to, end) });
+    }
+    return out.sort((a, b) => a.from - b.from);
+  }
+}
