@@ -61,14 +61,20 @@ test('the highlights of a run can be watched, skipped through and saved as a vid
 });
 
 test('a run flown by hand, with picks, a reroll and a new window size, is rebuilt exactly', async ({ page }) => {
-  await fly(page, 'autoplay&warp=170&seed=8');
+  await fly(page, 'autoplay&warp=100&seed=8');
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: size.height, height: size.width });
-  await expect.poll(() => on(page, (a) => a.state), { timeout: 40_000 }).toBe('levelup');
-  await on(page, (a) => { if (a.world!.players[0]!.rerolls > 0) a.reroll(); });
+  // The autopilot is quick to pick, so the reroll goes in on the very frame the cards come up.
+  await page.waitForFunction(() => {
+    const a = (window as unknown as { shardstorm: App }).shardstorm;
+    if (a.state !== 'levelup' || a.world!.players[0]!.rerolls < 1) return false;
+    a.reroll();
+    return true;
+  }, undefined, { timeout: 40_000 });
   await expect.poll(() => on(page, (a) => a.state), { timeout: 20_000 }).toBe('playing');
   await page.setViewportSize(size);
   await page.waitForTimeout(2500);
+  expect(await on(page, (a) => a.log!.acts.map((x) => x.act.t))).toEqual(expect.arrayContaining(['view', 'reroll', 'take']));
   await on(page, (a) => a.endRun());
   await expect.poll(() => on(page, (a) => a.reel?.state), { timeout: 60_000 }).toBe('ready');
 });

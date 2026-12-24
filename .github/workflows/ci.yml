@@ -29,19 +29,37 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build:single
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
-      - name: End-to-end tests
-        run: npm run e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: shardstorm-single-file
           path: dist-single/shardstorm.html
           if-no-files-found: ignore
+
+  # One job per project: on one worker each, both together no longer fit in 20 minutes.
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, mobile]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: npm run e2e -- --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.project }}
           path: test-results/
           if-no-files-found: ignore
