@@ -140,7 +140,7 @@ describe('stray comets', () => {
     expect(of(evs, 'comet').map((e) => e.pid).slice(0, 2)).toEqual([0, 1]);
   });
 
-  it('drift by from the second minute on, the same ones for the same seed, and never in a trial', () => {
+  it('drift by from the second minute on, the same ones for the same seed, and in no trial but the one about them', () => {
     const come = (): string[] => {
       const w = sky();
       w.players[0]!.hp = w.players[0]!.stats.maxHp = 1e9;
@@ -159,6 +159,10 @@ describe('stray comets', () => {
     const t = new World(makeTrialConfig('contact'));
     for (let i = 0; i < 70 * 60 && !t.gameOver; i++) t.update(DT, STILL);
     expect(t.comets.list).toEqual([]);
+    const alley = new World(makeTrialConfig('bowl'));
+    for (let i = 0; i < 5 * 60; i++) alley.update(DT, STILL);
+    expect(alley.comets.list.length).toBeGreaterThan(0);
+    expect(alley.trial!.value).toBe(0);
   });
 
   it('the first one in reach comes with a line of advice, once', () => {

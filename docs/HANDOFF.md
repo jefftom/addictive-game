@@ -14,7 +14,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Four weapons with evolutions, relics, resonances, jackpots | `game/arsenal.ts`, `content/resonances.ts`, `render/arsenalfx.ts` |
 | Four specialist enemies, three understudy captains, boss armour | `game/specialists.ts`, `game/understudies.ts`, `render/latticefx.ts` |
 | Storm Levels 0–10, ship mastery, Field Guide | `content/storm.ts`, `meta/mastery.ts`, `meta/guide.ts`, `ui/goals.ts` |
-| Eight Trials with medals (thresholds come from bots and need a human playtest) | `content/trials.ts`, `game/trials.ts`, `meta/trials.ts`, `ui/trials.ts` |
+| Nine Trials with medals (thresholds come from bots and need a human playtest) | `content/trials.ts`, `game/trials.ts`, `meta/trials.ts`, `ui/trials.ts` |
 | Captains give chase, edge arrows, second-half moves for the Warden, Hydra and Void Heart | `game/enemyai.ts`, `game/captains.ts`, `render/latticefx.ts`, `render/arenahud.ts` |
 | Routes: two gates after each captain, eight sets of rules | `content/routes.ts`, `game/routes.ts`, `render/fieldfx.ts`, `render/arenahud.ts` |
 | Modules: twelve parts bought with cores, two bays | `content/modules.ts`, `meta/modules.ts`, `ui/modules.ts` |
@@ -22,6 +22,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Fleet Board (crew high scores to overtake) and the pace line against your best run | `meta/board.ts`, `ui/board.ts`, `render/arenahud.ts` |
 | Refits (two new behaviours for every maxed weapon) and sized tuning cards | `content/refits.ts`, `game/refits.ts`, `upgrades.ts` |
 | Highlights: the run's best moments, replayed from its recording, and as a video file | `game/replay.ts`, `meta/moments.ts`, `meta/reel.ts`, `ui/reel.ts`, `ui/clip.ts` |
+| Vibration on phones and gamepads | `core/haptics.ts`, `outlet` in `core/input.ts` |
 | Stray comets: dash into one to bowl it through the swarm, volley it off a captain | `content/comets.ts`, `game/comets.ts`, `render/cometfx.ts` |
 | Close shaves: near misses charge the ultimate and hold the combo | `SHAVE` in `game/content/ults.ts`, `closeShave` in `game/world.ts` |
 | Dares: a run as a message, flown by a friend in the same ship and storm | `meta/dare.ts`, `meta/darecode.ts`, `ui/dares.ts` |

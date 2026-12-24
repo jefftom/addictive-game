@@ -72,7 +72,7 @@ export type UltId = 'finale' | 'ram' | 'thunder' | 'hug' | 'timeout';
 /** Twists an elite can carry. */
 export type AffixId = 'warded' | 'volatile' | 'swift' | 'commander' | 'hoarder';
 /** Short solo challenges (content/trials.ts). */
-export type TrialId = 'rings' | 'contact' | 'ceasefire' | 'chain' | 'repo' | 'rocks' | 'duel' | 'glass';
+export type TrialId = 'rings' | 'contact' | 'ceasefire' | 'chain' | 'bowl' | 'repo' | 'rocks' | 'duel' | 'glass';
 /** Ways on after a captain falls (content/routes.ts). */
 /** Parts bolted on before launch: one gain, one catch. */
 export type ModuleId = 'grabby' | 'tank' | 'canopy' | 'ram' | 'drum' | 'salvage' | 'breakfast' | 'speaker' | 'dice' | 'amp' | 'guns' | 'shelf';

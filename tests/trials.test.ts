@@ -4,6 +4,7 @@ import { Rng } from '../src/core/rng';
 import { botInput } from '../src/game/bot';
 import { TRIALS, TRIAL_IDS, trialMedal } from '../src/game/content/trials';
 import { makeTrialConfig } from '../src/game/runconfig';
+import { FRAMES } from '../src/game/trials';
 import type { ControlInput, GameEvent, TrialId } from '../src/game/types';
 import { World } from '../src/game/world';
 import { defaultSave, migrate } from '../src/meta/save';
@@ -74,6 +75,27 @@ describe('trials', () => {
     expect(w.defeat).not.toBeNull();
     expect(w.time).toBeLessThan(8);
     expect(w.trial!.value).toBeCloseTo(w.time, 5);
+  });
+
+  it('Ten-Pin Alley hands out ten comets, counts what they break, and ends with the last', () => {
+    const w = new World(makeTrialConfig('bowl'));
+    const p = w.players[0]!;
+    expect(w.trial!.frames).toBe(FRAMES);
+    let most = 0;
+    while (!w.gameOver && w.time < 100) {
+      p.invuln = 1;
+      const c = w.comets.list.find((o) => o.state === 'drift');
+      const d = c ? hypot(c.x - p.x, c.y - p.y) || 1 : 1;
+      w.update(DT, c ? { mx: (c.x - p.x) / d, my: (c.y - p.y) / d, dash: d < 120 } : { mx: 0, my: 0, dash: false });
+      most = Math.max(most, w.comets.list.length);
+      w.events.length = 0;
+    }
+    expect(most).toBe(1);
+    expect(w.runStats.comets).toBe(FRAMES);
+    expect(w.trial!.frames).toBe(0);
+    expect(w.trial!.value).toBe(p.run.cometKills);
+    expect(w.trial!.value).toBeGreaterThan(0);
+    expect(w.time).toBeLessThan(w.trial!.def.limit);
   });
 
   it('a kill on the tick the hull goes still counts', () => {

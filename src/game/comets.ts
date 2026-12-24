@@ -24,21 +24,25 @@ export class Comets {
   constructor(private readonly rng: Rng) {}
 
   update(world: World, dt: number): void {
-    // A captain brings one along soon: that is when a volley is worth the most.
-    if (!!world.boss !== this.captain) {
-      this.captain = !this.captain;
-      if (this.captain) this.nextT = Math.min(this.nextT, world.time + 7);
-    }
-    if (world.time >= this.nextT) {
-      const [lo, hi] = this.captain ? COMET.captainGap : COMET.gap;
-      this.nextT = world.time + this.rng.range(lo, hi);
-      if (this.list.length < COMET.most) this.enter(world);
-    }
+    // A Trial sends its own, if it has any.
+    if (!world.trial) this.schedule(world);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const c = this.list[i]!;
       if (this.step(world, c, dt)) continue;
       this.list.splice(i, 1);
     }
+  }
+
+  private schedule(world: World): void {
+    // A captain brings one along soon: that is when a volley is worth the most.
+    if (!!world.boss !== this.captain) {
+      this.captain = !this.captain;
+      if (this.captain) this.nextT = Math.min(this.nextT, world.time + 7);
+    }
+    if (world.time < this.nextT) return;
+    const [lo, hi] = this.captain ? COMET.captainGap : COMET.gap;
+    this.nextT = world.time + this.rng.range(lo, hi);
+    if (this.list.length < COMET.most) this.enter(world);
   }
 
   /** From just out of sight, ahead of wherever the squad is going, on a course past its nose. */

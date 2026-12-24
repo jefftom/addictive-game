@@ -264,6 +264,16 @@ async function padPress(page: Page, i: number, button: number): Promise<void> {
   await frames();
 }
 
+/** Two presses on neighbouring frames, timed inside the page: a slow machine must not turn a mash into two decisions. */
+const padMash = (page: Page, i: number, button: number) =>
+  page.evaluate(async ([i, b]) => {
+    const btn = (window as unknown as { __btn: (i: number, b: number, d: boolean) => void }).__btn;
+    for (const down of [true, false, true, false]) {
+      btn(i, b, down);
+      await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    }
+  }, [i, button] as const);
+
 const plug = (page: Page, i: number, on: boolean) =>
   page.evaluate(([i, on]) => (window as unknown as Record<string, (i: number) => void>)[on ? '__plug' : '__unplug']!(i), [i, on] as const);
 
@@ -292,8 +302,7 @@ test('a controller that drops on a level-up: another captain picks for it, then 
   await expect(page.locator('#screen-levelup .lu-lost')).toContainText('Controller 2 is disconnected');
   await page.waitForTimeout(400);
   const before = await snap(page);
-  await padPress(page, 0, 0); // P1's controller picks for P2
-  await padPress(page, 0, 0); // a mashed press must not dismiss the pause that follows
+  await padMash(page, 0, 0); // P1's controller picks for P2; the second press must not dismiss the pause that follows
   await expect.poll(async () => (await snap(page)).state).toBe('paused');
   expect((await snap(page)).pilots[1]!.build).toBe(before.pilots[1]!.build + 1);
   await expect(page.locator('#screen-pause .pause-note')).toContainText("P2's controller disconnected");

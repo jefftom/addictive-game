@@ -1,10 +1,12 @@
 import { TAU, clamp, formatNumber } from '../core/math';
+import { COMET } from '../game/content/comets';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { BOSS_KINDS, ENEMIES } from '../game/content/enemies';
 import { GATEWAY, ROUTES } from '../game/content/routes';
 import { SIGNALS } from '../game/content/signals';
 import { MEDAL_NAMES } from '../game/content/trials';
 import { ULTS } from '../game/content/ults';
+import { FRAMES } from '../game/trials';
 import type { PlayerState, World } from '../game/world';
 import { rivalColor, type ChaseHud } from '../meta/board';
 import type { Enemy, Signal } from '../game/types';
@@ -335,6 +337,16 @@ function trialPanel(ctx: CanvasRenderingContext2D, world: World, w: number, h: n
     ctx.lineTo(mx + 4 * ui, y - 8 * ui);
     ctx.closePath();
     ctx.fill();
+  }
+  if (trial.frames !== null) {
+    // The comets still to throw.
+    const step = Math.min(18 * ui, bw / FRAMES);
+    for (let i = 0; i < FRAMES; i++) {
+      ctx.beginPath();
+      ctx.arc(cx + (i - (FRAMES - 1) / 2) * step, (portrait ? 84 : 64) * ui, 4.5 * ui, 0, TAU);
+      ctx.fillStyle = i < trial.frames ? COMET.color : 'rgba(255,255,255,0.14)';
+      ctx.fill();
+    }
   }
   if (def.id === 'ceasefire' && s && !s.lit) {
     ctx.textAlign = 'center';

@@ -676,7 +676,7 @@ export class World {
     this.updateBeams(dt);
     updateArsenal(this, dt);
     updateRelics(this, dt);
-    if (!this.trial) this.comets.update(this, dt);
+    this.comets.update(this, dt);
     if (this.mates.length > 0) updateMates(this, dt);
     if (this.freezeT <= 0) {
       this.updateBullets(dt);

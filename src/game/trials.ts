@@ -1,11 +1,14 @@
-import { cos, sin } from '../core/dmath';
+import { atan2, cos, hypot, sin } from '../core/dmath';
 import { TAU } from '../core/math';
+import { COMET } from './content/comets';
 import { GATES, METEOR } from './content/signals';
 import { TRIALS, trialMedal, type Medal, type TrialDef } from './content/trials';
 import type { EnemyKind, Signal, TrialId } from './types';
 import type { World } from './world';
 
 const RING_GATES = 36;
+/** Ten-Pin Alley: comets in a game. */
+export const FRAMES = 10;
 /** Cease Fire: the circle to hold, and hull lost per second outside it. */
 const HOLD = { radius: 250, leak: 14 } as const;
 
@@ -26,6 +29,9 @@ export class Trial {
   private waveT = 0;
   private waves = 0;
   private rockT = 1.5;
+  /** Ten-Pin Alley: comets thrown, and whether the last one is done. */
+  private thrown = 0;
+  private spent = false;
 
   constructor(id: TrialId) {
     this.def = TRIALS[id];
@@ -36,7 +42,7 @@ export class Trial {
     if (this.over) return;
     if (!world.gameOver) this.script(world, dt);
     this.measure(world);
-    const out = world.time >= this.def.limit;
+    const out = world.time >= this.def.limit || this.spent;
     if (!this.done && !out && !world.gameOver) return;
     this.over = true;
     world.gameOver = true;
@@ -49,6 +55,9 @@ export class Trial {
     switch (this.def.id) {
       case 'contact':
         this.value = s.dashKills;
+        break;
+      case 'bowl':
+        this.value = world.players[0]!.run.cometKills;
         break;
       case 'chain':
         this.value = s.maxCombo;
@@ -111,6 +120,15 @@ export class Trial {
           const p = world.players[0]!;
           this.cluster(world, this.waves % 4 === 3 ? 'swarmling' : 'drifter', p.x + cos(a) * 430, p.y + sin(a) * 430, 7 + Math.floor(t / 15), 70);
         }
+        break;
+      case 'bowl':
+        if (wave) {
+          this.waveT = Math.max(0.55, 1 - t / 90);
+          // Every few packs a Hauler comes along: too tough for one throw, and good for a volley.
+          if (this.waves % 5 === 3) this.pack(world, 'brute', 1, 0);
+          else this.pack(world, this.waves % 3 === 2 ? 'swarmling' : 'drifter', 9 + Math.floor(t / 7), 60);
+        }
+        this.lanes(world, dt);
         break;
       case 'repo': {
         const live = world.enemies.reduce((n, e) => n + (e.kind === 'courier' && !e.dead ? 1 : 0), 0);
@@ -208,6 +226,31 @@ export class Trial {
     s.t = world.time;
     s.lit = (p.x - s.x) * (p.x - s.x) + (p.y - s.y) * (p.y - s.y) <= s.r * s.r;
     if (!s.lit) world.leakHull(p, HOLD.leak * dt);
+  }
+
+  /** Comets left to throw, in the trial that counts them. */
+  get frames(): number | null {
+    return this.def.id === 'bowl' ? Math.max(0, FRAMES - this.thrown) : null;
+  }
+
+  /** One comet at a time, ahead of a pilot on the move. One left behind comes round again and costs nothing. */
+  private lanes(world: World, dt: number): void {
+    this.thrown = world.runStats.comets;
+    const p = world.players[0]!;
+    const out = this.thrown >= FRAMES;
+    for (const c of world.comets.list) if (c.state === 'drift' && (out || hypot(c.x - p.x, c.y - p.y) > 560)) c.t = COMET.life;
+    if (world.comets.list.length > 0) {
+      this.rockT = 0.7;
+      return;
+    }
+    this.spent = out;
+    this.rockT -= dt;
+    if (this.rockT > 0 || this.spent) return;
+    const rng = world.spawnRng;
+    const a = hypot(p.vx, p.vy) > 60 ? atan2(p.vy, p.vx) + rng.range(-0.9, 0.9) : rng.next() * TAU;
+    const x = p.x + cos(a) * 290;
+    const y = p.y + sin(a) * 290;
+    world.comets.add(x, y, p.x + rng.range(-90, 90), p.y + rng.range(-90, 90));
   }
 
   private rocks(world: World, dt: number): void {

@@ -118,7 +118,7 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
 | **Ship mastery**  | rank XP, per ship flown          | cores, a lendable ultimate, two paints     |
 | **Field Guide**   | meeting, beating, carrying       | cores at each quarter of its entries       |
 | **Daily Run**     | one seeded run per day           | streak bonus cores, daily best             |
-| **Trials**        | eight one-minute challenges      | cores once per medal, the Laurel trail     |
+| **Trials**        | nine one-minute challenges       | cores once per medal, the Laurel trail     |
 | **Fleet Board**   | score, in any run but a Trial    | cores once per place, someone to beat next |
 | **Personal best** | score / time / combo             | "NEW BEST" fanfare, ghost bar, pace line   |
 
@@ -188,6 +188,7 @@ seed, no levels, no loot, no ultimate. Restarting takes one key (R).
 | Full Contact | Kills with the dash only, 60 s | 130 / 230 / 340 | open |
 | Cease Fire | No guns; survive inside a circle | 25 / 40 / 60 s | open |
 | Don't Let Go | Longest combo, 75 s | 90 / 170 / 250 | 1 medal |
+| Ten-Pin Alley | No guns; ten comets to bowl them over with | 130 / 220 / 330 | 2 medals |
 | Repo Day | Loot Couriers shot down, 75 s | 8 / 14 / 20 | 3 medals |
 | Rock Garden | No guns; meteors do the work, 60 s | 180 / 320 / 460 | 5 medals |
 | Express Lane | Beat the Warden, fastest | 46 / 36 / 28 s | 8 medals |
@@ -198,7 +199,7 @@ seed, no levels, no loot, no ultimate. Restarting takes one key (R).
   is never the best way to farm. An attempt does not touch runs, records, missions, rank or mastery.
 - Medals are called out the moment they are reached, and the HUD track shows all three plus the pilot's best.
 - The result screen always says how far off the next medal was. Leaving through the pause menu books nothing.
-- 20 of the 24 medals open the Laurel trail; nothing that affects a run is behind a medal.
+- 20 of the 27 medals open the Laurel trail; nothing that affects a run is behind a medal.
 - The thresholds were set from bot runs, not people: expect to retune them after playtests.
 
 ### First encounters
@@ -649,7 +650,8 @@ yours:
   far. The fifth hit shatters it. A squadmate can take the return.
 - The dash that throws one is given back, so a volley never leaves a pilot standing. A missed return cools down and
   drifts on for another try.
-- No comets in Trials. They draw from their own random stream, so nothing else in a run depends on them.
+- No comets in Trials but Ten-Pin Alley, which hands out ten, one at a time. They draw from their own random stream, so
+  nothing else in a run depends on them.
 
 In bot runs a throw takes about 7 enemies, and one in three is a strike. New players' wins did not move (24% to 25%),
 but the first captain falls more often (85% to 91%) and the median run lasts 7:45 instead of 6:29.
@@ -751,6 +753,12 @@ fade in with intensity (enemy count, combo), shifting key for boss fights.
 Reduced flashing also freezes decorative galaxy motion and limits the warp
 punch to 0.09 alpha. Screen shake 0 disables warp shake. Warp and card clocks
 freeze under pause, level-up and victory dialogs, but continue through hitstop.
+
+**Vibration** (`src/core/haptics.ts`, a slider in the settings) goes to whatever a pilot is holding: the phone, or
+their own gamepad in co-op. It marks what a pilot does, takes or must not miss: dashes, perfect dashes, comets, hits,
+ultimates, a captain's arrival and end, and the Metronome's heavy beat. Kills and pickups never vibrate, only the
+strongest thump of a moment plays, and it never adds up to a steady buzz. Old saves with screen shake at 0 start with
+it off.
 
 Reduced flashing also keeps nav lights and invulnerability alpha steady, softens
 hit tints, dims shatter flashes and caps large blast discs at 0.15 alpha.

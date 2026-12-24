@@ -1,3 +1,4 @@
+import { COMET } from './comets';
 import type { PassiveId, RelicId, ShipId, Stats, TrialId, WeaponId } from '../types';
 
 export interface TrialDef {
@@ -56,6 +57,12 @@ export const TRIALS: Record<TrialId, TrialDef> = {
     id: 'chain', name: "Don't Let Go", icon: '∞', color: '#ffb3f0', goal: 'most', unit: 'combo', limit: 75, medals: [90, 170, 250],
     text: 'Build the longest combo', tip: 'The next group always lights up before the last one is gone. A hit halves the chain.',
     needs: 1, age: 30, sector: 2, seed: 1604, ship: 'spark', weapons: [['pulse', 3]],
+  },
+  bowl: {
+    id: 'bowl', name: 'Ten-Pin Alley', icon: '❄', color: COMET.color, goal: 'most', unit: 'bowled over', limit: 75, medals: [130, 220, 330],
+    text: 'No guns. Ten comets: bowl them over', tip: 'Wait for a crowd, then dash into one. If it bounces back, dash it again for free.',
+    needs: 2, age: 60, sector: 3, seed: 1609, ship: 'spark', weapons: [],
+    tune: (s) => { s.dashCharges = 2; s.dashCooldown = 0.8; s.maxHp = 120; },
   },
   repo: {
     id: 'repo', name: 'Repo Day', icon: '◆', color: '#ffc93c', goal: 'most', unit: 'couriers', limit: 75, medals: [8, 14, 20],
