@@ -261,7 +261,7 @@ function chaseLines(ctx: CanvasRenderingContext2D, chase: ChaseHud, w: number, h
   }
   if (lead === null) return;
   ctx.fillStyle = lead < 0 ? '#ff9fb5' : PAL.xp;
-  ctx.fillText(lead === 0 ? 'LEVEL WITH BEST' : `${Math.abs(lead)}s ${lead < 0 ? 'BEHIND' : 'AHEAD OF'} BEST`, rx, y + 24 * ui);
+  ctx.fillText(lead === 0 ? `LEVEL WITH ${chase.against}` : `${Math.abs(lead)}s ${lead < 0 ? 'BEHIND' : 'AHEAD OF'} ${chase.against}`, rx, y + 24 * ui);
 }
 
 /** A trial's own top line: clock, count, the next medal, and a track with all three. */

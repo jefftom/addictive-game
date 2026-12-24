@@ -38,7 +38,9 @@ export const RIVALS: readonly Rival[] = [
 ];
 
 const COLORS = new Map(STORY.characters.map((c) => [c.id, c.color]));
-export const rivalColor = (r: Rival): string => COLORS.get(r.id) ?? '#ffffff';
+/** A friend's dare has no place in the cast, so it gets a colour nobody on the board wears. */
+export const DARE_COLOR = '#ff6fd8';
+export const rivalColor = (r: Rival): string => COLORS.get(r.id) ?? DARE_COLOR;
 
 export interface BoardState {
   /** Best score in any mode but the Trials: solo, Daily or a squad's. */
@@ -47,7 +49,7 @@ export interface BoardState {
   paid: number;
 }
 
-export const passedBy = (score: number): number => RIVALS.filter((r) => score > r.score).length;
+export const passedBy = (score: number, ladder = RIVALS): number => ladder.filter((r) => score > r.score).length;
 
 /** 1 = top. There is one more place than there are rivals: yours. */
 export const boardPlace = (score: number): number => RIVALS.length + 1 - passedBy(score);
@@ -93,7 +95,7 @@ export interface PaceLine {
 }
 
 export const PACE_STEP = 10;
-const PACE_MAX = 180;
+export const PACE_MAX = 180;
 
 export function normalizePace(raw: unknown): Record<string, PaceLine> {
   const out: Record<string, PaceLine> = {};
@@ -137,8 +139,10 @@ export interface ChaseHud {
   next: Rival | null;
   /** Progress from the last rival's score to the next one's. */
   k: number;
-  /** Whole seconds ahead of (or behind) the best run; null when there is nothing to compare. */
+  /** Whole seconds ahead of (or behind) the run being raced; null when there is nothing to compare. */
   lead: number | null;
+  /** Whose run that is. */
+  against: 'BEST' | 'THEM';
   /** Just overtaken, and how long that stays up. */
   passed: Rival | null;
   passedT: number;
@@ -149,21 +153,23 @@ const PASSED_SHOW = 2;
 /** Follows a run from outside the simulation. */
 export class Chase {
   readonly tape = new PaceTape();
-  readonly hud: ChaseHud = { next: RIVALS[0]!, k: 0, lead: null, passed: null, passedT: 0 };
+  readonly hud: ChaseHud;
   private count = 0;
   private leadT = 0;
 
-  /** `line` is the run to race, if there is one. */
-  constructor(private readonly line: PaceLine | null) {}
+  /** `line` is the run to race, if there is one, and `ladder` who there is to overtake. */
+  constructor(private readonly line: PaceLine | null, private readonly ladder: readonly Rival[] = RIVALS) {
+    this.hud = { next: ladder[0]!, k: 0, lead: null, against: ladder === RIVALS ? 'BEST' : 'THEM', passed: null, passedT: 0 };
+  }
 
   /** Returns the highest rival overtaken this frame, if any. */
   frame(time: number, score: number, dt: number): Rival | null {
     this.tape.frame(time, score);
     const h = this.hud;
     if (h.passedT > 0) h.passedT = Math.max(0, h.passedT - dt);
-    const n = passedBy(score);
-    const from = n > 0 ? RIVALS[n - 1]!.score : 0;
-    h.next = RIVALS[n] ?? null;
+    const n = passedBy(score, this.ladder);
+    const from = n > 0 ? this.ladder[n - 1]!.score : 0;
+    h.next = this.ladder[n] ?? null;
     h.k = h.next ? (score - from) / (h.next.score - from) : 1;
     // Once a second is enough, and it keeps the number still.
     this.leadT -= dt;
@@ -174,7 +180,7 @@ export class Chase {
     }
     if (n <= this.count) return null;
     this.count = n;
-    h.passed = RIVALS[n - 1]!;
+    h.passed = this.ladder[n - 1]!;
     h.passedT = PASSED_SHOW;
     return h.passed;
   }

@@ -72,6 +72,7 @@
   --rose: #ff3d6e;
   --gold: #ffc93c;
   --gold-dim: rgba(255, 201, 60, 0.14);
+  --dare: #ff6fd8;
   --violet: #c9b8ff;
   --green: #6dff8a;
   --text: #eaf2ff;
@@ -3537,6 +3538,187 @@ button.crawl-skip:focus-visible {
 .trial-unlock {
   background: rgba(255, 201, 60, 0.1);
   border-left-color: var(--gold);
+}
+
+/* ───────── Dares ───────── */
+
+.dares {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  box-shadow: inset 3px 0 0 var(--dare);
+}
+
+.dares p {
+  margin: 0;
+}
+
+.dare-paste {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.dare-paste input {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  /* 16px keeps phones from zooming in on the box. */
+  font: 500 16px var(--font-mono);
+  color: var(--text);
+  background: rgba(4, 3, 16, 0.7);
+  border: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.dare-paste input:focus-visible {
+  outline: 2px solid var(--dare);
+  outline-offset: 0;
+}
+
+.dares .dare-bad {
+  color: #ff9fb5;
+}
+
+.dare-bad:empty {
+  display: none;
+}
+
+.dare-list {
+  display: grid;
+  gap: 6px;
+}
+
+.dare-row {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  min-height: 44px;
+  padding: 11px 14px;
+  background: rgba(11, 9, 32, 0.76);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.dare-row:hover,
+.dare-row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--dare);
+}
+
+.dare-row b {
+  font: 800 18px/1.15 var(--font-display);
+}
+
+.dare-row span {
+  font-size: 14px;
+  color: var(--dim);
+}
+
+.dare-row em {
+  margin-left: auto;
+  font: 600 12px/1.3 var(--font-mono);
+  color: var(--dare);
+}
+
+.dare-row.beaten em {
+  color: var(--gold);
+}
+
+.dare p {
+  margin: 0;
+}
+
+.dare h2 .num {
+  color: var(--dare);
+}
+
+.dare-ship {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.dare-ship canvas {
+  display: block;
+  width: 84px;
+  height: 84px;
+}
+
+.dare-ship > div {
+  display: grid;
+  gap: 4px;
+}
+
+.dare-ship b {
+  font: 800 19px/1.15 var(--font-display);
+}
+
+.dare-ship span {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--dim);
+}
+
+.dare-host b {
+  color: var(--cc);
+}
+
+.dare-scores {
+  display: flex;
+  gap: 14px 40px;
+  flex-wrap: wrap;
+}
+
+.dare-scores > div {
+  display: grid;
+  gap: 4px;
+}
+
+.dare-scores .num {
+  font: 800 38px/1 var(--font-display);
+}
+
+.dare-scores span {
+  color: var(--dim);
+}
+
+.dare-scores .you .num {
+  color: var(--ice);
+}
+
+.dare-scores .them .num {
+  color: var(--dare);
+}
+
+.dare-race {
+  display: flex;
+  gap: 4px;
+}
+
+.dare-race i {
+  flex: 1 1 0;
+  max-width: 34px;
+  height: 12px;
+  background: var(--dare);
+}
+
+/* Told apart by height as well as colour. */
+.dare-race .them {
+  height: 6px;
+  align-self: end;
+}
+
+.dare-race .you {
+  background: var(--ice);
 }
 
 /* ───────── Storm Levels ───────── */

@@ -211,6 +211,22 @@ flown (`src/meta/runcard.ts`). **Copy run card** puts the same strip on the clip
 text. On the Daily everyone meets the same storm, so two cards can be compared minute by minute. The game
 sends the card nowhere and adds no link; the player pastes it wherever they like.
 
+### Dares
+
+**Dare a friend** on the results screen of any normal solo run of a minute or more turns the run into a message
+(`src/meta/dare.ts`, the code itself in `src/meta/darecode.ts`): seed, ship, ultimate, Workshop levels, modules,
+wingmates, Storm Level, and how the score grew. On the web it ends in a `?dare=` link; the desktop build adds the
+bare code. Pasting the whole message into the box on the Trials screen works everywhere. Nothing is uploaded.
+
+- The friend flies the same ship with the same parts in the same storm, whatever they have unlocked. The HUD shows
+  the score to beat and the seconds ahead or behind, and beating it gets a callout, a line from Hotwire and
+  **Dare them back**, which sends their run the other way.
+- A dare pays the cores the run is worth and leaves records, missions, rank, achievements and the Fleet Board alone.
+- The last six dares stay on the Trials screen. The title button says DARE while one has not been flown.
+- Codes count along the content tables, so new ships, ultimates, modules and wingmates go at the end of their
+  lists, and a new Workshop part needs a new letter after `SHD-`. `tests/dare.test.ts` pins both. A deliberate
+  gameplay change alters the storm a little for dares already sent; they can still be flown.
+
 ### 3.5 Co-op (local, 2–4 captains)
 
 - **Screen.** A squad camera follows the team and zooms out to 1.45× as captains spread. Colour plus vector marks and P1–P4 tags identify each ship. Downed captains have a ghost hull and a dashed revive ring; nearby teammates fill it. The last captain gets a halo and a warning. Leash edges glow and arrows point to offscreen captains. Bottom panels show each captain's HP, dash, shield and build, or revive progress; they dim when a ship is underneath. Shared XP, timer, score and combo stay on top. The solo HUD is unchanged.

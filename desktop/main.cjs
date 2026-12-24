@@ -318,10 +318,11 @@ function installMenu() {
     Menu.setApplicationMenu(null);
     return;
   }
-  // macOS needs an app menu for Cmd+Q / Cmd+Ctrl+F; keep it minimal.
+  // macOS needs an app menu for Cmd+Q / Cmd+Ctrl+F, and Edit for Cmd+V (pasting a dare); keep it minimal.
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       { role: 'appMenu', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'quit' }] },
+      { role: 'editMenu' },
       { label: 'View', submenu: [{ role: 'togglefullscreen' }] },
       { role: 'windowMenu' },
     ]),

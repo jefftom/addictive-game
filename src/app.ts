@@ -23,9 +23,11 @@ import { applyRun, buyUpgrade, coopBest, isShipUnlocked, unlockedShips } from '.
 import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
 import { TRAILS } from './meta/rank';
 import { LESSON, Lessons } from './meta/lessons';
-import { Chase, RIVALS } from './meta/board';
+import { Chase, RIVALS, type PaceLine } from './meta/board';
+import { applyDare, dareConfig, dareFrom, dareLink, dareRival, dareText, keepDare } from './meta/dare';
+import { decodeDare, encodeDare, type Dare } from './meta/darecode';
 import { SquadTape, squadAwards } from './meta/awards';
-import { RunTape, runCard } from './meta/runcard';
+import { RunTape, markStrip, runCard, type MinuteMark } from './meta/runcard';
 import { applyTrial, trialOpen } from './meta/trials';
 import { resultFromWorld } from './meta/result';
 import { clearSave, defaultSave, loadSave, writeSave, type SaveData, type Settings } from './meta/save';
@@ -106,6 +108,8 @@ export class App {
   /** The climb up the Fleet Board; none in a Trial. */
   private chase: Chase | null = null;
   private dailyRun = false;
+  /** The dare being flown. */
+  private dare: Dare | null = null;
   private dailyDate = '';
   /**
    * Debug/testing: `?autoplay` lets the bot play; `?warp=N` fast-forwards N seconds of a run;
@@ -177,6 +181,10 @@ export class App {
       quitRun: () => (this.world?.trial ? this.openTrials() : this.endRun()),
       openTrials: () => this.openTrials(),
       startTrial: (id) => this.startTrial(id),
+      openDare: (dare) => this.openDare(dare),
+      flyDare: (dare) => {
+        if (this.state === 'title' || this.state === 'results' || (this.state === 'paused' && this.dare)) this.startRun(false, undefined, null, dare);
+      },
       continueOvertime: () => this.continueOvertime(),
       cashOut: () => this.endRun(),
       buy: (id) => this.buy(id),
@@ -265,9 +273,11 @@ export class App {
       this.ui.showCrawl(() => {
         markIntroSeen(this.save);
         writeSave(this.save);
-        if (this.state === 'title') this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable());
+        if (this.state !== 'title') return;
+        this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable());
+        this.linkedDare();
       });
-    }
+    } else this.linkedDare();
   }
 
   start(): void {
@@ -393,14 +403,14 @@ export class App {
    * pilots): one ship per roster entry, every device reads only its own pilot,
    * no Daily (solo-only) and no tutorial.
    */
-  private startRun(daily: boolean, roster?: RosterEntry[], trial: TrialId | null = null): void {
+  private startRun(daily: boolean, roster?: RosterEntry[], trial: TrialId | null = null, dare: Dare | null = null): void {
     this.audio.unlock();
     const info = dailyInfo();
     const squad = roster && roster.length > 1 ? roster.slice(0, MAX_PLAYERS) : null;
     if (squad) daily = false;
     const debugSeed = daily ? null : this.debug.seed;
     const seed = daily ? info.seed : debugSeed ?? randomSeed();
-    const cfg = trial ? makeTrialConfig(trial) : makeRunConfig({
+    const cfg = trial ? makeTrialConfig(trial) : dare ? dareConfig(dare) : makeRunConfig({
       seed,
       ship: squad ? squad[0]!.ship : this.save.ship,
       players: squad ? squad.map((r) => ({ ship: r.ship, ult: fittedUlt(this.save, r.ship) })) : undefined,
@@ -414,6 +424,7 @@ export class App {
       storm: this.debug.storm ?? this.save.storm.level,
     });
     this.dailyRun = daily;
+    this.dare = this.ui.dare = dare;
     this.dailyDate = info.date;
     this.coop = squad ? { roster: squad } : null;
     document.body.classList.toggle('coop-run', !!squad);
@@ -424,19 +435,19 @@ export class App {
     this.ui.runGoal = null;
     this.botRngs = cfg.players.map((_, pid) => new Rng(debugSeed === null ? randomSeed() : cfg.seed ^ 0xabcdef ^ Math.imul(pid + 1, 0x9e3779b1)));
     if (debugSeed !== null) this.botRng = new Rng(cfg.seed ^ 0xabcdef);
-    const best = trial ? 0 : squad ? coopBest(this.save, squad.length) : daily ? this.save.daily.best[info.date] ?? 0 : this.save.stats.bestScore;
+    const best = trial || dare ? 0 : squad ? coopBest(this.save, squad.length) : daily ? this.save.daily.best[info.date] ?? 0 : this.save.stats.bestScore;
     this.world = new World(cfg, { bestScore: best });
     this.tape = new RunTape();
     this.squadTape = new SquadTape();
     // The Daily's best was flown under other rules than the best run on file.
-    this.chase = trial ? null : new Chase(daily ? null : this.save.pace[String(cfg.players.length)] ?? null);
+    this.chase = trial ? null : dare ? new Chase(dare.line, [dareRival(dare)]) : new Chase(daily ? null : this.save.pace[String(cfg.players.length)] ?? null);
     this.renderer.arena.chase = this.chase?.hud ?? null;
     this.lessons = trial || squad ? null : new Lessons(this.save);
     this.lessonT = -1;
     this.renderer.hud.bestScore = best;
     this.renderer.arena.trialBest = trial ? this.save.trials[trial]?.best ?? null : null;
     this.onResize();
-    this.renderer.setPaint(paintOf(cfg.ship, wornPaint(this.save, cfg.ship)).color);
+    this.renderer.setPaint(dare ? null : paintOf(cfg.ship, wornPaint(this.save, cfg.ship)).color);
     this.renderer.reset(this.world);
     this.acc = 0;
     this.victoryShown = false;
@@ -460,7 +471,8 @@ export class App {
       const { ship, mate, storm } = this.world.cfg;
       this.storyLink.startRun(this.world, {
         daily,
-        memory: recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, hour: now.getHours(), today: dateKey(now) }),
+        // A borrowed ship has no history with this crew.
+        memory: dare ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, hour: now.getHours(), today: dateKey(now) }),
       });
     }
     if (trial) {
@@ -502,6 +514,61 @@ export class App {
     if (this.state !== 'title' && this.state !== 'results' && !(this.state === 'paused' && this.world?.trial)) return;
     if (!trialOpen(this.save, id)) return;
     this.startRun(false, undefined, id);
+  }
+
+  /** Keeps a dare that has just come in and shows what it asks. */
+  private openDare(dare: Dare): void {
+    if (this.state !== 'title') return;
+    const rec = keepDare(this.save, dare);
+    writeSave(this.save);
+    this.ui.showDare(dare, rec, this.isTouch());
+  }
+
+  /** The page's own `?dare=` link. It is taken off the address, because the Trials screen remembers it from here. */
+  private linkedDare(): void {
+    try {
+      const url = new URL(window.location.href);
+      const code = url.searchParams.get('dare');
+      if (code === null) return;
+      url.searchParams.delete('dare');
+      window.history.replaceState(null, '', url);
+      const dare = decodeDare(code);
+      if (dare) this.openDare(dare);
+      else this.ui.toast('That dare did not survive the trip. Ask for the message again.', '✕');
+    } catch {
+      // A page without an address of its own has no links either.
+    }
+  }
+
+  /** The message that sends this run to a friend, or null when it is not one to send. */
+  private dareMessage(w: World, line: PaceLine, marks: readonly MinuteMark[]): string | null {
+    const mine = dareFrom(w.cfg, line);
+    if (!mine) return null;
+    // Inside somebody else's page the address leads to that page's frame, not to the game.
+    const link = this.platform.kind === 'web' && window.top === window ? dareLink(window.location, encodeDare(mine)) : null;
+    return dareText(mine, markStrip(marks), link, !!this.dare);
+  }
+
+  /** Books the attempt at a dare. Like a trial, it leaves everything but the cores alone. */
+  private endDare(dare: Dare, w: World): void {
+    const line = { at: this.chase!.tape.at, time: w.time, score: w.score };
+    const summary = applyDare(this.save, dare, line);
+    writeSave(this.save);
+    this.link.runEnded();
+    this.storyLink.endRun();
+    this.comms.clear();
+    this.currentPick = null;
+    this.clearLoss();
+    this.applySettings(this.save.settings);
+    this.state = 'results';
+    this.input.menuMode = 'none';
+    this.input.gameActive = false;
+    this.input.releaseAll();
+    this.ui.tutorial(null);
+    this.audio.music?.start('menu');
+    this.attract = this.newAttractWorld();
+    const answer = summary.beaten ? this.dareMessage(w, line, this.tape.marks(w.time, w.gameOver && !w.victory)) : null;
+    this.ui.showDareEnd(summary, answer, this.isTouch());
   }
 
   private openTrials(): void {
@@ -699,6 +766,10 @@ export class App {
       this.endTrial(w.trial);
       return;
     }
+    if (this.dare) {
+      this.endDare(this.dare, w);
+      return;
+    }
     document.body.classList.remove('coop-run');
     const result = resultFromWorld(w);
     if (!this.coop) {
@@ -733,7 +804,7 @@ export class App {
     this.ui.tutorial(null);
     this.audio.music?.start('menu');
     this.attract = this.newAttractWorld();
-    this.ui.showResults(summary, this.save, this.isTouch(), story, reviewRun(w, this.save, this.ui.runGoal), { marks, text: runCard(result, marks) });
+    this.ui.showResults(summary, this.save, this.isTouch(), story, reviewRun(w, this.save, this.ui.runGoal), { marks, text: runCard(result, marks), dare: this.chase ? this.dareMessage(w, { at: this.chase.tape.at, time: w.time, score: w.score }, marks) : null });
     if (this.save.settings.breakReminder && this.sessionPlay >= this.nextBreak) {
       this.nextBreak = this.sessionPlay + 3600;
       this.ui.toast("You've played for over an hour. A short stretch keeps your reflexes sharp.", '☕');
@@ -765,6 +836,12 @@ export class App {
   private climb(w: World, dt: number): void {
     const rival = this.chase?.frame(w.time, w.score, dt);
     if (!rival) return;
+    if (this.dare) {
+      this.audio.overtake(true);
+      this.renderer.dareBeaten();
+      this.story.signal({ kind: 'rival', speaker: 'hotwire', text: 'Dare BEATEN! Now make it embarrassing! For THEM!' });
+      return;
+    }
     const i = RIVALS.indexOf(rival);
     const first = i >= this.save.board.paid;
     this.audio.overtake(first);
@@ -1251,7 +1328,7 @@ export class App {
 
   private liveMissions(realDt: number): void {
     const w = this.world;
-    if (!w || w.trial) return;
+    if (!w || w.trial || this.dare) return;
     this.missionCheckT -= realDt;
     if (this.missionCheckT > 0) return;
     this.missionCheckT = 0.5;

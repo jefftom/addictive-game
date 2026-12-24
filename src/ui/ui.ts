@@ -15,6 +15,8 @@ import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
 import { boardPlace } from '../meta/board';
 import { currentStreak, dailyBonus, playedDailyToday, type DailyInfo } from '../meta/daily';
+import type { DareSummary } from '../meta/dare';
+import { decodeDare, type Dare, type DareRecord } from '../meta/darecode';
 import { GUIDE, guideFound } from '../meta/guide';
 import { missionDef, missionReward, missionText } from '../meta/missions';
 import { affordableUpgrades, coopBest, isShipUnlocked, nextCost, nextWorkshopGoal, workshopLevel, type RunSummary } from '../meta/progression';
@@ -36,6 +38,7 @@ import { castRole, signatureLine } from './cast';
 import { OpeningCrawl } from './crawl';
 import { $, copyText, el, esc, focusables, moveFocus, pips, portrait } from './dom';
 import { awardHtml } from './awards';
+import { dareEndHtml, dareHtml, daresHtml } from './dares';
 import { heardCount, heardHtml } from './heard';
 import { evolutionPath } from './evolution';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
@@ -43,7 +46,7 @@ import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
 
-export type ScreenId = 'title' | 'hangar' | 'storm' | 'trials' | 'trialend' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'hud';
+export type ScreenId = 'title' | 'hangar' | 'storm' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'hud';
 
 /** Mouse/touch actions on a lobby slot card. */
 export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'leave';
@@ -135,6 +138,9 @@ export interface UiCallbacks {
   quitRun(): void;
   openTrials(): void;
   startTrial(id: TrialId): void;
+  /** A dare was pasted or picked from the list. */
+  openDare(dare: Dare): void;
+  flyDare(dare: Dare): void;
   continueOvertime(): void;
   cashOut(): void;
   buy(id: string): boolean;
@@ -191,6 +197,8 @@ export class UI {
   private coopMenus = false;
   /** Cosmetic goal, scoped to one solo run; never part of simulation/save state. */
   runGoal: WeaponId | null = null;
+  /** The dare being flown, so the pause menu can start it over. */
+  dare: Dare | null = null;
 
   private crawl: OpeningCrawl | null = null;
   private logTab: LogTab = 'entries';
@@ -203,7 +211,7 @@ export class UI {
     this.vessels.setResolution(4);
     this.cb = cb;
     this.desktop = desktop;
-    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'trials', 'trialend', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results'];
+    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results'];
     for (const id of ids) {
       const s = el(`<section class="screen" id="screen-${id}" hidden></section>`);
       this.screens.set(id, s);
@@ -335,7 +343,7 @@ export class UI {
     }
     if (e.code === 'ArrowDown' || e.code === 'ArrowUp' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' && (document.activeElement as HTMLInputElement).type === 'range' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) return;
+      if (tag === 'INPUT' && ['range', 'text'].includes((document.activeElement as HTMLInputElement).type) && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) return;
       e.preventDefault();
       const dx = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0;
       const dy = e.code === 'ArrowUp' ? -1 : e.code === 'ArrowDown' ? 1 : 0;
@@ -390,7 +398,7 @@ export class UI {
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
       else if (id === 'trialend') this.cb.openTrials();
-      else if (id === 'hangar' || id === 'storm' || id === 'trials' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
+      else if (id === 'hangar' || id === 'storm' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
       return;
     }
     if (id === 'title' && (e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) {
@@ -463,7 +471,7 @@ export class UI {
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
       else if (id === 'trialend') this.cb.openTrials();
-      else if (id === 'hangar' || id === 'storm' || id === 'trials' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
+      else if (id === 'hangar' || id === 'storm' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
     }
   }
 
@@ -620,14 +628,46 @@ export class UI {
     s.className = 'screen scrim-heavy';
     s.innerHTML = `<div class="sub">
       <div class="sub-head"><div><div class="eyebrow">${medalCount(save)} of ${MAX_MEDALS} medals</div><h2>Trials</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">ESC</span></button></div>
+      ${daresHtml(save)}
       ${trialsHtml(save)}
     </div>`;
     this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
     this.bind(s, '[data-trial]', (b) => this.cb.startTrial(b.dataset.trial as TrialId));
+    this.bind(s, '[data-dare]', (b) => this.cb.openDare(decodeDare(save.dares[Number(b.dataset.dare)]!.code)!));
+    const paste = $(s, '[data-dare-paste]') as HTMLInputElement;
+    paste.addEventListener('input', () => {
+      const dare = decodeDare(paste.value);
+      if (dare) this.cb.openDare(dare);
+      else $(s, '[data-dare-bad]').textContent = paste.value.trim() ? 'There is no dare in that. Copy the whole message and try again.' : '';
+    });
     this.renderTopbar(save);
     this.show('trials');
     s.scrollTop = 0;
     this.focusFirst('trials', '[data-trial]');
+  }
+
+  showDare(dare: Dare, rec: DareRecord, touch: boolean): void {
+    const s = this.screen('dare');
+    s.className = 'screen modal scrim-heavy';
+    s.innerHTML = dareHtml(dare, rec, touch);
+    $(s, '[data-dare-ship]').appendChild(this.shipArt(dare.ship, paintOf(dare.ship, 'stock').color));
+    this.bind(s, '[data-act="accept"]', () => this.cb.flyDare(dare));
+    this.bind(s, '[data-act="later"]', () => this.cb.toTitle());
+    this.show('dare');
+    this.focusFirst('dare', '[data-act="accept"]');
+  }
+
+  /** `answer`: the message that dares them back, if the run was worth one. */
+  showDareEnd(r: DareSummary, answer: string | null, touch: boolean): void {
+    const s = this.screen('trialend');
+    s.className = 'screen modal scrim-heavy';
+    s.innerHTML = dareEndHtml(r, !!answer, touch);
+    this.bind(s, '[data-act="retry"]', () => this.cb.flyDare(r.dare));
+    this.bind(s, '[data-act="dare-back"]', (b) => void this.sendDare(answer!, b));
+    this.bind(s, '[data-act="list"]', () => this.cb.openTrials());
+    this.show('trialend');
+    this.focusFirst('trialend', '.btn-primary');
+    if (r.beaten) this.cb.sfx.fanfare();
   }
 
   showTrialEnd(r: TrialSummary, save: SaveData, touch: boolean): void {
@@ -1275,7 +1315,7 @@ export class UI {
       : `<div class="build-list">${this.buildChips(world, 0)}</div>`;
     const trial = world.trial;
     s.innerHTML = `<div class="panel modal-box${world.coop ? ' wide' : ''}">
-      <div><div class="eyebrow">${trial ? `Trial · ${esc(trial.def.name)} · ` : ''}${formatTime(world.time)}${trial ? '' : ` · Level ${world.level} · ${formatNumber(world.score)} pts`}${world.coop ? ` · ${world.players.length} captains` : ''}</div><h2>Paused</h2></div>
+      <div><div class="eyebrow">${trial ? `Trial · ${esc(trial.def.name)} · ` : this.dare ? `Dare · ${formatNumber(this.dare.line.score)} to beat · ` : ''}${formatTime(world.time)}${trial ? '' : ` · Level ${world.level} · ${formatNumber(world.score)} pts`}${world.coop ? ` · ${world.players.length} captains` : ''}</div><h2>Paused</h2></div>
       ${trial ? `<p class="dim">${esc(trial.def.text)}. ${esc(trial.def.tip)}</p>` : ''}
       ${note ? `<div class="pause-note${noteOk ? ' ok' : ''}" role="status">${esc(note)}</div>` : ''}
       ${build}
@@ -1284,7 +1324,7 @@ export class UI {
       ${world.coop || trial ? '' : this.evolutionGuide(world, 0, true, 'pause')}
       <div class="modal-actions">
         <button class="btn btn-primary" data-act="resume">Resume <span class="key">${world.coop ? 'ESC · START' : 'ESC'}</span></button>
-        ${trial ? '<button class="btn" data-act="retry">Start over <span class="key">R</span></button>' : ''}
+        ${trial || this.dare ? '<button class="btn" data-act="retry">Start over <span class="key">R</span></button>' : ''}
         <button class="btn" data-act="settings">Settings</button>
         <button class="btn btn-rose" data-act="quit">${trial ? 'All trials' : 'End run'}</button>
       </div>
@@ -1297,7 +1337,7 @@ export class UI {
       this.pauseGrace = 700;
       this.shownAt = performance.now();
     }
-    if (trial) this.bind(s, '[data-act="retry"]', () => this.cb.startTrial(trial.def.id));
+    this.bind(s, '[data-act="retry"]', () => (trial ? this.cb.startTrial(trial.def.id) : this.cb.flyDare(this.dare!)));
     this.bind(s, '[data-act="quit"]', () => this.cb.quitRun());
     this.show('pause');
     this.focusFirst('pause', '[data-act="resume"]');
@@ -1399,7 +1439,7 @@ export class UI {
 
   // ───────────────────────── Results ─────────────────────────
 
-  showResults(sum: RunSummary, save: SaveData, touch: boolean, story: ResultsStory = { newLog: [] }, review?: RunReview, card?: { marks: MinuteMark[]; text: string }): void {
+  showResults(sum: RunSummary, save: SaveData, touch: boolean, story: ResultsStory = { newLog: [] }, review?: RunReview, card?: { marks: MinuteMark[]; text: string; dare: string | null }): void {
     for (const t of this.resultTimers) window.clearTimeout(t);
     this.resultTimers = [];
     const r = sum.result;
@@ -1483,7 +1523,7 @@ export class UI {
             <div class="kpi"><b>${r.bossesKilled.length}</b><span>Bosses</span></div>
           </div>
           ${killedBoss ? `<p class="dim" style="margin:12px 0 0">Defeated: ${esc(killedBoss)}</p>` : ''}
-          ${card ? `<div class="run-card"><div class="run-strip" role="img" aria-label="${esc(marksLabel(card.marks))}">${card.marks.map((m) => `<i class="${m}"></i>`).join('')}</div><button class="btn btn-sm" data-act="copy-card">Copy run card</button></div>` : ''}
+          ${card ? `<div class="run-card"><div class="run-strip" role="img" aria-label="${esc(marksLabel(card.marks))}">${card.marks.map((m) => `<i class="${m}"></i>`).join('')}</div><button class="btn btn-sm" data-act="copy-card">Copy run card</button>${card.dare ? '<button class="btn btn-sm btn-gold" data-act="dare">Dare a friend</button>' : ''}</div>` : ''}
           <div style="margin-top:16px">
             <div class="rank-row"><span class="eyebrow">Rank ${save.rank}</span><span class="dim num">+${formatNumber(sum.rankXpGained)} XP</span></div>
             <div class="meter" style="--c: var(--violet);margin-top:6px"><i id="res-rank" style="width:${sum.rankUps.length ? 0 : ((sum.rankXpBefore / need) * 100).toFixed(1)}%"></i></div>
@@ -1528,6 +1568,9 @@ export class UI {
     this.bind(s, '[data-act="copy-card"]', (b) => {
       if (card) void this.copyCard(card.text, b);
     });
+    this.bind(s, '[data-act="dare"]', (b) => {
+      if (card?.dare) void this.sendDare(card.dare, b);
+    });
     this.bind(s, '[data-act="menu"]', () => this.cb.toTitle());
     this.bind(s, '[data-log]', (b) => this.showLog(save, { entry: b.dataset.log }));
     this.renderTopbar(save);
@@ -1562,10 +1605,23 @@ export class UI {
     );
   }
 
-  private async copyCard(text: string, button: HTMLElement): Promise<void> {
+  /** Phones have a share sheet; everywhere else the message goes on the clipboard. */
+  private async sendDare(text: string, button: HTMLElement): Promise<void> {
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.share) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (e) {
+        if ((e as DOMException).name === 'AbortError') return;
+      }
+    }
+    await this.copyCard(text, button, 'Copied. Now send it!', 'Dare copied');
+  }
+
+  private async copyCard(text: string, button: HTMLElement, done = 'Copied', said = 'Run card copied'): Promise<void> {
     if (await copyText(text)) {
-      button.textContent = 'Copied';
-      this.announce('Run card copied');
+      button.textContent = done;
+      this.announce(said);
       return;
     }
     // No clipboard here: show the card so it can be selected by hand.

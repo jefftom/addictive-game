@@ -33,6 +33,8 @@ export class RunTape {
   }
 }
 
+export const markStrip = (marks: readonly MinuteMark[]): string => marks.map((m) => GLYPHS[m]).join('');
+
 /** The card as plain text, for the player to paste wherever they like. The game sends it nowhere. */
 export function runCard(r: RunResult, marks: readonly MinuteMark[]): string {
   const pilots = r.players ?? 1;
@@ -45,7 +47,7 @@ export function runCard(r: RunResult, marks: readonly MinuteMark[]): string {
   ].filter(Boolean);
   return [
     `SHARDSTORM · ${mode}`,
-    marks.map((m) => GLYPHS[m]).join(''),
+    markStrip(marks),
     `${r.victory ? '🏆 ' : ''}${formatTime(r.time)} · ${formatNumber(r.score)} pts · ${formatNumber(r.maxCombo)} combo`,
     ...(flown.length ? [flown.join(' · ')] : []),
     ...(r.awards ? [r.awards.map((a, i) => `P${i + 1} ${a.name}`).join(' · ')] : []),

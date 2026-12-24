@@ -26,7 +26,7 @@ import { LatticeFx } from './latticefx';
 import { SECTORS, type GalaxyEvent } from './galaxy';
 import { gridEvent, gridFrame } from './gridfx';
 import { anticipatedSector } from './sectorwarp';
-import { rivalColor, type Rival } from '../meta/board';
+import { DARE_COLOR, rivalColor, type Rival } from '../meta/board';
 import { coopHudBand, drawHud, type HudState } from './hud';
 import { PAL, gemTier } from './palette';
 import { Particles } from './particles';
@@ -242,6 +242,10 @@ export class Renderer {
   /** A place on the Fleet Board taken for the first time. */
   overtake(rival: Rival, place: number): void {
     this.callouts.add(`PASSED ${rival.short}`, rivalColor(rival), 0.75, `Fleet Board: place ${place}`, 1.5);
+  }
+
+  dareBeaten(): void {
+    this.callouts.add('DARE BEATEN', DARE_COLOR, 0.95, 'Every point from here makes the answer harder', 2.2);
   }
 
   /** Solo hull colour from the Hangar; null = the ship's own. Call before `reset`. */

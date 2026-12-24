@@ -6,6 +6,7 @@ import { ULTS } from '../game/content/ults';
 import type { EnemyKind, ShipId, TrialId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
 import { normalizeBoard, normalizePace, type BoardState, type PaceLine } from './board';
+import { normalizeDares, type DareRecord } from './darecode';
 import { normalizeMates, type MateState } from './mates';
 import { normalizeModules, type ModuleState } from './modules';
 import { PAINT_IDS, type PaintId } from './paint';
@@ -235,6 +236,8 @@ export interface SaveData {
   board: BoardState;
   /** The best run's score over time, by pilot count ("1" to "4"). */
   pace: Record<string, PaceLine>;
+  /** Dares from friends, latest first. */
+  dares: DareRecord[];
 }
 
 export const SAVE_KEY = 'shardstorm.save';
@@ -307,6 +310,7 @@ export function defaultSave(): SaveData {
     mates: { flown: {}, aboard: null },
     board: { best: 0, paid: 0 },
     pace: {},
+    dares: [],
   };
 }
 
@@ -403,6 +407,7 @@ export function migrate(raw: unknown): SaveData {
   out.mates = normalizeMates(r.mates);
   out.board = normalizeBoard(r.board, out);
   out.pace = normalizePace(r.pace);
+  out.dares = normalizeDares(r.dares);
   // The old Nightmare switch became a rung of the ladder.
   delete (out.settings as unknown as Record<string, unknown>)['hardMode'];
   return out;

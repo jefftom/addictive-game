@@ -6,6 +6,7 @@ import type { TrialId } from '../game/types';
 import { TRAILS } from '../meta/rank';
 import type { SaveData } from '../meta/save';
 import { MAX_MEDALS, MEDAL_CORES, medalCount, nextMedal, trialOpen, type TrialSummary } from '../meta/trials';
+import { dareWaiting } from './dares';
 import { esc } from './dom';
 
 export const MEDAL_COLORS = ['#6b6a86', '#e0935a', '#cfd8ea', '#ffd23f'] as const;
@@ -22,6 +23,7 @@ const pips = (have: number): string => `<span class="medal-pips">${([1, 2, 3] as
 /** The title-screen button's right-hand side. */
 export function trialsMeta(save: SaveData): string {
   const n = medalCount(save);
+  if (dareWaiting(save)) return '<span class="badge">DARE</span>';
   return n === 0 ? '<span class="badge badge-ice">NEW</span>' : `${n}/${MAX_MEDALS} medals`;
 }
 
