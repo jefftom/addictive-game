@@ -14,7 +14,7 @@ export interface Lesson {
 const FOES: Partial<Record<EnemyKind, { title: string; text: string }>> = {
   warden: { title: 'RINGS LEAVE GAPS', text: 'The gaps widen as a ring grows. Slip through one, or dash straight across.' },
   loom: { title: 'FLY WITH THE ARMS', text: 'They all sweep the same way. Move round with them, or dash across one.' },
-  hydra: { title: 'IT POINTS, THEN CHARGES', text: 'Step sideways when it goes. Then it stands still to spray: that is your chance.' },
+  hydra: { title: 'IT POINTS, THEN CHARGES', text: 'When the lane turns white its aim is set: step out. Shoot back while it stands still to spray.' },
   magpie: { title: 'CROSS BEHIND IT, NOT AHEAD', text: 'It lays eggs along its line and they blow up. Your stolen shards come back with interest.' },
   voidheart: { title: 'CIRCLE WITH THE SPIRAL', text: 'Keep moving round it the way the shots turn. Dash when an arm catches you.' },
   metronome: { title: 'FIND THE GAP', text: 'Every ring has one open lane. On the heavy beat, leave the marked ground.' },

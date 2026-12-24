@@ -77,6 +77,24 @@ describe('captains, second half', () => {
     expect(hit(70)).toBe(false);
   });
 
+  it('the Hydra sets its aim a moment before every charge, so one step sideways is enough even up close', () => {
+    for (const share of [0.9, 0.4]) {
+      const hit = (dodge: boolean): boolean => {
+        const { w, e } = duel('hydra', share, 170);
+        let locked = false, hurt = false;
+        // Until the first charge is over; the pilot sits still until the lane turns white.
+        for (let i = 0; i < 180 && !(locked && e.state !== 1 && e.state !== 2); i++) {
+          locked ||= e.state === 1 && e.stateT <= TRIPLE.lock;
+          for (const ev of run(w, DT, () => ({ mx: 0, my: dodge && locked ? 1 : 0, dash: false }))) hurt ||= ev.t === 'hurt';
+        }
+        expect(locked).toBe(true);
+        return hurt;
+      };
+      expect(hit(false), `standing still, ${share}`).toBe(true);
+      expect(hit(true), `one step, ${share}`).toBe(false);
+    }
+  });
+
   it('the Hydra charges three times in a row, then stops to spray', () => {
     const { w, e } = duel('hydra', 0.4);
     expect(charges(w, e, 5.5)).toBe(TRIPLE.charges);

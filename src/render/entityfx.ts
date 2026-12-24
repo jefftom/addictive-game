@@ -21,6 +21,7 @@
 import { TAU, angleDiff, clamp, damp } from '../core/math';
 import { ENEMIES } from '../game/content/enemies';
 import { TRIPLE } from '../game/captains';
+import { DASHER_LOCK } from '../game/enemyai';
 import { LOOM, METRONOME } from '../game/understudies';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { SHIPS } from '../game/content/ships';
@@ -766,6 +767,8 @@ export class EntityFx {
         const total = !hydra ? 0.6 : e.hp >= e.maxHp * 0.5 ? 0.85 : e.summonT < TRIPLE.charges - 1 ? TRIPLE.again : 0.6;
         const prog = clamp(1 - e.stateT / total, 0, 1);
         const w = hydra ? e.r * 1.4 : 6;
+        // White rails: the aim is set, so out of the lane is out of danger.
+        const locked = e.stateT <= (hydra ? TRIPLE.lock : DASHER_LOCK);
         const ax = e.aimX;
         const ay = e.aimY;
         const nx = -ay;
@@ -798,8 +801,8 @@ export class EntityFx {
           quad(head - band, head, hw * 0.9);
           ctx.fill();
         }
-        ctx.globalAlpha = 0.3 + 0.3 * prog;
-        ctx.strokeStyle = color;
+        ctx.globalAlpha = locked ? 0.85 : 0.3 + 0.3 * prog;
+        ctx.strokeStyle = locked ? '#ffffff' : color;
         ctx.lineWidth = hydra ? 2 : 1.2;
         ctx.beginPath();
         ctx.moveTo(e.x + nx * hw, e.y + ny * hw);

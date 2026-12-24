@@ -242,6 +242,9 @@ export function separateEnemies(world: World): void {
   }
 }
 
+/** Seconds before a Dasher's charge in which its aim no longer moves. */
+export const DASHER_LOCK = 0.2;
+
 function updateDasher(e: Enemy, ux: number, uy: number, d: number, speed: number, dt: number): void {
   e.stateT -= dt;
   switch (e.state) {
@@ -257,7 +260,7 @@ function updateDasher(e: Enemy, ux: number, uy: number, d: number, speed: number
       }
       break;
     case 1: // telegraph: track the player, then lock in
-      if (e.stateT > 0.2) {
+      if (e.stateT > DASHER_LOCK) {
         e.aimX = ux;
         e.aimY = uy;
       }

@@ -9,8 +9,8 @@ const mad = (e: Enemy): boolean => e.hp < e.maxHp * 0.5;
 
 /** Warden, state 1 = bars announced, 2 = bars shut. It closes the gate twice, the second time across the first gaps. */
 export const GATE = { arms: 6, reach: 620, inner: 46, width: 8, warn: 1.15, again: 0.8, shut: 0.45, rest: 5.5, first: 1.2, hurt: 0.7 } as const;
-/** Hydra: charges in a row once it is angry, and how long it points before the later ones. */
-export const TRIPLE = { charges: 3, again: 0.45 } as const;
+/** Hydra: charges in a row once it is angry, how long it points before the later ones, and how long before each its aim is set. */
+export const TRIPLE = { charges: 3, again: 0.45, lock: 0.25 } as const;
 /** Void Heart, state 1 = breathing in. */
 export const INHALE = { time: 1.7, radius: 235, reach: 640, pull: 95, hurt: 17, rest: 8, first: 2, ring: 26 } as const;
 
@@ -102,9 +102,11 @@ export function updateHydra(world: World, e: Enemy, ux: number, uy: number, spee
         e.summonT = angry ? TRIPLE.charges - 1 : 0;
       }
       break;
-    case 1: // telegraph
-      e.aimX = ux;
-      e.aimY = uy;
+    case 1: // telegraph: track the pilot, then lock in
+      if (e.stateT > TRIPLE.lock) {
+        e.aimX = ux;
+        e.aimY = uy;
+      }
       if (e.stateT <= 0) {
         e.state = 2;
         e.stateT = 0.65;

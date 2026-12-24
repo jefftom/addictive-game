@@ -487,6 +487,10 @@ wearing on. The understudies' are in the table; the originals' are in `src/game/
 
 The two that stand still are also the best moments to shoot back.
 
+The Hydra sets its aim a quarter of a second before each charge, and its lane turns white (Dashers do the same, a
+fifth of a second ahead). It used to follow the pilot to the very end, so a step sideways only worked from far away,
+and two hits of 62 are a new ship: 26 of the 54 new-pilot bot runs that met it ended within 40 s of its arrival.
+
 Telegraph colours: dashed line = still moving, solid white = locked, thick glowing = cuts
 now. The Metronome's gap is the one cool-coloured mark an enemy makes, because it means "stand here".
 
@@ -768,6 +772,9 @@ as a shape and not as exact figures: levels 0 and 3 win 83%, 6 and 8 win 42%, 9 
   one weapon card when one is available, which smooths the power curve.
 - **The Warden was a cliff.** Survival clustered within 30 s of 3:00, so its
   bullets became slower and lighter, and damage scaling was eased.
+- **The Hydra was one too.** 26 of 54 bot newcomers who met it were lost within 40 s, 20 of them rammed. Setting
+  its aim just before each charge took new pilots from 30% to 43% reaching 10:00 (120 runs) and the median run from
+  6:29 to 9:26, with upgraded saves unmoved (85% to 87%). A cliff in the survival times is worth a look at what kills.
 - **Every new toy is power.** Ultimates, signals, jackpots and evened-out weapons took
   bot newcomers from 58% to 92% Warden wins. Steeper hulls brought 48 runs back to 73%,
   23% reaching 10:00 and a 7:45 median; squads got their own steeper row.

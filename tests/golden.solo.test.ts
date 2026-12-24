@@ -36,6 +36,8 @@ import { World } from '../src/game/world';
  * stream: with a clear sky everywhere, every run and checkpoint stayed bit-identical.
  * Re-captured for weapon fusions: two finished weapons of a pair are offered as one, which frees a mount. With no fusion on offer,
  * every run and checkpoint stayed bit-identical.
+ * Re-captured for the Hydra's aim, which is now set a quarter of a second before each charge. With the aim following the pilot to
+ * the end, as before, every run and checkpoint stayed bit-identical.
  * Solo play must stay bit-for-bit identical, so these values must never change
  * unless a deliberate gameplay change is made (and then re-captured on purpose,
  * see `capture` below).
@@ -71,7 +73,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 2140, kills: 85, level: 5, x: 509.990776, y: -424.957735, hp: 100, enemies: 50, combo: 85, weapons: 'pulse3 disc1', next: 0.46943064220249653 },
       { T: 120, t: 120, score: 27554, kills: 656, level: 11, x: 803.830904, y: 435.52776, hp: 100, enemies: 24, combo: 485, weapons: 'pulse3 disc5 nova2 orbit1', next: 0.059853302547708154 },
-      { T: 'death', t: 662.1333, score: 1371350, kills: 14853, level: 48, x: 2238.7377, y: 1142.432983, hp: 0, enemies: 255, combo: 348, weapons: 'pulse5 nova5 arc5 orbit* disc*', next: 0.8609617960173637 },
+      { T: 'death', t: 628.5667, score: 2406462, kills: 16580, level: 51, x: -301.827034, y: 2223.093149, hp: 0, enemies: 295, combo: 455, weapons: 'pulse5 nova5 arc5 orbit* disc*', next: 0.6203639605082572 },
     ],
   },
   {
@@ -89,7 +91,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 2930, kills: 108, level: 5, x: 10.648563, y: 750.089284, hp: 70, enemies: 23, combo: 108, weapons: 'seeker2 mines1 starfall1', next: 0.7505576279945672 },
       { T: 120, t: 120, score: 37438, kills: 708, level: 12, x: -1597.455025, y: 920.825488, hp: 70, enemies: 16, combo: 708, weapons: 'seeker5 mines2 starfall5 wake2', next: 0.971367625053972 },
-      { T: 'death', t: 753.9, score: 3812511, kills: 22149, level: 64, x: 721.773533, y: 1191.79394, hp: 0, enemies: 241, combo: 912, weapons: 'seeker* mines5 starfall5 orbit* wake* arc5', next: 0.019481156254187226 },
+      { T: 'death', t: 518.3833, score: 841328, kills: 8527, level: 44, x: -1971.98657, y: -305.235407, hp: 0, enemies: 138, combo: 183, weapons: 'seeker* mines5 starfall5 orbit* wake* arc5', next: 0.7614131148438901 },
     ],
   },
   {
