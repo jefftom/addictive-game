@@ -1052,6 +1052,7 @@ export class UI {
         ${slider('sfx', 'Sound effects', st.sfx)}
         <div class="setting"><label for="set-chatter">Crew chatter<small>Bridge-crew comms during a run</small></label><select id="set-chatter">${chatter}</select></div>
         ${slider('shake', 'Screen shake', st.shake)}
+        ${slider('vibration', 'Vibration', st.vibration, 'Phones and gamepads · 0 turns it off')}
         ${slider('gridMotion', 'Grid motion', st.gridMotion, 'Arena grid ripples · 0 keeps it still')}
         ${
           this.desktop
@@ -1077,6 +1078,7 @@ export class UI {
       music: Number(($(s, '#set-music') as HTMLInputElement).value) / 100,
       sfx: Number(($(s, '#set-sfx') as HTMLInputElement).value) / 100,
       shake: Number(($(s, '#set-shake') as HTMLInputElement).value) / 100,
+      vibration: Number(($(s, '#set-vibration') as HTMLInputElement).value) / 100,
       gridMotion: Number(($(s, '#set-gridMotion') as HTMLInputElement).value) / 100,
       flashes: ($(s, '#set-flashes') as HTMLInputElement).checked,
       postfx: ($(s, '#set-postfx') as HTMLInputElement).checked,

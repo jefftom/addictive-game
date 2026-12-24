@@ -1,5 +1,6 @@
 import { AudioEngine } from './audio/audio';
 import { INPUT_SLOTS, deviceLabels, isPadSlot, padIndex, type InputSlot, type MenuAction } from './core/bindings';
+import { Haptics } from './core/haptics';
 import { Input } from './core/input';
 import { clamp, formatTime } from './core/math';
 import { Rng, dateKey, randomSeed } from './core/rng';
@@ -66,6 +67,7 @@ export class App {
   private readonly renderer: Renderer;
   private readonly audio = new AudioEngine();
   private readonly input = new Input();
+  private readonly haptics = new Haptics((pid) => this.input.outlet(pid));
   private readonly ui: UI;
   private save: SaveData;
   private state: State = 'title';
@@ -230,8 +232,11 @@ export class App {
         writeSave(this.save);
       },
       settingsChanged: (s) => {
+        const felt = s.vibration !== this.save.settings.vibration;
         this.save.settings = s;
         this.applySettings(s);
+        // The slider shows what it does.
+        if (felt) this.haptics.feel({ deep: 0.7, fine: 0.7, ms: 90 });
         writeSave(this.save);
       },
       resetSave: () => {
@@ -395,6 +400,7 @@ export class App {
 
   private applySettings(s: Settings): void {
     this.audio.setVolumes(s.master, s.music, s.sfx);
+    this.haptics.level = s.vibration;
     this.renderer.settings = {
       shake: s.shake,
       gridMotion: s.gridMotion,
@@ -1334,6 +1340,7 @@ export class App {
     if (w.events.some((ev) => ev.t === 'kill' && ev.kind === 'facetius')) this.renderer.settings.crown = this.save.settings.crown;
     this.renderer.consume(w.events, w);
     this.audio.consume(w.events);
+    this.haptics.consume(w.events, w.players.length);
     if (!w.trial) this.storyLink.frame(w, w.events);
     this.tape.frame(w);
     this.moments.frame(w, log.ticks);

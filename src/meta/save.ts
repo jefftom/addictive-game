@@ -23,6 +23,8 @@ export interface Settings {
   music: number;
   sfx: number;
   shake: number;
+  /** Phone and gamepad vibration 0..1. */
+  vibration: number;
   /** Arena grid motion 0..1. 0 = the grid never moves; events still glow. */
   gridMotion: number;
   flashes: boolean;
@@ -250,6 +252,7 @@ export function defaultSettings(): Settings {
     music: 0.6,
     sfx: 0.8,
     shake: 1,
+    vibration: 1,
     gridMotion: 1,
     flashes: true,
     postfx: true,
@@ -394,6 +397,9 @@ export function migrate(raw: unknown): SaveData {
   const motion = typeof gridMotion === 'number' && Number.isFinite(gridMotion) ? gridMotion
     : typeof out.settings.shake === 'number' && Number.isFinite(out.settings.shake) ? out.settings.shake : 1;
   out.settings.gridMotion = Math.max(0, Math.min(1, motion));
+  // Saves from before there was vibration: whoever turned the shaking off does not want it in their hands either.
+  const vibration = r.settings?.vibration;
+  out.settings.vibration = typeof vibration === 'number' && Number.isFinite(vibration) ? Math.max(0, Math.min(1, vibration)) : r.settings?.shake === 0 ? 0 : 1;
   if (!CHATTER_MODES.includes(out.settings.chatter)) out.settings.chatter = 'all';
   out.story = normalizeStoryState(r.story);
   out.coop = normalizeCoopStats(r.coop);

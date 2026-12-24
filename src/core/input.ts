@@ -1,4 +1,5 @@
 import type { ControlInput } from '../game/types';
+import type { Outlet } from './haptics';
 import { touchVector } from './touch';
 import { INPUT_SLOTS, PAD, PAD_DASH_BUTTONS, PAD_ULT_BUTTONS, isPadSlot, moveFor, padIndex, slotForKey, type InputSlot, type MenuAction, type MenuContext } from './bindings';
 
@@ -476,6 +477,16 @@ export class Input {
     const out: number[] = [];
     for (let i = 0; i < 4; i++) if (this.pads[i]!.connected) out.push(i);
     return out;
+  }
+
+  /** What a pilot is holding, for vibration. Solo goes by the device used last. */
+  outlet(pid: number): Outlet {
+    if (this.mode === 'coop') {
+      const slot = this.slots[pid];
+      return slot && isPadSlot(slot) && this.padConnected(padIndex(slot)) ? padIndex(slot) : null;
+    }
+    if (this.lastDevice === 'touch') return 'phone';
+    return this.lastDevice === 'gamepad' ? (this.connectedPads()[0] ?? null) : null;
   }
 
   anyGamepad(): boolean {
