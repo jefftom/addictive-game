@@ -2,6 +2,7 @@ import { atan2, cos, hypot, sin } from '../core/dmath';
 import type { Rng } from '../core/rng';
 import { REVIVE_RADIUS } from './content/coop';
 import { BEACON } from './content/signals';
+import { GAS, HOLE, THUNDER } from './content/weather';
 import { beamsOf } from './enemyai';
 import type { ControlInput } from './types';
 import { ultReady } from './ultimates';
@@ -221,6 +222,35 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
       fx = dx * 100;
       fy = dy * 100;
       break;
+    }
+  }
+
+  // Weather: light the gas once enough of them are in it, stand under the lightning, keep off the middle of a sinkhole.
+  if (!reviving && !ram && !bowl) {
+    for (const f of world.weather.list) {
+      const dx = f.x - p.x;
+      const dy = f.y - p.y;
+      const d = hypot(dx, dy) || 1;
+      if (f.id === 'sinkhole') {
+        if (d > HOLE.near) continue;
+        const k = (2 + 3 * opts.skill) * (1 - d / (HOLE.near * 1.1));
+        fx -= (dx / d) * k;
+        fy -= (dy / d) * k;
+      } else if (f.id === 'thunder') {
+        if (d > 90 + 230 * (THUNDER.fuse - f.t) || pressure > 1 + 2 * opts.skill) continue;
+        const k = d > f.r * 0.6 ? 0.5 + opts.skill : 0;
+        fx += (dx / d) * k;
+        fy += (dy / d) * k;
+      } else if (f.lit < 0 && d < 420) {
+        const inside = world.enemies.reduce((n, e) => n + (!e.dead && hypot(e.x - f.x, e.y - f.y) < GAS.draw * 0.9 ? 1 : 0), 0);
+        const ripe = inside >= 4 + 10 * opts.skill;
+        if (ripe || pressure < 0.6) {
+          fx += (dx / d) * 0.7;
+          fy += (dy / d) * 0.7;
+        }
+        if (!ripe || d > f.r * 0.9 || p.dashT > 0 || p.dashCharges < 1 || !rng.chance(0.05 + 0.3 * opts.skill)) continue;
+        bowl = true;
+      }
     }
   }
 

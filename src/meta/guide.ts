@@ -10,8 +10,9 @@ import { RESONANCES, RESONANCE_IDS } from '../game/content/resonances';
 import { ROUTES, ROUTE_IDS } from '../game/content/routes';
 import { SIGNALS, SIGNAL_IDS } from '../game/content/signals';
 import { WEAPONS, WEAPON_IDS } from '../game/content/weapons';
+import { WEATHER } from '../game/content/weather';
 import { UNDERSTUDY_RANK } from '../game/runconfig';
-import type { EnemyKind } from '../game/types';
+import type { EnemyKind, WeatherId } from '../game/types';
 import type { World } from '../game/world';
 import type { SaveData } from './save';
 
@@ -80,6 +81,7 @@ export const GUIDE: readonly GuideEntry[] = [
   ...AFFIX_IDS.map((id): GuideEntry => ({ key: `twist:${id}`, group: 'twist', ...pickDef(AFFIXES[id]), hint: 'Destroy an elite that has it' })),
   ...([...SIGNAL_IDS, 'pod'] as const).map((id): GuideEntry => ({ key: `signal:${id}`, group: 'signal', ...pickDef(SIGNALS[id]), hint: 'Answer this signal' })),
   { key: 'signal:comet', group: 'signal', ...pickDef(COMET), text: `${COMET.text}.`, hint: 'Drifts past now and then, from the second minute on' },
+  ...(Object.keys(WEATHER) as WeatherId[]).map((id): GuideEntry => ({ key: `weather:${id}`, group: 'signal', ...pickDef(WEATHER[id]), text: `${WEATHER[id].text}.`, hint: WEATHER[id].hint })),
   ...MATE_IDS.map((id): GuideEntry => ({ key: `mate:${id}`, group: 'mate', ...pickDef({ ...MATES[id], text: `${MATES[id].role}. ${MATES[id].text}.` }), hint: 'Stuck in a crystal pod, somewhere in the storm' })),
   ...ROUTE_IDS.map((id): GuideEntry => ({ key: `route:${id}`, group: 'route', ...pickDef({ ...ROUTES[id], text: `${ROUTES[id].pay}. ${ROUTES[id].price}.` }), hint: 'One of the gates that open when a captain falls' })),
   ...WEAPON_IDS.map((id): GuideEntry => {
@@ -109,7 +111,7 @@ export const GUIDE_GROUPS: readonly { id: GuideGroup; title: string }[] = [
   { id: 'enemy', title: 'The Lattice' },
   { id: 'captain', title: 'Capital ships' },
   { id: 'twist', title: 'Elite twists' },
-  { id: 'signal', title: 'Signals and strays' },
+  { id: 'signal', title: 'Signals, strays and weather' },
   { id: 'mate', title: 'Wingmates' },
   { id: 'route', title: 'Routes' },
   { id: 'weapon', title: 'Weapons' },
@@ -143,6 +145,7 @@ export function guideFinds(world: World): Record<string, number> {
   for (const id of s.twists) out[`twist:${id}`] = 1;
   for (const id of s.answered) out[`signal:${id}`] = 1;
   if (s.comets > 0) out['signal:comet'] = 1;
+  for (const [id, n] of Object.entries(s.weather)) if (n > 0) out[`weather:${id}`] = 1;
   for (const m of world.mates) out[`mate:${m.id}`] = 1;
   for (const id of world.routes.flown) out[`route:${id}`] = 1;
   for (const p of world.players) {

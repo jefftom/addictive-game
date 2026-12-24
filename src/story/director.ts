@@ -12,6 +12,7 @@
  */
 import { hashString, type Rng } from '../core/rng';
 import { STRIKE } from '../game/content/comets';
+import { FLASHOVER } from '../game/content/weather';
 import type { GameEvent, ShipId } from '../game/types';
 import { BOSS_IDS, STORY, type BarkTrigger, type BossId, type CharacterDef, type Line, type Speaker } from './script';
 
@@ -175,6 +176,11 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   sulk: { priority: R, chance: 1, cooldown: 6 },
   strike: { priority: R, chance: 0.6, cooldown: 60 },
   volley: { priority: R, chance: 1, cooldown: 60 },
+  wx_gas: { priority: R, chance: 1, cooldown: 600 },
+  wx_sinkhole: { priority: R, chance: 1, cooldown: 600 },
+  wx_thunder: { priority: R, chance: 1, cooldown: 600 },
+  flashover: { priority: R, chance: 0.6, cooldown: 60 },
+  charged: { priority: R, chance: 0.5, cooldown: 60 },
   sig_lost: { priority: C, chance: 0.8, cooldown: 20 },
   boss_half: { priority: R, chance: 1, cooldown: 0 },
   new_best: { priority: R, chance: 1, cooldown: 0 },
@@ -502,6 +508,15 @@ export class StoryDirector {
       case 'cometend':
         if (ev.n >= 3) this.bark('volley', ctx);
         else if (ev.kills >= STRIKE) this.bark('strike', ctx);
+        break;
+      case 'weather':
+        this.bark(`wx_${ev.id}`, ctx);
+        break;
+      case 'gasend':
+        if (ev.kills >= FLASHOVER) this.bark('flashover', ctx);
+        break;
+      case 'charged':
+        this.bark('charged', ctx);
         break;
       case 'heckle':
         if (ev.sulk) this.bark('sulk', ctx);

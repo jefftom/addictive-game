@@ -24,6 +24,9 @@ export function pulseOf(ev: GameEvent): { pulse: Pulse; pid: number | null } | n
     case 'perfect': return { pulse: p(0.4, 0.8, 70), pid: ev.pid };
     case 'shave': return { pulse: p(0, 0.2, 16), pid: ev.pid };
     case 'comet': return { pulse: p(Math.min(1, 0.5 + 0.12 * ev.n), 0.6, 70 + 15 * ev.n), pid: ev.pid };
+    case 'gasend': return { pulse: p(0.7, 0.5, 170), pid: ev.pid };
+    case 'sling': return { pulse: p(0.2, 0.6, 80), pid: ev.pid };
+    case 'charged': return { pulse: p(0.6, 1, 190), pid: ev.pid };
     case 'ultready': return { pulse: p(0, 0.5, 45), pid: ev.pid };
     case 'ult': return { pulse: p(0.9, 0.9, 240), pid: ev.pid };
     case 'hurt': return { pulse: p(0.8, 0.5, 130), pid: ev.pid };

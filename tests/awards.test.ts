@@ -7,7 +7,7 @@ import { resultFromWorld } from '../src/meta/result';
 import { STORY } from '../src/story/script';
 
 const pilot = (over: Partial<PilotFacts> = {}): PilotFacts => ({
-  kills: 300, damage: 30000, dashKills: 10, perfects: 3, gems: 200, shaves: 4, cometKills: 3, ults: 2, evolutions: 0, downs: 0, revivesGiven: 0, hitsTaken: 10, damageTaken: 120, caches: 1, away: 0.05, together: 0.1, ...over,
+  kills: 300, damage: 30000, dashKills: 10, perfects: 3, gems: 200, shaves: 4, cometKills: 3, weatherKills: 5, ults: 2, evolutions: 0, downs: 0, revivesGiven: 0, hitsTaken: 10, damageTaken: 120, caches: 1, away: 0.05, together: 0.1, ...over,
 });
 const names = (...team: PilotFacts[]): string[] => squadAwards(team).map((a) => a.name);
 
@@ -30,7 +30,7 @@ describe('squad awards', () => {
 
   it.each(AWARDS.map((d) => [d.name] as const))('%s can be won', (name) => {
     const over: Record<string, Partial<PilotFacts>> = {
-      'Top Gun': { kills: 900 }, 'Heavy Hitter': { damage: 200000 }, 'Guardian Angel': { revivesGiven: 3 }, Daredevil: { perfects: 30 }, 'By a Whisker': { shaves: 60 }, 'Ten-Pin Captain': { cometKills: 90 }, 'Battering Ram': { dashKills: 90 },
+      'Top Gun': { kills: 900 }, 'Heavy Hitter': { damage: 200000 }, 'Guardian Angel': { revivesGiven: 3 }, Daredevil: { perfects: 30 }, 'By a Whisker': { shaves: 60 }, 'Ten-Pin Captain': { cometKills: 90 }, 'Weather Captain': { weatherKills: 200 }, 'Battering Ram': { dashKills: 90 },
       'Crate Expectations': { caches: 9 }, 'Shard Vacuum': { gems: 1500 }, 'Big Red Button': { ults: 12 }, 'Mad Scientist': { evolutions: 3 }, 'Comeback Captain': { downs: 5 },
       'Human Shield': { damageTaken: 900 }, 'Hard to Hit': { hitsTaken: 0 }, 'Scenic Route': { away: 0.7 }, 'Squad Glue': { together: 0.9 },
     };

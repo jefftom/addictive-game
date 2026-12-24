@@ -1,4 +1,5 @@
-import type { EnemyKind, GameEvent } from '../game/types';
+import { GAS, HOLE } from '../game/content/weather';
+import type { EnemyKind, GameEvent, WeatherId } from '../game/types';
 import type { WarpGrid } from './warpgrid';
 
 /**
@@ -16,6 +17,7 @@ export interface GridWorldView {
   readonly players: readonly { x: number; y: number; dashT: number; alive: boolean; downed: boolean }[];
   readonly enemies: readonly { x: number; y: number; kind: EnemyKind; dead: boolean; spawnT: number; hp: number; maxHp: number }[];
   readonly mines: readonly { x: number; y: number; radius: number; triggered: boolean; pull: boolean }[];
+  readonly weather?: { readonly list: readonly { id: WeatherId; x: number; y: number; t: number; lit: number }[] };
   readonly rings: readonly { x: number; y: number; radius: number; t: number; duration: number }[];
 }
 
@@ -39,6 +41,12 @@ export function gridEvent(g: WarpGrid, ev: GameEvent, world: GridWorldView): voi
     case 'blast':
       g.impulse(ev.x, ev.y, 60 + ev.r, 340 + ev.r * 2, 3);
       g.shock(ev.x, ev.y, ev.r * 1.8, 2200, 700, 3);
+      break;
+    case 'gasend':
+    case 'holeend':
+    case 'thunder':
+      g.impulse(ev.x, ev.y, 50 + ev.r, 420 + ev.r, 3);
+      g.shock(ev.x, ev.y, ev.r * 1.8, 2600, 800, 4);
       break;
     case 'wardbreak':
       g.impulse(ev.x, ev.y, 80 + ev.r * 3, 380, 3);
@@ -112,6 +120,10 @@ export function gridFrame(g: WarpGrid, world: GridWorldView, prev: Float32Array,
     }
     for (const m of world.mines) {
       if (m.triggered && m.pull) g.implode(m.x, m.y, m.radius * 2.2, 6500, dt, 0.8);
+    }
+    for (const f of world.weather?.list ?? []) {
+      if (f.id === 'sinkhole' && f.t > HOLE.in) g.implode(f.x, f.y, HOLE.reach * 0.9, 3600, dt, 0.8);
+      else if (f.lit >= 0) g.implode(f.x, f.y, GAS.draw * 0.8, 7000, dt, 0.2);
     }
     for (const r of world.rings) {
       // Bastion nova: the visible ring front shoves the grid (no extra spawn kick).

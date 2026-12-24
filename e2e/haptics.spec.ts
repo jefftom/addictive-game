@@ -56,12 +56,14 @@ test('a gamepad rumbles for the pilot holding it, and the settings slider gives 
       vibrationActuator: { playEffect: (kind: string, o: { strongMagnitude: number }) => { g.__felt.push(`${kind} ${o.strongMagnitude.toFixed(2)}`); return Promise.resolve('complete'); } },
     };
   });
-  const press = async (b: number) => {
-    for (const v of [1, 0]) {
-      await page.evaluate(([b, v]) => { (window as unknown as { __pad: { buttons: unknown[] } }).__pad.buttons[b!] = { pressed: !!v, value: v }; }, [b, v] as const);
-      await page.waitForTimeout(120);
-    }
-  };
+  // Held for whole frames: the game reads the pads once a frame, however long that takes.
+  const press = (b: number) =>
+    page.evaluate(async (b) => {
+      for (const v of [1, 0]) {
+        (window as unknown as { __pad: { buttons: unknown[] } }).__pad.buttons[b] = { pressed: !!v, value: v };
+        for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
+      }
+    }, b);
   await page.locator('#screen-title [data-act="settings"]').click();
   await press(13); // the pad is the device in use
   await felt(page);

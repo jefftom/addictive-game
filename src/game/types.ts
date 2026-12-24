@@ -331,6 +331,32 @@ export interface Patch {
   pool?: boolean;
 }
 
+export type WeatherId = 'gas' | 'sinkhole' | 'thunder';
+
+/** One piece of local weather (weather.ts). */
+export interface Front {
+  id: WeatherId;
+  n: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Seconds since it came. */
+  t: number;
+  /** The cloud, the middle of a sinkhole, or the ring lightning will strike. */
+  r: number;
+  /** Gas: seconds since it was lit (-1: it was not). */
+  lit: number;
+  /** Who gets the credit, and how much of it. */
+  pid: number;
+  kills: number;
+  struck: Set<number>;
+  /** Sinkholes: the clock of their bite; per pilot, whether they are close, and seconds until the next slingshot. */
+  tick: number;
+  close: boolean[];
+  slung: number[];
+}
+
 /** A lump of ice: drifting by, thrown by a dash, or on its way back from something it could not break. */
 export interface Comet {
   id: number;
@@ -528,6 +554,8 @@ export interface PlayerRunStats {
   shaves: number;
   /** Destroyed with a thrown comet. */
   cometKills: number;
+  /** Destroyed by the local weather this pilot turned on them. */
+  weatherKills: number;
   downs: number;
   revivesGiven: number;
   evolutions: number;
@@ -635,6 +663,17 @@ export type GameEvent =
   | { t: 'cometburst'; x: number; y: number; r: number }
   /** The throw is over: what it destroyed, and how many hits it took. */
   | { t: 'cometend'; x: number; y: number; kills: number; n: number; pid: number }
+  | { t: 'weather'; id: WeatherId; x: number; y: number }
+  /** A cloud was lit and draws breath; and it has gone up. */
+  | { t: 'gaslit'; x: number; y: number; r: number; pid: number }
+  | { t: 'gasend'; x: number; y: number; r: number; kills: number; pid: number }
+  /** A sinkhole swallowed its `n`th alien. */
+  | { t: 'swallow'; x: number; y: number; n: number }
+  | { t: 'holeend'; x: number; y: number; r: number; kills: number }
+  | { t: 'sling'; x: number; y: number; pid: number }
+  | { t: 'thunder'; x: number; y: number; r: number; caught: boolean }
+  /** This pilot caught it. */
+  | { t: 'charged'; x: number; y: number; pid: number }
   /** The ultimate meter just filled. */
   | { t: 'ultready'; pid: number }
   | { t: 'ult'; id: UltId; x: number; y: number; pid: number }

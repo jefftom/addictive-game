@@ -24,7 +24,8 @@ export type BarkTrigger =
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
-  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'route' | 'sulk' | 'strike' | 'volley';
+  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'route' | 'sulk' | 'strike' | 'volley'
+  | 'wx_gas' | 'wx_sinkhole' | 'wx_thunder' | 'flashover' | 'charged';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
 export type BossId = 'warden' | 'hydra' | 'voidheart' | 'loom' | 'magpie' | 'metronome' | 'facetius';
@@ -683,6 +684,36 @@ export const STORY: StoryScript = {
       { speaker: SCI, text: 'A rally with a hostile vessel. Score: us, several. Them, dented.' },
       { speaker: AI, text: 'Game, set and mothership! Keep swinging, Captain!' },
       { speaker: V, text: 'STOP HITTING IT BACK! THAT IS NOT IN THE RULES! I WROTE THE RULES!' },
+    ],
+    wx_gas: [
+      { speaker: COM, text: 'And now the weather! Cloudy, with a chance of kaboom!' },
+      { speaker: SCI, text: 'Garnet gas ahead. Highly flammable. Our engines are on fire by design.' },
+      { speaker: ENG, text: 'Gas cloud! Dash through and do not look back! I will look back for you!' },
+      { speaker: V, text: 'NOBODY LIGHT ANYTHING! THAT IS MY GOOD NEBULA!' },
+    ],
+    wx_sinkhole: [
+      { speaker: COM, text: "Today's weather: a hole. Tonight: the same hole!" },
+      { speaker: SCI, text: 'A sinkhole. It pulls on everyone. It is winning mostly against them.' },
+      { speaker: AI, text: 'A hole in space! It has a lot of pull around here! 8/10!' },
+      { speaker: V, text: 'STAY OUT OF THE HOLE, MY CHILDREN! OUT! THE OTHER OUT!' },
+    ],
+    wx_thunder: [
+      { speaker: COM, text: 'Forecast: golden, with lightning! Bring a ship you like!' },
+      { speaker: SCI, text: 'Lightning ahead. Advice for once: stand under it.' },
+      { speaker: ENG, text: 'Catch that bolt, Captain! Mabel has been running on fumes and hope!' },
+      { speaker: V, text: 'THAT LIGHTNING IS FOR DRAMATIC EFFECT ONLY! DO NOT TOUCH IT!' },
+    ],
+    flashover: [
+      { speaker: ENG, text: 'WHOOMPH! That is the technical term! I checked!' },
+      { speaker: SCI, text: 'The cloud is gone. So is everyone who was in it.' },
+      { speaker: AI, text: 'Now that is what I call a flash mob! 10/10!' },
+      { speaker: V, text: 'MY NEBULA! IT TOOK A BILLION YEARS TO GET THE SHADING RIGHT!' },
+    ],
+    charged: [
+      { speaker: ENG, text: 'We are CHARGED! Nobody touch the hull! Or the kettle! Or me!' },
+      { speaker: AI, text: 'Current events: us! That was a shocking good catch! 9/10!' },
+      { speaker: COM, text: 'My hair is standing up! I like it! I am keeping it!' },
+      { speaker: SCI, text: 'We have been struck by lightning. Deliberately. It is working.' },
     ],
     sulk: [
       { speaker: V, text: 'I AM NOT SULKING. I AM COMPOSING. WITH MY BACK TO YOU.' },

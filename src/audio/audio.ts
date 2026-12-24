@@ -386,6 +386,36 @@ export class AudioEngine {
           this.tone(660 * 1.122 ** ev.n, 0.16, { type: 'square', vol: 0.07, to: 495 * 1.122 ** ev.n });
           this.tone(330, 0.7, { type: 'sine', vol: 0.05, to: 880, attack: 0.2 });
           break;
+        case 'gaslit':
+          // A breath in...
+          this.noiseBurst(0.6, { type: 'bandpass', freq: 300, to: 2400, q: 1.4, vol: 0.16, attack: 0.5 });
+          break;
+        case 'gasend':
+          // ...and all of it out again.
+          this.noiseBurst(0.7, { type: 'lowpass', freq: 1400, to: 120, q: 0.7, vol: 0.34 });
+          this.tone(110, 0.55, { type: 'sine', vol: 0.34, to: 34 });
+          break;
+        case 'swallow':
+          if (this.ok('swallow', 0.05)) {
+            const n = Math.min(14, ev.n - 1);
+            this.tone(330 / 2 ** (SHAVE_SCALE[n % 5]! / 12 + Math.floor(n / 5)), 0.16, { type: 'sine', vol: 0.12, to: 60 });
+          }
+          break;
+        case 'holeend':
+          this.tone(48, 0.6, { type: 'sine', vol: 0.3, to: 150 });
+          this.noiseBurst(0.35, { type: 'lowpass', freq: 200, to: 1600, q: 0.8, vol: 0.18 });
+          break;
+        case 'sling':
+          this.tone(260, 0.4, { type: 'sawtooth', vol: 0.06, to: 1040 });
+          this.noiseBurst(0.35, { type: 'bandpass', freq: 700, to: 3200, q: 1.2, vol: 0.1 });
+          break;
+        case 'thunder':
+          this.noiseBurst(0.09, { type: 'highpass', freq: 3000, vol: 0.24 });
+          this.noiseBurst(0.9, { type: 'lowpass', freq: 700, to: 90, q: 0.6, vol: 0.26, delay: 0.04 });
+          break;
+        case 'charged':
+          [523, 784, 1046, 1568].forEach((f, i) => this.tone(f, 0.2, { type: 'square', vol: 0.05, delay: 0.05 + i * 0.05 }));
+          break;
         case 'cometburst':
           this.noiseBurst(0.4, { type: 'highpass', freq: 2600, to: 6000, q: 0.8, vol: 0.14 });
           [2637, 3136, 2093].forEach((f, i) => this.tone(f, 0.25, { type: 'sine', vol: 0.05, delay: 0.03 + i * 0.045 }));

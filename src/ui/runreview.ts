@@ -43,7 +43,8 @@ export function reviewRun(w: World, save: SaveData, pinned: WeaponId | null): Ru
     const source = hit?.cause.kind === 'contact' ? `contact with ${ENEMIES[hit.cause.enemy].name}`
       : hit?.cause.kind === 'projectile' ? 'a hostile projectile'
         : hit?.cause.kind === 'blast' ? BLASTS[hit.cause.hazard]
-          : hit?.cause.kind === 'beam' ? `a beam from ${ENEMIES[hit.cause.enemy].name}` : null;
+          : hit?.cause.kind === 'sinkhole' ? 'the middle of a sinkhole'
+            : hit?.cause.kind === 'beam' ? `a beam from ${ENEMIES[hit.cause.enemy].name}` : null;
     out.cause = source ? `${w.coop ? `Final pilot P${hit!.pid + 1} lost to` : 'Lethal hit:'} ${source}.`
       : 'Lethal hit source unavailable.';
   }

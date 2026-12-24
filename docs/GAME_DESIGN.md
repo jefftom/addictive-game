@@ -718,6 +718,26 @@ to keep up with refits, and doubles every 100 s in Overtime
 that early (to create the power fantasy) and slower late (to create tension
 toward 10:00).
 
+### 5.13 Weather
+
+The sectors used to differ only in their backdrop. Now each one past the first gate has something of its own in the
+sky (`content/weather.ts`, `game/weather.ts`, `render/weatherfx.ts`). Leaving it alone costs nothing. The Turquoise
+Whorl stays clear: new pilots have enough to look at.
+
+| Sector | Weather | What to do with it |
+| --- | --- | --- |
+| Garnet Nebula | **Gas clouds**, one every 13 to 18 s | Dash through one. It draws breath for 0.6 s, which takes every alien nearby along, then goes up, and lights the next cloud if that is close. Twelve or more in one cloud is a **Flashover** |
+| Amethyst Abyss | **Sinkholes**, every 25 to 32 s, open for 9 s | Lead the swarm past: it swallows them, and throws back the rest as it closes. Skim within 150 px and out again for a burst of speed and a dash. The orange middle costs 12 hull |
+| Gilded Throne | **Lightning**, every 6 to 8.5 s | A ring marks the place 2.3 s ahead. It hits aliens and never pilots; whoever stands in it carries the charge and throws sparks for 6 s |
+
+- A cloud makes its own crowd. Aliens follow the pilot and not the gas, so a cloud that only burnt what was inside it
+  killed nothing in bot runs.
+- Weather waits while a captain holds the gate or the route gates are open. Trials fly under a clear sky.
+- It draws from its own random stream, so the Daily Run has the same weather for everyone who flies it the same way.
+- Colours follow the usual rules: a cool ring for "dash here" and "stand here", orange only for the part that hurts.
+
+With weather, new pilots in bot runs win 28% (25% before) and two captains 31% (32% before).
+
 ---
 
 ## 7. Feel and feedback spec

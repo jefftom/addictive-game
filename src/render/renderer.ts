@@ -12,6 +12,7 @@ import { ENEMIES } from '../game/content/enemies';
 import { RESONANCES } from '../game/content/resonances';
 import { MEDAL_NAMES } from '../game/content/trials';
 import { STRIKE } from '../game/content/comets';
+import { FLASHOVER, WEATHER } from '../game/content/weather';
 import { MATES } from '../game/content/mates';
 import { ROUTES } from '../game/content/routes';
 import { GATES, SIGNALS } from '../game/content/signals';
@@ -35,6 +36,7 @@ import { Particles } from './particles';
 import { PostFx, flashBudget, lowHpPressure, type FxQuality } from './postfx';
 import { SpriteCache, makeGlowDot, type SpriteShape } from './sprites';
 import { GRID_TINTS, WarpGrid, gridSpacingFor } from './warpgrid';
+import { WeatherFx } from './weatherfx';
 
 const MEDAL_TINTS = ['', '#e0935a', '#cfd8ea', '#ffd23f'];
 
@@ -112,6 +114,7 @@ export class Renderer {
   private readonly lattice = new LatticeFx();
   private readonly arsenal = new ArsenalFx();
   private readonly comets = new CometFx();
+  private readonly weather = new WeatherFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
   readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, chase: null };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
@@ -489,6 +492,44 @@ export class Renderer {
           P.burst(ev.x, ev.y, COMET_COLORS[0], 30, 340, 0.7, 3.2);
           this.blasts.push({ x: ev.x, y: ev.y, r: ev.r, life: 0.4, max: 0.4, color: COMET_COLORS[0] });
           this.shake.add(0.12);
+          break;
+        case 'gaslit':
+          P.ring(ev.x, ev.y, 60, WEATHER.gas.color, 20);
+          this.shake.add(0.08);
+          break;
+        case 'gasend':
+          this.wave(ev.x, ev.y, ev.r * 2.2, 34, 0.7, 0.3, 50);
+          this.blasts.push({ x: ev.x, y: ev.y, r: ev.r, life: 0.45, max: 0.45, color: '#ff9d6b' }, { x: ev.x, y: ev.y, r: ev.r * 0.6, life: 0.3, max: 0.3, color: '#ffe2c2' });
+          P.burst(ev.x, ev.y, '#ff9d6b', 44, 620, 0.7, 3.4);
+          P.burst(ev.x, ev.y, WEATHER.gas.color, 30, 380, 0.9, 3);
+          this.shake.add(0.38);
+          this.postfx?.kickBloom(0.35);
+          if (ev.kills >= FLASHOVER) this.callouts.add(`FLASHOVER · ${ev.kills}`, '#ffb38a', 0.85, coop ? `${ev.kills} in one cloud · P${ev.pid + 1}` : `${ev.kills} in one cloud`, 1.5);
+          break;
+        case 'swallow':
+          P.burst(ev.x, ev.y, WEATHER.sinkhole.color, 3, 160, 0.35, 2);
+          break;
+        case 'holeend':
+          this.wave(ev.x, ev.y, ev.r * 2.4, 26, 0.7, 0.2, 40);
+          this.blasts.push({ x: ev.x, y: ev.y, r: ev.r, life: 0.4, max: 0.4, color: WEATHER.sinkhole.color });
+          P.burst(ev.x, ev.y, WEATHER.sinkhole.color, 34, 480, 0.7, 3);
+          this.shake.add(0.2);
+          break;
+        case 'sling':
+          this.texts.add(ev.x, ev.y - 40, 'SLINGSHOT', WEATHER.sinkhole.color, 18, 0.8, true);
+          P.ring(ev.x, ev.y, 30, WEATHER.sinkhole.color, 18);
+          break;
+        case 'thunder':
+          this.arcs.add([ev.x + 90, ev.y - 640, ev.x + 20, ev.y - 300, ev.x, ev.y], true);
+          this.wave(ev.x, ev.y, ev.r * 2.4, 26, 0.5, 0.25, 36);
+          this.blasts.push({ x: ev.x, y: ev.y, r: ev.r, life: 0.35, max: 0.35, color: WEATHER.thunder.color });
+          P.burst(ev.x, ev.y, WEATHER.thunder.color, 26, 460, 0.5, 2.6);
+          this.addFlash(WEATHER.thunder.color, 0.1);
+          this.shake.add(0.24);
+          break;
+        case 'charged':
+          this.texts.add(ev.x, ev.y - 44, 'CHARGED', WEATHER.thunder.color, 20, 0.9, true);
+          P.ring(ev.x, ev.y, 40, WEATHER.thunder.color, 26);
           break;
         case 'cometend':
           if (ev.kills >= STRIKE) this.callouts.add(`${ev.kills >= STRIKE * 2.5 ? 'PERFECT GAME' : 'STRIKE'} · ${ev.kills}`, COMET_COLORS[1], 0.85, coop ? `${ev.kills} with one comet · P${ev.pid + 1}` : `${ev.kills} with one comet`, 1.5);
@@ -885,6 +926,7 @@ export class Renderer {
     const view = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
     this.arsenal.drawGround(ctx, world, this.time, view);
     this.field.drawGround(ctx, world, this.time, view, this.settings.flashes);
+    this.weather.drawGround(ctx, world, this.time, view);
     this.lattice.drawGround(ctx, world, this.time, view);
     this.mates.drawGround(ctx, world, this.time, view, this.settings.flashes);
     world2();
@@ -970,6 +1012,7 @@ export class Renderer {
     this.mates.drawOver(ctx, world, this.time, view, this.settings.flashes);
     this.lattice.drawOver(ctx, world, this.time, this.settings.flashes, view);
     this.field.drawOver(ctx, world, this.time, this.settings.flashes);
+    this.weather.drawOver(ctx, world, this.time, this.settings.flashes);
     world2();
     // Magnet hints retain their true world radius.
     if (!opts.attract) for (const pilot of world.players) {

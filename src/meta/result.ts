@@ -56,6 +56,9 @@ export interface RunResult {
   /** Destroyed with comets (team value), and the most hits in a row on one. */
   cometKills?: number;
   volley?: number;
+  /** Destroyed by local weather (team value), and how many kinds of it were put to use. */
+  weatherKills?: number;
+  weathers?: number;
   signals?: number;
   couriers?: number;
   /** Readings broken up. */
@@ -118,6 +121,8 @@ export function resultFromWorld(world: World): RunResult {
     ults: s.ults,
     cometKills: ps.reduce((n, p) => n + p.run.cometKills, 0),
     volley: world.runStats.bestVolley,
+    weatherKills: ps.reduce((n, p) => n + p.run.weatherKills, 0),
+    weathers: Object.values(world.runStats.weather).filter((n) => n > 0).length,
     shaves: ps.reduce((n, p) => n + p.run.shaves, 0),
     signals: s.signals,
     couriers: s.couriers,

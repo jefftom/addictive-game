@@ -317,6 +317,13 @@
       "hidden": false
     },
     {
+      "id": "forecast",
+      "apiName": "ACH_FORECAST",
+      "displayName": "Local Forecast",
+      "description": "Light a gas cloud, fly a slingshot and catch lightning in one run",
+      "hidden": false
+    },
+    {
       "id": "jackpot",
       "apiName": "ACH_JACKPOT",
       "displayName": "Three of a Kind",

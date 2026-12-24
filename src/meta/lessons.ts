@@ -1,5 +1,5 @@
 import { SIGNALS } from '../game/content/signals';
-import type { EnemyKind } from '../game/types';
+import type { EnemyKind, WeatherId } from '../game/types';
 import type { World } from '../game/world';
 import type { SaveData } from './save';
 
@@ -31,6 +31,12 @@ const HALF: Partial<Record<EnemyKind, { title: string; text: string }>> = {
   warden: { title: 'STAND BETWEEN THE BARS', text: 'They shut twice, and the second set closes the gaps you are in. Keep moving.' },
   hydra: { title: 'THREE CHARGES NOW', text: 'Keep stepping sideways until it stops to spray.' },
   voidheart: { title: 'IT BREATHES IN', text: 'Fly straight out of the circle before it lets go. The pull has no hold on a dash.' },
+};
+
+const SKIES: Record<WeatherId, { title: string; text: string }> = {
+  gas: { title: 'DASH THROUGH THE CLOUD', text: 'It catches fire, sucks in every alien nearby and goes up. You are fine.' },
+  sinkhole: { title: 'LET THEM FALL IN', text: 'Keep it between you and them. Skim past the edge for a burst of speed; the orange ring bites.' },
+  thunder: { title: 'STAND IN THE RING', text: 'Be there when the lightning strikes, and your ship throws sparks for six seconds.' },
 };
 
 const FOE_KINDS = Object.keys(FOES) as EnemyKind[];
@@ -68,6 +74,7 @@ export class Lessons {
   over(world: World): boolean {
     const [group, id] = this.last.split(':');
     if (this.last === 'signal:comet') return !world.comets.list.some((c) => c.state !== 'fly');
+    if (group === 'weather') return !world.weather.list.some((f) => f.id === id && f.lit < 0);
     if (group === 'signal') return world.signals.active?.id !== id;
     if (group === 'route') return world.routes.gates.length === 0;
     if (group === 'captain') return !world.enemies.some((e) => !e.dead && e.kind === id);
@@ -112,6 +119,8 @@ export class Lessons {
     if (this.fresh('signal:comet') && world.comets.list.some((c) => c.state === 'drift' && Math.abs(c.x - p.x) < world.viewHalfW * 0.8 && Math.abs(c.y - p.y) < world.viewHalfH * 0.8)) {
       return { key: 'signal:comet', title: 'DASH INTO THE COMET', text: 'It flies through the swarm. If something is too tough, it bounces back: dash it again.' };
     }
+    const f = world.weather.list.find((o) => this.fresh(`weather:${o.id}`) && Math.abs(o.x - p.x) < world.viewHalfW * 0.9 && Math.abs(o.y - p.y) < world.viewHalfH * 0.9);
+    if (f) return { key: `weather:${f.id}`, ...SKIES[f.id] };
     if (world.routes.gates.length > 0 && !this.taught.has('route') && !Object.keys(this.save.guide.seen).some((k) => k.startsWith('route:'))) {
       return { key: 'route', title: 'PICK A GATE, OR FLY ON', text: 'Its rules hold until the next captain falls. Good news in white, the catch below it.' };
     }

@@ -42,6 +42,7 @@ import { Routes } from './routes';
 import { Signals } from './signals';
 import { computeStats, xpForLevel } from './stats';
 import { Trial } from './trials';
+import { Weather } from './weather';
 import { growDisc, steerDisc, updateArsenal } from './arsenal';
 import { ENCORE_RATE, relicBigKill, relicDamage, relicDashHit, relicHurt, relicKill, relicPerfect, resonates, rollCache, shieldRecharge, updateRelics } from './relics';
 import type {
@@ -74,6 +75,7 @@ import type {
   Strike,
   TuneId,
   WeaponId,
+  WeatherId,
   WeaponInstance,
 } from './types';
 import { STORM, stormScore } from './content/storm';
@@ -116,6 +118,9 @@ export interface RunStats {
   comets: number;
   bestVolley: number;
   bestStrike: number;
+  /** Clouds lit, slingshots flown and strikes caught, and the most one cloud destroyed. */
+  weather: Record<WeatherId, number>;
+  bestFlash: number;
   /** Most picks out of a single cache. */
   bestHaul: number;
   /** For the Field Guide: destroyed by kind, elite twists beaten, signals answered. */
@@ -161,7 +166,7 @@ export interface WorldOptions {
 }
 
 /** Descriptive only; never used to calculate damage or control the simulation. */
-export type DamageCause = { kind: 'contact'; enemy: EnemyKind } | { kind: 'projectile' } | { kind: 'blast'; hazard: Hazard['kind'] } | { kind: 'beam'; enemy: EnemyKind } | { kind: 'unknown' };
+export type DamageCause = { kind: 'contact'; enemy: EnemyKind } | { kind: 'projectile' } | { kind: 'blast'; hazard: Hazard['kind'] } | { kind: 'beam'; enemy: EnemyKind } | { kind: 'sinkhole' } | { kind: 'unknown' };
 
 export class World {
   readonly cfg: RunConfig;
@@ -244,6 +249,8 @@ export class World {
   readonly routes: Routes;
   /** Old ice drifting by, for dashing into (its own seeded stream). */
   readonly comets: Comets;
+  /** What the sector's own sky brings (its own seeded stream). */
+  readonly weather: Weather;
   /** Weapons a ship has room for. */
   readonly mounts: number;
   /** Set in a trial: it replaces the director, signals, levels and drops. */
@@ -284,6 +291,8 @@ export class World {
     comets: 0,
     bestVolley: 0,
     bestStrike: 0,
+    weather: { gas: 0, sinkhole: 0, thunder: 0 },
+    bestFlash: 0,
     bestHaul: 1,
     felled: {},
     twists: [],
@@ -317,6 +326,7 @@ export class World {
     this.signals = new Signals(root.fork(5));
     this.routes = new Routes(root.fork(6), cfg.routes, cfg.modules);
     this.comets = new Comets(root.fork(7));
+    this.weather = new Weather(root.fork(8));
     this.mounts = Math.min(MAX_WEAPONS, ...cfg.modules.map((id) => MODULES[id].mounts ?? MAX_WEAPONS));
     this.trial = cfg.trial ? new Trial(cfg.trial) : null;
     const n = cfg.players.length;
@@ -409,6 +419,7 @@ export class World {
         gems: 0,
         shaves: 0,
         cometKills: 0,
+        weatherKills: 0,
         downs: 0,
         revivesGiven: 0,
         evolutions: 0,
@@ -677,6 +688,7 @@ export class World {
     updateArsenal(this, dt);
     updateRelics(this, dt);
     this.comets.update(this, dt);
+    this.weather.update(this, dt);
     if (this.mates.length > 0) updateMates(this, dt);
     if (this.freezeT <= 0) {
       this.updateBullets(dt);
