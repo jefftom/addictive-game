@@ -36,6 +36,7 @@ export interface GamepadNav {
   confirm: boolean;
   back: boolean;
   alt: boolean;
+  alt2: boolean;
 }
 
 /** Per-gamepad polling state (index = Gamepad.index, 0..3). */
@@ -46,7 +47,7 @@ interface PadState {
   navPrev: GamepadNav;
 }
 
-const noNav = (): GamepadNav => ({ up: false, down: false, left: false, right: false, confirm: false, back: false, alt: false });
+const noNav = (): GamepadNav => ({ up: false, down: false, left: false, right: false, confirm: false, back: false, alt: false, alt2: false });
 
 const NAV_ACTIONS: [keyof GamepadNav, MenuAction][] = [
   ['up', 'up'],
@@ -56,6 +57,7 @@ const NAV_ACTIONS: [keyof GamepadNav, MenuAction][] = [
   ['confirm', 'confirm'],
   ['back', 'back'],
   ['alt', 'reroll'],
+  ['alt2', 'toss'],
 ];
 
 const noSlots = (): Record<InputSlot, boolean> => ({ kbA: false, kbB: false, pad0: false, pad1: false, pad2: false, pad3: false });
@@ -349,6 +351,7 @@ export class Input {
       confirm: !!pressed[PAD.a],
       back: !!pressed[PAD.b],
       alt: !!pressed[PAD.x],
+      alt2: !!pressed[PAD.y],
     };
     const prev = st.navPrev;
     const navEdge: GamepadNav = {
@@ -359,6 +362,7 @@ export class Input {
       confirm: nav.confirm && !prev.confirm,
       back: nav.back && !prev.back,
       alt: nav.alt && !prev.alt,
+      alt2: nav.alt2 && !prev.alt2,
     };
     st.navPrev = nav;
     st.prev = pressed;

@@ -57,7 +57,9 @@ test.describe('HiDPI steering', () => {
       'for(const p of a.world.players)p.invuln=1e9;const p=a.world.players[0];return{x:p.x,p2:a.world.players[1].x,screen:a.renderer.worldToScreen(p.x,p.y),dpr:a.renderer.dpr};');
     expect(before.dpr).toBe(2);
     await page.mouse.move(before.screen[0] + 200, before.screen[1]); await page.mouse.down();
-    await page.waitForTimeout(600); await page.mouse.up();
+    // Half a second of flight, however slowly this machine draws it.
+    const until = await onApp<number>(page, 'return a.world.time+0.5;');
+    await expect.poll(() => onApp<number>(page, 'return a.world.time;'), { intervals: [50] }).toBeGreaterThan(until); await page.mouse.up();
     const after = await onApp<number[]>(page, 'return a.world.players.map(p=>p.x);');
     expect(after[0]! - before.x).toBeGreaterThan(40); expect(Math.abs(after[1]! - before.p2)).toBeLessThan(5);
   });

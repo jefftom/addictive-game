@@ -195,6 +195,15 @@ describe('ship mastery', () => {
   });
 });
 
+it('a finished run leaves a save that reloads unchanged', () => {
+  for (const over of [{ score: 0, time: 0, victory: false }, { storm: 1 }]) {
+    const save = migrate({ tutorialDone: true });
+    fly(save, { ...over, finds: { 'enemy:drifter': 2 } });
+    const text = JSON.stringify(save);
+    expect(JSON.stringify(migrate(JSON.parse(text)))).toBe(text);
+  }
+});
+
 describe('Field Guide', () => {
   it('has one written entry and hint for everything', () => {
     expect(new Set(GUIDE.map((g) => g.key)).size).toBe(GUIDE.length);

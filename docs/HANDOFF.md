@@ -2,7 +2,31 @@
 
 Read `AGENTS.md` first (commands and hard rules). This file is the task list.
 
-## Latest checkpoint — replayability (2026-10-18)
+## Latest checkpoint — variety and long-term goals (2026-12-24)
+
+Branch `claude/wonderful-brahmagupta-b7729o`, draft PR #2 on top of the PR #1 branch. The owner
+asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.md`; in short:
+
+| Batch | Where |
+|---|---|
+| Ultimates (Q / Y / gold ring) | `game/ultimates.ts`, `content/ults.ts`, `render/arenahud.ts` |
+| Elite twists, five signals, Loot Courier | `game/affixes.ts`, `game/signals.ts`, `render/fieldfx.ts` |
+| Four weapons with evolutions, relics, resonances, jackpots | `game/arsenal.ts`, `content/resonances.ts`, `render/arsenalfx.ts` |
+| Four specialist enemies, three understudy captains, boss armour | `game/specialists.ts`, `game/understudies.ts`, `render/latticefx.ts` |
+| Storm Levels 0–10, ship mastery, Field Guide | `content/storm.ts`, `meta/mastery.ts`, `meta/guide.ts`, `ui/goals.ts` |
+| Readability cap, toasts wait for picks, co-op down/revive sounds | `render/effects.ts`, `render/entityfx.ts`, `ui/ui.ts`, `audio/audio.ts` |
+
+Things to know:
+
+- The golden runs were re-captured on purpose for the gameplay batches (see the header of
+  `tests/golden.solo.test.ts`). Storm Level 0 and everything after the enemy batch left them unchanged.
+- `tests/__snapshots__/hud.solo.log` has never been re-recorded. New HUD goes in `arenahud.ts`.
+- `World.queryBuf` is shared: never run a grid query while iterating another one's result.
+
+Still open, all needing people and not code: play the ladder by hand (its curve comes from 12–24
+bot runs per level), listen to the co-op sounds on a real couch, and try the late game on a phone.
+
+## Earlier checkpoint — replayability (2026-10-18)
 
 The owner authorized the recommended follow-up work in
 [spec 06](specs/06-replayability-and-monetization.md). 6a adds read-only evolution

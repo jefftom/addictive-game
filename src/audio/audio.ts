@@ -228,6 +228,12 @@ export class AudioEngine {
     else if (id === 'finale') for (let i = 0; i < 12; i++) this.tone(660 + (i % 4) * 165, 0.12, { type: 'square', vol: 0.025, delay: i * 0.24 });
   }
 
+  /** A card leaves the ship. */
+  airlock(): void {
+    this.tone(150, 0.12, { type: 'square', vol: 0.09, to: 70 });
+    this.noiseBurst(0.7, { type: 'bandpass', freq: 2600, to: 240, q: 1.2, vol: 0.3, attack: 0.03 });
+  }
+
   rankUp(): void {
     [392, 523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.3, { type: 'square', vol: 0.05, delay: i * 0.07 }));
     this.tone(1318, 0.9, { type: 'triangle', vol: 0.12, delay: 0.38 });
@@ -365,6 +371,20 @@ export class AudioEngine {
         case 'death':
           this.tone(440, 1.2, { type: 'sawtooth', vol: 0.15, to: 40 });
           this.noiseBurst(1, { freq: 1500, to: 80, vol: 0.35 });
+          break;
+        // Co-op: down falls away, back climbs the same notes, and the last captain gets a heartbeat.
+        case 'downed':
+          [587, 440, 294].forEach((n, i) => this.tone(n, 0.26, { type: 'triangle', vol: 0.16, delay: i * 0.13 }));
+          this.noiseBurst(0.5, { freq: 700, to: 90, vol: 0.3 });
+          break;
+        case 'revived':
+          [294, 440, 587, 880].forEach((n, i) => this.tone(n, 0.24, { type: 'triangle', vol: 0.14, delay: i * 0.08 }));
+          break;
+        case 'laststand':
+          for (let i = 0; i < 3; i++) {
+            this.tone(74, 0.16, { type: 'sine', vol: 0.4, to: 48, delay: 0.45 + i * 0.7 });
+            this.tone(74, 0.14, { type: 'sine', vol: 0.28, to: 48, delay: 0.63 + i * 0.7 });
+          }
           break;
         case 'revive':
           [262, 330, 392, 523, 659, 784].forEach((n, i) => this.tone(n, 0.4, { type: 'triangle', vol: 0.1, delay: i * 0.05 }));

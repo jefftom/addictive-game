@@ -268,6 +268,12 @@ without a jackpot always is one. Caches are only ever earned by playing.
 **Tuning cards.** Once a build is full, level-ups offer small upgrades that stack forever
 (+4% damage, −2% cooldown, +8 hull) next to repairs, cores and score.
 
+**Jettison** (from rank 2, one charge a run, up to three with the Airlock upgrade): arm it with X, Y
+on a controller or the button, then choose a card. It leaves this captain's pool for the whole run and
+a new one is dealt in its place. Only new weapons, new passives and relics can go. A reroll says "not
+this hand"; a jettison says "not this run", which is what makes a planned build possible with a
+growing card list. The bots never use it.
+
 ### 5.5 Enemies
 
 The Resplendent Lattice's crystal ships (display names; code ids in brackets):
@@ -405,7 +411,6 @@ as a shape and not as exact figures: level 0 wins 83%, 3 wins 67%, 6 wins 50%, 8
   rules gave it a slope. At 6% per level the top was over by 3:00, hence 4.5%.
 - **A head start belongs late.** Level 9 first moved the spawn clock from second one and most
   runs died to the first captain. Building it up over five minutes lifted wins from 0 to 42%.
-
 - **The cap binds in large squads.** More spawn budget does little once the live-enemy cap is full. Ordinary HP and boss HP are the useful difficulty controls; fight duration guards against a spongy Warden. Small multiplier changes can change targeting, drops and upgrades, so compare matched seeds and confirm on a second seed block. Bots revive more reliably than many human squads; real 3–4-player playtesting remains required.
 - **Cheap enemies starved expensive ones.** The first director spent its budget
   on whatever it rolled, so brutes and shooters almost never spawned. It now
@@ -454,10 +459,11 @@ toward 10:00).
 | Marked blast | orange circle that fills as the fuse runs down; meteors streak in from the upper left | thud, louder for a Volatile elite |
 | Signal starts / step / ends | name call-out, HUD strip, edge arrow; gate count; "SIGNAL ANSWERED" with confetti, or a small "SIGNAL LOST" | radio pips / rising note per gate / fanfare or a falling note |
 | Player hurt | solo red edge; co-op panel and ship HP arc, smaller screen flash; shake, brief colour fringe with enhanced graphics | crunch |
-| Captain down (co-op) | ghost hull, dashed revive circle, marked P# DOWN callout and panel; screen-reader announcement | follow-up |
-| Revived | coloured ring, marked P# BACK IN THE FIGHT, reviving captain credited; screen-reader announcement | follow-up |
-| Last captain standing | LAST CAPTAIN STANDING, marked captain, halo and panel border; steady with reduced flashing | follow-up |
+| Captain down (co-op) | ghost hull, dashed revive circle, marked P# DOWN callout and panel; screen-reader announcement | three falling notes over a thud |
+| Revived | coloured ring, marked P# BACK IN THE FIGHT, reviving captain credited; screen-reader announcement | the same notes climbing back |
+| Last captain standing | LAST CAPTAIN STANDING, marked captain, halo and panel border; steady with reduced flashing | three slow heartbeats |
 | Boss intro | darken, "WARNING" banner | siren |
+| Crowded screen | at most three call-outs (two on phones), warnings push applause out; our own bolts dim to 55% past 20 on screen; the dark pocket under the hull deepens; toasts wait until the upgrade is picked | none |
 | Boss death | hit-stop, slow-mo, huge burst; two refracting shockwaves, bloom surge and lens streaks with enhanced graphics | boom + fanfare |
 | Sector change | spool, tunnel, soft punch and arrival; sector card stays clear of boss callouts | rising warp tone, arrival boom |
 | Death | 1 s slow-mo, ship shatters | descending tone |

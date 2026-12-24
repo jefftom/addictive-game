@@ -60,7 +60,7 @@ interface Candidate {
 
 export function offerCandidates(world: World, cache: boolean, pid = 0): Candidate[] {
   const { cfg } = world;
-  const { build, stats } = world.players[pid]!;
+  const { build, stats, jettisoned } = world.players[pid]!;
   const out: Candidate[] = [];
   const ownedWeapons = new Set(build.weapons.map((w) => w.id));
 
@@ -97,7 +97,28 @@ export function offerCandidates(world: World, cache: boolean, pid = 0): Candidat
       out.push({ offer: { kind: 'relic', id }, weight });
     }
   }
-  return out;
+  return jettisoned.length > 0 ? out.filter((c) => !jettisoned.includes(offerKey(c.offer))) : out;
+}
+
+/** Only things the pilot does not own yet can go: an upgrade to something fitted is never a wasted card. */
+export function canJettison(o: Offer): boolean {
+  return o.kind === 'relic' || ((o.kind === 'weapon' || o.kind === 'passive') && o.isNew);
+}
+
+/**
+ * Throws card `i` out of the run and deals a new one in its place. Returns the new hand,
+ * or null if nothing changed (no charge left, or a card that cannot go).
+ */
+export function jettison(world: World, offers: readonly Offer[], i: number, cache = false, pid = 0): Offer[] | null {
+  const p = world.players[pid]!;
+  const gone = offers[i];
+  if (!gone || p.jettisons <= 0 || !canJettison(gone)) return null;
+  p.jettisons--;
+  p.jettisoned.push(offerKey(gone));
+  const kept = new Set(offers.filter((_, j) => j !== i).map(offerKey));
+  // A full deal holds one card more than the hand keeps, so at least one of them is new.
+  const fresh = generateOffers(world, offers.length, cache, pid).find((o) => !kept.has(offerKey(o)));
+  return offers.map((o, j) => (j === i && fresh ? fresh : o));
 }
 
 /**

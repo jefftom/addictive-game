@@ -89,6 +89,13 @@ const TRAIL_LEN = 92;
 const LOCATOR_RANGE = 190;
 /** ...at least this many, fade the locator in. */
 const LOCATOR_CROWD = 16;
+/** ...where each of our own shots this close to the hull counts double. */
+const LOCATOR_GLARE = 110;
+
+/** Brightness of our bolts by how many are on screen: a thick volley steps back so enemy fire stays readable. */
+export function volleyAlpha(shots: number): number {
+  return 1 - 0.45 * clamp((shots - 20) / 60, 0, 1);
+}
 const MISSILE_N = 10;
 const NECKS = 3;
 const NECK_SEGS = 6;
@@ -1385,6 +1392,9 @@ export class EntityFx {
   /** Player projectiles. Caller sets 'lighter'. */
   drawProjectiles(ctx: CanvasRenderingContext2D, world: World, boltColor: string): void {
     this.world(ctx);
+    let shots = 0;
+    for (const pr of world.projectiles) if (pr.kind === 'bolt' && this.vis(pr.x, pr.y, 20)) shots++;
+    const calm = volleyAlpha(shots);
     // Bolts: tapered ribbons, batched into two paths.
     for (let pass = 0; pass < 2; pass++) {
       ctx.beginPath();
@@ -1409,17 +1419,18 @@ export class EntityFx {
         any = true;
       }
       if (any) {
-        ctx.globalAlpha = pass === 1 ? 0.75 : 0.6;
+        ctx.globalAlpha = (pass === 1 ? 0.75 : 0.6) * calm;
         ctx.fillStyle = pass === 1 ? mix(boltColor, '#ffffff', 0.45) : boltColor;
         ctx.fill();
       }
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = calm;
     const dot = this.art.glow(boltColor);
     for (const pr of world.projectiles) {
       if (pr.kind !== 'bolt' || !this.vis(pr.x, pr.y, 20)) continue;
       this.blit(ctx, dot, pr.x, pr.y, 0, (pr.r * (pr.evolved ? 4.6 : 4)) / 16);
     }
+    ctx.globalAlpha = 1;
     // Missiles: smoke-free ion ribbons + exhaust + alloy body.
     const mcol = '#ffb3f0';
     for (const pr of world.projectiles) {
@@ -1633,6 +1644,10 @@ export class EntityFx {
         const dy = e.y - p.y;
         if (dx * dx + dy * dy < R2 && ++near >= (this.readability ? 8 : LOCATOR_CROWD)) break;
       }
+      // Our own muzzle glare hides the hull just as well as a swarm does.
+      if (near < LOCATOR_CROWD) for (const pr of world.projectiles) {
+        if (Math.abs(pr.x - p.x) < LOCATOR_GLARE && Math.abs(pr.y - p.y) < LOCATOR_GLARE && (near += 2) >= LOCATOR_CROWD) break;
+      }
       const crowded = near >= (this.readability ? 8 : LOCATOR_CROWD);
       st.locator += ((crowded ? 1 : 0) - st.locator) * damp(crowded ? 6 : 2, Math.max(rdt, 1e-4));
       const colors = pilotColors(world, p.pid, trailColor, this.paint);
@@ -1687,8 +1702,10 @@ export class EntityFx {
     // vessel separates from a bright swarm. Drawn first, under everything of ours.
     if (!ghost) {
       ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = this.readability ? 0.7 : 0.48;
-      this.blit(ctx, this.art.shadow(), p.x, p.y, 0, (p.r * (this.readability ? 2.1 : 1.6)) / 16);
+      // Deeper and wider while the locator is up.
+      const deep = this.readability ? 1 : st.locator;
+      ctx.globalAlpha = 0.48 + 0.22 * deep;
+      this.blit(ctx, this.art.shadow(), p.x, p.y, 0, (p.r * (1.6 + 0.5 * deep)) / 16);
     }
 
     // Exhaust ribbon. History is the hull CENTRE (low-passed, so stick/bot jitter and

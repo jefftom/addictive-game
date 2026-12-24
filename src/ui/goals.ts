@@ -143,7 +143,7 @@ export function goalUnlocks(sum: RunSummary): string[] {
   const names = sum.discoveries.map((d) => d.name);
   if (names.length > 0) {
     const shown = names.slice(0, 5).map(esc).join(', ');
-    out.push(`<div class="unlock log-unlock"><b>FIELD GUIDE +${names.length}</b><span>${shown}${names.length > 5 ? ` and ${names.length - 5} more` : ''}</span><button class="btn btn-sm" data-act="guide">Open</button></div>`);
+    out.push(`<div class="unlock guide-unlock"><b>FIELD GUIDE +${names.length}</b><span>${shown}${names.length > 5 ? ` and ${names.length - 5} more` : ''}</span><button class="btn btn-sm" data-act="guide">Open</button></div>`);
   }
   return out;
 }

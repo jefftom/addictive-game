@@ -2802,12 +2802,16 @@ button.crawl-skip:focus-visible {
   border-left-color: var(--ice);
 }
 
-.log-unlock b {
+.log-unlock b,
+.storm-unlock b,
+.guide-unlock b {
   color: var(--ice);
   white-space: nowrap;
 }
 
-.log-unlock span {
+.log-unlock span,
+.storm-unlock span,
+.guide-unlock span {
   flex: 1;
   min-width: 0;
 }
@@ -3130,6 +3134,8 @@ button.crawl-skip:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .comms { transition: none; }
+  /* The fade ends invisible, so without motion a toast simply stays until it is removed. */
+  .toast { animation: none; }
   *,
   *::before,
   *::after {
@@ -3148,6 +3154,32 @@ button.crawl-skip:focus-visible {
   .crawl-col {
     transition: none;
   }
+}
+
+/* ───────── Jettison ───────── */
+
+.offer:disabled {
+  opacity: 0.35;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+
+.tossing .offer:not(:disabled) {
+  --rc: var(--rose);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .lu-actions .key {
+    display: none;
+  }
+}
+
+.lu-toss {
+  margin: 0;
+  text-align: center;
+  font-weight: 600;
+  color: #ffb2c2;
 }
 
 /* ───────── Storm Levels ───────── */
@@ -3299,7 +3331,8 @@ button.crawl-skip:focus-visible {
   box-shadow: 0 0 6px var(--sc);
 }
 
-.storm-unlock {
+.storm-unlock,
+.guide-unlock {
   background: var(--ice-dim);
   border-left-color: var(--ice);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dashLayout, TOUCH_RADIUS, touchVector } from '../src/core/touch';
 import { FloatTexts, Callouts } from '../src/render/effects';
+import { volleyAlpha } from '../src/render/entityfx';
 
 describe('phone controls', () => {
   it('suppresses thumb jitter, ramps continuously and retains full diagonal speed', () => {
@@ -44,5 +45,23 @@ describe('phone combat readability', () => {
     callouts.draw(ctx, 393, 851, 1);
     expect(drawn).toContain('WARNING');
     expect(drawn).toHaveLength(2);
+  });
+  it('leaves a normal volley alone and dims a thick one without hiding it', () => {
+    expect([volleyAlpha(0), volleyAlpha(20)]).toEqual([1, 1]);
+    expect(volleyAlpha(50)).toBeLessThan(1);
+    expect(volleyAlpha(500)).toBeCloseTo(0.55);
+  });
+  it('never stacks more than three announcements, and applause makes room for news', () => {
+    const callouts = new Callouts();
+    const shown = () => callouts.items.map((c) => c.text);
+    for (const label of ['PERFECT', 'WARDED ELITE', 'JACKPOT', 'SURGE']) callouts.add(label, '#fff');
+    expect(shown()).toEqual(['WARDED ELITE', 'JACKPOT', 'SURGE']);
+    for (const label of ['WARNING', '● P2 DOWN', 'LAST CAPTAIN STANDING']) callouts.add(label, '#fff');
+    expect(shown()).toEqual(['WARNING', '● P2 DOWN', 'LAST CAPTAIN STANDING']);
+    callouts.add('×3', '#fff');
+    expect(shown()).not.toContain('×3');
+    callouts.add('● P2 BACK IN THE FIGHT', '#fff');
+    expect(shown()).toContain('● P2 BACK IN THE FIGHT');
+    expect(new Set(callouts.items.map((c) => c.slot)).size).toBe(3);
   });
 });

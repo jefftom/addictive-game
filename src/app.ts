@@ -8,7 +8,7 @@ import { MAX_PLAYERS } from './game/content/coop';
 import { ULTS } from './game/content/ults';
 import { makeRunConfig } from './game/runconfig';
 import type { ControlInput, GameEvent, Player } from './game/types';
-import { applyOffer, generateOffers, offerRarity, type Offer } from './game/upgrades';
+import { applyOffer, canJettison, generateOffers, jettison, offerRarity, type Offer } from './game/upgrades';
 import { ultReady } from './game/ultimates';
 import { World, type PickRequest } from './game/world';
 import { checkAchievements } from './meta/achievements';
@@ -68,6 +68,8 @@ export class App {
   /** Per-pilot bot streams (bot pilots, autoplay, warp). */
   private botRngs: Rng[] = [];
   private botPickT = 0;
+  /** Level-up: the next card picked is thrown out instead (see `toss`). */
+  private tossing = false;
   /**
    * Pilots whose controller dropped and who have not been shown the
    * disconnect pause yet (a pad can drop on a level-up, victory or dying
@@ -151,6 +153,7 @@ export class App {
       },
       pick: (i, slot) => this.pick(i, slot),
       reroll: (slot) => this.reroll(slot),
+      toss: (slot) => this.toss(slot),
       resume: () => this.resume(),
       quitRun: () => this.endRun(),
       continueOvertime: () => this.continueOvertime(),
@@ -485,6 +488,7 @@ export class App {
     this.offers = generateOffers(w, 3, r.cache, r.pid);
     this.state = 'levelup';
     this.botPickT = 0;
+    this.tossing = false;
     this.input.gameActive = false;
     this.input.menuMode = this.coop ? 'pick' : 'none';
     this.input.releaseAll();
@@ -501,6 +505,8 @@ export class App {
     this.ui.showLevelUp(this.offers, {
       cache: r.cache,
       rerolls: p.rerolls,
+      jettisons: p.jettisons,
+      tossing: this.tossing,
       level: w.level,
       world: w,
       reroll,
@@ -550,6 +556,19 @@ export class App {
     if (this.state !== 'levelup' || !w || !r || !this.isPicker(slot)) return;
     const offer = this.offers[i];
     if (!offer) return;
+    if (this.tossing) {
+      const hand = jettison(w, this.offers, i, r.cache, r.pid);
+      if (!hand) {
+        this.audio.uiDeny();
+        return;
+      }
+      this.tossing = false;
+      this.offers = hand;
+      this.audio.airlock();
+      // A new card under the same key or finger: the anti-mash grace starts again.
+      this.showPick(false);
+      return;
+    }
     applyOffer(w, offer, r.pid);
     this.storyLink.pick(offer.kind, r.cache, r.pid);
     this.audio.pick(offerRarity(offer));
@@ -560,6 +579,20 @@ export class App {
     }
     if (w.hasPendingPicks()) this.openLevelUp();
     else this.resume();
+  }
+
+  /** Arms or disarms the airlock: while armed, the next card picked leaves the run instead. */
+  private toss(slot?: InputSlot): void {
+    const w = this.world;
+    const r = this.currentPick;
+    if (this.state !== 'levelup' || !w || !r || !this.isPicker(slot)) return;
+    if (!this.tossing && (w.players[r.pid]!.jettisons <= 0 || !this.offers.some(canJettison))) {
+      this.audio.uiDeny();
+      return;
+    }
+    this.tossing = !this.tossing;
+    this.audio.uiClick();
+    this.showPick(true);
   }
 
   /** Rerolls the current pilot's offers (their own reroll count). */
@@ -573,6 +606,7 @@ export class App {
       return;
     }
     p.rerolls--;
+    this.tossing = false;
     this.offers = generateOffers(w, 3, r.cache, r.pid);
     this.audio.uiClick();
     this.showPick(true);
@@ -753,7 +787,7 @@ export class App {
       this.pauseForLoss();
       return;
     }
-    this.ui.toast(`${pilotLabel(pid)}'s controller disconnected`, '⚠');
+    this.ui.toast(`${pilotLabel(pid)}'s controller disconnected`, '⚠', false, true);
     if (this.state === 'levelup' && this.currentPick) this.showPick(true);
   }
 

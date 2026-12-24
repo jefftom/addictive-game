@@ -18,7 +18,7 @@ export function rankCoreBonus(rank: number): number {
 export function rankReward(rank: number): string {
   switch (rank) {
     case 2:
-      return 'Seeker Swarm joins the upgrade pool';
+      return 'Seeker Swarm joins the upgrade pool, and you can jettison one card a run';
     case 3:
       return 'Relics can now appear in level-ups';
     case 4:

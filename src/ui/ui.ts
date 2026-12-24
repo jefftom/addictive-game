@@ -9,7 +9,7 @@ import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import { WORKSHOP } from '../game/content/workshop';
 import type { PassiveId, RelicId, ShipId, UltId, WeaponId } from '../game/types';
-import { offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
+import { canJettison, offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
 import { currentStreak, dailyBonus, playedDailyToday, type DailyInfo } from '../meta/daily';
@@ -101,6 +101,9 @@ export interface ResultsStory {
   retreat?: boolean;
 }
 
+/** A toast on screen for less than this has probably not been read yet. */
+const TOAST_READ_MS = 2000;
+
 type LogTab = 'entries' | 'guide' | 'cast' | 'fleet';
 
 /** Desktop (Electron) build extras; the web build passes null and shows neither. */
@@ -124,6 +127,8 @@ export interface UiCallbacks {
   /** `slot` = the device that pressed it; omitted for mouse/touch and autoplay (always accepted). */
   pick(index: number, slot?: InputSlot): void;
   reroll(slot?: InputSlot): void;
+  /** Arm or disarm the airlock (the next card picked leaves the run). */
+  toss(slot?: InputSlot): void;
   resume(): void;
   quitRun(): void;
   continueOvertime(): void;
@@ -235,6 +240,8 @@ export class UI {
     this.current = id;
     if (id !== 'levelup') this.pickDevice = null;
     if (id !== 'pause') this.pauseGrace = 0;
+    if (id === 'levelup') this.holdToasts();
+    else for (const t of this.heldToasts.splice(0)) this.toast(...t);
     this.pauseBtn.hidden = id !== 'hud';
     this.tutorialEl.style.visibility = id === 'hud' ? 'visible' : 'hidden';
     this.topbar.hidden = !(id === 'title' || id === 'hangar' || id === 'storm' || id === 'workshop' || id === 'records' || id === 'log');
@@ -246,7 +253,11 @@ export class UI {
 
   private focusFirst(id: ScreenId, selector?: string): void {
     const s = this.screen(id);
+    const was = document.activeElement;
     requestAnimationFrame(() => {
+      // A player who already moved the focus keeps it.
+      const now = document.activeElement;
+      if (now !== was && s.contains(now)) return;
       const target = selector ? s.querySelector<HTMLElement>(selector) : focusables(s)[0];
       target?.focus({ preventScroll: true });
     });
@@ -351,7 +362,10 @@ export class UI {
       if (e.code === 'KeyR') {
         e.preventDefault();
         this.cb.reroll();
-      }
+      } else if (e.code === 'KeyX' || e.code === 'Delete') {
+        e.preventDefault();
+        this.cb.toss();
+      } else if (e.code === 'Escape' && s.classList.contains('tossing')) this.cb.toss();
       return;
     }
     if (e.code === 'Escape' || (e.code === 'KeyP' && id === 'pause')) {
@@ -391,6 +405,8 @@ export class UI {
     if (this.inGrace()) return;
     if (action === 'reroll') {
       this.cb.reroll(slot);
+    } else if (action === 'toss') {
+      this.cb.toss(slot);
     } else if (action === 'pick0' || action === 'pick1' || action === 'pick2') {
       this.cb.pick(Number(action.slice(4)), slot);
     } else if (action === 'confirm') {
@@ -398,13 +414,14 @@ export class UI {
       const i = a && s.contains(a) ? a.dataset.pick : undefined;
       if (i !== undefined) this.cb.pick(Number(i), slot);
       else if (a?.dataset.act === 'reroll') this.cb.reroll(slot);
+      else if (a?.dataset.act === 'toss') this.cb.toss(slot);
       else if (a?.hasAttribute('data-evolution-toggle')) a.click();
       else s.querySelector<HTMLElement>('[data-pick="0"]')?.focus({ preventScroll: true });
     }
   }
 
   /** Gamepad navigation for menus. */
-  padNav(nav: { up: boolean; down: boolean; left: boolean; right: boolean; confirm: boolean; back: boolean; alt: boolean }): void {
+  padNav(nav: { up: boolean; down: boolean; left: boolean; right: boolean; confirm: boolean; back: boolean; alt: boolean; alt2?: boolean }): void {
     const id = this.current;
     if (id === 'hud') return;
     if (id === 'crawl') {
@@ -422,6 +439,7 @@ export class UI {
       else focusables(s)[0]?.focus();
     }
     if (nav.alt && id === 'levelup') this.cb.reroll();
+    if (nav.alt2 && id === 'levelup') this.cb.toss();
     if (nav.back && !this.inGrace()) {
       if (id === 'transmission') { this.closeTransmission(); return; }
       if (id === 'pause') this.cb.resume();
@@ -443,10 +461,31 @@ export class UI {
     while (this.announcements.children.length > 4) this.announcements.firstElementChild?.remove();
   }
 
-  toast(text: string, icon = '◆', gold = false): void {
+  /** Toasts do not cover the upgrade cards: new ones wait, and unread ones come back after the pick. */
+  private heldToasts: [text: string, icon: string, gold: boolean][] = [];
+  private liveToasts: { el: HTMLElement; at: number; urgent: boolean; args: [string, string, boolean] }[] = [];
+
+  private holdToasts(): void {
+    const now = performance.now();
+    this.liveToasts = this.liveToasts.filter((t) => {
+      if (t.urgent) return true;
+      if (t.el.isConnected && now - t.at < TOAST_READ_MS) this.heldToasts.push(t.args);
+      t.el.remove();
+      return false;
+    });
+  }
+
+  /** `urgent` toasts show at once, even over the upgrade cards. */
+  toast(text: string, icon = '◆', gold = false, urgent = false): void {
+    if (this.current === 'levelup' && !urgent) {
+      this.heldToasts.push([text, icon, gold]);
+      return;
+    }
     const t = el(`<div class="toast${gold ? ' gold' : ''}"><span class="t-icon">${esc(icon)}</span><span>${esc(text)}</span></div>`);
     this.toasts.appendChild(t);
     while (this.toasts.children.length > 4) this.toasts.firstElementChild?.remove();
+    this.liveToasts = this.liveToasts.filter((x) => x.el.isConnected);
+    this.liveToasts.push({ el: t, at: performance.now(), urgent, args: [text, icon, gold] });
     window.setTimeout(() => t.remove(), 3700);
   }
 
@@ -931,7 +970,7 @@ export class UI {
    * per pick, headed by whose pick it is (number, colour, mark, ship), with the
    * round chips and that pilot's device hints; only their device steers.
    */
-  showLevelUp(offers: Offer[], opts: { cache: boolean; rerolls: number; level: number; world: World; reroll?: boolean; pilot?: CoopPickInfo }): void {
+  showLevelUp(offers: Offer[], opts: { cache: boolean; rerolls: number; jettisons: number; tossing: boolean; level: number; world: World; reroll?: boolean; pilot?: CoopPickInfo }): void {
     this.offers = offers;
     // The anti-mash grace restarts on every new pick (so on every picker change), not on rerolls.
     if (!opts.reroll) this.shownAt = performance.now();
@@ -943,7 +982,8 @@ export class UI {
     const haul = opts.cache ? opts.world.players[pid]!.cacheHaul : 1;
     const left = opts.world.players[pid]!.pendingCaches;
     const keys = co && co.device !== 'bot' && !co.lost ? deviceLabels(co.device, co.allowCtrl) : null;
-    s.className = `screen scrim-heavy${co ? ' coop-pick' : ''}`;
+    const held = opts.reroll ? (document.activeElement as HTMLElement | null)?.dataset.pick : undefined;
+    s.className = `screen scrim-heavy${co ? ' coop-pick' : ''}${opts.tossing ? ' tossing' : ''}`;
     if (co) s.style.setProperty('--pc', pilotColor(pid));
     else s.style.removeProperty('--pc');
     const pickKey = (i: number): string => {
@@ -976,7 +1016,8 @@ export class UI {
         } else {
           tag = 'BONUS';
         }
-        return `<button class="offer ${rarity}" data-pick="${i}" style="--oc:${offerColor(o) === '#ffffff' ? RARITY_COLOR[rarity] : offerColor(o)}">
+        const stays = opts.tossing && !canJettison(o);
+        return `<button class="offer ${rarity}" data-pick="${i}" ${stays ? 'disabled' : ''} style="--oc:${offerColor(o) === '#ffffff' ? RARITY_COLOR[rarity] : offerColor(o)}">
           <div class="o-top"><div class="glyph">${esc(offerIcon(o))}</div><span class="o-tag">${tag}</span></div>
           <div class="o-name">${esc(offerTitle(o))}</div>
           <div class="o-text">${esc(offerText(o))}</div>
@@ -987,10 +1028,13 @@ export class UI {
       })
       .join('');
     const rerollKey = co && keys ? esc(keys.reroll) : 'R';
+    const tossKey = co && keys ? esc(keys.toss) : 'X';
+    const noKeys = co && !keys;
+    const canToss = opts.jettisons > 0 && offers.some(canJettison);
     const hints = !co
       ? ''
       : keys
-        ? `<div class="lu-hints">${esc(keys.picks ? `${keys.picks.join(' ')} take` : `${keys.cycle} choose`)} · ${esc(keys.confirm)} take selected · ${esc(keys.reroll)} reroll</div>`
+        ? `<div class="lu-hints">${esc(keys.picks ? `${keys.picks.join(' ')} take` : `${keys.cycle} choose`)} · ${esc(keys.confirm)} take selected · ${esc(keys.reroll)} reroll${opts.jettisons > 0 ? ` · ${esc(keys.toss)} jettison` : ''}</div>`
         : co.lost
           ? `<div class="lu-hints">${co.allowed.length ? 'Any captain: your own pick keys · confirm takes selected · or click a card' : 'Click a card to pick'}</div>`
           : `<div class="lu-hints">${esc(pilotLabel(co.pid))} is a bot pilot and is choosing…</div>`;
@@ -1001,8 +1045,10 @@ export class UI {
       ${head}
       <div class="offers">${cards}</div>
       <div class="lu-actions">
-        <button class="btn btn-sm btn-violet" data-act="reroll" ${opts.rerolls > 0 ? '' : 'disabled'}><span>Reroll (${opts.rerolls})</span>${co && !keys ? '' : `<span class="key">${rerollKey}</span>`}</button>
+        <button class="btn btn-sm btn-violet" data-act="reroll" ${opts.rerolls > 0 ? '' : 'disabled'}><span>Reroll (${opts.rerolls})</span>${noKeys ? '' : `<span class="key">${rerollKey}</span>`}</button>
+        ${opts.world.players[pid]!.stats.jettisons > 0 ? `<button class="btn btn-sm btn-rose" data-act="toss" aria-pressed="${opts.tossing}" ${canToss ? '' : 'disabled'}><span>${opts.tossing ? 'Keep them all' : `Jettison (${opts.jettisons})`}</span>${noKeys ? '' : `<span class="key">${tossKey}</span>`}</button>` : ''}
       </div>
+      ${opts.tossing ? '<p class="lu-toss" role="status">Choose a card to throw out. It will not come back this run.</p>' : ''}
       ${hints}
       ${this.evolutionGuide(opts.world, pid, !co)}`;
     this.bindEvolution(s);
@@ -1012,11 +1058,19 @@ export class UI {
       }),
     );
     this.bind(s, '[data-act="reroll"]', () => this.cb.reroll());
+    this.bind(s, '[data-act="toss"]', () => { if (!this.inGrace()) this.cb.toss(); });
     const top = offers.map(offerRarity).find((r) => r === 'legendary' || r === 'epic');
     if (top) this.cb.sfx.reveal(top);
     this.show('levelup');
+    const first = () => s.querySelector<HTMLElement>('[data-pick]:not(:disabled)')?.focus({ preventScroll: true });
+    // A redraw of the same pick keeps the pilot's place in the row.
+    if (held !== undefined) {
+      const same = s.querySelector<HTMLButtonElement>(`[data-pick="${held}"]`);
+      if (same && !same.disabled) same.focus({ preventScroll: true });
+      else first();
+    }
     window.setTimeout(() => {
-      if (this.current === 'levelup') s.querySelector<HTMLElement>('[data-pick="0"]')?.focus({ preventScroll: true });
+      if (this.current === 'levelup' && !s.contains(document.activeElement)) first();
     }, 300);
   }
 

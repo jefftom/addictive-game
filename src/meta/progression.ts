@@ -228,7 +228,7 @@ function recordStorm(save: SaveData, r: RunResult, ships: ShipId[]): RunSummary[
 function gainMastery(save: SaveData, ship: ShipId, xp: number): MasteryGain {
   const before = save.mastery[ship] ?? 0;
   const after = before + xp;
-  save.mastery[ship] = after;
+  if (xp > 0) save.mastery[ship] = after;
   const levelUps: MasteryGain['levelUps'] = [];
   for (let level = masteryLevel(before) + 1; level <= masteryLevel(after); level++) levelUps.push({ level, reward: masteryReward(ship, level) });
   return { ship, before, after, levelUps };

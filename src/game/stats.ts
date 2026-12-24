@@ -28,9 +28,13 @@ export function baseStats(): Stats {
     revives: 0,
     coreGain: 1,
     rerolls: 1,
+    jettisons: 0,
     ultGain: 1,
   };
 }
+
+/** Rank that puts the airlock button on the upgrade screen. */
+export const JETTISON_RANK = 2;
 
 export function computeStats(
   cfg: RunConfig,
@@ -46,6 +50,7 @@ export function computeStats(
     if (lvl > 0) def.apply(s, lvl);
   }
   if (cfg.rank >= 6) s.rerolls += 1;
+  if (cfg.rank >= JETTISON_RANK) s.jettisons += 1;
   for (const id of Object.keys(passives) as PassiveId[]) {
     const lvl = passives[id] ?? 0;
     if (lvl > 0) PASSIVES[id].apply(s, lvl);

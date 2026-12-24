@@ -105,6 +105,8 @@ export interface Stats {
   revives: number;
   coreGain: number;
   rerolls: number;
+  /** Upgrade cards that may be thrown out per run. */
+  jettisons: number;
   /** Ultimate charge multiplier. */
   ultGain: number;
 }

@@ -71,6 +71,16 @@ interface Callout {
   life: number;
   maxLife: number;
   slot: number;
+  rank: number;
+}
+
+/** Most announcements on screen at once; past this the least important one makes room. */
+const MAX_CALLOUTS = 3;
+
+/** 2 = act on it now, 1 = news about the run, 0 = applause. */
+function calloutRank(text: string): number {
+  if (/WARNING|BOSS|SURVIVED|LAST CAPTAIN|DOWN$|BACK IN THE FIGHT|SECOND WIND/.test(text)) return 2;
+  return /^(PERFECT|SHIELD|MAGNET|BOMB|SIGNAL LOST|×\d+)$|ELITE$/.test(text) ? 0 : 1;
 }
 
 /** Big screen-space announcements: combo tiers, PERFECT, LEVEL UP, warnings. */
@@ -86,10 +96,16 @@ export class Callouts {
       existing.sub = sub;
       return;
     }
+    if (this.items.length >= MAX_CALLOUTS) {
+      // Items are in arrival order, so the first of the lowest rank is also the oldest.
+      const low = this.items.reduce((a, b) => (b.rank < a.rank ? b : a));
+      if (low.rank > calloutRank(text)) return;
+      this.items.splice(this.items.indexOf(low), 1);
+    }
     const used = new Set(this.items.map((c) => c.slot));
     let slot = 0;
     while (used.has(slot)) slot++;
-    this.items.push({ text, sub, color, size, life, maxLife: life, slot });
+    this.items.push({ text, sub, color, size, life, maxLife: life, slot, rank: calloutRank(text) });
   }
 
   update(dt: number): void {
@@ -101,8 +117,7 @@ export class Callouts {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // Boss/survival warnings take priority over score celebrations on a phone.
-    const major = (c: Callout) => /WARNING|BOSS|SURVIVED|LAST CAPTAIN|DOWN|SECOND WIND/.test(c.text) ? 1 : 0;
-    const visible = this.compact ? [...this.items].sort((a, b) => major(b) - major(a)).slice(0, 2) : this.items;
+    const visible = this.compact ? [...this.items].sort((a, b) => b.rank - a.rank).slice(0, 2) : this.items;
     for (const [index, c] of visible.entries()) {
       const age = c.maxLife - c.life;
       const inK = Math.min(1, age / 0.22);

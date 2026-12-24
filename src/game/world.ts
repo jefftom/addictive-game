@@ -118,6 +118,9 @@ export interface PlayerState extends Player {
   stats: Stats;
   build: Build;
   rerolls: number;
+  jettisons: number;
+  /** Upgrade cards (`offerKey`) thrown out for the rest of the run. */
+  jettisoned: string[];
   pendingCaches: number;
   /** Picks the last cache held (2 or 3 = jackpot). */
   cacheHaul: number;
@@ -289,6 +292,7 @@ export class World {
       p.hp = p.stats.maxHp;
       p.dashCharges = p.stats.dashCharges;
       p.rerolls = p.stats.rerolls;
+      p.jettisons = p.stats.jettisons;
     }
   }
 
@@ -332,6 +336,8 @@ export class World {
       stats: computeStats(this.cfg, {}, [], ship),
       build: { weapons: [], passives: {}, relics: [], tunes: {} },
       rerolls: 0,
+      jettisons: 0,
+      jettisoned: [],
       pendingCaches: 0,
       cacheHaul: 1,
       run: {

@@ -54,6 +54,10 @@ export const WORKSHOP: WorkshopDef[] = [
     apply: (s, l) => { s.rerolls += l; },
   },
   {
+    id: 'airlock', name: 'Airlock', icon: '⏏', text: '+1 card to jettison per run', maxLevel: 2, baseCost: 90, growth: 2,
+    apply: (s, l) => { s.jettisons += l; },
+  },
+  {
     id: 'revival', name: 'Revival', icon: '❤', text: '+1 revive per run', maxLevel: 1, baseCost: 600, growth: 1,
     apply: (s, l) => { s.revives += l; },
   },
