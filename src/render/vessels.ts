@@ -379,6 +379,36 @@ function turret(ctx: CanvasRenderingContext2D, x: number, y: number, rad: number
   ctx.stroke();
 }
 
+/** A cardboard box, open at the front, flaps out. */
+const CARTON_HULL = mirrorHalf([10.5, 0, 10.5, -4.4, 17, -10.8, 13.6, -14.4, 9, -10.6, -12.6, -10.6, -12.6, 0]);
+
+/** The captain of the box, from above: two ears, two eyes, no apology. */
+function catHead(ctx: CanvasRenderingContext2D, color: string): void {
+  ctx.fillStyle = '#2a2018';
+  ctx.strokeStyle = mix(color, WHITE, 0.2);
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.ellipse(1.6, 0, 5.4, 6, 0, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(3.2, side * 6);
+    ctx.lineTo(9.4, side * 6.4);
+    ctx.lineTo(6.4, side * 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (const side of [-1, 1]) {
+    ctx.moveTo(5.8, side * 2.5);
+    ctx.ellipse(4.6, side * 2.5, 1.2, 1.2, 0, 0, TAU);
+  }
+  ctx.fill();
+}
+
 export const SHIP_ART: Record<ShipId, ShipArt> = {
   spark: {
     id: 'spark',
@@ -590,6 +620,32 @@ export const SHIP_ART: Record<ShipId, ShipArt> = {
     ],
     extent: 16,
     shieldR: 20,
+  },
+  carton: {
+    id: 'carton',
+    klass: 'Box',
+    hull: CARTON_HULL,
+    extra: () => {},
+    details: (ctx, color) => {
+      // Corrugated card with a strip of packing tape, and somebody at home.
+      ctx.fillStyle = '#8a6a48';
+      ctx.fillRect(-11.6, -9.6, 20.8, 19.2);
+      ctx.fillStyle = '#6d5238';
+      ctx.fillRect(-9.6, -7.8, 17.4, 15.6);
+      strokeLines(ctx, [[-11.6, -4, -9.6, -4], [-11.6, 4, -9.6, 4], [10.4, -5.2, 15.6, -11.2], [10.4, 5.2, 15.6, 11.2]], '#c9a06c', 0.8, 0.7);
+      stripe(ctx, [[-11.6, 0, -9.6, 0]], color, 2.6);
+      catHead(ctx, color);
+    },
+    nozzles: [
+      { x: -12.8, y: -5.6, w: 2.6, len: 0.8 },
+      { x: -12.8, y: 5.6, w: 2.6, len: 0.8 },
+    ],
+    lights: [
+      { x: -11, y: -9.6, color: PORT, blink: 1 },
+      { x: -11, y: 9.6, color: STAR, blink: 1 },
+    ],
+    extent: 17.5,
+    shieldR: 21,
   },
 };
 

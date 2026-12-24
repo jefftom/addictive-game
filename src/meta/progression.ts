@@ -72,6 +72,11 @@ export function isShipUnlocked(save: SaveData, id: ShipId): boolean {
   return ach === null || !!save.achievements[ach];
 }
 
+/** Ships that may be named: all of them, less a secret one that has not been found. */
+export function knownShips(save: SaveData): ShipId[] {
+  return SHIP_IDS.filter((id) => !SHIPS[id].secret || isShipUnlocked(save, id));
+}
+
 export function unlockedShips(save: SaveData): ShipId[] {
   return SHIP_IDS.filter((id) => isShipUnlocked(save, id));
 }

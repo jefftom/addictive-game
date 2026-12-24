@@ -19,6 +19,7 @@ const RACING: Record<ShipId, { name: string; color: string }> = {
   tempest: { name: 'Aquamarine', color: '#7fffd4' },
   bastion: { name: 'Lime Cordial', color: '#c8ff8a' },
   phantom: { name: 'Ghost Blue', color: '#9fe8ff' },
+  carton: { name: 'Moving Day', color: '#9fc4ff' },
 };
 
 export function paintOf(ship: ShipId, paint: PaintId): { name: string; color: string } {

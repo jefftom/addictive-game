@@ -25,7 +25,7 @@ export type BarkTrigger =
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
   | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'route' | 'sulk' | 'strike' | 'volley'
-  | 'wx_gas' | 'wx_sinkhole' | 'wx_thunder' | 'flashover' | 'charged';
+  | 'paw' | 'wx_gas' | 'wx_sinkhole' | 'wx_thunder' | 'flashover' | 'charged';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
 export type BossId = 'warden' | 'hydra' | 'voidheart' | 'loom' | 'magpie' | 'metronome' | 'facetius';
@@ -88,6 +88,11 @@ export const STORY: StoryScript = {
       className: 'Whisper-class stealth raider',
       shipName: 'the Definitely Not Here',
       blurb: 'Two dashes, homing seekers, and a stealth field that is mostly lights-off.',
+    },
+    carton: {
+      className: 'Box',
+      shipName: 'the Cardboard Box',
+      blurb: 'It arrived with a spare engine in it. Now it has a pilot in it. Nobody is asking.',
     },
   },
 
@@ -228,6 +233,14 @@ export const STORY: StoryScript = {
       glyph: 'ω',
       voice: 'Mrrp. Subtitled. Knocks things off consoles at the most dramatic moment.',
     },
+    {
+      id: 'captain_biscuit',
+      name: 'Captain Biscuit',
+      role: 'Captain of the Cardboard Box (carton); promoted by Biscuit',
+      color: '#ffe9c4',
+      glyph: 'ω',
+      voice: 'Mrrp. Subtitled. Outranks everybody and has always known it.',
+    },
   ],
 
   pilots: {
@@ -236,6 +249,7 @@ export const STORY: StoryScript = {
     tempest: 'hotwire',
     bastion: 'rampart',
     phantom: 'nocturne',
+    carton: 'captain_biscuit',
   },
   aiId: 'wink',
   villainId: 'facetius',
@@ -685,6 +699,13 @@ export const STORY: StoryScript = {
       { speaker: AI, text: 'Game, set and mothership! Keep swinging, Captain!' },
       { speaker: V, text: 'STOP HITTING IT BACK! THAT IS NOT IN THE RULES! I WROTE THE RULES!' },
     ],
+    paw: [
+      { speaker: COM, text: 'Paw prints! On the OUTSIDE of the hull! How did— who let— HOW?' },
+      { speaker: SCI, text: 'Unidentified print on the hull. Four toes. I have a suspect.' },
+      { speaker: AI, text: 'A clue! The suspect is asleep on the evidence. 8/10.' },
+      { speaker: ENG, text: "There's a paw print on Mabel, Captain! A tiny one! She's THRILLED!" },
+      { speaker: CAT, text: 'Mrrp. (You saw nothing. Keep looking.)' },
+    ],
     wx_gas: [
       { speaker: COM, text: 'And now the weather! Cloudy, with a chance of kaboom!' },
       { speaker: SCI, text: 'Garnet gas ahead. Highly flammable. Our engines are on fire by design.' },
@@ -840,6 +861,30 @@ export const STORY: StoryScript = {
         { speaker: 'nocturne', text: 'nobody saw that. a shame, honestly. it was incredible.' },
       ],
     },
+    captain_biscuit: {
+      run_start: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (The box is launching. The box was always launching.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (If it fits, I fly it.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (Crew, to your stations. Mine is the warm one.)' },
+      ],
+      perfect: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (I meant to do that.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (They swatted. I was already elsewhere, licking a paw.)' },
+      ],
+      low_hp: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (The box is damp. I do not care for damp.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (One corner is on fire. It is quite cosy.)' },
+      ],
+      revive: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (That one was only for practice.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (On my feet. As always.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (I was not using that life anyway.)' },
+      ],
+      new_best: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (New best. Bring the good tin.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (I shall sit on this record. Literally.)' },
+      ],
+    },
   },
 
   gameOver: [
@@ -976,6 +1021,12 @@ export const STORY: StoryScript = {
       title: 'Whispers in the Dark',
       unlock: { kind: 'ship', value: 'phantom' },
       text: "Captain Corvin Nocturne commands the Definitely Not Here, the fleet's only stealth raider. Gasket finally inspected its famous stealth field. It is a light switch. When Nocturne flips it, the cabin goes dark and he whispers 'they can't see us now'. The enemy can absolutely see him. However, the switch also routes all power to the dash thrusters, which is why the ship dashes twice. Gasket has decided this counts as stealth technology. The only crew member who truly cannot be found aboard is Biscuit.",
+    },
+    {
+      id: 'the-box',
+      title: 'Regarding the Box',
+      unlock: { kind: 'ship', value: 'carton' },
+      text: "Ship's log, addendum. A spare engine arrived in a cardboard box. Chief Engineer Gasket put the engine on a shelf. Biscuit got into the box. The engine then fell off the shelf, for reasons the inquiry could not establish, and landed in the box as well. By the time Lt. Gauge had found the form for this, the box had left the hangar. It has since been shot down eight times and got up eight times. Fleet Command asked who authorised it. We sent a photograph. They approved it and asked for more.",
     },
     {
       id: 'the-light-holds',

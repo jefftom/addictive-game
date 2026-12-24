@@ -83,7 +83,7 @@ export function computeStats(
   }
 
   // One Hit Wonder flies a hull of 1; no build in a normal run may go that low.
-  s.maxHp = Math.max(cfg.trial ? 1 : 10, Math.round(s.maxHp));
+  s.maxHp = Math.max(cfg.trial ? 1 : 10, Math.round(s.maxHp * (SHIPS[ship].hull ?? 1)));
   s.crit = Math.min(1, s.crit);
   s.dashCooldown = Math.max(0.4, s.dashCooldown);
   s.cooldown = Math.max(0.25, s.cooldown);

@@ -4486,3 +4486,94 @@ button.mate-seat.on:focus-visible {
   border-radius: 50%;
   background: var(--rose);
 }
+
+/* ───────── Paw prints ───────── */
+
+.paw {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  fill: var(--faint);
+}
+
+.paws {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paw-card {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  min-height: 92px;
+}
+
+.paw-card:nth-child(odd) .paw {
+  transform: rotate(-14deg);
+}
+
+.paw-card:nth-child(even) .paw {
+  transform: rotate(11deg);
+}
+
+.paw-card.found .paw {
+  fill: #ffe9c4;
+  filter: drop-shadow(0 0 8px rgba(255, 233, 196, 0.55));
+}
+
+.paw-card h3 {
+  color: #ffe9c4;
+  font-size: 15px;
+}
+
+.paw-card p {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--dim);
+}
+
+.paw-card .riddle {
+  margin: 0;
+  font-style: italic;
+  color: var(--text);
+}
+
+.paw-card:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 2px;
+}
+
+.ship-card.unknown .paw {
+  width: 84px;
+  height: 84px;
+  transform: rotate(-12deg);
+}
+
+.cast-card.pet {
+  appearance: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cast-card.pet.purr {
+  animation: purr 0.8s linear;
+}
+
+@keyframes purr {
+  0%, 100% { transform: none; }
+  15%, 45%, 75% { transform: translateX(-1.5px) rotate(-0.25deg); }
+  30%, 60%, 90% { transform: translateX(1.5px) rotate(0.25deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cast-card.pet.purr {
+    animation: none;
+  }
+}

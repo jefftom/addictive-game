@@ -312,6 +312,7 @@ animate in play. The Hangar, lobby, Ship's Log and results use the same art.
 | **Already Gone** (`tempest`) | Zephyr-class interceptor · Capt. Hotwire | Arc Lightning | +15% speed, +10% crit, −20 HP | reach a 150 combo |
 | **Big Warm Hug** (`bastion`) | Citadel-class shield dreadnought · Capt. Rampart | Nova | dash releases a shockwave, +20 HP | defeat the Warden |
 | **Definitely Not Here** (`phantom`) | Whisper-class stealth raider · Capt. Nocturne | Seeker Swarm | 2 dash charges, −30% dash cooldown, −30 HP | 10 perfect dashes in one run |
+| **Cardboard Box** (`carton`, secret) | a box · Captain Biscuit, self-promoted | Rebound Disc | nine lives, on a quarter of a hull each | all nine paw prints (§5.14) |
 
 Each ship's **ultimate** (`content/ults.ts`, `ultimates.ts`). Damage follows enemy
 hull growth so a late ultimate clears a screen like an early one; capital ships take
@@ -324,6 +325,7 @@ hull growth so a late ultimate clears a screen like an early one; capital ships 
 | Already Gone | **And Another Thing** | 2.6 s of back-to-back lightning on the toughest hulls in sight |
 | Big Warm Hug | **Group Hug** | pulls the crowd in for 1.3 s, detonates, repairs 25% hull |
 | Definitely Not Here | **Time Out** | every enemy and shot freezes for 4 s; the ship keeps moving and firing |
+| Cardboard Box | **The Red Dot** | a dot dances near the ship for 3.4 s and everything but the captains chases it; then a giant paw lands on it and swats every shot in reach |
 
 ### 5.2 Weapons (max level 5 + Evolution)
 
@@ -656,6 +658,50 @@ yours:
 In bot runs a throw takes about 7 enemies, and one in three is a strike. New players' wins did not move (24% to 25%),
 but the first captain falls more often (85% to 91%) and the median run lasts 7:45 instead of 6:29.
 
+### 5.13 Weather
+
+The sectors used to differ only in their backdrop. Now each one past the first gate has something of its own in the
+sky (`content/weather.ts`, `game/weather.ts`, `render/weatherfx.ts`). Leaving it alone costs nothing. The Turquoise
+Whorl stays clear: new pilots have enough to look at.
+
+| Sector | Weather | What to do with it |
+| --- | --- | --- |
+| Garnet Nebula | **Gas clouds**, one every 13 to 18 s | Dash through one. It draws breath for 0.6 s, which takes every alien nearby along, then goes up, and lights the next cloud if that is close. Twelve or more in one cloud is a **Flashover** |
+| Amethyst Abyss | **Sinkholes**, every 25 to 32 s, open for 9 s | Lead the swarm past: it swallows them, and throws back the rest as it closes. Skim within 150 px and out again for a burst of speed and a dash. The orange middle costs 12 hull |
+| Gilded Throne | **Lightning**, every 6 to 8.5 s | A ring marks the place 2.3 s ahead. It hits aliens and never pilots; whoever stands in it carries the charge and throws sparks for 6 s |
+
+- A cloud makes its own crowd. Aliens follow the pilot and not the gas, so a cloud that only burnt what was inside it
+  killed nothing in bot runs.
+- Weather waits while a captain holds the gate or the route gates are open. Trials fly under a clear sky.
+- It draws from its own random stream, so the Daily Run has the same weather for everyone who flies it the same way.
+- Colours follow the usual rules: a cool ring for "dash here" and "stand here", orange only for the part that hurts.
+
+With weather, new pilots in bot runs win 28% (25% before) and two captains 31% (32% before).
+
+### 5.14 Paw prints
+
+A page in the Ship's Log holds nine riddles from the start (`src/meta/paws.ts`, `src/ui/paws.ts`). Each is about something
+the game already allows and nobody would think to try, and most ask for the opposite of good play. What a print wanted
+is only written down once it is found.
+
+| Print | What it takes |
+| --- | --- |
+| Finally | pet Biscuit's card in the crew list five times |
+| The One That Got Away | let a Loot Courier go |
+| Loaf | hold still for 10 s, any time after 1:00 |
+| Whiskers | three close shaves within 3 s |
+| Not Your Roof | sit under a Parasol's dome for 3 s |
+| Gravity Works | 45 aliens with one bomb |
+| Ball of Yarn | hit one comet four times |
+| A Cat Does Not Run | beat the first captain without a single dash |
+| The Sunny Spot | catch lightning four times in one run |
+
+- The Hangar shows a card marked "???" and how many prints are found. Nothing else names the ship: the crew list, the
+  Vessels page and the Storm ladder leave it out until it is there.
+- Prints only watch a run, they never change it. Trials do not count, a squad's do, and none of them can be missed for good.
+- The Box is a different way to fly, not a stronger one. It dies easily and gets up at once, so it can afford the risks
+  that pay. Over 40 bot runs per ship and skill it wins 88% to 95% against the Glimmer's 90%, using about four lives.
+
 ## 6. Balance targets
 
 The final bot confirmation uses 48 seeds per squad at rank 1 and skill 0.6, on shared bases 1000 and 5000. The full paired tables are in the README; the original 16-run/pre-determinism figures are superseded.
@@ -717,26 +763,6 @@ to keep up with refits, and doubles every 100 s in Overtime
 (an uncapped build once outgrew it for good, so the run never ended). Player power grows faster than
 that early (to create the power fantasy) and slower late (to create tension
 toward 10:00).
-
-### 5.13 Weather
-
-The sectors used to differ only in their backdrop. Now each one past the first gate has something of its own in the
-sky (`content/weather.ts`, `game/weather.ts`, `render/weatherfx.ts`). Leaving it alone costs nothing. The Turquoise
-Whorl stays clear: new pilots have enough to look at.
-
-| Sector | Weather | What to do with it |
-| --- | --- | --- |
-| Garnet Nebula | **Gas clouds**, one every 13 to 18 s | Dash through one. It draws breath for 0.6 s, which takes every alien nearby along, then goes up, and lights the next cloud if that is close. Twelve or more in one cloud is a **Flashover** |
-| Amethyst Abyss | **Sinkholes**, every 25 to 32 s, open for 9 s | Lead the swarm past: it swallows them, and throws back the rest as it closes. Skim within 150 px and out again for a burst of speed and a dash. The orange middle costs 12 hull |
-| Gilded Throne | **Lightning**, every 6 to 8.5 s | A ring marks the place 2.3 s ahead. It hits aliens and never pilots; whoever stands in it carries the charge and throws sparks for 6 s |
-
-- A cloud makes its own crowd. Aliens follow the pilot and not the gas, so a cloud that only burnt what was inside it
-  killed nothing in bot runs.
-- Weather waits while a captain holds the gate or the route gates are open. Trials fly under a clear sky.
-- It draws from its own random stream, so the Daily Run has the same weather for everyone who flies it the same way.
-- Colours follow the usual rules: a cool ring for "dash here" and "stand here", orange only for the part that hurts.
-
-With weather, new pilots in bot runs win 28% (25% before) and two captains 31% (32% before).
 
 ---
 

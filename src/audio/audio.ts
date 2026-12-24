@@ -256,7 +256,14 @@ export class AudioEngine {
       this.tone(70, 1.25, { type: 'sawtooth', vol: 0.09, to: 420, attack: 1.1 });
       this.noiseBurst(1.3, { type: 'bandpass', freq: 300, to: 3000, q: 2, vol: 0.2, attack: 1.1 });
     } else if (id === 'ram') this.tone(82, 3.6, { type: 'sawtooth', vol: 0.06, to: 165 });
+    else if (id === 'reddot') for (let i = 0; i < 9; i++) this.tone(1200 + (i % 3) * 260, 0.07, { type: 'sine', vol: 0.05, to: 1700 + (i % 2) * 300, delay: 0.2 + i * 0.34 });
     else if (id === 'finale') for (let i = 0; i < 12; i++) this.tone(660 + (i % 4) * 165, 0.12, { type: 'square', vol: 0.025, delay: i * 0.24 });
+  }
+
+  /** A very contented engine. */
+  purr(): void {
+    for (let i = 0; i < 20; i++) this.tone(i % 10 < 5 ? 62 : 54, 0.05, { type: 'sawtooth', vol: 0.055, delay: i * 0.042 });
+    this.noiseBurst(0.85, { type: 'bandpass', freq: 240, to: 180, q: 1.5, vol: 0.07, attack: 0.15 });
   }
 
   /** A card leaves the ship. */
@@ -433,6 +440,11 @@ export class AudioEngine {
           if (ev.id === 'hug') {
             this.noiseBurst(0.9, { freq: 1800, to: 50, vol: 0.5 });
             this.tone(90, 0.9, { type: 'sine', vol: 0.32, to: 28 });
+          } else if (ev.id === 'reddot') {
+            // A very large paw, then a very small opinion.
+            this.noiseBurst(0.6, { freq: 700, to: 40, vol: 0.55 });
+            this.tone(120, 0.7, { type: 'sine', vol: 0.36, to: 30 });
+            this.tone(520, 0.32, { type: 'triangle', vol: 0.09, to: 780, delay: 0.42 });
           } else if (ev.id === 'timeout') this.tone(220, 0.35, { type: 'triangle', vol: 0.12, to: 880 });
           break;
         case 'hurt':

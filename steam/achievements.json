@@ -317,6 +317,13 @@
       "hidden": false
     },
     {
+      "id": "ninelives",
+      "apiName": "ACH_NINELIVES",
+      "displayName": "Nine Lives",
+      "description": "Find all nine paw prints",
+      "hidden": false
+    },
+    {
       "id": "forecast",
       "apiName": "ACH_FORECAST",
       "displayName": "Local Forecast",

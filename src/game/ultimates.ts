@@ -14,6 +14,12 @@ const THUNDER_EVERY = 0.13;
 const THUNDER_BLAST = 78;
 export const HUG_RADIUS = 430;
 const HUG_BLAST = 330;
+const DOT_REACH = 640;
+const DOT_SPEED = 330;
+/** The dot never dances further from the ship than this, so the paw always lands in view. */
+const DOT_LEASH = 210;
+/** Where the paw lands. */
+export const PAW_BLAST = 300;
 
 /**
  * Charge points needed for a full meter. Kill rates climb steeply over a run, so
@@ -74,6 +80,12 @@ export function startUlt(world: World, p: PlayerState): void {
   p.run.ults++;
   world.runStats.ults++;
   p.invuln = Math.max(p.invuln, id === 'ram' ? p.ultT + 0.3 : id === 'hug' ? p.ultT + 0.5 : 0.7);
+  if (id === 'reddot') {
+    // It starts ahead of the ship, so the chase leads away from the pilot.
+    const v = hypot(p.vx, p.vy);
+    p.dotX = p.x + (v > 20 ? p.vx / v : 1) * 240;
+    p.dotY = p.y + (v > 20 ? p.vy / v : 0) * 240;
+  }
   if (id === 'timeout') world.freezeT = Math.max(world.freezeT, p.ultT);
   world.hitstop = Math.max(world.hitstop, world.coop ? 0.05 : 0.1);
   relicUltStart(world, p);
@@ -106,10 +118,14 @@ export function updateUlts(world: World, dt: number): void {
         break;
       case 'timeout':
         break;
+      case 'reddot':
+        redDot(world, p, dt);
+        break;
     }
     if (p.ultT <= 0) {
       relicUltEnd(world, p);
-      world.events.push({ t: 'ultend', id: p.ult, x: p.x, y: p.y, pid: p.pid });
+      const dot = p.ult === 'reddot';
+      world.events.push({ t: 'ultend', id: p.ult, x: dot ? p.dotX : p.x, y: dot ? p.dotY : p.y, pid: p.pid });
     }
   }
 }
@@ -210,4 +226,37 @@ function hug(world: World, p: PlayerState, dt: number): void {
   }
   for (const b of world.bullets) if (hypot(b.x - p.x, b.y - p.y) < HUG_BLAST * p.stats.area) b.dead = true;
   world.heal(p.stats.maxHp * 0.25, p.pid);
+}
+
+/** Everything near the dot drops what it was doing and runs after it, until the paw lands on the lot. */
+function redDot(world: World, p: PlayerState, dt: number): void {
+  if (p.ultT > 0) {
+    p.ultPhase += dt;
+    const a = p.ultPhase * 2.1 + 1.5 * sin(p.ultPhase * 3.7);
+    p.dotX += cos(a) * DOT_SPEED * dt;
+    p.dotY += sin(a) * DOT_SPEED * dt;
+    const off = hypot(p.dotX - p.x, p.dotY - p.y);
+    if (off > DOT_LEASH) {
+      p.dotX = p.x + ((p.dotX - p.x) / off) * DOT_LEASH;
+      p.dotY = p.y + ((p.dotY - p.y) / off) * DOT_LEASH;
+    }
+    const reach = DOT_REACH * Math.sqrt(p.stats.area);
+    for (const e of world.enemies) {
+      if (e.dead || e.boss) continue;
+      const dx = p.dotX - e.x;
+      const dy = p.dotY - e.y;
+      const d = hypot(dx, dy);
+      if (d > reach || d < 30) continue;
+      const step = Math.min(d - 30, (430 * dt) / Math.sqrt(clamp(e.mass, 0.6, 6)));
+      e.x += (dx / d) * step;
+      e.y += (dy / d) * step;
+    }
+    return;
+  }
+  const r = PAW_BLAST * p.stats.area;
+  for (const e of inReach(world, p.dotX, p.dotY, r)) {
+    const d = hypot(e.x - p.dotX, e.y - p.dotY) || 1;
+    strike(world, p, e, 150, (e.x - p.dotX) / d, (e.y - p.dotY) / d, 420);
+  }
+  for (const b of world.bullets) if (hypot(b.x - p.dotX, b.y - p.dotY) < r) b.dead = true;
 }

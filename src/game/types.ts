@@ -67,8 +67,8 @@ export type ResonanceId =
   | 'doublevision'
   | 'toughlove'
   | 'insurance';
-export type ShipId = 'spark' | 'vanguard' | 'tempest' | 'bastion' | 'phantom';
-export type UltId = 'finale' | 'ram' | 'thunder' | 'hug' | 'timeout';
+export type ShipId = 'spark' | 'vanguard' | 'tempest' | 'bastion' | 'phantom' | 'carton';
+export type UltId = 'finale' | 'ram' | 'thunder' | 'hug' | 'timeout' | 'reddot';
 /** Twists an elite can carry. */
 export type AffixId = 'warded' | 'volatile' | 'swift' | 'commander' | 'hoarder';
 /** Short solo challenges (content/trials.ts). */
@@ -524,6 +524,9 @@ export interface Player {
   /** Countdown to the ultimate's next pulse, and its scratch value (e.g. spiral angle). */
   ultTick: number;
   ultPhase: number;
+  /** The Red Dot's place in the world while it dances. */
+  dotX: number;
+  dotY: number;
   /** Slipstream speed boost left (s). */
   slipT: number;
   /** Encore: seconds of faster fire left. */

@@ -31,6 +31,10 @@ export const ULTS: Record<UltId, UltDef> = {
     id: 'timeout', name: 'Time Out', icon: '⧖', duration: 4,
     text: 'Freezes every enemy and every shot in space for 4 s. You keep moving.',
   },
+  reddot: {
+    id: 'reddot', name: 'The Red Dot', icon: '•', duration: 3.4,
+    text: 'A red dot dances for 3.4 s and every alien near it gives chase. Then the paw comes down.',
+  },
 };
 
 export const SHIP_ULT: Record<ShipId, UltId> = {
@@ -39,6 +43,7 @@ export const SHIP_ULT: Record<ShipId, UltId> = {
   tempest: 'thunder',
   bastion: 'hug',
   phantom: 'timeout',
+  carton: 'reddot',
 };
 
 /** Charge points: what fills the meter. */

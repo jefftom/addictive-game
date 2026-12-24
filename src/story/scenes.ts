@@ -33,6 +33,12 @@ export const MOMENTS = {
     { speaker: 'nocturne', text: 'nobody ever sees me come in. good evening, ensign.' },
   ],
 
+  ship_carton: [
+    { speaker: SCI, text: 'Captain. The box is moving. The box has engines.' },
+    { speaker: ENG, text: "I gave that cat a BLANKET! Where did the ENGINES come from?" },
+    { speaker: 'captain_biscuit', text: 'Mrrp. (Captain Biscuit. Do keep up.)' },
+  ],
+
   // How the last run went.
   won_first: [
     { speaker: AI, text: 'Captain, we WON last time. I checked the maths. Then I danced.' },
@@ -538,4 +544,5 @@ export const BOARDING: Partial<Record<ShipId, MomentId>> = {
   tempest: 'ship_tempest',
   bastion: 'ship_bastion',
   phantom: 'ship_phantom',
+  carton: 'ship_carton',
 };

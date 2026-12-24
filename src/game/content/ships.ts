@@ -12,6 +12,11 @@ export interface ShipDef {
   apply: (s: Stats) => void;
   /** Bastion: dash end releases a shockwave. */
   dashNova?: boolean;
+  /** The Cardboard Box: this many lives, on a hull this small a share of everybody else's. */
+  lives?: number;
+  hull?: number;
+  /** Kept out of every list until it is found. */
+  secret?: boolean;
 }
 
 export const SHIPS: Record<ShipId, ShipDef> = {
@@ -51,6 +56,19 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     unlockAchievement: 'perfect10',
     apply: (s) => { s.dashCharges += 1; s.dashCooldown *= 0.7; s.maxHp -= 30; },
   },
+  carton: {
+    id: 'carton', name: 'Cardboard Box', color: '#ffe9c4', weapon: 'disc',
+    trait: 'Nine lives, on a quarter of a hull each.',
+    unlockText: 'Find all nine paw prints',
+    unlockAchievement: 'ninelives',
+    apply: (s) => { s.revives += 8; },
+    lives: 9,
+    hull: 0.25,
+    secret: true,
+  },
 };
+
+/** Lives a ship like the Box still has, the one it is on included. */
+export const livesLeft = (p: { stats: Stats; revivesUsed: number }): number => p.stats.revives - p.revivesUsed + 1;
 
 export const SHIP_IDS = Object.keys(SHIPS) as ShipId[];

@@ -38,13 +38,14 @@ import {
 } from '../src/story/logbook';
 import { BOSS_IDS, STORY, type BarkTrigger, type Line } from '../src/story/script';
 
-const SHIPS: ShipId[] = ['spark', 'vanguard', 'tempest', 'bastion', 'phantom'];
+const SHIPS: ShipId[] = ['spark', 'vanguard', 'tempest', 'bastion', 'phantom', 'carton'];
 const CAPTAINS: Record<ShipId, string> = {
   spark: 'starling',
   vanguard: 'ironwake',
   tempest: 'hotwire',
   bastion: 'rampart',
   phantom: 'nocturne',
+  carton: 'captain_biscuit',
 };
 const TRIGGERS = Object.keys(STORY.barks) as BarkTrigger[];
 const CHAR_IDS = new Set(STORY.characters.map((c) => c.id));
@@ -133,6 +134,7 @@ const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   resonance: (d) => d.onEvent({ t: 'resonance', id: 'glasshouse', pid: 0 }),
   strike: (d) => d.onEvent({ t: 'cometend', x: 0, y: 0, kills: 12, n: 1, pid: 0 }),
   volley: (d) => d.onEvent({ t: 'cometend', x: 0, y: 0, kills: 4, n: 3, pid: 0 }),
+  paw: (d) => d.signal({ kind: 'paw' }),
   wx_gas: (d) => d.onEvent({ t: 'weather', id: 'gas', x: 0, y: 0 }),
   wx_sinkhole: (d) => d.onEvent({ t: 'weather', id: 'sinkhole', x: 0, y: 0 }),
   wx_thunder: (d) => d.onEvent({ t: 'weather', id: 'thunder', x: 0, y: 0 }),

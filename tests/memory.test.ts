@@ -106,6 +106,7 @@ describe('what a launch is about', () => {
 
   it.each([
     ['ship_phantom', (): SaveData => pilot(), { ship: 'phantom' }],
+    ['ship_carton', (): SaveData => pilot(), { ship: 'carton' }],
     ['wing.kevin', (): SaveData => pilot(), { mate: 'kevin' }],
     ['away', (): SaveData => pilot(), { today: '2026-07-01' }],
     ['night', (): SaveData => pilot(), { hour: 1 }],
@@ -163,7 +164,7 @@ describe('what a launch is about', () => {
         markTold(s, id);
       }
     };
-    for (const ship of ['vanguard', 'tempest', 'bastion', 'phantom'] as const) offer(() => {}, { ship });
+    for (const ship of ['vanguard', 'tempest', 'bastion', 'phantom', 'carton'] as const) offer(() => {}, { ship });
     for (const storm of [1, 5, 10]) offer(() => {}, { storm });
     for (const runs of [10, 25, 50, 99]) offer((s) => (s.stats.runs = runs));
     for (const victories of [1, 2, 5, 20]) offer((s) => ((s.stats.victories = victories), (s.story!.last = { end: 'won', to: null, time: 600 })));

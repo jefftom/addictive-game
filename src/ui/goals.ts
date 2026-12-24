@@ -1,6 +1,6 @@
 /** Markup for the long-term goals: the Storm Level ladder, the Field Guide and ship mastery. */
 import { formatNumber } from '../core/math';
-import { SHIPS, SHIP_IDS } from '../game/content/ships';
+import { SHIPS } from '../game/content/ships';
 import { MAX_STORM, STORM_RULES, stormCores, stormPrize, stormScore, stormToughness } from '../game/content/storm';
 import { ULTS } from '../game/content/ults';
 import type { ShipId } from '../game/types';
@@ -22,6 +22,7 @@ import {
 import { PAINT_IDS } from '../meta/paint';
 import type { MasteryGain, RunSummary } from '../meta/progression';
 import { STORM_RANK } from '../meta/rank';
+import { knownShips } from '../meta/progression';
 import type { SaveData } from '../meta/save';
 import { esc } from './dom';
 
@@ -31,10 +32,11 @@ const percent = (k: number): string => `+${Math.round(k * 100)}%`;
 
 export function stormHtml(save: SaveData): string {
   const { unlocked, level, won } = save.storm;
+  const known = knownShips(save);
   const rows = STORM_RULES.map((rule, i) => {
     const open = i <= unlocked;
-    const ships = SHIP_IDS.filter((id) => (won[id] ?? -1) >= i);
-    const marks = SHIP_IDS.map((id) => `<i class="${ships.includes(id) ? 'on' : ''}" style="--sc:${SHIPS[id].color}"></i>`).join('');
+    const ships = known.filter((id) => (won[id] ?? -1) >= i);
+    const marks = known.map((id) => `<i class="${ships.includes(id) ? 'on' : ''}" style="--sc:${SHIPS[id].color}"></i>`).join('');
     const prize = i > 0 && ships.length === 0 ? `<span class="storm-prize">First win +${stormPrize(i)} ◈</span>` : '';
     return `<button class="storm-row${i === level ? ' sel' : ''}${open ? '' : ' locked'}" data-storm="${i}" aria-pressed="${i === level}" ${open ? '' : 'disabled'}>
       <span class="storm-num">${i}</span>

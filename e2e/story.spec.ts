@@ -54,9 +54,11 @@ test("the Ship's Log lists chapters, the cast and vessels, and replays the brief
   await expect(log.locator('.log-row.locked')).toHaveCount(STORY.logbook.length);
   await expect(log.locator('.log-row').first().locator('.log-hint')).toHaveText('Finish your first run');
   await log.locator('[data-tab="cast"]').click();
-  await expect(log.locator('.cast-card')).toHaveCount(STORY.characters.length);
+  // One ship and its captain stay secret until they are found.
+  await expect(log.locator('.cast-card')).toHaveCount(STORY.characters.length - 1);
+  await expect(log).not.toContainText('Captain Biscuit');
   await log.locator('[data-tab="fleet"]').click();
-  await expect(log.locator('.vessel')).toHaveCount(Object.keys(STORY.vessels).length);
+  await expect(log.locator('.vessel')).toHaveCount(Object.keys(STORY.vessels).length - 1);
   await expect(log.locator('.vessel').first()).toContainText(STORY.vessels.spark.className);
   // Replay the briefing, then land back in the log.
   await log.locator('[data-act="intro"]').click();

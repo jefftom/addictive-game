@@ -29,6 +29,7 @@ import { Chase, RIVALS, type PaceLine } from './meta/board';
 import { applyDare, dareConfig, dareFrom, dareLink, dareRival, dareText, keepDare } from './meta/dare';
 import { decodeDare, encodeDare, type Dare } from './meta/darecode';
 import { MomentTape } from './meta/moments';
+import { PAW, PAWS, PawTracker, findPaw, pawsFound, type PawId } from './meta/paws';
 import { Reel, ReelPlayer } from './meta/reel';
 import { SquadTape, squadAwards } from './meta/awards';
 import { RunTape, markStrip, runCard, type MinuteMark } from './meta/runcard';
@@ -115,6 +116,8 @@ export class App {
   /** The run being flown, as what was done in it, and its best moments: the highlights are made from both. */
   private log: RunLog | null = null;
   private moments = new MomentTape();
+  private paws = new PawTracker();
+  private pets = 0;
   private reel: Reel | null = null;
   private reelPaint: string | null = null;
   /** The highlights are on screen. */
@@ -250,6 +253,7 @@ export class App {
       toTitle: () => this.toTitle(),
       pause: () => this.pause(),
       storyChanged: () => writeSave(this.save),
+      pet: () => this.pet(),
       sfx: {
         hover: () => this.audio.uiHover(),
         click: () => this.audio.uiClick(),
@@ -469,6 +473,7 @@ export class App {
     this.world = new World(cfg, opts);
     this.log = new RunLog(cfg, opts);
     this.moments = new MomentTape();
+    this.paws = new PawTracker();
     this.dropReel();
     this.tape = new RunTape();
     this.squadTape = new SquadTape();
@@ -1130,6 +1135,25 @@ export class App {
     return 'moved';
   }
 
+  /** Biscuit's card in the crew list. */
+  private pet(): void {
+    this.audio.purr();
+    if (++this.pets >= PAW.pets) this.foundPaw('lap');
+  }
+
+  /** A new print, if it is one. The ninth lets the cat out. */
+  private foundPaw(id: PawId): boolean {
+    if (!findPaw(this.save, id)) return false;
+    writeSave(this.save);
+    this.audio.purr();
+    this.ui.toast(`Paw print ${pawsFound(this.save)} of ${PAWS.length}: ${PAWS.find((p) => p.id === id)!.title}`, 'ω', true);
+    if (pawsFound(this.save) === PAWS.length) {
+      this.ui.toast('Something has got out of its box. It is in the Hangar.', '⚑', true);
+      this.settle(true);
+    }
+    return true;
+  }
+
   /** What follows a purchase. */
   private settle(ok: boolean): boolean {
     if (ok) {
@@ -1344,6 +1368,7 @@ export class App {
     if (!w.trial) this.storyLink.frame(w, w.events);
     this.tape.frame(w);
     this.moments.frame(w, log.ticks);
+    for (const id of this.paws.frame(w, simDt)) if (this.foundPaw(id)) this.story.signal({ kind: 'paw' });
     if (this.coop) this.squadTape.frame(w, simDt);
     this.climb(w, simDt);
     w.events.length = 0;

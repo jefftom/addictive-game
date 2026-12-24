@@ -394,6 +394,8 @@ export class World {
       ultT: 0,
       ultTick: 0,
       ultPhase: 0,
+      dotX: 0,
+      dotY: 0,
       slipT: 0,
       encoreT: 0,
       trophies: 0,
@@ -924,8 +926,10 @@ export class World {
       if (p.revivesUsed < p.stats.revives) {
         // Self-revives (Second Wind, Revival) are spent first.
         p.revivesUsed++;
-        const insured = resonates(p, 'insurance');
-        p.hp = p.stats.maxHp * (insured ? 1 : 0.5);
+        const lives = SHIPS[p.ship].lives;
+        // A ship with nine lives is insured for the last one only.
+        const insured = resonates(p, 'insurance') && (!lives || p.revivesUsed === p.stats.revives);
+        p.hp = p.stats.maxHp * (insured || lives ? 1 : 0.5);
         if (insured) this.dropPickup('cache', p.x, p.y, 1);
         p.invuln = 2.5;
         this.addRing(p.x, p.y, 420, 0.5, 200, 700, false, '#ffffff', 0, pid);

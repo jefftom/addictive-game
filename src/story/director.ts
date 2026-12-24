@@ -176,6 +176,7 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   sulk: { priority: R, chance: 1, cooldown: 6 },
   strike: { priority: R, chance: 0.6, cooldown: 120, banter: true },
   volley: { priority: R, chance: 1, cooldown: 90, banter: true },
+  paw: { priority: R, chance: 1, cooldown: 0 },
   wx_gas: { priority: R, chance: 1, cooldown: 600 },
   wx_sinkhole: { priority: R, chance: 1, cooldown: 600 },
   wx_thunder: { priority: R, chance: 1, cooldown: 600 },
@@ -260,6 +261,8 @@ export type StorySignal =
   | { kind: 'evolve'; player?: number }
   | { kind: 'relic'; player?: number }
   | { kind: 'cache'; player?: number }
+  /** A paw print was found. */
+  | { kind: 'paw' }
   /** HP crossed below the low threshold (send once per crossing). */
   | { kind: 'lowHp'; player?: number }
   /** Boss HP crossed 50%. Defaults to the boss announced by the last 'boss' event. */
@@ -557,6 +560,9 @@ export class StoryDirector {
       case 'relic':
       case 'cache':
         this.bark(s.kind, this.ctx(s.player));
+        break;
+      case 'paw':
+        this.bark('paw', this.ctx());
         break;
       case 'lowHp':
         this.bark('low_hp', this.ctx(s.player));

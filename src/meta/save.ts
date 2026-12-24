@@ -240,6 +240,8 @@ export interface SaveData {
   pace: Record<string, PaceLine>;
   /** Dares from friends, latest first. */
   dares: DareRecord[];
+  /** Paw prints found, in that order (./paws). */
+  paws: string[];
 }
 
 export const SAVE_KEY = 'shardstorm.save';
@@ -314,6 +316,7 @@ export function defaultSave(): SaveData {
     board: { best: 0, paid: 0 },
     pace: {},
     dares: [],
+    paws: [],
   };
 }
 
@@ -414,6 +417,7 @@ export function migrate(raw: unknown): SaveData {
   out.board = normalizeBoard(r.board, out);
   out.pace = normalizePace(r.pace);
   out.dares = normalizeDares(r.dares);
+  out.paws = Array.isArray(r.paws) ? [...new Set(r.paws.filter((p): p is string => typeof p === 'string' && p.length < 24))].slice(0, 32) : [];
   // The old Nightmare switch became a rung of the ladder.
   delete (out.settings as unknown as Record<string, unknown>)['hardMode'];
   return out;

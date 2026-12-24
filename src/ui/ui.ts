@@ -19,7 +19,8 @@ import type { DareSummary } from '../meta/dare';
 import { decodeDare, type Dare, type DareRecord } from '../meta/darecode';
 import { GUIDE, guideFound } from '../meta/guide';
 import { missionDef, missionReward, missionText } from '../meta/missions';
-import { affordableUpgrades, coopBest, isShipUnlocked, nextCost, nextWorkshopGoal, workshopLevel, type RunSummary } from '../meta/progression';
+import { PAWS, pawsFound } from '../meta/paws';
+import { affordableUpgrades, coopBest, isShipUnlocked, knownShips, nextCost, nextWorkshopGoal, workshopLevel, type RunSummary } from '../meta/progression';
 import { fittedUlt, paintOf, wornPaint } from '../meta/mastery';
 import type { PaintId } from '../meta/paint';
 import { TRAILS, rankXpNeeded } from '../meta/rank';
@@ -43,6 +44,7 @@ import { paintReel, paintReelBox, reelBoxHtml, reelHtml } from './reel';
 import type { Moment } from '../meta/moments';
 import type { Reel } from '../meta/reel';
 import { heardCount, heardHtml } from './heard';
+import { pawSvg, pawsHtml } from './paws';
 import { evolutionPath } from './evolution';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
 import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
@@ -111,7 +113,7 @@ export interface ResultsStory {
 /** A toast on screen for less than this has probably not been read yet. */
 const TOAST_READ_MS = 2000;
 
-type LogTab = 'entries' | 'heard' | 'guide' | 'board' | 'cast' | 'fleet';
+type LogTab = 'entries' | 'heard' | 'guide' | 'board' | 'paws' | 'cast' | 'fleet';
 
 /** Desktop (Electron) build extras; the web build passes null and shows neither. */
 export interface DesktopUi {
@@ -168,6 +170,8 @@ export interface UiCallbacks {
   pause(): void;
   /** Story state in the save changed (log, intro or transmission): persist it. */
   storyChanged(): void;
+  /** Somebody stroked the cat. */
+  pet(): void;
   sfx: {
     hover(): void;
     click(): void;
@@ -746,6 +750,13 @@ export class UI {
     const cards = SHIP_IDS.map((id) => {
       const def = SHIPS[id];
       const unlocked = isShipUnlocked(save, id);
+      if (def.secret && !unlocked) return `<div class="panel card ship-card locked unknown" data-ship="${id}">
+        <div class="ship-art">${pawSvg}</div>
+        <div class="ship-class">Unregistered</div>
+        <h3>???</h3>
+        <p class="ship-blurb">Something is scratching at the hangar door. It has left prints all over the Ship's Log.</p>
+        <div class="dim">🔒 ${esc(def.unlockText)} <span class="num">(${pawsFound(save)}/${PAWS.length})</span></div>
+      </div>`;
       const ach = def.unlockAchievement ? achievementDef(def.unlockAchievement) : null;
       const prog = ach?.progress?.(save);
       const w = WEAPONS[def.weapon];
@@ -1802,8 +1813,9 @@ export class UI {
       ['heard', 'Overheard', String(heardCount(save))],
       ['guide', 'Field Guide', `${guideFound(save)}/${GUIDE.length}`],
       ['board', 'Fleet Board', save.board.best > 0 ? ordinal(boardPlace(save.board.best)) : '–'],
-      ['cast', 'Crew & cast', String(STORY.characters.length)],
-      ['fleet', 'Vessels', String(SHIP_IDS.length)],
+      ['paws', 'Paw prints', `${pawsFound(save)}/${PAWS.length}`],
+      ['cast', 'Crew & cast', String(STORY.characters.length - SHIP_IDS.length + knownShips(save).length)],
+      ['fleet', 'Vessels', String(knownShips(save).length)],
     ];
     const tabHtml = tabs
       .map(
@@ -1819,7 +1831,8 @@ export class UI {
     else if (this.logTab === 'heard') body = heardHtml(save);
     else if (this.logTab === 'guide') body = guideHtml(save);
     else if (this.logTab === 'board') body = boardHtml(save);
-    else if (this.logTab === 'cast') body = this.castHtml();
+    else if (this.logTab === 'paws') body = pawsHtml(save);
+    else if (this.logTab === 'cast') body = this.castHtml(save);
     else body = this.fleetHtml(save);
 
     s.innerHTML = `<div class="sub log-screen">
@@ -1843,6 +1856,12 @@ export class UI {
       reader?.focus({ preventScroll: true });
     });
     this.bind(s, '[data-act="close-reader"]', () => this.closeLogReader());
+    this.bind(s, '[data-act="pet"]', (b) => {
+      this.cb.pet();
+      b.classList.remove('purr');
+      void b.offsetWidth;
+      b.classList.add('purr');
+    });
     s.querySelectorAll<HTMLElement>('[data-art]').forEach((n) => {
       const id = n.dataset.art as ShipId;
       n.appendChild(this.shipArt(id, isShipUnlocked(save, id) ? SHIPS[id].color : '#4a4a66', !isShipUnlocked(save, id)));
@@ -1900,7 +1919,7 @@ export class UI {
     </div>`;
   }
 
-  private castHtml(): string {
+  private castHtml(save: SaveData): string {
     const group = (title: string, ids: string[]) => {
       const cards = ids
         .map((id) => characterById(id))
@@ -1909,18 +1928,21 @@ export class UI {
           (c) => {
             const quote = signatureLine(c.id);
             // Focusable so keyboard/gamepad navigation can scroll through the cast.
-            return `<div class="panel cast-card" tabindex="0" style="--cc:${c.color}">
-            ${portrait(c, 'md')}
-            <div><h3>${esc(c.name)}</h3><div class="cast-role">${esc(castRole(c))}</div>${quote ? `<q class="cast-quote">${esc(quote)}</q>` : ''}</div>
-          </div>`;
+            const inner = `${portrait(c, 'md')}
+            <div><h3>${esc(c.name)}</h3><div class="cast-role">${esc(castRole(c))}</div>${quote ? `<q class="cast-quote">${esc(quote)}</q>` : ''}</div>`;
+            // The cat may be petted.
+            return c.id === 'biscuit'
+              ? `<button class="panel cast-card pet" data-act="pet" style="--cc:${c.color}">${inner}</button>`
+              : `<div class="panel cast-card" tabindex="0" style="--cc:${c.color}">${inner}</div>`;
           },
         )
         .join('');
       return `<section class="cast-group"><div class="eyebrow">${esc(title)}</div><div class="grid-cards">${cards}</div></section>`;
     };
-    const captains = SHIP_IDS.map((s) => STORY.pilots[s]);
+    const captains = knownShips(save).map((s) => STORY.pilots[s]);
+    const unknown = SHIP_IDS.map((s) => STORY.pilots[s]).filter((id) => !captains.includes(id));
     const lattice: string[] = ['facetius', ...BOSS_IDS.filter((id) => id !== 'facetius')];
-    const crew = STORY.characters.map((c) => c.id).filter((id) => !captains.includes(id) && !lattice.includes(id));
+    const crew = STORY.characters.map((c) => c.id).filter((id) => !captains.includes(id) && !lattice.includes(id) && !unknown.includes(id));
     return `<div class="cast">
       ${group('Bridge crew', crew)}
       ${group('Captains of the fleet', captains)}
@@ -1929,7 +1951,7 @@ export class UI {
   }
 
   private fleetHtml(save: SaveData): string {
-    const cards = SHIP_IDS.map((id) => {
+    const cards = knownShips(save).map((id) => {
       const def = SHIPS[id];
       const v = STORY.vessels[id];
       const cap = characterById(STORY.pilots[id]);
@@ -1943,7 +1965,7 @@ export class UI {
         <div class="vessel-status">${unlocked ? 'In service' : `🔒 ${esc(def.unlockText)}`}</div>
       </div>`;
     }).join('');
-    return `<p class="dim log-fleet-intro">${esc(STORY.fleetName)}: five small ships against ${esc(STORY.enemyName.replace(/^The /, 'the '))}. Choose yours in the Hangar.</p>
+    return `<p class="dim log-fleet-intro">${esc(STORY.fleetName)}: ${knownShips(save).length > 5 ? 'five small ships and a box' : 'five small ships'} against ${esc(STORY.enemyName.replace(/^The /, 'the '))}. Choose yours in the Hangar.</p>
       <div class="grid-cards fleet">${cards}</div>`;
   }
 }

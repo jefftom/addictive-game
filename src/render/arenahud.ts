@@ -3,6 +3,7 @@ import { COMET } from '../game/content/comets';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { BOSS_KINDS, ENEMIES } from '../game/content/enemies';
 import { GATEWAY, ROUTES } from '../game/content/routes';
+import { SHIPS, livesLeft } from '../game/content/ships';
 import { SIGNALS } from '../game/content/signals';
 import { MEDAL_NAMES } from '../game/content/trials';
 import { ULTS } from '../game/content/ults';
@@ -13,6 +14,7 @@ import type { Enemy, Signal } from '../game/types';
 import { coopPanelLayout, type HudState } from './hud';
 import { edgeIndicator } from './pilots';
 import { FONT_BODY, FONT_DISPLAY, FONT_MONO, PAL } from './palette';
+import { pawPath } from './pawfx';
 
 export const ULT_COLOR = '#ffe08a';
 
@@ -356,6 +358,18 @@ function trialPanel(ctx: CanvasRenderingContext2D, world: World, w: number, h: n
   }
 }
 
+/** The Box counts its lives in paws. */
+function lives(ctx: CanvasRenderingContext2D, n: number, x: number, y: number, ui: number): void {
+  ctx.fillStyle = n > 1 ? '#ffe9c4' : '#ff6b8a';
+  ctx.beginPath();
+  pawPath(ctx, x + 8 * ui, y, 9 * ui);
+  ctx.fill();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = `800 ${15 * ui}px ${FONT_DISPLAY}`;
+  ctx.fillText(`×${n}`, x + 21 * ui, y + 1 * ui);
+}
+
 function gauge(ctx: CanvasRenderingContext2D, p: PlayerState, x: number, y: number, r: number, ui: number, time: number, flashes: boolean): void {
   const ready = p.ultCharge >= 1;
   const lit = ready || p.ultT > 0;
@@ -434,7 +448,8 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
     const p = world.players[0]!;
     refitStuds(ctx, p, ui);
     if (st.touch) gauge(ctx, p, arena.ultButton.x, arena.ultButton.y, arena.ultButton.r, ui, world.time, flashes);
-    else {
+    if (SHIPS[p.ship].lives) lives(ctx, livesLeft(p), (st.touch ? 214 : 262) * ui, 47 * ui, ui);
+    if (!st.touch) {
       const x = 232 * ui, y = 50 * ui, r = 19 * ui;
       gauge(ctx, p, x, y, r, ui, world.time, flashes);
       ctx.textBaseline = 'top';

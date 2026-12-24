@@ -2,9 +2,11 @@ import { TAU, clamp, formatNumber, lerp } from '../core/math';
 import { dashLayout, TOUCH_RADIUS, ultLayout } from '../core/touch';
 import { COMBO_TIERS } from '../game/combo';
 import { MAX_PLAYERS, PLAYER_COLORS, PLAYER_MARKS, ZOOM_MAX } from '../game/content/coop';
+import { SHIPS, livesLeft } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import type { GameEvent } from '../game/types';
+import { PAW_BLAST } from '../game/ultimates';
 import type { World } from '../game/world';
 import { Background, hexAlpha } from './background';
 import { AFFIXES } from '../game/content/affixes';
@@ -32,6 +34,7 @@ import { anticipatedSector } from './sectorwarp';
 import { DARE_COLOR, rivalColor, type Rival } from '../meta/board';
 import { coopHudBand, drawHud, type HudState } from './hud';
 import { PAL, gemTier } from './palette';
+import { PawFx } from './pawfx';
 import { Particles } from './particles';
 import { PostFx, flashBudget, lowHpPressure, type FxQuality } from './postfx';
 import { SpriteCache, makeGlowDot, type SpriteShape } from './sprites';
@@ -128,6 +131,7 @@ export class Renderer {
   private gridSlow = 0;
   readonly bg = new Background((e) => this.onGalaxyEvent(e));
   private blasts: Blast[] = [];
+  private readonly paws = new PawFx();
   private flash = { color: '#ffffff', a: 0 };
   /** Close shaves in a row, per pilot, and when the row ends (sim time). */
   private shaves = Array.from({ length: MAX_PLAYERS }, () => ({ n: 0, until: 0, text: null as FloatText | null }));
@@ -346,6 +350,7 @@ export class Renderer {
     this.fx.reset();
     this.fx.warmPilots(world, this.settings.trail);
     this.blasts = [];
+    this.paws.clear();
     this.flash.a = 0;
     for (const s of this.shaves) { s.n = s.until = 0; s.text = null; }
     this.shake.trauma = 0;
@@ -559,6 +564,12 @@ export class Renderer {
             this.shake.add(0.6);
             this.blasts.push({ x: ev.x, y: ev.y, r: 330, life: 0.5, max: 0.5, color: '#6fd2ff' });
             P.burst(ev.x, ev.y, '#6fd2ff', 60, 520, 0.8, 3);
+          } else if (ev.id === 'reddot') {
+            const r = PAW_BLAST * at(ev.pid).stats.area;
+            this.paws.slam(ev.x, ev.y, r);
+            this.wave(ev.x, ev.y, r * 2.2, 46, 0.9, 0.2, 70, true);
+            this.shake.add(0.7);
+            P.burst(ev.x, ev.y, '#ffe9c4', 60, 520, 0.8, 3);
           } else P.ring(ev.x, ev.y, 30, ULT_COLOR, 18);
           break;
         case 'downed':
@@ -624,7 +635,10 @@ export class Renderer {
           this.addFlash('#ff2d55', 0.4);
           break;
         case 'revive':
-          this.callouts.add('SECOND WIND', '#ffffff', 1, (coop ? `P${ev.pid + 1} · ` : '') + 'Revived', 1.5);
+          if (SHIPS[at(ev.pid).ship].lives) {
+            const left = livesLeft(at(ev.pid));
+            this.callouts.add(left > 1 ? `${left} LIVES LEFT` : 'LAST LIFE', '#ffe9c4', 1, (coop ? `P${ev.pid + 1} · ` : '') + (left > 1 ? 'Landed on its feet' : 'Make it a good one'), 1.5);
+          } else this.callouts.add('SECOND WIND', '#ffffff', 1, (coop ? `P${ev.pid + 1} · ` : '') + 'Revived', 1.5);
           this.addFlash('#ffffff', 0.5);
           break;
         case 'ring':
@@ -816,6 +830,7 @@ export class Renderer {
     for (let i = 0; i < MAX_PLAYERS; i++) this.hud.hpFlash[i] = Math.max(0, this.hud.hpFlash[i]! - rdt * 4);
     if (this.hud.comboBreak) this.hud.comboBreak.t -= rdt * 0.8;
     for (const b of this.blasts) b.life -= dt;
+    this.paws.update(world, dt);
     this.blasts = this.blasts.filter((b) => b.life > 0);
 
     const p = world.players[0]!;
@@ -935,6 +950,7 @@ export class Renderer {
     this.arsenal.drawGround(ctx, world, this.time, view);
     this.field.drawGround(ctx, world, this.time, view, this.settings.flashes);
     this.weather.drawGround(ctx, world, this.time, view);
+    this.paws.drawGround(ctx, world);
     this.lattice.drawGround(ctx, world, this.time, view);
     this.mates.drawGround(ctx, world, this.time, view, this.settings.flashes);
     world2();
@@ -1001,6 +1017,7 @@ export class Renderer {
     this.lattice.drawOver(ctx, world, this.time, this.settings.flashes, view);
     this.field.drawOver(ctx, world, this.time, this.settings.flashes);
     this.weather.drawOver(ctx, world, this.time, this.settings.flashes);
+    this.paws.drawOver(ctx, world, this.time, this.settings.flashes);
     world2();
     // Magnet hints retain their true world radius.
     if (!opts.attract) for (const pilot of world.players) {
