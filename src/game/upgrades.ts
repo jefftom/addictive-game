@@ -1,7 +1,8 @@
 import { pow } from '../core/dmath';
-import { MAX_PASSIVE_LEVEL, MAX_PASSIVES, PASSIVES, PASSIVE_IDS, RARITY_WEIGHT, RELICS, RELIC_IDS } from './content/passives';
+import { MAX_PASSIVE_LEVEL, MAX_PASSIVES, MAX_RELICS, PASSIVES, PASSIVE_IDS, RARITY_WEIGHT, RELICS, RELIC_IDS, TUNES, TUNE_IDS } from './content/passives';
 import { MAX_WEAPONS, MAX_WEAPON_LEVEL, WEAPONS } from './content/weapons';
-import type { PassiveId, Rarity, RelicId, WeaponId } from './types';
+import { activeResonances, wouldResonate } from './content/resonances';
+import type { PassiveId, Rarity, RelicId, TuneId, WeaponId } from './types';
 import type { World } from './world';
 
 export type Offer =
@@ -9,6 +10,7 @@ export type Offer =
   | { kind: 'evolve'; id: WeaponId }
   | { kind: 'passive'; id: PassiveId; level: number; isNew: boolean }
   | { kind: 'relic'; id: RelicId }
+  | { kind: 'tune'; id: TuneId }
   | { kind: 'heal' }
   | { kind: 'cores'; amount: number }
   | { kind: 'score'; amount: number };
@@ -19,6 +21,7 @@ export function offerKey(o: Offer): string {
     case 'evolve':
     case 'passive':
     case 'relic':
+    case 'tune':
       return `${o.kind}:${o.id}`;
     default:
       return o.kind;
@@ -43,6 +46,13 @@ export function availableEvolutions(world: World, pid = 0): WeaponId[] {
   return out;
 }
 
+/** Per-card weight of the whole relic shelf, so a longer list means more variety and not more relics. */
+const RELIC_SHELF = 5;
+/** Same idea for weapons the pilot does not own yet. */
+const NEW_WEAPON_SHELF = 42;
+/** Relics that would resonate with one already held turn up more often. */
+const RESONANCE_PULL = 1.8;
+
 interface Candidate {
   offer: Offer;
   weight: number;
@@ -60,9 +70,9 @@ export function offerCandidates(world: World, cache: boolean, pid = 0): Candidat
     }
   }
   if (build.weapons.length < MAX_WEAPONS) {
-    for (const id of cfg.weaponPool) {
-      if (!ownedWeapons.has(id)) out.push({ offer: { kind: 'weapon', id, level: 1, isNew: true }, weight: 7 });
-    }
+    const fresh = cfg.weaponPool.filter((id) => !ownedWeapons.has(id));
+    const weight = Math.min(7, NEW_WEAPON_SHELF / fresh.length);
+    for (const id of fresh) out.push({ offer: { kind: 'weapon', id, level: 1, isNew: true }, weight });
   }
 
   const passiveCount = Object.keys(build.passives).length;
@@ -75,14 +85,15 @@ export function offerCandidates(world: World, cache: boolean, pid = 0): Candidat
     }
   }
 
-  if (cfg.relicsEnabled) {
+  if (cfg.relicsEnabled && build.relics.length < MAX_RELICS) {
     const luck = stats.luck;
     for (const id of RELIC_IDS) {
       if (build.relics.includes(id)) continue;
       const rarity = RELICS[id].rarity;
       const tier = rarity === 'legendary' ? 2 : rarity === 'epic' ? 1.5 : 1;
-      let weight = RARITY_WEIGHT[rarity] * 0.35 * pow(luck, tier);
+      let weight = (RARITY_WEIGHT[rarity] * RELIC_SHELF * pow(luck, tier)) / RELIC_IDS.length;
       if (cache) weight *= 4;
+      if (wouldResonate(build.relics, id).length > 0) weight *= RESONANCE_PULL;
       out.push({ offer: { kind: 'relic', id }, weight });
     }
   }
@@ -139,12 +150,15 @@ export function generateOffers(world: World, count: number, cache = false, pid =
   }
 
   // Fallbacks once the build is complete.
-  const fillers: Offer[] = [
+  const bonus: Offer[] = [
     // A downed pilot can't be healed, so the heal card is hidden for them.
     ...(world.players[pid]!.downed ? [] : [{ kind: 'heal' } as const]),
     { kind: 'cores', amount: 5 + Math.floor(world.time / 60) * 2 },
     { kind: 'score', amount: 500 + Math.floor(world.time) * 10 },
   ];
+  // One tuning card always leads, then whatever the shuffle brings.
+  const [lead, ...rest] = offers.length < count ? rng.shuffle(TUNE_IDS.map((id): Offer => ({ kind: 'tune', id }))) : [];
+  const fillers = lead ? [lead, ...rng.shuffle([...rest, ...bonus])] : [];
   for (const f of fillers) {
     if (offers.length >= count) break;
     offers.push(f);
@@ -177,13 +191,23 @@ export function applyOffer(world: World, offer: Offer, pid = 0): void {
       break;
     }
     case 'relic': {
-      if (!build.relics.includes(offer.id)) build.relics.push(offer.id);
+      if (!build.relics.includes(offer.id)) {
+        const before = activeResonances(build.relics);
+        build.relics.push(offer.id);
+        for (const r of activeResonances(build.relics)) {
+          if (!before.includes(r)) world.events.push({ t: 'resonance', id: r.id, pid });
+        }
+        if (offer.id === 'loaded') p.rerolls += 2;
+      }
       if (offer.id === 'shield') {
         p.shieldReady = true;
         p.shieldT = 0;
       }
       break;
     }
+    case 'tune':
+      build.tunes[offer.id] = (build.tunes[offer.id] ?? 0) + 1;
+      break;
     case 'heal':
       world.heal(p.stats.maxHp * 0.4, pid);
       break;
@@ -207,6 +231,8 @@ export function offerTitle(o: Offer): string {
       return PASSIVES[o.id].name;
     case 'relic':
       return RELICS[o.id].name;
+    case 'tune':
+      return TUNES[o.id].name;
     case 'heal':
       return 'Field Repair';
     case 'cores':
@@ -226,6 +252,8 @@ export function offerText(o: Offer): string {
       return PASSIVES[o.id].text;
     case 'relic':
       return RELICS[o.id].text;
+    case 'tune':
+      return TUNES[o.id].text;
     case 'heal':
       return 'Restore 40% of your max HP.';
     case 'cores':
@@ -244,6 +272,8 @@ export function offerIcon(o: Offer): string {
       return PASSIVES[o.id].icon;
     case 'relic':
       return RELICS[o.id].icon;
+    case 'tune':
+      return TUNES[o.id].icon;
     case 'heal':
       return '✚';
     case 'cores':
@@ -262,6 +292,8 @@ export function offerColor(o: Offer): string {
       return PASSIVES[o.id].color;
     case 'relic':
       return '#ffffff';
+    case 'tune':
+      return TUNES[o.id].color;
     case 'heal':
       return '#6dff8a';
     case 'cores':

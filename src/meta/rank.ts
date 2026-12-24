@@ -26,11 +26,13 @@ export function rankReward(rank: number): string {
     case 5:
       return 'Prism Lance joins the upgrade pool';
     case 6:
-      return '+1 reroll in every run';
+      return 'Sentry Buoys joins the upgrade pool, +1 reroll in every run';
     case 7:
       return 'Nightmare mode unlocked (settings)';
     case 8:
-      return 'Ember trail unlocked';
+      return 'Plasma Wake joins the upgrade pool, Ember trail unlocked';
+    case 9:
+      return 'Starfall joins the upgrade pool';
     case 10:
       return 'Aurora trail unlocked';
     case 12:

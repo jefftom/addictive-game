@@ -768,6 +768,17 @@ select {
   text-shadow: 0 0 22px rgba(255, 201, 60, 0.7);
 }
 
+.lu-head.jackpot h2 {
+  animation: jackpot-in 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.4) both;
+}
+
+@keyframes jackpot-in {
+  from {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
 .offers {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 260px));
@@ -792,9 +803,8 @@ select {
   background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 16%, var(--panel-solid)), var(--panel-solid) 70%);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 50%, transparent);
   clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
-  opacity: 0;
-  transform: translateY(24px) scale(0.96);
-  animation: offer-in 0.38s cubic-bezier(0.2, 0.9, 0.25, 1.2) forwards;
+  /* Never `forwards`: a card held by its animation sometimes stayed unpainted, and hover could not lift it. */
+  animation: offer-in 0.38s cubic-bezier(0.2, 0.9, 0.25, 1.2) backwards;
   transition: transform 0.12s, box-shadow 0.12s;
 }
 
@@ -880,9 +890,9 @@ select {
 }
 
 @keyframes offer-in {
-  to {
-    opacity: 1;
-    transform: none;
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
   }
 }
 
@@ -929,6 +939,9 @@ select {
 .evolution-state { color: var(--gold); }
 .evolution-hint { display: grid; gap: 5px; font-size: 12px; line-height: 1.4; }
 .evolution-hint strong { color: var(--gold); }
+.resonance-hint { display: grid; gap: 4px; font-size: 12px; line-height: 1.4; padding: 8px 10px; background: rgba(217, 184, 255, 0.12); border-left: 3px solid #d9b8ff; }
+.resonance-hint strong { color: #d9b8ff; }
+.resonance { color: #d9b8ff; }
 
 .modal-actions {
   display: grid;

@@ -8,12 +8,14 @@ import type { GameEvent } from '../game/types';
 import type { World } from '../game/world';
 import { Background, hexAlpha } from './background';
 import { AFFIXES } from '../game/content/affixes';
+import { RESONANCES } from '../game/content/resonances';
 import { GATES, SIGNALS } from '../game/content/signals';
 import { ULT_COLOR, drawArenaHud, type ArenaHudState } from './arenahud';
 import { Arcs, Callouts, FloatTexts, SectorCard, Shake } from './effects';
 import { followCamera, viewOf } from './camera';
 import { PilotOverlay } from './pilots';
 import { EntityFx, DOWNED_ACCENT } from './entityfx';
+import { ArsenalFx } from './arsenalfx';
 import { FieldFx } from './fieldfx';
 import { SECTORS, type GalaxyEvent } from './galaxy';
 import { gridEvent, gridFrame } from './gridfx';
@@ -91,6 +93,7 @@ export class Renderer {
   private readonly pilots = new PilotOverlay();
   /** Ultimates (fields, shells, frozen time). */
   private readonly field = new FieldFx();
+  private readonly arsenal = new ArsenalFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
   readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'] };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
@@ -382,6 +385,15 @@ export class Renderer {
             P.burst(at(ev.pid).x, at(ev.pid).y, PAL.gold, 40, 300, 0.8, 3);
             this.callouts.add('CACHE', PAL.gold, 0.8, coop ? `P${ev.pid + 1} · Bonus upgrade` : 'Bonus upgrade');
           }
+          break;
+        case 'jackpot':
+          this.callouts.add(ev.n > 2 ? 'BIG JACKPOT' : 'JACKPOT', PAL.gold, 1, `${coop ? `P${ev.pid + 1} · ` : ''}${ev.n} upgrades in one cache`, 1.6);
+          P.confetti(cx, cy - 20, [PAL.gold, '#ffffff', PAL.xp], ev.n > 2 ? 90 : 50);
+          this.wave(ev.x, ev.y, 380 * ev.n, 26, 0.7, 0.2, 50);
+          break;
+        case 'resonance':
+          this.callouts.add(RESONANCES[ev.id].name.toUpperCase(), '#d9b8ff', 0.9, `Resonance · ${RESONANCES[ev.id].text}`, 2.4);
+          P.ring(at(ev.pid).x, at(ev.pid).y, 40, '#d9b8ff', 40);
           break;
         case 'levelup':
           if (coop) { for (const p of world.players) if (p.alive) P.ring(p.x, p.y, 30, PAL.xp, 36); }
@@ -715,7 +727,9 @@ export class Renderer {
     }
     world2();
 
-    this.field.drawGround(ctx, world, this.time, { x: minX, y: minY, w: maxX - minX, h: maxY - minY }, this.settings.flashes);
+    const view = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+    this.arsenal.drawGround(ctx, world, this.time, view);
+    this.field.drawGround(ctx, world, this.time, view, this.settings.flashes);
     world2();
 
     // ── Telegraphs (ground layer) ──
@@ -762,6 +776,8 @@ export class Renderer {
     ctx.globalAlpha = 1;
 
     fx.drawProjectiles(ctx, world, PAL.bolt);
+    world2();
+    this.arsenal.drawOver(ctx, world, this.time, view, this.settings.flashes);
     for (const bl of world.blades) {
       this.drawSprite('blade', '#a6ffef', bl.r, 'normal', bl.x, bl.y, this.time * 14, k, ox, oy);
     }

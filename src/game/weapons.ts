@@ -1,6 +1,8 @@
 import { atan2, cos, hypot, sin } from '../core/dmath';
 import { TAU } from '../core/math';
 import { weaponStats, type WeaponStats } from './content/weapons';
+import { fireBuoys, fireDisc, fireStarfall, fireWake } from './arsenal';
+import { echoChance } from './relics';
 import type { Enemy, WeaponInstance } from './types';
 import type { PlayerState, World } from './world';
 
@@ -10,6 +12,7 @@ export function updateWeapons(world: World, dt: number): void {
   for (const p of world.players) {
     if (!world.isUp(p)) continue;
     const cdMult = world.cooldownMult(p);
+    const echo = echoChance(p);
     for (const w of p.build.weapons) {
       const st = weaponStats(w.id, w.level, w.evolved);
       if (w.id === 'orbit') {
@@ -19,7 +22,9 @@ export function updateWeapons(world: World, dt: number): void {
       w.timer -= dt;
       if (w.timer > 0) continue;
       const fired = fireWeapon(world, p, w, st);
-      w.timer = fired ? st.cooldown * cdMult : 0.1;
+      // The wake is laid by distance flown, so faster fire makes it burn faster instead.
+      w.timer = !fired ? 0.1 : w.id === 'wake' ? st.cooldown : st.cooldown * cdMult;
+      if (fired && echo > 0 && w.id !== 'wake' && world.rng.chance(echo)) w.timer = Math.min(w.timer, 0.09);
       if (fired) world.events.push({ t: 'shoot', weapon: w.id });
     }
   }
@@ -39,6 +44,14 @@ function fireWeapon(world: World, p: PlayerState, w: WeaponInstance, st: WeaponS
       return fireMines(world, p, w, st);
     case 'lance':
       return fireLance(world, p, w, st);
+    case 'disc':
+      return fireDisc(world, p, w, st);
+    case 'buoys':
+      return fireBuoys(world, p, st);
+    case 'wake':
+      return fireWake(world, p, w, st);
+    case 'starfall':
+      return fireStarfall(world, p, w, st);
     case 'orbit':
       return false;
   }
@@ -216,15 +229,9 @@ function fireMines(world: World, p: PlayerState, w: WeaponInstance, st: WeaponSt
 
 function fireLance(world: World, p: PlayerState, w: WeaponInstance, st: WeaponStats): boolean {
   const s = p.stats;
-  let angle: number;
-  const moving = hypot(p.vx, p.vy) > 30;
-  if (moving) {
-    angle = atan2(p.facingY, p.facingX);
-  } else {
-    const target = world.nearestEnemy(p.x, p.y, 600);
-    if (!target) return false;
-    angle = atan2(target.y - p.y, target.x - p.x);
-  }
+  const target = world.nearestEnemy(p.x, p.y, st.area * s.area);
+  if (!target) return false;
+  const angle = atan2(target.y - p.y, target.x - p.x);
   const count = st.count;
   for (let i = 0; i < count; i++) {
     world.beams.push({

@@ -1,6 +1,7 @@
 import { cos, hypot, sin } from '../core/dmath';
 import { TAU, clamp } from '../core/math';
 import { SHIP_ULT, ULTS, ULT_BOSS_DAMAGE, ULT_CHARGE, ULT_COOP_NEED } from './content/ults';
+import { relicUltEnd, relicUltStart } from './relics';
 import type { Enemy } from './types';
 import type { PlayerState, World } from './world';
 
@@ -75,6 +76,7 @@ export function startUlt(world: World, p: PlayerState): void {
   p.invuln = Math.max(p.invuln, id === 'ram' ? p.ultT + 0.3 : id === 'hug' ? p.ultT + 0.5 : 0.7);
   if (id === 'timeout') world.freezeT = Math.max(world.freezeT, p.ultT);
   world.hitstop = Math.max(world.hitstop, world.coop ? 0.05 : 0.1);
+  relicUltStart(world, p);
   world.events.push({ t: 'ult', id, x: p.x, y: p.y, pid: p.pid });
 }
 
@@ -105,7 +107,10 @@ export function updateUlts(world: World, dt: number): void {
       case 'timeout':
         break;
     }
-    if (p.ultT <= 0) world.events.push({ t: 'ultend', id: SHIP_ULT[p.ship], x: p.x, y: p.y, pid: p.pid });
+    if (p.ultT <= 0) {
+      relicUltEnd(world, p);
+      world.events.push({ t: 'ultend', id: SHIP_ULT[p.ship], x: p.x, y: p.y, pid: p.pid });
+    }
   }
 }
 

@@ -2,12 +2,13 @@ import { deviceLabels, type InputSlot, type MenuAction } from '../core/bindings'
 import { formatNumber, formatTime } from '../core/math';
 import { PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
 import { ENEMIES } from '../game/content/enemies';
-import { PASSIVES, RARITY_COLOR, RELICS } from '../game/content/passives';
+import { MAX_RELICS, PASSIVES, RARITY_COLOR, RELICS } from '../game/content/passives';
+import { activeResonances, wouldResonate } from '../game/content/resonances';
 import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { SHIP_ULT, ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import { WORKSHOP } from '../game/content/workshop';
-import type { PassiveId, ShipId, WeaponId } from '../game/types';
+import type { PassiveId, RelicId, ShipId, WeaponId } from '../game/types';
 import { offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
@@ -70,6 +71,11 @@ const AWARDS: readonly (readonly [string, string])[] = [
   ['Daredevil', 'most perfect dashes'],
 ];
 const awardWhy = (name: string): string => AWARDS.find(([n]) => n === name)?.[1] ?? '';
+
+/** Cache screen title: how many picks the cache held. */
+const cacheTitle = (haul: number): string => (haul > 1 ? `JACKPOT ×${haul}` : 'CACHE');
+const cacheLine = (haul: number, left: number, plain: string): string =>
+  haul > 1 ? (left > 0 ? `${left} more ${left === 1 ? 'pick' : 'picks'} after this one` : 'Last pick of the haul') : plain;
 
 /** Pilot number label, e.g. "P2". */
 export const pilotLabel = (pid: number): string => `P${pid + 1}`;
@@ -888,6 +894,8 @@ export class UI {
     this.pickDevice = co ? co.device : null;
     this.pickSlots = co ? co.allowed : [];
     const pid = co ? co.pid : 0;
+    const haul = opts.cache ? opts.world.players[pid]!.cacheHaul : 1;
+    const left = opts.world.players[pid]!.pendingCaches;
     const keys = co && co.device !== 'bot' && !co.lost ? deviceLabels(co.device, co.allowCtrl) : null;
     s.className = `screen scrim-heavy${co ? ' coop-pick' : ''}`;
     if (co) s.style.setProperty('--pc', pilotColor(pid));
@@ -914,6 +922,11 @@ export class UI {
           if (evolves && o.isNew) foot += `</div><div class="o-foot"><span>Evolves ${esc(evolves.name)}</span>`;
         } else if (o.kind === 'relic') {
           tag = `${RELICS[o.id].rarity.toUpperCase()} RELIC`;
+          foot = `<span>SLOT ${opts.world.players[pid]!.build.relics.length + 1} OF ${MAX_RELICS}</span>`;
+        } else if (o.kind === 'tune') {
+          tag = 'TUNING';
+          const n = opts.world.players[pid]!.build.tunes[o.id] ?? 0;
+          foot = `<span>${n > 0 ? `${n} FITTED` : 'NEW'}</span>`;
         } else {
           tag = 'BONUS';
         }
@@ -922,6 +935,7 @@ export class UI {
           <div class="o-name">${esc(offerTitle(o))}</div>
           <div class="o-text">${esc(offerText(o))}</div>
           ${o.kind === 'weapon' || o.kind === 'evolve' ? this.evolutionHint(opts.world, pid, o.id) : ''}
+          ${o.kind === 'relic' ? this.resonanceHint(opts.world, pid, o.id) : ''}
           <div class="o-foot">${foot}${pickKey(i)}</div>
         </button>`;
       })
@@ -936,7 +950,7 @@ export class UI {
           : `<div class="lu-hints">${esc(pilotLabel(co.pid))} is a bot pilot and is choosing…</div>`;
     const head = co
       ? this.coopLevelHead(co, opts)
-      : `<div class="lu-head${opts.cache ? ' cache' : ''}"><div class="eyebrow">${opts.cache ? 'Elite cache opened' : `Level ${opts.level}`}</div><h2>${opts.cache ? 'CACHE' : 'LEVEL UP'}</h2></div>`;
+      : `<div class="lu-head${opts.cache ? ' cache' : ''}${haul > 1 ? ' jackpot' : ''}"><div class="eyebrow">${opts.cache ? cacheLine(haul, left, 'Cache opened') : `Level ${opts.level}`}</div><h2>${opts.cache ? cacheTitle(haul) : 'LEVEL UP'}</h2></div>`;
     s.innerHTML = `
       ${head}
       <div class="offers">${cards}</div>
@@ -960,8 +974,10 @@ export class UI {
     }, 300);
   }
 
-  private coopLevelHead(co: CoopPickInfo, opts: { cache: boolean; level: number }): string {
+  private coopLevelHead(co: CoopPickInfo, opts: { cache: boolean; level: number; world: World }): string {
     const def = SHIPS[co.ship];
+    const picker = opts.world.players[co.pid]!;
+    const haul = opts.cache ? picker.cacheHaul : 1;
     const chips = co.round
       ? `<div class="lu-chips">${co.ships
           .map((ship, i) => {
@@ -972,12 +988,12 @@ export class UI {
           .join('')}</div>`
       : '';
     const eyebrow = opts.cache
-      ? `Elite cache · ${pilotLabel(co.pid)}'s bonus pick`
+      ? cacheLine(haul, picker.pendingCaches, `Cache · ${pilotLabel(co.pid)}'s bonus pick`)
       : `Level ${opts.level} · pick ${co.round ? co.round.index : 1} of ${co.round ? co.round.total : co.players}`;
-    return `<div class="lu-head coop${opts.cache ? ' cache' : ''}">
+    return `<div class="lu-head coop${opts.cache ? ' cache' : ''}${haul > 1 ? ' jackpot' : ''}">
       <div class="lu-who"><b>${pilotMark(co.pid)}</b> ${pilotLabel(co.pid)}<span>${esc(def.name)}</span></div>
       <div class="eyebrow">${esc(eyebrow)}</div>
-      <h2>${opts.cache ? 'CACHE' : 'LEVEL UP'}</h2>
+      <h2>${opts.cache ? cacheTitle(haul) : 'LEVEL UP'}</h2>
       ${chips}
       ${co.lost && co.device !== 'bot' ? `<div class="lu-lost" role="status">⚠ ${esc(deviceLabels(co.device).name)} is disconnected · ${co.allowed.length ? 'any captain' : 'the mouse'} can pick for ${esc(pilotLabel(co.pid))}</div>` : ''}
     </div>`;
@@ -992,6 +1008,16 @@ export class UI {
   private evolutionHint(world: World, pid: number, id: WeaponId): string {
     const path = evolutionPath(world.players[pid]!.build, id);
     return `<div class="evolution-hint"><strong>→ ${esc(path.evolvedName)}</strong><span>Current ${path.level}/${path.maxLevel} · ${esc(path.partner)} ${path.partnerOwned ? '✓' : 'needed'}</span><span>${esc(path.state === 'building' ? path.description : path.requirements)}</span></div>`;
+  }
+
+  /** Shown only when this relic would complete a pair, so it always reads as good news. */
+  private resonanceHint(world: World, pid: number, id: RelicId): string {
+    return wouldResonate(world.players[pid]!.build.relics, id)
+      .map((r) => {
+        const partner = r.needs[0] === id ? r.needs[1] : r.needs[0];
+        return `<div class="resonance-hint"><strong>⧉ ${esc(r.name)}</strong><span>With ${esc(RELICS[partner].name)}: ${esc(r.text)}</span></div>`;
+      })
+      .join('');
   }
 
   private evolutionGuide(world: World, pid: number, pinnable: boolean, context = 'levelup'): string {
@@ -1036,6 +1062,7 @@ export class UI {
       ...b.weapons.map((w) => `<span style="color:${w.evolved ? 'var(--gold)' : WEAPONS[w.id].color}">${esc(w.evolved ? WEAPONS[w.id].evolvedName : WEAPONS[w.id].name)} ${w.evolved ? '★' : `LV${w.level}`}</span>`),
       ...(Object.keys(b.passives) as PassiveId[]).map((id) => `<span style="color:${PASSIVES[id].color}">${esc(PASSIVES[id].name)} LV${b.passives[id]}</span>`),
       ...b.relics.map((id) => `<span style="color:${RARITY_COLOR[RELICS[id].rarity]}">${esc(RELICS[id].name)}</span>`),
+      ...activeResonances(b.relics).map((r) => `<span class="resonance" title="${esc(r.text)}">⧉ ${esc(r.name)}</span>`),
     ].join('');
   }
 

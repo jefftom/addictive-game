@@ -1,4 +1,4 @@
-export type WeaponId = 'pulse' | 'orbit' | 'nova' | 'arc' | 'seeker' | 'mines' | 'lance';
+export type WeaponId = 'pulse' | 'orbit' | 'nova' | 'arc' | 'disc' | 'seeker' | 'mines' | 'lance' | 'buoys' | 'wake' | 'starfall';
 export type PassiveId =
   | 'power'
   | 'overclock'
@@ -21,7 +21,39 @@ export type RelicId =
   | 'exec'
   | 'fever'
   | 'twindash'
-  | 'bounty';
+  | 'bounty'
+  | 'trophy'
+  | 'pristine'
+  | 'static'
+  | 'grudge'
+  | 'medic'
+  | 'fuse'
+  | 'loaded'
+  | 'redalert'
+  | 'crowd'
+  | 'shrapnel'
+  | 'showoff'
+  | 'encore'
+  | 'greed'
+  | 'echo'
+  | 'split';
+/** Small endless upgrades, offered once a build is full. */
+export type TuneId = 'guns' | 'cycle' | 'hull';
+/** Bonuses unlocked by holding two particular relics. */
+export type ResonanceId =
+  | 'glasshouse'
+  | 'bloodmoon'
+  | 'perpetual'
+  | 'chainreact'
+  | 'thunderroad'
+  | 'ovation'
+  | 'extendedcut'
+  | 'borrowed'
+  | 'highroller'
+  | 'museum'
+  | 'doublevision'
+  | 'toughlove'
+  | 'insurance';
 export type ShipId = 'spark' | 'vanguard' | 'tempest' | 'bastion' | 'phantom';
 export type UltId = 'finale' | 'ram' | 'thunder' | 'hug' | 'timeout';
 /** Twists an elite can carry. */
@@ -110,6 +142,8 @@ export interface Enemy {
   tgt: number;
   /** Last orbit-blade hit time, one entry per player (so two orbits never block each other). */
   orbitHitT: number[];
+  /** Last Plasma Wake burn, one entry per player. */
+  wakeHitT: number[];
   /** Id of the last dash that hit this enemy, one entry per player (each dash hits once). */
   dashHitId: number[];
   spawnT: number;
@@ -162,7 +196,7 @@ export interface Signal {
 }
 
 export interface Projectile {
-  kind: 'bolt' | 'missile';
+  kind: 'bolt' | 'missile' | 'disc';
   weapon: WeaponId;
   x: number;
   y: number;
@@ -173,7 +207,9 @@ export interface Projectile {
   pierce: number;
   life: number;
   speed: number;
+  /** Missile: turn rate. Disc: seconds until it swings back. */
   turn: number;
+  /** Missile: blast radius. Disc: length of the outward leg (s). */
   splash: number;
   targetId: number;
   hits: number[];
@@ -183,6 +219,57 @@ export interface Projectile {
   owner: number;
   /** Damage multiplier against capital ships (ultimate bolts). Absent = 1. */
   bossMult?: number;
+  /** Disc: on the way home. */
+  back?: boolean;
+}
+
+/** Sentry Buoy: a parked gun. */
+export interface Sentry {
+  x: number;
+  y: number;
+  life: number;
+  max: number;
+  fireT: number;
+  angle: number;
+  owner: number;
+}
+
+/** A burning stretch of Plasma Wake. */
+export interface Patch {
+  x: number;
+  y: number;
+  r: number;
+  life: number;
+  max: number;
+  tickT: number;
+  /** Seconds between burns on one enemy. */
+  every: number;
+  damage: number;
+  evolved: boolean;
+  owner: number;
+}
+
+/** A falling star: lands on its mark when the fuse runs out. Harmless to pilots. */
+export interface Strike {
+  x: number;
+  y: number;
+  r: number;
+  t: number;
+  fuse: number;
+  damage: number;
+  evolved: boolean;
+  owner: number;
+}
+
+/** A relic blast waiting its turn, so chains ripple outward instead of recursing. */
+export interface Spark {
+  x: number;
+  y: number;
+  r: number;
+  t: number;
+  damage: number;
+  color: string;
+  owner: number;
 }
 
 export interface Bullet {
@@ -295,6 +382,10 @@ export interface Player {
   ultPhase: number;
   /** Slipstream speed boost left (s). */
   slipT: number;
+  /** Encore: seconds of faster fire left. */
+  encoreT: number;
+  /** Trophy Wall: kills counted since it was picked up. */
+  trophies: number;
   /** False only after a team wipe (or solo death). Stays true while downed. */
   alive: boolean;
   revivesUsed: number;
@@ -413,6 +504,10 @@ export type GameEvent =
   /** Beacon reached (n = 0) or gate `n` cleared. */
   | { t: 'signalstep'; id: SignalId; x: number; y: number; n: number }
   | { t: 'signalend'; id: SignalId; ok: boolean; x: number; y: number }
+  /** A cache held more than one pick. */
+  | { t: 'jackpot'; n: number; x: number; y: number; pid: number }
+  /** Two relics found each other. */
+  | { t: 'resonance'; id: ResonanceId; pid: number }
   | { t: 'surge' }
   | { t: 'victory' }
   | { t: 'sector'; index: number }

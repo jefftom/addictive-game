@@ -1,8 +1,8 @@
 import { pow } from '../core/dmath';
-import { PASSIVES, RELICS } from './content/passives';
+import { PASSIVES, RELICS, TUNES } from './content/passives';
 import { SHIPS } from './content/ships';
 import { WORKSHOP } from './content/workshop';
-import type { PassiveId, RelicId, RunConfig, ShipId, Stats } from './types';
+import type { PassiveId, RelicId, RunConfig, ShipId, Stats, TuneId } from './types';
 
 export function baseStats(): Stats {
   return {
@@ -37,6 +37,7 @@ export function computeStats(
   passives: Partial<Record<PassiveId, number>>,
   relics: readonly RelicId[],
   ship: ShipId = cfg.ship,
+  tunes: Partial<Record<TuneId, number>> = {},
 ): Stats {
   const s = baseStats();
   SHIPS[ship].apply(s);
@@ -50,6 +51,7 @@ export function computeStats(
     if (lvl > 0) PASSIVES[id].apply(s, lvl);
   }
   for (const id of relics) RELICS[id].apply?.(s);
+  for (const id of Object.keys(tunes) as TuneId[]) TUNES[id].apply(s, tunes[id] ?? 0);
 
   switch (cfg.daily) {
     case 'glass':

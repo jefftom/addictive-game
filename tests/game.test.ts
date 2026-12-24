@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { botInput, botResolvePending } from '../src/game/bot';
-import { MAX_PASSIVES } from '../src/game/content/passives';
+import { MAX_PASSIVES, MAX_RELICS, RELIC_IDS } from '../src/game/content/passives';
 import { MAX_WEAPONS, WEAPON_IDS } from '../src/game/content/weapons';
 import { makeRunConfig, weaponPoolForRank } from '../src/game/runconfig';
 import { computeStats, xpForLevel } from '../src/game/stats';
 import type { ControlInput, PassiveId } from '../src/game/types';
-import { applyOffer, availableEvolutions, generateOffers, offerKey } from '../src/game/upgrades';
+import { applyOffer, availableEvolutions, generateOffers, offerCandidates, offerKey } from '../src/game/upgrades';
 import { DASH_TIME, MAX_ENEMIES, World } from '../src/game/world';
 
 const DT = 1 / 60;
@@ -80,8 +80,31 @@ describe('upgrade offers', () => {
     }
     for (const id of ['power', 'amp', 'crit', 'thrusters'] as PassiveId[]) w.build.passives[id] = 5;
     w.refreshStats();
-    const offers = generateOffers(w, 3);
-    expect(offers.map((o) => o.kind).sort()).toEqual(['cores', 'heal', 'score']);
+    for (let i = 0; i < 30; i++) {
+      const offers = generateOffers(w, 3, false, 0);
+      expect(offers).toHaveLength(3);
+      expect(new Set(offers.map(offerKey)).size).toBe(3);
+      expect(offers[0]!.kind).toBe('tune');
+      for (const o of offers) expect(['tune', 'heal', 'cores', 'score']).toContain(o.kind);
+    }
+  });
+
+  it('tuning cards stack without limit', () => {
+    const w = newWorld(3, 1);
+    const { damage, maxHp } = w.stats;
+    for (let i = 0; i < 10; i++) applyOffer(w, { kind: 'tune', id: 'guns' }, 0);
+    applyOffer(w, { kind: 'tune', id: 'hull' }, 0);
+    expect(w.stats.damage).toBeCloseTo(damage * 1.4);
+    expect(w.stats.maxHp).toBe(maxHp + 8);
+    expect(w.build.tunes).toEqual({ guns: 10, hull: 1 });
+  });
+
+  it('stops offering relics once every slot is taken', () => {
+    const w = newWorld(3, 10);
+    const relics = (cache: boolean) => offerCandidates(w, cache, 0).filter((c) => c.offer.kind === 'relic').length;
+    expect(relics(true)).toBe(RELIC_IDS.length);
+    w.build.relics = RELIC_IDS.slice(0, MAX_RELICS);
+    expect(relics(false) + relics(true)).toBe(0);
   });
 });
 

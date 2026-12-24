@@ -32,6 +32,8 @@ import { affixDeath, applyAffixes, soakWard, updateHoarders } from './affixes';
 import { GATES } from './content/signals';
 import { Signals } from './signals';
 import { computeStats, xpForLevel } from './stats';
+import { growDisc, steerDisc, updateArsenal } from './arsenal';
+import { ENCORE_RATE, relicBigKill, relicDamage, relicDashHit, relicHurt, relicKill, relicPerfect, resonates, rollCache, shieldRecharge, updateRelics } from './relics';
 import type {
   AffixId,
   Beam,
@@ -43,6 +45,7 @@ import type {
   Hazard,
   Mine,
   PassiveId,
+  Patch,
   Pickup,
   PickupKind,
   Player,
@@ -51,8 +54,12 @@ import type {
   RelicId,
   Ring,
   RunConfig,
+  Sentry,
   ShipId,
+  Spark,
   Stats,
+  Strike,
+  TuneId,
   WeaponId,
   WeaponInstance,
 } from './types';
@@ -93,6 +100,7 @@ export interface Build {
   weapons: WeaponInstance[];
   passives: Partial<Record<PassiveId, number>>;
   relics: RelicId[];
+  tunes: Partial<Record<TuneId, number>>;
 }
 
 /** A pilot: body, kinematics, stats and build. Index in `world.players` = pid. */
@@ -101,6 +109,8 @@ export interface PlayerState extends Player {
   build: Build;
   rerolls: number;
   pendingCaches: number;
+  /** Picks the last cache held (2 or 3 = jackpot). */
+  cacheHaul: number;
   run: PlayerRunStats;
 }
 
@@ -155,6 +165,14 @@ export class World {
   mines: Mine[] = [];
   beams: Beam[] = [];
   hazards: Hazard[] = [];
+  /** Newer weapons' leavings: parked guns, burning trail, falling stars. */
+  sentries: Sentry[] = [];
+  patches: Patch[] = [];
+  strikes: Strike[] = [];
+  /** Relic blasts about to go off. */
+  sparks: Spark[] = [];
+  /** Caches opened since the last jackpot (team total). */
+  dryCaches = 0;
   /** Orbit blade positions this tick (for rendering). */
   blades: { x: number; y: number; r: number; pid: number }[] = [];
   events: GameEvent[] = [];
@@ -287,15 +305,18 @@ export class World {
       ultTick: 0,
       ultPhase: 0,
       slipT: 0,
+      encoreT: 0,
+      trophies: 0,
       alive: true,
       revivesUsed: 0,
       downed: false,
       reviveT: 0,
       downs: 0,
       stats: computeStats(this.cfg, {}, [], ship),
-      build: { weapons: [], passives: {}, relics: [] },
+      build: { weapons: [], passives: {}, relics: [], tunes: {} },
       rerolls: 0,
       pendingCaches: 0,
+      cacheHaul: 1,
       run: {
         kills: 0,
         dashKills: 0,
@@ -490,7 +511,7 @@ export class World {
   refreshStats(pid = 0): void {
     const p = this.players[pid]!;
     const prev = p.stats;
-    p.stats = computeStats(this.cfg, p.build.passives, p.build.relics, p.ship);
+    p.stats = computeStats(this.cfg, p.build.passives, p.build.relics, p.ship, p.build.tunes);
     const hpGain = p.stats.maxHp - prev.maxHp;
     if (hpGain > 0 && !p.downed) p.hp += hpGain;
     const chargeGain = p.stats.dashCharges - prev.dashCharges;
@@ -503,6 +524,7 @@ export class World {
     let m = p.stats.cooldown;
     if (this.overdriveT > 0) m /= 1.5;
     if (this.combo >= 40 && this.hasRelic('fever', p.pid)) m /= 1.35;
+    if (p.encoreT > 0) m /= ENCORE_RATE;
     return m;
   }
 
@@ -565,6 +587,8 @@ export class World {
     this.updateRings(dt);
     this.updateMines(dt);
     this.updateBeams(dt);
+    updateArsenal(this, dt);
+    updateRelics(this, dt);
     if (this.freezeT <= 0) {
       this.updateBullets(dt);
       this.updateHazards(dt);
@@ -684,7 +708,7 @@ export class World {
 
     if (this.hasRelic('shield', p.pid) && !p.shieldReady) {
       p.shieldT += dt;
-      if (p.shieldT >= 20) {
+      if (p.shieldT >= shieldRecharge(p)) {
         p.shieldReady = true;
         p.shieldT = 0;
       }
@@ -706,7 +730,9 @@ export class World {
       this.settleDashRecharge(p);
     }
     chargeUlt(this, p, ULT_CHARGE.perfect);
-    this.addCombo(3);
+    this.addCombo(resonates(p, 'ovation') ? 10 : 3);
+    if (this.hasRelic('showoff', p.pid)) chargeUlt(this, p, ULT_CHARGE.perfect);
+    relicPerfect(this, p);
     // A milder slow-mo in co-op so one pilot's perfects don't stutter everyone.
     if (this.coop) this.slowmo(0.6, 0.15);
     else this.slowmo(0.35, 0.22);
@@ -743,6 +769,7 @@ export class World {
             this.perfectDash(p);
             const [dmg, crit] = this.rollDamage(DASH_BASE_DAMAGE * p.stats.dashDamage, p.pid);
             this.damageEnemy(e, dmg, crit, p.dashDirX, p.dashDirY, 420, true, p.pid);
+            relicDashHit(this, p, e);
           }
         } else if (e.spawnT <= 0 && this.freezeT <= 0 && e.damage > 0) {
           this.hurtPlayer(e.damage, e.x, e.y, p.pid, { kind: 'contact', enemy: e.kind });
@@ -759,9 +786,10 @@ export class World {
       p.shieldT = 0;
       p.invuln = 0.8;
       this.events.push({ t: 'shieldbreak', x: p.x, y: p.y, pid });
+      relicHurt(this, p);
       return;
     }
-    const dmg = Math.max(1, raw - p.stats.armor);
+    const dmg = Math.max(1, raw * (this.hasRelic('greed', pid) ? 1.35 : 1) - p.stats.armor);
     p.hp -= dmg;
     p.invuln = 0.75;
     p.hurtT = 0.3;
@@ -773,18 +801,21 @@ export class World {
     const d = hypot(p.x - sx, p.y - sy) || 1;
     p.vx += ((p.x - sx) / d) * 260;
     p.vy += ((p.y - sy) / d) * 260;
-    if (this.combo > 0) {
+    if (this.combo > 0 && !resonates(p, 'perpetual')) {
       this.combo = Math.floor(this.combo / 2);
       this.comboTierIdx = comboTier(this.combo);
     }
     chargeUlt(this, p, ULT_CHARGE.hurt);
     this.events.push({ t: 'hurt', dmg, x: p.x, y: p.y, pid });
+    if (p.hp > 0) relicHurt(this, p);
 
     if (p.hp <= 0) {
       if (p.revivesUsed < p.stats.revives) {
         // Self-revives (Second Wind, Revival) are spent first.
         p.revivesUsed++;
-        p.hp = p.stats.maxHp * 0.5;
+        const insured = resonates(p, 'insurance');
+        p.hp = p.stats.maxHp * (insured ? 1 : 0.5);
+        if (insured) this.dropPickup('cache', p.x, p.y, 1);
         p.invuln = 2.5;
         this.addRing(p.x, p.y, 420, 0.5, 200, 700, false, '#ffffff', 0, pid);
         for (const b of this.bullets) b.dead = true;
@@ -1044,6 +1075,7 @@ export class World {
       // -1 in co-op: no current target yet, so the first pick is the nearest pilot.
       tgt: this.coop ? -1 : 0,
       orbitHitT: new Array<number>(this.players.length).fill(-99),
+      wakeHitT: new Array<number>(this.players.length).fill(-99),
       dashHitId: new Array<number>(this.players.length).fill(-1),
       spawnT: isBoss ? 0.8 : 0.35,
       dead: false,
@@ -1065,8 +1097,9 @@ export class World {
 
   /** Rolls damage with the owner's damage and crit stats. */
   rollDamage(base: number, owner = 0): [number, boolean] {
-    const st = this.players[owner]!.stats;
-    let dmg = base * st.damage * this.rng.range(0.92, 1.08);
+    const p = this.players[owner]!;
+    const st = p.stats;
+    let dmg = base * st.damage * relicDamage(this, p) * this.rng.range(0.92, 1.08);
     const crit = this.rng.chance(st.crit);
     if (crit) dmg *= st.critMult;
     return [dmg, crit];
@@ -1104,8 +1137,8 @@ export class World {
     }
     this.events.push({ t: 'hit', x: e.x, y: e.y - e.r, dmg, crit });
     if (e.kind === 'courier' && e.hp > 0) this.shakeLoose(e);
-    if (e.hp > 0 && !e.boss && this.hasRelic('exec', owner) && e.hp < e.maxHp * 0.12) e.hp = 0;
-    if (e.hp <= 0) this.killEnemy(e, viaDash, owner);
+    const executed = e.hp > 0 && !e.boss && e.hp < e.maxHp * 0.12 && this.hasRelic('exec', owner);
+    if (e.hp <= 0 || executed) this.killEnemy(e, viaDash, owner, crit, executed);
   }
 
   /** A Loot Courier spills shards and a core for every sixth of its hull it loses. */
@@ -1117,9 +1150,10 @@ export class World {
     }
   }
 
-  killEnemy(e: Enemy, viaDash = false, owner = 0): void {
+  killEnemy(e: Enemy, viaDash = false, owner = 0, crit = false, executed = false): void {
     if (e.dead) return;
     e.dead = true;
+    e.hp = Math.min(e.hp, 0);
     const def = ENEMIES[e.kind];
     const killer = this.players[owner]!;
     this.runStats.kills++;
@@ -1186,7 +1220,8 @@ export class World {
       }
     }
 
-    if (this.hasRelic('vamp', owner) && this.rng.chance(0.08)) this.heal(2, owner);
+    relicKill(this, killer, e, crit, executed);
+    if (e.boss || e.elite) relicBigKill(this);
 
     this.events.push({
       t: 'kill',
@@ -1430,6 +1465,10 @@ export class World {
           pr.vy = sin(na) * pr.speed;
         }
       }
+      if (pr.kind === 'disc') {
+        steerDisc(this, pr, dt);
+        if (pr.dead) continue;
+      }
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
       pr.life -= dt;
@@ -1457,6 +1496,7 @@ export class World {
         const sp = hypot(pr.vx, pr.vy) || 1;
         this.damageEnemy(e, dmg, crit, pr.vx / sp, pr.vy / sp, 90, false, pr.owner);
         pr.hits.push(e.id);
+        if (pr.kind === 'disc') growDisc(this, pr);
         pr.pierce--;
         if (pr.pierce < 0) {
           pr.dead = true;
@@ -1826,7 +1866,9 @@ export class World {
         this.runStats.coresCollected += pk.value;
         break;
       case 'cache':
-        p.pendingCaches++;
+        p.cacheHaul = rollCache(this, p);
+        p.pendingCaches += p.cacheHaul;
+        if (p.cacheHaul > 1) this.events.push({ t: 'jackpot', n: p.cacheHaul, x: p.x, y: p.y, pid });
         break;
     }
     this.events.push({ t: 'pickup', kind: pk.kind, value: pk.value, pid });

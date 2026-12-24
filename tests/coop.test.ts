@@ -518,15 +518,18 @@ describe('kill credit and relic scope', () => {
 describe('difficulty scaling', () => {
   const base = {
     rate: (t: number) => 1.2 + 0.03 * t + 0.45 * pow(t / 60, 2),
-    hp: (t: number) => 1 + t / 100 + pow(t / 220, 2.4),
+    hp: (t: number) => 1 + t / 75 + pow(t / 180, 2.5),
   };
 
-  it('solo multipliers are exactly the old formulas', () => {
+  it('solo multipliers are exactly the documented formulas', () => {
     const d = new Director(makeRunConfig({ seed: 1 }));
     for (const t of [0, 13.7, 60, 299.5, 720]) {
       expect(d.rate(t)).toBe(base.rate(t));
       if (t <= 600) expect(d.hpMult(t)).toBe(base.hp(t));
     }
+    // Overtime: hulls double every 100 s on top.
+    expect(d.hpMult(700)).toBeCloseTo(base.hp(700) * 2, 9);
+    expect(d.hpMult(900)).toBeCloseTo(base.hp(900) * 8, 9);
     expect(d.bossHpMult()).toBe(1);
   });
 
@@ -793,6 +796,7 @@ describe('bots in co-op', () => {
     expect(r.builds).toHaveLength(2);
     expect(r.kills).toBeGreaterThan(50);
     const solo = simulateRun({ seed: 77, rank: 1 }, 45);
-    expect([solo.score, solo.kills, solo.level]).toEqual([2395, 94, 5]);
+    // The 45 s checkpoint of golden seed 77.
+    expect([solo.score, solo.kills, solo.level]).toEqual([2140, 85, 5]);
   });
 });

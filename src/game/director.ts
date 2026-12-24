@@ -46,8 +46,9 @@ export class Director {
   }
 
   hpMult(t: number): number {
-    let m = 1 + t / 100 + pow(t / 220, 2.4);
-    if (t > VICTORY_TIME) m += (t - VICTORY_TIME) / 20;
+    let m = 1 + t / 75 + pow(t / 180, 2.5);
+    // Overtime has to end: hulls double every 100 s, faster than any build can grow.
+    if (t > VICTORY_TIME) m *= pow(2, (t - VICTORY_TIME) / 100);
     return m * this.scale.hp;
   }
 
@@ -56,7 +57,7 @@ export class Director {
   }
 
   dmgMult(t: number): number {
-    return 1 + t / 300;
+    return 1 + t / 300 + Math.max(0, t - VICTORY_TIME) / 120;
   }
 
   bossHpMult(): number {

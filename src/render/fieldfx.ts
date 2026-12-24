@@ -7,14 +7,9 @@ import { HUG_RADIUS, ultReady } from '../game/ultimates';
 import type { PlayerState, World } from '../game/world';
 import { ULT_COLOR } from './arenahud';
 import { FONT_BODY, PAL } from './palette';
+import { seen, type ViewRect } from './view';
 
 const FROST = '#bfe9ff';
-
-interface ViewRect { x: number; y: number; w: number; h: number }
-
-function seen(v: ViewRect, x: number, y: number, r: number): boolean {
-  return x > v.x - r && x < v.x + v.w + r && y > v.y - r && y < v.y + v.h + r;
-}
 
 function ring(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
   ctx.beginPath();

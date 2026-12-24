@@ -244,6 +244,11 @@ export class AudioEngine {
           else if (ev.weapon === 'seeker' && this.ok('seeker', 0.1)) this.noiseBurst(0.15, { type: 'bandpass', freq: 900, to: 2400, q: 3, vol: 0.12 });
           else if (ev.weapon === 'mines' && this.ok('mines', 0.1)) this.tone(300, 0.08, { type: 'square', vol: 0.04 });
           else if (ev.weapon === 'lance' && this.ok('lance', 0.1)) this.tone(220, 0.3, { type: 'sawtooth', vol: 0.06, to: 880 });
+          else if (ev.weapon === 'disc' && this.ok('disc', 0.12)) this.noiseBurst(0.28, { type: 'bandpass', freq: 2200, to: 700, q: 4, vol: 0.13 });
+          else if (ev.weapon === 'buoys' && this.ok('buoys', 0.2)) {
+            this.tone(392, 0.07, { type: 'square', vol: 0.035 });
+            this.tone(587, 0.1, { type: 'square', vol: 0.03, delay: 0.07 });
+          } else if (ev.weapon === 'starfall' && this.ok('starfall', 0.15)) this.tone(2350, 0.4, { type: 'sine', vol: 0.035, to: 700 });
           break;
         case 'hit':
           if (this.ok('hit', 0.035)) this.noiseBurst(0.03, { type: 'highpass', freq: 3000, vol: ev.crit ? 0.12 : 0.06 });
@@ -285,6 +290,21 @@ export class AudioEngine {
           } else if (ev.kind === 'cache') {
             [784, 988, 1175, 1568, 1976].forEach((n, i) => this.tone(n, 0.18, { type: 'triangle', vol: 0.1, delay: i * 0.05 }));
           }
+          break;
+        case 'jackpot': {
+          // Reels spin up, then every bell at once; the big one goes round twice.
+          const reel = [523, 659, 784, 1046, 1318, 1568];
+          for (let round = 0; round < ev.n - 1; round++) {
+            reel.forEach((n, i) => this.tone(n * (1 + round * 0.122), 0.12, { type: 'square', vol: 0.045, delay: round * 0.42 + i * 0.055 }));
+          }
+          [1046, 1318, 1568, 2093].forEach((n) => this.tone(n, 0.9, { type: 'triangle', vol: 0.09, delay: (ev.n - 1) * 0.42 }));
+          break;
+        }
+        case 'resonance':
+          [392, 587, 880].forEach((n, i) => {
+            this.tone(n, 1.1, { type: 'sine', vol: 0.12, delay: i * 0.1 });
+            this.tone(n * 1.005, 1.1, { type: 'triangle', vol: 0.06, delay: i * 0.1 });
+          });
           break;
         case 'levelup':
           [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.16, { type: 'triangle', vol: 0.13, delay: i * 0.055 }));

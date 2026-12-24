@@ -191,9 +191,16 @@ hull growth so a late ultimate clears a screen like an early one; capital ships 
 | Orbit Blades | blades circle the ship | **Halo Saw** (+ Amplifier) |
 | Nova | periodic expanding ring, knockback | **Supernova** (+ Power Core) |
 | Arc Lightning | chains between enemies | **Tempest Arc** (+ Targeting Matrix) |
+| Rebound Disc | flies out and back, cutting both ways | **Eternal Return** (+ Dash Coil): grows with every cut |
 | Seeker Swarm | homing missiles, splash | **Hive** (+ Velocity Coil) — rank 2 |
 | Gravity Mines | dropped mines explode | **Singularity** (+ Tractor Field) — rank 4 |
-| Prism Lance | piercing beam toward movement | **Comet Lance** (+ Thrusters) — rank 5 |
+| Prism Lance | beam through the nearest enemy and all behind it | **Comet Lance** (+ Thrusters) — rank 5 |
+| Sentry Buoys | parked guns hold ground you leave | **Picket Line** (+ Hull Plating): joined by cutting beams — rank 6 |
+| Plasma Wake | burning trail behind a moving ship | **Phoenix Wake** (+ Nanites): burning kills repair you — rank 8 |
+| Starfall | stars drop on enemies all around | **Wishing Stars** (+ Fortune Engine): some pay a core — rank 9 |
+
+Every passive now evolves exactly one weapon. Marks on the ground follow one rule: a
+friend's reticle is thin, cool and only ever *shrinks*; a real hazard is orange and *fills*.
 
 ### 5.3 Passives (max level 5)
 
@@ -205,8 +212,23 @@ Velocity Coil (+projectile speed, +duration), Dash Coil (−dash cooldown,
 
 ### 5.4 Relics (one-time, rarity-weighted; unlocked at rank 3)
 
-Glass Cannon, Second Wind, Vampiric Core, Chrono Field, Combo Engine,
-Prism Shield, Executioner, Fever, Twin Dash, Bounty Hunter.
+25 relics, **8 slots** per captain, so a build is a choice and not a collection.
+
+- *Rare:* Vampiric Core, Combo Engine, Prism Shield, Bounty Hunter, Trophy Wall, Mint
+  Condition, Static Hull, Grudge, Salvage Crew, Short Fuse, Loaded Dice.
+- *Epic:* Glass Cannon, Chrono Field, Executioner, Twin Dash, Red Alert, Crowd Pleaser,
+  Critical Mass, Showoff, Encore, Greed Engine.
+- *Legendary:* Second Wind, Fever, Echo Chamber, Split Prism.
+
+**Resonances.** Thirteen pairs do something extra together (Glass Cannon + Prism Shield =
+*Glass House*, a shield that recharges twice as fast). A card that would complete a pair says
+so, and such cards come up 1.8× as often. Table: `src/game/content/resonances.ts`.
+
+**Cache jackpots.** A cache holds 1 pick (80%), 2 (15%) or 3 (5%), and the fifth in a row
+without a jackpot always is one. Caches are only ever earned by playing.
+
+**Tuning cards.** Once a build is full, level-ups offer small upgrades that stack forever
+(+4% damage, −2% cooldown, +8 hull) next to repairs, cores and score.
 
 ### 5.5 Enemies
 
@@ -323,6 +345,11 @@ See [task 4 verification](verification/04-verify-and-ship.md) for all layers, th
   one weapon card when one is available, which smooths the power curve.
 - **The Warden was a cliff.** Survival clustered within 30 s of 3:00, so its
   bullets became slower and lighter, and damage scaling was eased.
+- **Every new toy is power.** Ultimates, signals, jackpots and evened-out weapons took
+  bot newcomers from 58% to 92% Warden wins. Steeper hulls brought 48 runs back to 73%,
+  23% reaching 10:00 and a 7:45 median; squads got their own steeper row.
+- **Auto-aim beats facing.** The lance fired where the ship was heading, which for a
+  fleeing player is away from everything. It now aims at the nearest enemy.
 - **Small samples lie.** An 8-run batch suggested a 4:40 median; 16 runs
   showed 9:00, because surviving the Warden snowballs. Late enemy HP now
   grows faster (`(t/220)^2.4`) so 10:00 needs meta progression or real skill.
@@ -330,7 +357,8 @@ See [task 4 verification](verification/04-verify-and-ship.md) for all layers, th
   the median.
 
 Difficulty curve: the spawn budget is `1.2 + 0.03t + 0.45(t/60)²` threat points per
-second; enemy HP scales by `1 + t/100 + (t/220)^2.4`. Player power grows faster than
+second; enemy HP scales by `1 + t/75 + (t/180)^2.5`, and doubles every 100 s in Overtime
+(an uncapped build once outgrew it for good, so the run never ended). Player power grows faster than
 that early (to create the power fantasy) and slower late (to create tension
 toward 10:00).
 
@@ -350,6 +378,7 @@ toward 10:00).
 | Perfect dash | 0.3 s slow-mo, ring, "PERFECT" | bright chime |
 | Ultimate ready / fired | gold orbiting arcs and HUD ring; name call-out, one shockwave, a per-ship field (steady with reduced flashing) | rising triad / deep hit plus a per-ship signature |
 | Elite twist | icon over the hull and one tell each: hex shell, orange ticks, magenta aura, gold vortex; steady with reduced flashing | shield: glassy crack; escort: falling horn |
+| Jackpot / resonance | JACKPOT ×2 or ×3 title and confetti / named call-out in violet with what the pair does | reels then bells / slow open chord |
 | Marked blast | orange circle that fills as the fuse runs down; meteors streak in from the upper left | thud, louder for a Volatile elite |
 | Signal starts / step / ends | name call-out, HUD strip, edge arrow; gate count; "SIGNAL ANSWERED" with confetti, or a small "SIGNAL LOST" | radio pips / rising note per gate / fanfare or a falling note |
 | Player hurt | solo red edge; co-op panel and ship HP arc, smaller screen flash; shake, brief colour fringe with enhanced graphics | crunch |

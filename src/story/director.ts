@@ -163,6 +163,8 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   sig_slipstream: { priority: R, chance: 1, cooldown: 0 },
   sig_courier: { priority: R, chance: 1, cooldown: 0 },
   sig_won: { priority: R, chance: 0.6, cooldown: 20 },
+  jackpot: { priority: R, chance: 0.7, cooldown: 30 },
+  resonance: { priority: R, chance: 1, cooldown: 10 },
   sig_lost: { priority: C, chance: 0.8, cooldown: 20 },
   boss_half: { priority: R, chance: 1, cooldown: 0 },
   new_best: { priority: R, chance: 1, cooldown: 0 },
@@ -435,6 +437,12 @@ export class StoryDirector {
         break;
       case 'signalend':
         this.bark(ev.ok ? 'sig_won' : 'sig_lost', ctx);
+        break;
+      case 'jackpot':
+        this.bark('jackpot', ctx);
+        break;
+      case 'resonance':
+        this.bark('resonance', ctx);
         break;
       case 'pickup':
         if (ev.kind === 'cache') this.bark('cache', ctx);

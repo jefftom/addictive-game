@@ -24,7 +24,7 @@ export type BarkTrigger =
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
-  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_won' | 'sig_lost' | 'rout';
+  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
 export type BossId = 'warden' | 'hydra' | 'voidheart';
@@ -483,6 +483,16 @@ export const STORY: StoryScript = {
       { speaker: AI, text: 'Piggy bank with engines at large! Crack it open!' },
       { speaker: V, text: 'THAT COURIER CARRIES MY PRIVATE JEWELS! DO NOT LOOK AT IT!' },
       { speaker: SCI, text: 'Unarmed courier. Very full. Leaving shortly. Hurry.' },
+    ],
+    jackpot: [
+      { speaker: AI, text: 'Jackpot! Statistically you should be crying right now! I am!' },
+      { speaker: COM, text: 'There were MORE boxes in the box! Best box!' },
+      { speaker: SCI, text: 'One cache. Several upgrades. The packing is illegal and I respect it.' },
+    ],
+    resonance: [
+      { speaker: SCI, text: 'Your relics are resonating. That is either a synergy or a fire.' },
+      { speaker: AI, text: 'Those two relics are getting along! Should we give them a moment?' },
+      { speaker: V, text: 'THOSE WERE KEPT IN SEPARATE VAULTS FOR A REASON!' },
     ],
     sig_won: [
       { speaker: COM, text: 'Signal answered! They said thank you! I said YOU ARE WELCOME!' },
