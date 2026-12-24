@@ -70,8 +70,20 @@ test('knocked out is not out of the game', async ({ page }) => {
   await on(page, (a) => (a.world!.party as unknown as { knockOut(w: World, p: object, by: number): void }).knockOut(a.world!, a.world!.players[0]!, 1));
   await expect.poll(() => on(page, (a) => a.renderer.callouts.items.map((c) => c.text))).toContain('YOU ARE OUT');
   expect(await on(page, (a) => [a.state, a.world!.players[0]!.alive, a.world!.party!.phase])).toEqual(['playing', false, 'play']);
-  await on(page, (a) => { a.world!.players[0]!.dashBuffer = 1; a.world!.players[0]!.dashRecharge = 0; });
-  await expect.poll(() => on(page, (a) => a.world!.party!.cushions.length)).toBeGreaterThan(0);
+  // The dash key throws now. Counted as thrown: with a rival right there, a cushion is gone before anybody looks.
+  await on(page, (a) => {
+    const w = a.world!, update = w.update.bind(w), seen = window as unknown as { tossed: number };
+    seen.tossed = 0;
+    w.update = (...tick) => {
+      const before = w.events.length;
+      update(...tick);
+      seen.tossed += w.events.slice(before).filter((e) => e.t === 'party' && e.e === 'toss' && e.pid === 0).length;
+    };
+  });
+  await expect.poll(() => on(page, (a) => a.world!.players[0]!.dashCharges), { timeout: 15_000 }).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { tossed: number }).tossed)).toBe(0);
+  await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { tossed: number }).tossed)).toBe(1);
 });
 
 test('two keyboards gather round, with or without the crew', async ({ page, isMobile }) => {
