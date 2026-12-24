@@ -1,13 +1,15 @@
 import { AudioEngine } from './audio/audio';
-import { INPUT_SLOTS, isPadSlot, padIndex, type InputSlot, type MenuAction } from './core/bindings';
+import { INPUT_SLOTS, deviceLabels, isPadSlot, padIndex, type InputSlot, type MenuAction } from './core/bindings';
 import { Input } from './core/input';
 import { clamp } from './core/math';
 import { Rng, randomSeed } from './core/rng';
 import { botInput, botPick, botResolvePending } from './game/bot';
 import { MAX_PLAYERS } from './game/content/coop';
+import { SHIP_ULT, ULTS } from './game/content/ults';
 import { makeRunConfig } from './game/runconfig';
 import type { ControlInput, GameEvent, Player } from './game/types';
 import { applyOffer, generateOffers, offerRarity, type Offer } from './game/upgrades';
+import { ultReady } from './game/ultimates';
 import { World, type PickRequest } from './game/world';
 import { checkAchievements } from './meta/achievements';
 import { dailyInfo } from './meta/daily';
@@ -122,6 +124,10 @@ export class App {
     this.input.attach(canvas);
     this.input.dashButtonHit = (x, y) => {
       const b = this.renderer.hud.dashButton;
+      return this.renderer.hud.touch && Math.hypot(x - b.x, y - b.y) <= b.r * 1.25;
+    };
+    this.input.ultButtonHit = (x, y) => {
+      const b = this.renderer.arena.ultButton;
       return this.renderer.hud.touch && Math.hypot(x - b.x, y - b.y) <= b.r * 1.25;
     };
     this.input.onPadNav = (nav) => this.ui.padNav(nav);
@@ -266,6 +272,12 @@ export class App {
 
   private isTouch(): boolean {
     return this.input.isTouch() || (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches);
+  }
+
+  /** What fires each pilot's ultimate, for the HUD and callouts. */
+  private ultKeys(): string[] {
+    if (!this.coop) return [this.renderer.hud.touch ? 'TAP' : this.input.lastDevice === 'gamepad' ? 'Ⓨ' : 'Q'];
+    return this.coop.roster.map((r) => (r.device === 'bot' ? 'BOT' : deviceLabels(r.device, this.input.allowCtrlDash).ult));
   }
 
   /** Co-op needs keyboards or gamepads: hidden on touch-only devices unless a pad is connected. */
@@ -825,6 +837,7 @@ export class App {
     this.input.pollGamepad();
     this.renderer.hud.touch = this.isTouch() && !this.coop;
     this.renderer.hud.fps = this.fps;
+    this.renderer.arena.ultKeys = this.ultKeys();
     this.renderer.beat = this.audio.music?.beatPulse() ?? 0;
 
     try {
@@ -898,6 +911,10 @@ export class App {
             const input = this.debug.autoplay ? botInput(w, this.botRng, { skill: 0.9 }, 0) : this.input.read(psx, psy);
             if (input.dash && this.tutorialStage === 2) {
               this.tutorialStage = 3;
+              this.ui.tutorial(null);
+            }
+            if (input.ult && this.tutorialStage === 4) {
+              this.tutorialStage = 5;
               this.ui.tutorial(null);
             }
             if (this.tutorialStage === 1 && (input.mx !== 0 || input.my !== 0) && this.tutorialT > 1.5) this.advanceTutorial();
@@ -1000,11 +1017,24 @@ export class App {
   }
 
   private updateTutorial(realDt: number): void {
-    if (this.tutorialStage === 0 || this.tutorialStage >= 3) return;
+    if (this.tutorialStage === 0) return;
+    // The last lesson waits for the first full ultimate meter.
+    const p = this.world?.players[0];
+    if (this.tutorialStage === 3 && p && ultReady(p)) {
+      this.tutorialStage = 4;
+      this.tutorialT = 0;
+      const ult = ULTS[SHIP_ULT[p.ship]];
+      this.ui.tutorial(this.isTouch() ? 'TAP THE GOLD RING' : `PRESS ${this.renderer.arena.ultKeys[0] ?? 'Q'} FOR YOUR ULTIMATE`, `${ult.name}: ${ult.text}`);
+      return;
+    }
+    if (this.tutorialStage === 3 || this.tutorialStage >= 5) return;
     this.tutorialT += realDt;
     if (this.tutorialStage === 1 && this.tutorialT > 4) this.advanceTutorial();
     else if (this.tutorialStage === 2 && this.tutorialT > 9) {
       this.tutorialStage = 3;
+      this.ui.tutorial(null);
+    } else if (this.tutorialStage === 4 && this.tutorialT > 9) {
+      this.tutorialStage = 5;
       this.ui.tutorial(null);
     }
   }

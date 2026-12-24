@@ -6,8 +6,9 @@
  *
  * Two pilots can share one keyboard. Their key sets are disjoint, so a Steam
  * Remote Play guest typing on their own keyboard simply plays as kbB.
- *   kbA: WASD move · Space / LeftShift dash · E confirm · Q back · R reroll · 1 2 3 pick
+ *   kbA: WASD move · Space / LeftShift dash · Q / F ultimate · E confirm · Q back · R reroll · 1 2 3 pick
  *   kbB: arrows move · RightShift / Numpad0 dash (RightCtrl on desktop only) ·
+ *        / or Numpad . ultimate ·
  *        Enter confirm · Backspace back/reroll · Numpad 1 2 3 pick
  * Enter is kbB's confirm and never a dash key, so the level-up anti-mash rule
  * ("the picker's dash keys never confirm") holds for both keyboard pilots.
@@ -30,6 +31,8 @@ export interface KeyBinding {
   slot: KeyboardSlot;
   move?: readonly [number, number];
   dash?: boolean;
+  /** Fires the ship's ultimate (never confirms a pick, like the dash keys). */
+  ult?: boolean;
   /** Action in the co-op lobby. */
   lobby?: MenuAction;
   /** Action on a co-op level-up screen (never a dash key: anti-mash). */
@@ -46,7 +49,8 @@ const KB_A: Record<string, Entry> = {
   Space: { dash: true, lobby: 'confirm' },
   ShiftLeft: { dash: true },
   KeyE: { lobby: 'confirm', pick: 'confirm' },
-  KeyQ: { lobby: 'back' },
+  KeyQ: { ult: true, lobby: 'back' },
+  KeyF: { ult: true },
   KeyR: { pick: 'reroll' },
   Digit1: { pick: 'pick0' },
   Digit2: { pick: 'pick1' },
@@ -60,6 +64,8 @@ const KB_B: Record<string, Entry> = {
   ArrowRight: { move: [1, 0], lobby: 'right', pick: 'right' },
   ShiftRight: { dash: true },
   Numpad0: { dash: true },
+  Slash: { ult: true },
+  NumpadDecimal: { ult: true },
   Enter: { lobby: 'confirm', pick: 'confirm' },
   NumpadEnter: { lobby: 'confirm', pick: 'confirm' },
   Backspace: { lobby: 'back', pick: 'reroll' },
@@ -118,6 +124,7 @@ export const PAD = {
   right: 15,
 } as const;
 export const PAD_DASH_BUTTONS: readonly number[] = [PAD.a, PAD.lb, PAD.rb, PAD.lt, PAD.rt];
+export const PAD_ULT_BUTTONS: readonly number[] = [PAD.y, PAD.x];
 
 /** On-screen labels for a device (lobby cards, level-up hint row). */
 export interface DeviceLabels {
@@ -125,6 +132,7 @@ export interface DeviceLabels {
   name: string;
   move: string;
   dash: string;
+  ult: string;
   join: string;
   /** Lobby ship ◀ ▶ keys. */
   cycle: string;
@@ -137,13 +145,14 @@ export interface DeviceLabels {
 
 export function deviceLabels(slot: InputSlot, allowCtrl = false): DeviceLabels {
   if (slot === 'kbA') {
-    return { name: 'Keyboard · WASD', move: 'WASD', dash: 'SPACE', join: 'SPACE', cycle: 'A/D', confirm: 'E', back: 'Q', reroll: 'R', picks: ['1', '2', '3'] };
+    return { name: 'Keyboard · WASD', move: 'WASD', dash: 'SPACE', ult: 'Q', join: 'SPACE', cycle: 'A/D', confirm: 'E', back: 'Q', reroll: 'R', picks: ['1', '2', '3'] };
   }
   if (slot === 'kbB') {
     return {
       name: 'Keyboard · Arrows',
       move: 'ARROWS',
       dash: allowCtrl ? 'R-SHIFT / R-CTRL' : 'R-SHIFT',
+      ult: '/',
       join: 'ENTER',
       cycle: '←/→',
       confirm: 'ENTER',
@@ -152,5 +161,5 @@ export function deviceLabels(slot: InputSlot, allowCtrl = false): DeviceLabels {
       picks: ['NUM1', 'NUM2', 'NUM3'],
     };
   }
-  return { name: `Controller ${padIndex(slot) + 1}`, move: 'STICK', dash: 'Ⓐ', join: 'Ⓐ', cycle: 'STICK / D-PAD', confirm: 'Ⓐ', back: 'Ⓑ', reroll: 'Ⓧ', picks: null };
+  return { name: `Controller ${padIndex(slot) + 1}`, move: 'STICK', dash: 'Ⓐ', ult: 'Ⓨ', join: 'Ⓐ', cycle: 'STICK / D-PAD', confirm: 'Ⓐ', back: 'Ⓑ', reroll: 'Ⓧ', picks: null };
 }

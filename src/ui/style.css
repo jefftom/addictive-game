@@ -2723,6 +2723,11 @@ button.crawl-skip:focus-visible {
   color: color-mix(in srgb, var(--text) 82%, transparent);
 }
 
+.ship-ult b,
+.ult-ink {
+  color: #ffe08a;
+}
+
 .ship-card.vessel {
   gap: 8px;
 }

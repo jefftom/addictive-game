@@ -29,7 +29,7 @@ test('a real two-finger gesture steers and dashes independently, then cancels cl
   });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 90, y: 670, id: 1 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 94, y: 670, id: 1 }] });
-  expect(await read()).toEqual({ mx: 0, my: 0, dash: false });
+  expect(await read()).toEqual({ mx: 0, my: 0, dash: false, ult: false });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 116, y: 670, id: 1 }] });
   const move = await read();
   expect(move.mx).toBeCloseTo((0.5 - 0.18) / 0.82, 2);
@@ -38,10 +38,17 @@ test('a real two-finger gesture steers and dashes independently, then cancels cl
   expect(await read()).toMatchObject({ mx: move.mx, dash: true });
   expect((await read()).dash).toBe(false);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
-  expect(await read()).toEqual({ mx: 0, my: 0, dash: false });
+  expect(await read()).toEqual({ mx: 0, my: 0, dash: false, ult: false });
+  // The gold ring fires the ultimate, never a dash.
+  const ult = await page.evaluate(() => {
+    const r = (window as unknown as Probe).shardstorm.renderer;
+    return { x: r.arena.ultButton.x / r.dpr, y: r.arena.ultButton.y / r.dpr };
+  });
+  await page.touchscreen.tap(ult.x, ult.y);
+  expect(await read()).toEqual({ mx: 0, my: 0, dash: false, ult: true });
   await page.touchscreen.tap(dash.x, dash.y);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  expect(await read()).toEqual({ mx: 0, my: 0, dash: false });
+  expect(await read()).toEqual({ mx: 0, my: 0, dash: false, ult: false });
 });
 
 test('phone world resolution and controls survive rotation and the 2D fallback', async ({ page }) => {

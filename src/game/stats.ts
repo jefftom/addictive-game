@@ -28,6 +28,7 @@ export function baseStats(): Stats {
     revives: 0,
     coreGain: 1,
     rerolls: 1,
+    ultGain: 1,
   };
 }
 

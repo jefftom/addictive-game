@@ -1,4 +1,4 @@
-import type { GameEvent } from '../game/types';
+import type { GameEvent, UltId } from '../game/types';
 import { Music } from './music';
 
 /** Pentatonic scale (A minor pentatonic, two octaves) for the pickup streak. */
@@ -213,6 +213,21 @@ export class AudioEngine {
     [1318, 1760, 2637].forEach((n, i) => this.tone(n, 0.7, { type: 'sine', vol: 0.035, delay: 0.05 + i * 0.04 }));
   }
 
+  /** Every ultimate opens with the same hit, then gets its own signature. */
+  private ult(id: UltId): void {
+    this.tone(110, 0.9, { type: 'sine', vol: 0.3, to: 34 });
+    this.noiseBurst(0.5, { type: 'bandpass', freq: 400, to: 5200, q: 1.4, vol: 0.28 });
+    [523, 784, 1046, 1568].forEach((n, i) => this.tone(n, 0.5, { type: 'sawtooth', vol: 0.04, delay: i * 0.035 }));
+    if (id === 'timeout') {
+      this.tone(1760, 1.1, { type: 'sine', vol: 0.12, to: 110 });
+      for (let i = 0; i < 4; i++) this.tone(2093, 0.05, { type: 'square', vol: 0.03, delay: 0.5 + i * 0.9 });
+    } else if (id === 'hug') {
+      this.tone(70, 1.25, { type: 'sawtooth', vol: 0.09, to: 420, attack: 1.1 });
+      this.noiseBurst(1.3, { type: 'bandpass', freq: 300, to: 3000, q: 2, vol: 0.2, attack: 1.1 });
+    } else if (id === 'ram') this.tone(82, 3.6, { type: 'sawtooth', vol: 0.06, to: 165 });
+    else if (id === 'finale') for (let i = 0; i < 12; i++) this.tone(660 + (i % 4) * 165, 0.12, { type: 'square', vol: 0.025, delay: i * 0.24 });
+  }
+
   rankUp(): void {
     [392, 523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.3, { type: 'square', vol: 0.05, delay: i * 0.07 }));
     this.tone(1318, 0.9, { type: 'triangle', vol: 0.12, delay: 0.38 });
@@ -285,6 +300,18 @@ export class AudioEngine {
           this.tone(1318, 0.5, { type: 'sine', vol: 0.16 });
           this.tone(1976, 0.6, { type: 'sine', vol: 0.12, delay: 0.03 });
           this.tone(2637, 0.4, { type: 'triangle', vol: 0.06, delay: 0.06 });
+          break;
+        case 'ultready':
+          [784, 1175, 1568].forEach((n, i) => this.tone(n, 0.35, { type: 'triangle', vol: 0.1, delay: i * 0.07 }));
+          break;
+        case 'ult':
+          this.ult(ev.id);
+          break;
+        case 'ultend':
+          if (ev.id === 'hug') {
+            this.noiseBurst(0.9, { freq: 1800, to: 50, vol: 0.5 });
+            this.tone(90, 0.9, { type: 'sine', vol: 0.32, to: 28 });
+          } else if (ev.id === 'timeout') this.tone(220, 0.35, { type: 'triangle', vol: 0.12, to: 880 });
           break;
         case 'hurt':
           this.tone(140, 0.25, { type: 'sawtooth', vol: 0.22, to: 50 });

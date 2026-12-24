@@ -68,6 +68,11 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
   combo. This is the core skill expression and the most satisfying moment in
   the game.
 
+- **Ultimate** (Q / middle-click / Y / the gold ring on touch): each ship has one
+  big button. Kills fill its meter (elites, bosses, perfect dashes and taking a hit
+  fill it faster) and the price climbs with the run clock, so it comes up roughly
+  every 40 seconds from start to finish. See §5.1.
+
 ### 3.2 Combo loop (≈ 10–60 seconds)
 
 - Each kill adds +1 combo and refreshes a 2.5 s timer.
@@ -161,6 +166,18 @@ animate in play. The Hangar, lobby, Ship's Log and results use the same art.
 | **Already Gone** (`tempest`) | Zephyr-class interceptor · Capt. Hotwire | Arc Lightning | +15% speed, +10% crit, −20 HP | reach a 150 combo |
 | **Big Warm Hug** (`bastion`) | Citadel-class shield dreadnought · Capt. Rampart | Nova | dash releases a shockwave, +20 HP | defeat the Warden |
 | **Definitely Not Here** (`phantom`) | Whisper-class stealth raider · Capt. Nocturne | Seeker Swarm | 2 dash charges, −30% dash cooldown, −30 HP | 10 perfect dashes in one run |
+
+Each ship's **ultimate** (`content/ults.ts`, `ultimates.ts`). Damage follows enemy
+hull growth so a late ultimate clears a screen like an early one; capital ships take
+40%. The meter does not fill while one is running.
+
+| Ship | Ultimate | Effect |
+| --- | --- | --- |
+| Glimmer of Hope | **Grand Finale** | 3 s spiral of piercing bolts in every direction |
+| Immovable Object | **Irresistible Force** | 4.5 s of invulnerable, 55% faster ramming that also eats bullets |
+| Already Gone | **And Another Thing** | 2.6 s of back-to-back lightning on the toughest hulls in sight |
+| Big Warm Hug | **Group Hug** | pulls the crowd in for 1.3 s, detonates, repairs 25% hull |
+| Definitely Not Here | **Time Out** | every enemy and shot freezes for 4 s; the ship keeps moving and firing |
 
 ### 5.2 Weapons (max level 5 + Evolution)
 
@@ -296,6 +313,7 @@ toward 10:00).
 | Combo tier | big call-out "×3" | whoosh + chord |
 | Dash | vessel afterimages, engine flames and exhaust ribbon | whoosh |
 | Perfect dash | 0.3 s slow-mo, ring, "PERFECT" | bright chime |
+| Ultimate ready / fired | gold orbiting arcs and HUD ring; name call-out, one shockwave, a per-ship field (steady with reduced flashing) | rising triad / deep hit plus a per-ship signature |
 | Player hurt | solo red edge; co-op panel and ship HP arc, smaller screen flash; shake, brief colour fringe with enhanced graphics | crunch |
 | Captain down (co-op) | ghost hull, dashed revive circle, marked P# DOWN callout and panel; screen-reader announcement | follow-up |
 | Revived | coloured ring, marked P# BACK IN THE FIGHT, reviving captain credited; screen-reader announcement | follow-up |
@@ -325,6 +343,7 @@ grey-violet hull without engines, lights, shields or dash afterimages.
 | --- | --- | --- | --- |
 | Move | WASD / arrows | left stick / d-pad | drag anywhere (floating stick) |
 | Dash | Space / Shift / right-click | A / RB | dash button, or tap with a second finger |
+| Ultimate | Q / E / F / middle-click (co-op: Q or F, and /) | Y / X | gold ring above DASH |
 | Pause | Esc / P | Start | ⏸ button |
 | Pick card | 1 / 2 / 3, arrows + Enter, click | d-pad + A | tap |
 | Reroll | R | X | tap |

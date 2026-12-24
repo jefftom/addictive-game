@@ -27,7 +27,7 @@ import {
 import { BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enemies';
 import { SHIPS } from './content/ships';
 import { Director } from './director';
-import { updateEnemies, separateEnemies } from './enemyai';
+import { updateEnemies, separateEnemies, driftFrozen } from './enemyai';
 import { computeStats, xpForLevel } from './stats';
 import type {
   Beam,
@@ -51,6 +51,8 @@ import type {
   WeaponId,
   WeaponInstance,
 } from './types';
+import { SHIP_ULT, ULT_CHARGE } from './content/ults';
+import { RAM_SPEED, chargeForKill, chargeUlt, startUlt, ultReady, updateUlts } from './ultimates';
 import { updateWeapons } from './weapons';
 
 export const DASH_TIME = 0.17;
@@ -75,6 +77,8 @@ export interface RunStats {
   coresCollected: number;
   longestNoHit: number;
   maxWeapons: number;
+  /** Ultimates fired (team total). */
+  ults: number;
 }
 
 export interface Build {
@@ -156,6 +160,8 @@ export class World {
   comboTimer = 0;
   comboTierIdx = 0;
   overdriveT = 0;
+  /** Time Out: enemies and their shots stand still while this runs. */
+  freezeT = 0;
 
   score = 0;
   private scoreTimeAcc = 0;
@@ -197,6 +203,7 @@ export class World {
     coresCollected: 0,
     longestNoHit: 0,
     maxWeapons: 1,
+    ults: 0,
   };
   private noHitT = 0;
   private nextId = 1;
@@ -259,6 +266,10 @@ export class World {
       perfectThisDash: false,
       shieldT: 0,
       shieldReady: false,
+      ultCharge: 0,
+      ultT: 0,
+      ultTick: 0,
+      ultPhase: 0,
       alive: true,
       revivesUsed: 0,
       downed: false,
@@ -280,6 +291,7 @@ export class World {
         revivesGiven: 0,
         evolutions: 0,
         maxWeapons: 0,
+        ults: 0,
       },
     };
   }
@@ -479,6 +491,7 @@ export class World {
 
   moveSpeed(p: PlayerState = this.players[0]!): number {
     let s = p.stats.speed;
+    if (p.ultT > 0 && SHIP_ULT[p.ship] === 'ram') s *= RAM_SPEED;
     if (this.combo >= 40 && this.hasRelic('fever', p.pid)) s *= 1.15;
     if (this.cfg.daily === 'hyper') s *= 1.1;
     return s;
@@ -522,16 +535,18 @@ export class World {
       this.updateRevives(dt);
       this.updateZoom(dt);
     }
-    updateEnemies(this, dt);
+    if (this.freezeT <= 0) updateEnemies(this, dt);
+    else driftFrozen(this, dt);
     const c = this.teamCenter();
     this.grid.build(this.enemies, c.x, c.y);
-    separateEnemies(this);
+    if (this.freezeT <= 0) separateEnemies(this);
+    updateUlts(this, dt);
     updateWeapons(this, dt);
     this.updateProjectiles(dt);
     this.updateRings(dt);
     this.updateMines(dt);
     this.updateBeams(dt);
-    this.updateBullets(dt);
+    if (this.freezeT <= 0) this.updateBullets(dt);
     this.playerContacts();
     this.updatePickups(dt);
     this.updateCombo(dt);
@@ -577,6 +592,7 @@ export class World {
 
     if (input.dash) p.dashBuffer = 0.15;
     else p.dashBuffer -= dt;
+    if (input.ult && ultReady(p)) startUlt(this, p);
 
     // Dash recharge.
     if (p.dashCharges < st.dashCharges) {
@@ -665,6 +681,7 @@ export class World {
       p.dashRecharge -= p.stats.dashCooldown * 0.5;
       this.settleDashRecharge(p);
     }
+    chargeUlt(this, p, ULT_CHARGE.perfect);
     this.addCombo(3);
     // A milder slow-mo in co-op so one pilot's perfects don't stutter everyone.
     if (this.coop) this.slowmo(0.6, 0.15);
@@ -703,7 +720,7 @@ export class World {
             const [dmg, crit] = this.rollDamage(DASH_BASE_DAMAGE * p.stats.dashDamage, p.pid);
             this.damageEnemy(e, dmg, crit, p.dashDirX, p.dashDirY, 420, true, p.pid);
           }
-        } else if (e.spawnT <= 0) {
+        } else if (e.spawnT <= 0 && this.freezeT <= 0) {
           this.hurtPlayer(e.damage, e.x, e.y, p.pid, { kind: 'contact', enemy: e.kind });
         }
       }
@@ -736,6 +753,7 @@ export class World {
       this.combo = Math.floor(this.combo / 2);
       this.comboTierIdx = comboTier(this.combo);
     }
+    chargeUlt(this, p, ULT_CHARGE.hurt);
     this.events.push({ t: 'hurt', dmg, x: p.x, y: p.y, pid });
 
     if (p.hp <= 0) {
@@ -1051,6 +1069,7 @@ export class World {
       this.runStats.dashKills++;
       killer.run.dashKills++;
     }
+    chargeForKill(this, killer, e);
     this.addCombo(1);
     const points = Math.round(e.score * comboMult(this.combo) * this.scoreMult());
     this.addScore(points);
@@ -1328,7 +1347,7 @@ export class World {
           pr.dead = true;
           break;
         }
-        const [dmg, crit] = this.rollDamage(pr.damage, pr.owner);
+        const [dmg, crit] = this.rollDamage(e.boss ? pr.damage * (pr.bossMult ?? 1) : pr.damage, pr.owner);
         const sp = hypot(pr.vx, pr.vy) || 1;
         this.damageEnemy(e, dmg, crit, pr.vx / sp, pr.vy / sp, 90, false, pr.owner);
         pr.hits.push(e.id);

@@ -1,15 +1,18 @@
 import { TAU, clamp, formatNumber, lerp } from '../core/math';
-import { dashLayout, TOUCH_RADIUS } from '../core/touch';
+import { dashLayout, TOUCH_RADIUS, ultLayout } from '../core/touch';
 import { COMBO_TIERS } from '../game/combo';
 import { MAX_PLAYERS, PLAYER_COLORS, PLAYER_MARKS, ZOOM_MAX } from '../game/content/coop';
+import { SHIP_ULT, ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import type { GameEvent } from '../game/types';
 import type { World } from '../game/world';
 import { Background, hexAlpha } from './background';
+import { ULT_COLOR, drawArenaHud, type ArenaHudState } from './arenahud';
 import { Arcs, Callouts, FloatTexts, SectorCard, Shake } from './effects';
 import { followCamera, viewOf } from './camera';
 import { PilotOverlay } from './pilots';
 import { EntityFx, DOWNED_ACCENT } from './entityfx';
+import { FieldFx } from './fieldfx';
 import { SECTORS, type GalaxyEvent } from './galaxy';
 import { gridEvent, gridFrame } from './gridfx';
 import { anticipatedSector } from './sectorwarp';
@@ -84,6 +87,10 @@ export class Renderer {
   /** Starships, crystal enemies, shatter, explosions and trails. */
   readonly fx = new EntityFx();
   private readonly pilots = new PilotOverlay();
+  /** Ultimates (fields, shells, frozen time). */
+  private readonly field = new FieldFx();
+  /** HUD additions beside the classic HUD (ultimate meters). */
+  readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'] };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
   onGalaxy: ((e: GalaxyEvent) => void) | null = null;
   readonly grid = new WarpGrid();
@@ -167,6 +174,7 @@ export class Renderer {
       this.hud.dashButton = dashLayout(cssW, cssH, this.dpr,
         parseFloat(safe.getPropertyValue('--safe-right')) || 0, parseFloat(safe.getPropertyValue('--safe-bottom')) || 0);
     }
+    this.arena.ultButton = ultLayout(this.hud.dashButton);
     this.hud.stickRadius = this.phone ? TOUCH_RADIUS * this.dpr : undefined;
     this.applyEffectBudget();
     this.applyGridTier();
@@ -391,6 +399,27 @@ export class Renderer {
           P.ring(ev.x, ev.y, 26, '#7ff9ff', 28);
           // The perfect-dash ring is drawn by EntityFx (thin, no filled disc over the ship).
           this.shake.add(0.12);
+          break;
+        case 'ultready':
+          P.ring(at(ev.pid).x, at(ev.pid).y, 24, ULT_COLOR, 24);
+          this.callouts.add('ULTIMATE READY', ULT_COLOR, 0.7, `${coop ? `P${ev.pid + 1} · ` : ''}${this.arena.ultKeys[ev.pid] ?? 'Q'} · ${ULTS[SHIP_ULT[at(ev.pid).ship]].name}`, 1.5);
+          break;
+        case 'ult':
+          this.wave(ev.x, ev.y, 620, 34, 0.9, 0.3, 60, true);
+          this.postfx?.kickBloom(0.7);
+          this.postfx?.kickAberration(0.35);
+          this.addFlash('#fff2c9', 0.28);
+          this.shake.add(0.45);
+          P.ring(ev.x, ev.y, 34, ULT_COLOR, 60);
+          this.callouts.add(ULTS[ev.id].name.toUpperCase(), ULT_COLOR, 1.15, coop ? `P${ev.pid + 1}` : '', 1.5);
+          break;
+        case 'ultend':
+          if (ev.id === 'hug') {
+            this.wave(ev.x, ev.y, 760, 48, 1, 0.3, 80, true);
+            this.shake.add(0.6);
+            this.blasts.push({ x: ev.x, y: ev.y, r: 330, life: 0.5, max: 0.5, color: '#6fd2ff' });
+            P.burst(ev.x, ev.y, '#6fd2ff', 60, 520, 0.8, 3);
+          } else P.ring(ev.x, ev.y, 30, ULT_COLOR, 18);
           break;
         case 'downed':
           this.wave(ev.x, ev.y, 420, 27, 0.9, 0.2, 50);
@@ -647,6 +676,9 @@ export class Renderer {
     }
     world2();
 
+    this.field.drawGround(ctx, world, this.time, { x: minX, y: minY, w: maxX - minX, h: maxY - minY });
+    world2();
+
     // ── Telegraphs (ground layer) ──
     fx.drawTelegraphs(ctx, world);
 
@@ -719,6 +751,8 @@ export class Renderer {
     const pilotScale = Math.sqrt(this.camZoom);
     fx.pilotScale = pilotScale;
     fx.drawPlayers(ctx, world, dt, rdt, this.settings.trail);
+    world2();
+    this.field.drawOver(ctx, world, this.time, this.settings.flashes);
     world2();
     // Magnet hints retain their true world radius.
     if (!opts.attract) for (const pilot of world.players) {
@@ -800,6 +834,7 @@ export class Renderer {
       this.hud.view = v; this.hud.flashes = this.settings.flashes;
       this.hud.minTextPx = this.phone || (this.cssW >= 1000 && this.cssH >= 800) ? 9 * this.dpr : 0;
       drawHud(hud, world, HW, HH, this.ui, this.hud);
+      drawArenaHud(hud, world, HW, HH, this.ui, this.hud, this.arena);
       this.callouts.draw(hud, HW, HH, this.ui, this.sectorCard.calloutTop(HW, HH, this.ui));
       this.sectorCard.draw(hud, HW, HH, this.ui);
     }

@@ -121,6 +121,19 @@ export function updateEnemies(world: World, dt: number): void {
   }
 }
 
+/** Time Out: frozen enemies only fade their hit flash and slide with knockback. */
+export function driftFrozen(world: World, dt: number): void {
+  const decay = exp(-KNOCK_DECAY * dt);
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    if (e.flash > 0) e.flash -= dt;
+    e.x += e.kx * dt;
+    e.y += e.ky * dt;
+    e.kx *= decay;
+    e.ky *= decay;
+  }
+}
+
 /** Soft separation so crowds read as a swarm instead of a single blob. */
 export function separateEnemies(world: World): void {
   const buf = world.queryBuf;

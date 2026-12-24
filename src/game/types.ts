@@ -23,6 +23,7 @@ export type RelicId =
   | 'twindash'
   | 'bounty';
 export type ShipId = 'spark' | 'vanguard' | 'tempest' | 'bastion' | 'phantom';
+export type UltId = 'finale' | 'ram' | 'thunder' | 'hug' | 'timeout';
 export type EnemyKind =
   | 'drifter'
   | 'swarmling'
@@ -60,6 +61,8 @@ export interface Stats {
   revives: number;
   coreGain: number;
   rerolls: number;
+  /** Ultimate charge multiplier. */
+  ultGain: number;
 }
 
 export interface WeaponInstance {
@@ -128,6 +131,8 @@ export interface Projectile {
   dead: boolean;
   /** pid that fired it (damage stats, kill credit). */
   owner: number;
+  /** Damage multiplier against capital ships (ultimate bolts). Absent = 1. */
+  bossMult?: number;
 }
 
 export interface Bullet {
@@ -231,6 +236,13 @@ export interface Player {
   perfectThisDash: boolean;
   shieldT: number;
   shieldReady: boolean;
+  /** Ultimate meter, 0..1 (1 = ready). */
+  ultCharge: number;
+  /** Seconds left on the running ultimate (0 = none). */
+  ultT: number;
+  /** Countdown to the ultimate's next pulse, and its scratch value (e.g. spiral angle). */
+  ultTick: number;
+  ultPhase: number;
   /** False only after a team wipe (or solo death). Stays true while downed. */
   alive: boolean;
   revivesUsed: number;
@@ -255,6 +267,7 @@ export interface PlayerRunStats {
   revivesGiven: number;
   evolutions: number;
   maxWeapons: number;
+  ults: number;
 }
 
 export interface PlayerConfig {
@@ -267,6 +280,8 @@ export interface ControlInput {
   my: number;
   /** True for one tick when the dash button was pressed. */
   dash: boolean;
+  /** True for one tick when the ultimate button was pressed. */
+  ult?: boolean;
 }
 
 export type DailyModifierId = 'swarm' | 'glass' | 'hyper' | 'bounty' | 'rich' | 'blitz' | 'giants';
@@ -311,6 +326,10 @@ export type GameEvent =
   | { t: 'dash'; x: number; y: number; dx: number; dy: number; pid: number }
   | { t: 'dashready'; pid: number }
   | { t: 'perfect'; x: number; y: number; pid: number }
+  /** The ultimate meter just filled. */
+  | { t: 'ultready'; pid: number }
+  | { t: 'ult'; id: UltId; x: number; y: number; pid: number }
+  | { t: 'ultend'; id: UltId; x: number; y: number; pid: number }
   | { t: 'hurt'; dmg: number; x: number; y: number; pid: number }
   | { t: 'shieldbreak'; x: number; y: number; pid: number }
   | { t: 'heal'; amount: number; pid: number }

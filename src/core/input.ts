@@ -1,6 +1,6 @@
 import type { ControlInput } from '../game/types';
 import { touchVector } from './touch';
-import { INPUT_SLOTS, PAD, PAD_DASH_BUTTONS, isPadSlot, moveFor, padIndex, slotForKey, type InputSlot, type MenuAction, type MenuContext } from './bindings';
+import { INPUT_SLOTS, PAD, PAD_DASH_BUTTONS, PAD_ULT_BUTTONS, isPadSlot, moveFor, padIndex, slotForKey, type InputSlot, type MenuAction, type MenuContext } from './bindings';
 
 export type Device = 'keyboard' | 'touch' | 'gamepad' | 'mouse';
 
@@ -16,6 +16,7 @@ const MOVE_KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 const DASH_KEYS = new Set(['Space', 'ShiftLeft', 'ShiftRight', 'KeyK', 'KeyJ']);
+const ULT_KEYS = new Set(['KeyQ', 'KeyE', 'KeyF', 'Slash', 'Enter']);
 const PAUSE_KEYS = new Set(['Escape', 'KeyP']);
 
 export interface StickState {
@@ -60,8 +61,9 @@ const NAV_ACTIONS: [keyof GamepadNav, MenuAction][] = [
 const noSlots = (): Record<InputSlot, boolean> => ({ kbA: false, kbB: false, pad0: false, pad1: false, pad2: false, pad3: false });
 
 /**
- * Unified input: keyboard, mouse (hold to steer, right-click to dash),
- * touch (floating stick + dash button / second finger) and gamepad.
+ * Unified input: keyboard, mouse (hold to steer, right-click to dash, middle-click
+ * for the ultimate), touch (floating stick + dash and ultimate buttons / second
+ * finger) and gamepad.
  * Values from touch are in *device* pixels to match the canvas HUD.
  *
  * Solo mode (default, and always on touch): every device merges into P1 via
@@ -73,6 +75,7 @@ const noSlots = (): Record<InputSlot, boolean> => ({ kbA: false, kbB: false, pad
 export class Input {
   private keys = new Set<string>();
   private dashQueued = false;
+  private ultQueued = false;
   private pauseQueued = false;
   lastDevice: Device = 'keyboard';
   readonly stick: StickState = { active: false, id: -1, ox: 0, oy: 0, x: 0, y: 0 };
@@ -96,12 +99,15 @@ export class Input {
   /** The set of connected gamepads changed (lobby hints). */
   onPadsChanged: (() => void) | null = null;
   private dashQueuedBy = noSlots();
+  private ultQueuedBy = noSlots();
   private readonly pads: PadState[] = [0, 1, 2, 3].map(() => ({ connected: false, prev: [], axes: { x: 0, y: 0 }, navPrev: noNav() }));
   /** Whether the game is consuming movement (disables page-level key handling). */
   gameActive = false;
   private canvas: HTMLCanvasElement | null = null;
   /** Hit test for the on-screen dash button (device px). */
   dashButtonHit: (x: number, y: number) => boolean = () => false;
+  /** Hit test for the on-screen ultimate button (device px). */
+  ultButtonHit: (x: number, y: number) => boolean = () => false;
   stickRadius = 56;
 
   attach(canvas: HTMLCanvasElement): void {
@@ -148,12 +154,17 @@ export class Input {
       if (b) {
         e.preventDefault();
         if (b.dash && this.slots.includes(b.slot)) this.dashQueuedBy[b.slot] = true;
+        if (b.ult && this.slots.includes(b.slot)) this.ultQueuedBy[b.slot] = true;
       } else if (e.code === 'ControlRight' || e.code === 'Tab') {
         e.preventDefault();
       }
     } else if (this.gameActive) {
       if (DASH_KEYS.has(e.code)) {
         this.dashQueued = true;
+        e.preventDefault();
+      }
+      if (ULT_KEYS.has(e.code)) {
+        this.ultQueued = true;
         e.preventDefault();
       }
       if (MOVE_KEYS[e.code]) e.preventDefault();
@@ -179,6 +190,10 @@ export class Input {
       if (e.button === 2) {
         if (this.mode === 'coop') this.dashQueuedBy.kbA = true;
         else this.dashQueued = true;
+      } else if (e.button === 1) {
+        e.preventDefault();
+        if (this.mode === 'coop') this.ultQueuedBy.kbA = true;
+        else this.ultQueued = true;
       } else if (e.button === 0) {
         this.mouseSteer = { active: true, x, y };
         this.canvas?.setPointerCapture(e.pointerId);
@@ -189,6 +204,10 @@ export class Input {
     e.preventDefault();
     if (this.dashButtonHit(x, y)) {
       this.dashQueued = true;
+      return;
+    }
+    if (this.ultButtonHit(x, y)) {
+      this.ultQueued = true;
       return;
     }
     if (!this.stick.active) {
@@ -312,6 +331,13 @@ export class Input {
         this.dashQueuedBy[slot] = true;
       }
     }
+    if (this.gameActive && PAD_ULT_BUTTONS.some(edge)) {
+      if (!coop) {
+        if (isFirst) this.ultQueued = true;
+      } else if (this.slots.includes(slot)) {
+        this.ultQueuedBy[slot] = true;
+      }
+    }
     // Pause: the first pad in solo, any pad in co-op.
     if (edge(PAD.start) && (isFirst || coop)) this.pauseQueued = true;
 
@@ -344,7 +370,7 @@ export class Input {
     }
   }
 
-  /** Reads the control state for one simulation tick (dash is edge-triggered). */
+  /** Reads the control state for one simulation tick (dash and ultimate are edge-triggered). */
   read(playerScreenX: number, playerScreenY: number): ControlInput {
     let mx = 0;
     let my = 0;
@@ -379,13 +405,15 @@ export class Input {
       my /= m;
     }
     const dash = this.dashQueued;
+    const ult = this.ultQueued;
     this.dashQueued = false;
-    return { mx, my, dash };
+    this.ultQueued = false;
+    return { mx, my, dash, ult };
   }
 
   /**
-   * Co-op: the control state of one pilot's device for one tick (dash is
-   * edge-triggered). The mouse steers kbA relative to that pilot's screen
+   * Co-op: the control state of one pilot's device for one tick (dash and
+   * ultimate are edge-triggered). The mouse steers kbA relative to that pilot's screen
    * position (device px).
    */
   readSlot(slot: InputSlot, playerScreenX: number, playerScreenY: number): ControlInput {
@@ -423,7 +451,9 @@ export class Input {
     }
     const dash = this.dashQueuedBy[slot];
     this.dashQueuedBy[slot] = false;
-    return { mx, my, dash };
+    const ult = this.ultQueuedBy[slot];
+    this.ultQueuedBy[slot] = false;
+    return { mx, my, dash, ult };
   }
 
   /** Solo (every device is P1) or co-op with the joined devices in pid order. */
@@ -456,8 +486,10 @@ export class Input {
 
   clearQueued(): void {
     this.dashQueued = false;
+    this.ultQueued = false;
     this.pauseQueued = false;
     this.dashQueuedBy = noSlots();
+    this.ultQueuedBy = noSlots();
   }
 
   /**

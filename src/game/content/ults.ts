@@ -1,0 +1,51 @@
+import type { ShipId, UltId } from '../types';
+
+export interface UltDef {
+  id: UltId;
+  name: string;
+  icon: string;
+  /** One line for the Hangar and the lobby. */
+  text: string;
+  /** Seconds it stays active. */
+  duration: number;
+}
+
+export const ULTS: Record<UltId, UltDef> = {
+  finale: {
+    id: 'finale', name: 'Grand Finale', icon: '✺', duration: 3,
+    text: 'Spins and fires piercing bolts in every direction for 3 s.',
+  },
+  ram: {
+    id: 'ram', name: 'Irresistible Force', icon: '⬢', duration: 4.5,
+    text: '4.5 s of invulnerable ramming speed. Everything you touch shatters.',
+  },
+  thunder: {
+    id: 'thunder', name: 'And Another Thing', icon: 'ϟ', duration: 2.6,
+    text: 'Fires back-to-back lightning at the toughest enemies in sight for 2.6 s.',
+  },
+  hug: {
+    id: 'hug', name: 'Group Hug', icon: '◉', duration: 1.3,
+    text: 'Pulls everything in close, then lets go very hard. Repairs 25% hull.',
+  },
+  timeout: {
+    id: 'timeout', name: 'Time Out', icon: '⧖', duration: 4,
+    text: 'Freezes every enemy and every shot in space for 4 s. You keep moving.',
+  },
+};
+
+export const SHIP_ULT: Record<ShipId, UltId> = {
+  spark: 'finale',
+  vanguard: 'ram',
+  tempest: 'thunder',
+  bastion: 'hug',
+  phantom: 'timeout',
+};
+
+/** Charge points: what fills the meter. */
+export const ULT_CHARGE = { kill: 1, elite: 14, boss: 45, perfect: 4, hurt: 10 } as const;
+
+/** Charge requirement per pilot by squad size (kills are shared out between more pilots). */
+export const ULT_COOP_NEED = [1, 0.74, 0.6, 0.52] as const;
+
+/** Ultimates hit capital ships for this fraction of their damage (they melt crowds, not bosses). */
+export const ULT_BOSS_DAMAGE = 0.4;

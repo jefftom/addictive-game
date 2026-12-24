@@ -4,6 +4,7 @@ import { PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
 import { ENEMIES } from '../game/content/enemies';
 import { PASSIVES, RARITY_COLOR, RELICS } from '../game/content/passives';
 import { SHIPS, SHIP_IDS } from '../game/content/ships';
+import { SHIP_ULT, ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import { WORKSHOP } from '../game/content/workshop';
 import type { PassiveId, ShipId, WeaponId } from '../game/types';
@@ -494,7 +495,7 @@ export class UI {
           <button class="btn${this.desktop ? '' : ' wide'}" data-act="settings"><span>Settings</span><span class="meta"></span></button>
           ${this.desktop ? '<button class="btn" data-act="quit"><span>Quit to desktop</span><span class="meta"></span></button>' : ''}
         </div>
-        <p class="hint">${touch ? 'Drag to move · tap DASH or a second finger to dash' : 'WASD / arrows to move · SPACE to dash · ESC to pause'}</p>
+        <p class="hint">${touch ? 'Drag to move · tap DASH or a second finger to dash · tap the gold ring for your ultimate' : 'WASD / arrows to move · SPACE to dash · Q for your ultimate · ESC to pause'}</p>
       </div>
       <div class="title-right">
         ${save.transmission?.unlocked ? `<button class="btn" data-act="transmission">Transmission <span class="meta">${save.transmission.solved || save.transmission.revealed ? 'READ' : 'DECODE · OPTIONAL'}</span></button>` : ''}
@@ -540,6 +541,7 @@ export class UI {
       const ach = def.unlockAchievement ? achievementDef(def.unlockAchievement) : null;
       const prog = ach?.progress?.(save);
       const w = WEAPONS[def.weapon];
+      const ult = ULTS[SHIP_ULT[id]];
       const v = STORY.vessels[id];
       const cap = characterById(STORY.pilots[id]);
       return `<div class="panel card ship-card${save.ship === id ? ' selected' : ''}${unlocked ? '' : ' locked'}" data-ship="${id}" style="--sc:${def.color}">
@@ -549,6 +551,7 @@ export class UI {
         ${cap ? `<div class="ship-captain">${portrait(cap, 'sm')}<span>${esc(cap.name)}</span></div>` : ''}
         <p class="ship-blurb">${esc(v.blurb)}</p>
         <div class="desc">${esc(def.trait)}<br/><span class="dim">Starts with <b style="color:${w.color}">${esc(w.name)}</b></span></div>
+        <div class="desc ship-ult"><b>${ult.icon} ${esc(ult.name)}</b> ${esc(ult.text)}</div>
         ${
           unlocked
             ? `<button class="btn btn-sm" data-select="${id}" ${save.ship === id ? 'disabled' : ''}>${save.ship === id ? 'Selected' : 'Select'}</button>`
@@ -616,13 +619,13 @@ export class UI {
             <div class="slot-name"><h3>${esc(def.name)}</h3><span>${esc(vessel?.shipName ?? def.trait)}</span></div>
             <button class="slot-arrow" data-lobby="right" aria-label="Next ship" ${canCycle ? '' : 'disabled'}>▶</button>
           </div>
-          <div class="slot-desc">${esc(def.trait)} <span class="dim">Starts with <b style="color:${w.color}">${esc(w.name)}</b>.</span></div>
+          <div class="slot-desc">${esc(def.trait)} <span class="dim">Starts with <b style="color:${w.color}">${esc(w.name)}</b>. Ultimate: <b class="ult-ink">${esc(ULTS[SHIP_ULT[slot.ship]].name)}</b>.</span></div>
           ${
             slot.ready
               ? `<button class="btn btn-sm slot-ready is-ready" data-lobby="ready"><span>Ready ✓</span>${lab ? `<span class="key">${esc(lab.back)}<span class="k-word"> cancel</span></span>` : ''}</button>`
               : `<button class="btn btn-sm slot-ready" data-lobby="ready"><span>Ready up</span>${lab ? `<span class="key">${esc(confirmKey)}</span>` : ''}</button>`
           }
-          <div class="slot-keys">${lab ? `<span><b>${esc(lab.cycle)}</b> ship<br><b>${esc(lab.dash)}</b> dash</span>` : '<span>Flies itself</span>'}<button class="slot-leave" data-lobby="leave">${lab && !slot.ready ? `Leave · ${esc(lab.back)}` : 'Leave'}</button></div>
+          <div class="slot-keys">${lab ? `<span><b>${esc(lab.cycle)}</b> ship<br><b>${esc(lab.dash)}</b> dash · <b>${esc(lab.ult)}</b> ult</span>` : '<span>Flies itself</span>'}<button class="slot-leave" data-lobby="leave">${lab && !slot.ready ? `Leave · ${esc(lab.back)}` : 'Leave'}</button></div>
         </div>`;
       })
       .join('');

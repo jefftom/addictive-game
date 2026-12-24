@@ -2,6 +2,7 @@ import { cos, hypot, sin } from '../core/dmath';
 import type { Rng } from '../core/rng';
 import { REVIVE_RADIUS } from './content/coop';
 import type { ControlInput } from './types';
+import { ultReady } from './ultimates';
 import { generateOffers, type Offer } from './upgrades';
 import type { World } from './world';
 
@@ -32,6 +33,7 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
   let fx = 0;
   let fy = 0;
   let threat = 0;
+  let crowd = 0;
   const sense = 170 + 120 * opts.skill;
 
   for (const e of world.enemies) {
@@ -39,6 +41,7 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
     const dx = p.x - e.x;
     const dy = p.y - e.y;
     const d = hypot(dx, dy) || 1;
+    if (d < 330) crowd += e.boss ? 14 : e.elite ? 5 : 1;
     if (d > sense + e.r) continue;
     const w = ((e.boss ? 4 : e.elite ? 2 : 1) * 9000) / (d * d);
     fx += (dx / d) * w;
@@ -119,7 +122,9 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
   const mx = m > 0.05 ? fx / m : 0;
   const my = m > 0.05 ? fy / m : 0;
   const dash = threat > 0 && rng.chance(0.25 + 0.6 * opts.skill);
-  return { mx, my, dash };
+  // Ultimates: a sharp bot waits for a crowd or trouble; a clumsy one often sits on it.
+  const ult = ultReady(p) && (crowd >= 18 || p.hp < p.stats.maxHp * 0.35) && rng.chance(0.02 + 0.1 * opts.skill);
+  return { mx, my, dash, ult };
 }
 
 /** Picks an offer: prefers evolutions, then upgrades to owned weapons, otherwise random. */
