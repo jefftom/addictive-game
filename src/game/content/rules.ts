@@ -1,4 +1,4 @@
-import type { RuleId } from '../types';
+import type { RuleId, RunConfig } from '../types';
 
 export interface RuleDef {
   id: RuleId;
@@ -28,9 +28,12 @@ export const RULES: Record<RuleId, RuleDef> = {
   arsenal: rule('arsenal', 'Full Arsenal', '⚔', '#ff9f8a', 'Start with four weapons. The aliens have heard, and brought friends'),
   dark: rule('dark', 'Lights Out', '◐', '#8f8bff', 'Headlights only. The aliens\' eyes glow in the dark, which helps a little'),
   double: rule('double', 'Double Booking', '⚭', '#ff6fd8', 'Captains come in pairs, with half a hull each'),
+  coffee: rule('coffee', 'Coffee Break', '☕\uFE0E', '#e8b98a', 'The whole storm in four minutes. Every upgrade counts twice'),
 };
 
 export const RULE_IDS = Object.keys(RULES) as RuleId[];
+/** The Daily Run is a whole run, so it never draws the short one. */
+export const DAILY_RULES: readonly RuleId[] = RULE_IDS.filter((id) => id !== 'coffee');
 
 /** What the numbers behind the newer ones are. */
 export const RULE = {
@@ -43,4 +46,9 @@ export const RULE = {
   tidy: { reach: 7 },
   arsenal: { guns: 4, rate: 1.3 },
   double: { hull: 0.5 },
+  /** The storm's clock against the pilot's (`pace`), how much faster surges and elites come, and what makes up for it: cards that count `step` times, and captains with less hull. */
+  coffee: { pace: 2.5, events: 1.6, step: 2, captain: 0.6 },
 } as const;
+
+/** How many seconds of storm go by in one second of flying. */
+export const paceOf = (cfg: Pick<RunConfig, 'rules'>): number => (cfg.rules.includes('coffee') ? RULE.coffee.pace : 1);

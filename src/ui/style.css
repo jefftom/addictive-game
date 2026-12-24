@@ -299,6 +299,10 @@ h3 {
   --c: var(--violet);
 }
 
+.btn-break {
+  --c: #e8b98a;
+}
+
 .btn-sm {
   min-height: 36px;
   font-size: 12px;
@@ -352,6 +356,12 @@ h3 {
   .title-left { gap: 12px; }
   .title-left .logo { font-size: 80px; }
   .title-left .tagline { font-size: 14px; }
+}
+
+@media (min-width: 861px) and (max-height: 770px) {
+  .title-left { gap: 10px; }
+  .title-left .logo { font-size: 66px; }
+  .title-left .menu-grid { gap: 6px 10px; }
 }
 
 .logo {

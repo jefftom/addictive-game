@@ -75,7 +75,7 @@ function act(world: World, m: Mate, p: PlayerState): void {
       world.projectiles.push({
         kind: 'bolt', weapon: 'pulse', x: m.x + cos(a) * 9, y: m.y + sin(a) * 9, vx: cos(a) * 620, vy: sin(a) * 620, r: 4.5,
         // Hulls thicken with the run, so the cadet learns on the job.
-        damage: pick(MATE.pip.damage, m) * (1 + world.time / 120), pierce: 0, life: 0.8, speed: 620,
+        damage: pick(MATE.pip.damage, m) * (1 + world.age / 120), pierce: 0, life: 0.8, speed: 620,
         turn: 0, splash: 0, targetId: -1, hits: [], evolved: false, dead: false, owner: m.owner,
       });
       return;

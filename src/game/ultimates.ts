@@ -27,7 +27,7 @@ export const PAW_BLAST = 300;
  * the price climbs with them: an ultimate stays a once-every-40-seconds event.
  */
 export function ultNeed(world: World): number {
-  const m = world.time / 60;
+  const m = world.age / 60;
   const solo = 65 + 62 * m + 9.5 * m * m;
   return solo * (ULT_COOP_NEED[world.players.length - 1] ?? 1);
 }

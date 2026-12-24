@@ -20,9 +20,10 @@ export function $(root: ParentNode, sel: string): HTMLElement {
   return found;
 }
 
-export function pips(level: number, max: number, next = -1): string {
+/** `to`: the level a card would raise it to. */
+export function pips(level: number, max: number, to = level): string {
   let out = '<span class="pips">';
-  for (let i = 0; i < max; i++) out += `<i class="${i < level ? 'on' : ''}${i === next ? ' next' : ''}"></i>`;
+  for (let i = 0; i < max; i++) out += `<i class="${i < level ? 'on' : ''}${i >= level && i < to ? ' next' : ''}"></i>`;
   return `${out}</span>`;
 }
 

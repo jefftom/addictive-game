@@ -1,6 +1,7 @@
 import { formatNumber, formatTime } from '../core/math';
 import { Rng, dateKey } from '../core/rng';
 import { BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from '../game/content/enemies';
+import { paceOf } from '../game/content/rules';
 import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { MAX_STORM, stormCores, stormPrize } from '../game/content/storm';
 import type { ModuleDef } from '../game/content/modules';
@@ -107,20 +108,8 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
     combo: coop ? 0 : save.stats.bestCombo,
   };
 
-  // Lifetime stats.
   const st = save.stats;
-  st.runs++;
-  st.kills += r.kills;
-  st.timePlayed += r.time;
-  st.bossKills += r.bossesKilled.length;
-  st.elites += r.elites;
-  st.dashKills += r.dashKills;
-  st.gems += r.gems;
-  st.perfects += coop ? (r.perfectsTeam ?? r.perfects) : r.perfects;
-  st.evolutions += r.evolutions;
-  st.ults += r.ults ?? 0;
-  st.signals += r.signals ?? 0;
-  st.couriers += r.couriers ?? 0;
+  addTotals(save, r);
   if (r.victory) st.victories++;
   const newBest = coop
     ? { score: r.score > prevBest.score && save.coop.runs > 0, time: r.time > st.bestTime && st.runs > 1, combo: false }
@@ -151,7 +140,7 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
   if (r.coresCollected > 0) rewards.push({ label: 'Cores collected', amount: Math.round(r.coresCollected * r.coreGain) });
   const flown = r.storm ?? 0;
   if (flown > 0) rewards.push({ label: `Storm Level ${flown}`, amount: Math.round(rewards.reduce((a, b) => a + b.amount, 0) * stormCores(flown)) });
-  const ships = coop && r.team ? [...new Set(r.team.map((t) => t.ship))] : [r.ship];
+  const ships = shipsFlown(r);
   const storm = recordStorm(save, r, ships);
   if (storm.first) rewards.push({ label: `First win on Storm Level ${flown}`, amount: stormPrize(flown) });
 
@@ -167,27 +156,8 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
   const missionsCompleted = completed.map((m) => ({ mission: { ...m }, text: missionText(m), reward: missionReward(m.tier) }));
   for (const m of missionsCompleted) rewards.push({ label: `Mission: ${m.text}`, amount: m.reward });
 
-  // Rank.
-  const rankBefore = save.rank;
-  const rankXpBefore = save.rankXp;
-  const gained = rankXpForRun(rewardScore, r.time);
-  save.rankXp += gained;
-  const rankUps: RankUp[] = [];
-  while (save.rankXp >= rankXpNeeded(save.rank)) {
-    save.rankXp -= rankXpNeeded(save.rank);
-    save.rank++;
-    rankUps.push({ rank: save.rank, reward: rankReward(save.rank) });
-    rewards.push({ label: `Rank ${save.rank} bonus`, amount: rankCoreBonus(save.rank) });
-  }
-
-  // The ladder also opens at a rank, for pilots who have not won yet.
-  if (save.storm.unlocked === 0 && save.rank >= STORM_RANK) storm.opened = save.storm.unlocked = 1;
-
-  // Ship mastery: every ship flown learns what the rank earned.
-  const mastery = ships.map((ship) => gainMastery(save, ship, gained));
-  for (const m of mastery) {
-    for (const u of m.levelUps) if (masteryCores(u.level) > 0) rewards.push({ label: `${SHIPS[m.ship].name}, mastery ${u.level}`, amount: masteryCores(u.level) });
-  }
+  const { opened, ...learned } = gainRank(save, rankXpForRun(rewardScore, r.time), ships, rewards);
+  storm.opened ??= opened;
 
   const guide = applyGuide(save, r.finds);
   if (guide.cores > 0) rewards.push({ label: 'Field Guide pay-out', amount: guide.cores });
@@ -217,20 +187,60 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
     missionsCompleted,
     achievements,
     unlockedShips: unlocked,
-    rankBefore,
-    rankXpBefore,
-    rankXpGained: gained,
-    rankUps,
+    ...learned,
     newBest,
     prevBest,
     nearMiss: nearMiss(save, r, prevBest),
     daily,
     storm,
-    mastery,
     discoveries: guide.fresh,
     mates,
     board,
   };
+}
+
+export const shipsFlown = (r: RunResult): ShipId[] => (isCoopResult(r) && r.team ? [...new Set(r.team.map((t) => t.ship))] : [r.ship]);
+
+/** Lifetime totals. */
+export function addTotals(save: SaveData, r: RunResult): void {
+  const st = save.stats;
+  st.runs++;
+  st.kills += r.kills;
+  st.timePlayed += r.time;
+  st.bossKills += r.bossesKilled.length;
+  st.elites += r.elites;
+  st.dashKills += r.dashKills;
+  st.gems += r.gems;
+  st.perfects += isCoopResult(r) ? (r.perfectsTeam ?? r.perfects) : r.perfects;
+  st.evolutions += r.evolutions;
+  st.ults += r.ults ?? 0;
+  st.signals += r.signals ?? 0;
+  st.couriers += r.couriers ?? 0;
+}
+
+/** Rank and ship mastery for `gained` XP, with what they pay added to `rewards`. `opened`: the Storm Level it opened, if any. */
+export function gainRank(save: SaveData, gained: number, ships: readonly ShipId[], rewards: RewardLine[]): Pick<RunSummary, 'rankBefore' | 'rankXpBefore' | 'rankXpGained' | 'rankUps' | 'mastery'> & { opened: number | null } {
+  const rankBefore = save.rank;
+  const rankXpBefore = save.rankXp;
+  save.rankXp += gained;
+  const rankUps: RankUp[] = [];
+  while (save.rankXp >= rankXpNeeded(save.rank)) {
+    save.rankXp -= rankXpNeeded(save.rank);
+    save.rank++;
+    rankUps.push({ rank: save.rank, reward: rankReward(save.rank) });
+    rewards.push({ label: `Rank ${save.rank} bonus`, amount: rankCoreBonus(save.rank) });
+  }
+
+  // The ladder also opens at a rank, for pilots who have not won yet.
+  let opened: number | null = null;
+  if (save.storm.unlocked === 0 && save.rank >= STORM_RANK) opened = save.storm.unlocked = 1;
+
+  // Ship mastery: every ship flown learns what the rank earned.
+  const mastery = ships.map((ship) => gainMastery(save, ship, gained));
+  for (const m of mastery) {
+    for (const u of m.levelUps) if (masteryCores(u.level) > 0) rewards.push({ label: `${SHIPS[m.ship].name}, mastery ${u.level}`, amount: masteryCores(u.level) });
+  }
+  return { rankBefore, rankXpBefore, rankXpGained: gained, rankUps, mastery, opened };
 }
 
 /** Books a win on the ladder: the ship's best, and the next level if this was the highest one open. */
@@ -255,10 +265,10 @@ function gainMastery(save: SaveData, ship: ShipId, xp: number): MasteryGain {
   return { ship, before, after, levelUps };
 }
 
-/** One motivating line about how close the player came to something. */
 /** Three runs in and no captain in sight yet: worth saying that hits can be made softer. */
 export function offersHelp({ result: r }: RunSummary, save: SaveData): boolean {
-  return !isCoopResult(r) && !r.daily && !save.settings.assist && save.stats.runs >= 3 && save.stats.bestTime < BOSS_SCHEDULE[0]!.at;
+  const farthest = Math.max(save.stats.bestTime, r.time * paceOf({ rules: r.house ?? [] }));
+  return !isCoopResult(r) && !r.daily && !save.settings.assist && save.stats.runs >= 3 && farthest < BOSS_SCHEDULE[0]!.at;
 }
 
 /** The one honest reason to go again that is closest at hand, or nothing. Never a reproach. */

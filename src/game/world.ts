@@ -29,7 +29,7 @@ import { BOSS_ARMOUR, BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from '.
 import { Comets } from './comets';
 import { MODULES } from './content/modules';
 import { REFIT } from './content/refits';
-import { RULE } from './content/rules';
+import { RULE, paceOf } from './content/rules';
 import { BALL, SHIPS } from './content/ships';
 import { Director } from './director';
 import { updateEnemies, separateEnemies, driftFrozen } from './enemyai';
@@ -267,6 +267,10 @@ export class World {
   /** House rules asked about on every tick or kill. */
   private readonly icy: boolean;
   private readonly popping: boolean;
+  /** Seconds of storm to one of flying. */
+  readonly pace: number;
+  /** How much closer together the things that merely happen come: not as close as the clock would have it. */
+  readonly brisk: number;
   /** Weapons a ship has room for. */
   readonly mounts: number;
   /** Set in a trial: it replaces the director, signals, levels and drops. */
@@ -340,9 +344,11 @@ export class World {
     this.maxEnemies = this.scaling.maxEnemies;
     this.xpNext = Math.round(xpForLevel(1) * this.scaling.xpReq);
     this.director = new Director(cfg);
+    this.pace = paceOf(cfg);
+    this.brisk = this.pace > 1 ? RULE.coffee.events : 1;
     this.signals = new Signals(root.fork(5));
     this.routes = new Routes(root.fork(6), cfg.routes, cfg.modules);
-    this.comets = new Comets(root.fork(7), cfg.rules.includes('comets'));
+    this.comets = new Comets(root.fork(7), cfg.rules.includes('comets'), this.pace);
     this.weather = new Weather(root.fork(8), cfg.rules.includes('front'));
     this.icy = cfg.rules.includes('ice');
     this.popping = cfg.rules.includes('popcorn');
@@ -743,7 +749,7 @@ export class World {
       this.addScore(5);
     }
 
-    if (!this.victory && this.time >= VICTORY_TIME) {
+    if (!this.victory && this.age >= VICTORY_TIME) {
       this.victory = true;
       this.events.push({ t: 'victory' });
     }
@@ -1625,7 +1631,7 @@ export class World {
       if (!this.isUp(p) || hypot(p.x - h.x, p.y - h.y) > h.r + p.r * 0.5) continue;
       if (this.isPlayerInvulnerable(p.pid)) continue;
       if (h.kind === 'meteor') this.signals.struck();
-      this.hurtPlayer(h.hurt * (1 + this.time / 600), h.x, h.y, p.pid, { kind: 'blast', hazard: h.kind });
+      this.hurtPlayer(h.hurt * (1 + this.age / 600), h.x, h.y, p.pid, { kind: 'blast', hazard: h.kind });
     }
   }
 
@@ -2195,6 +2201,11 @@ export class World {
     }
   }
 
+  /** How old the storm is: the run's clock, except on a Coffee Break. */
+  get age(): number {
+    return this.time * this.pace;
+  }
+
   /** Upcoming boss (for HUD), or null. */
   nextBoss(): { name: string; at: number } | null {
     return this.trial ? null : this.director.nextBossInfo(this.time);
@@ -2204,7 +2215,7 @@ export class World {
     let target = 0;
     while (target < BOSS_SCHEDULE.length) {
       const passedAt = BOSS_SCHEDULE[target + 1]?.at ?? VICTORY_TIME;
-      if (!this.runStats.bossesKilled.includes(this.director.bossAt(target).kind) && this.time < passedAt) break;
+      if (!this.runStats.bossesKilled.includes(this.director.bossAt(target).kind) && this.age < passedAt) break;
       target++;
     }
     while (this.sector < target) {

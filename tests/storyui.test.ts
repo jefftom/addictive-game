@@ -44,12 +44,14 @@ function fakeBoss(id: number, kind: Enemy['kind'], hp: number, maxHp: number): E
 }
 
 describe('StoryRunLink', () => {
-  it('starts the director with every pilot, the daily flag and co-op', () => {
+  it('starts the director with every pilot, the daily and short flags and co-op', () => {
     const { spy, link } = spyLink();
     link.startRun(world(['tempest', 'phantom']), { daily: false });
-    expect(spy.started).toEqual([{ ships: ['tempest', 'phantom'], daily: false, coop: true, local: 0 }]);
+    expect(spy.started).toEqual([{ ships: ['tempest', 'phantom'], daily: false, short: false, coop: true, local: 0 }]);
     link.startRun(world(['bastion']), { daily: true });
-    expect(spy.started[1]).toEqual({ ships: ['bastion'], daily: true, coop: false, local: 0 });
+    expect(spy.started[1]).toEqual({ ships: ['bastion'], daily: true, short: false, coop: false, local: 0 });
+    link.startRun(world(['bastion']), { short: true });
+    expect(spy.started[2]).toEqual({ ships: ['bastion'], daily: false, short: true, coop: false, local: 0 });
   });
 
   it('passes each event with its own pid, and pid-less events without one', () => {

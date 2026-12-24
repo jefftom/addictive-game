@@ -1,4 +1,5 @@
-import { GATEKEEPERS } from '../game/content/enemies';
+import { GATEKEEPERS, VICTORY_TIME } from '../game/content/enemies';
+import { RULE } from '../game/content/rules';
 import { MATE_IDS, MAX_STARS } from '../game/content/mates';
 import { MODULE_IDS } from '../game/content/modules';
 import { ROUTE_IDS } from '../game/content/routes';
@@ -65,6 +66,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'score100k', name: 'Six Figures', text: 'Score 100,000 in one run', check: (s) => s.stats.bestScore >= 100000 },
   { id: 'level30', name: 'Ascendant', text: 'Reach level 30 in a run', check: (s) => s.stats.bestLevel >= 30 },
   { id: 'rank10', name: 'Veteran', text: 'Reach rank 10', check: (s) => s.rank >= 10, progress: (s) => [Math.min(10, s.rank), 10] },
+  { id: 'stillwarm', name: 'Still Warm', text: 'Outlast the storm on a Coffee Break', check: (s) => Object.entries(s.house.best).some(([mix, b]) => mix.split(':')[1] === 'coffee' && b.time >= VICTORY_TIME / RULE.coffee.pace) },
   { id: 'nightmare', name: 'Nightmare Walker', text: 'Survive 5:00 on Storm Level 6 or higher', check: (_s, r) => has(r, (x) => x.hard && x.time >= 300) },
   { id: 'gold1', name: 'Show-Off', text: 'Win a gold medal in a Trial', check: (s) => golds(s) >= 1 },
   { id: 'gold8', name: 'Clean Sweep', text: 'Win gold in every Trial', check: (s) => golds(s) >= TRIAL_IDS.length, progress: (s) => [golds(s), TRIAL_IDS.length] },

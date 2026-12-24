@@ -32,7 +32,7 @@ export function applyAffixes(world: World, e: Enemy, ids: readonly AffixId[]): v
   e.score = Math.round(e.score * (1 + 0.5 * ids.length));
   if (ids.includes('warded')) e.ward = e.wardMax = e.maxHp * WARD_SHARE;
   if (ids.includes('commander')) {
-    const kind = world.time >= 30 ? 'swarmling' : 'drifter';
+    const kind = world.age >= 30 ? 'swarmling' : 'drifter';
     for (let i = 0; i < COMMANDER.escort; i++) {
       const a = (i / COMMANDER.escort) * TAU;
       world.spawnEnemy(kind, e.x + cos(a) * (e.r + 34), e.y + sin(a) * (e.r + 34));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { BOSS_KINDS, BOSS_SCHEDULE } from '../src/game/content/enemies';
-import { RULE, RULES, RULE_IDS } from '../src/game/content/rules';
+import { DAILY_RULES, RULE, RULES, RULE_IDS } from '../src/game/content/rules';
 import { makeRunConfig, makeTrialConfig } from '../src/game/runconfig';
 import type { ControlInput, RuleId } from '../src/game/types';
 import { World } from '../src/game/world';
@@ -198,9 +198,10 @@ describe('house rules in the save', () => {
     expect(resultFromWorld(daily).house).toBeUndefined();
   });
 
-  it('every rule can turn up as a Daily, and has something to say', () => {
+  it('every rule but the short run can turn up as a Daily, and has something to say', () => {
     const met = new Set(Array.from({ length: 365 }, (_, i) => dailyInfo(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10)).modifier.id));
-    expect(met.size).toBe(RULE_IDS.length);
+    expect(met).toEqual(new Set(DAILY_RULES));
+    expect(RULE_IDS.filter((id) => !met.has(id))).toEqual(['coffee']);
     for (const id of RULE_IDS) expect(RULES[id].text.length).toBeLessThanOrEqual(80);
     const s = defaultSave();
     expect(houseHtml(s, true, false).match(/data-rule=/g)).toHaveLength(RULE_IDS.length);

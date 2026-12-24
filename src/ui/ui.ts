@@ -1,7 +1,7 @@
 import { deviceLabels, type InputSlot, type MenuAction } from '../core/bindings';
 import { formatNumber, formatTime } from '../core/math';
 import { ASSIST, PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
-import { ENEMIES } from '../game/content/enemies';
+import { ENEMIES, VICTORY_TIME } from '../game/content/enemies';
 import { MAX_RELICS, PASSIVES, RARITY_COLOR, RELICS } from '../game/content/passives';
 import { activeResonances, wouldResonate } from '../game/content/resonances';
 import { FUSIONS } from '../game/content/fusions';
@@ -47,7 +47,8 @@ import type { Reel } from '../meta/reel';
 import { heardCount, heardHtml } from './heard';
 import { pawSvg, pawsHtml } from './paws';
 import { evolutionPath, fusionPartners, fusionPaths } from './evolution';
-import { houseHtml, houseMeta, ruleNames } from './house';
+import { breakMeta, houseHtml, houseMeta, ruleNames } from './house';
+import { isBreak } from '../meta/house';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
 import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
@@ -100,6 +101,11 @@ const HELP_OFFER = 'Helping hand: take softer hits next run';
 
 /** Pilot number label, e.g. "P2". */
 export const pilotLabel = (pid: number): string => `P${pid + 1}`;
+/** Where a card takes a weapon or passive, and from where if it is more than the next level. */
+const levelFoot = (o: Extract<Offer, { kind: 'weapon' | 'passive' }>): string => {
+  const from = o.from ?? o.level - 1;
+  return `${pips(from, 5, o.level)}<span>LV ${from > 0 && o.level > from + 1 ? `${from} → ` : ''}${o.level}</span>`;
+};
 const pilotColor = (pid: number): string => PLAYER_COLORS[pid % PLAYER_COLORS.length]!;
 const pilotMark = (pid: number): string => PLAYER_MARKS[pid % PLAYER_MARKS.length]!;
 
@@ -150,6 +156,8 @@ export interface UiCallbacks {
   setHouse(change: RuleId | 'surprise' | null): void;
   /** Launches under the house rules that are on. */
   flyHouse(coop: boolean): void;
+  /** Launches the four-minute storm. */
+  flyBreak(): void;
   openTrials(): void;
   startTrial(id: TrialId): void;
   /** A dare was pasted or picked from the list. */
@@ -611,6 +619,7 @@ export class UI {
         <p class="tagline">One small starship against a crystal armada, led by an overlord who writes poetry. Your guns fire on their own: steer, dash, chain the combo and hold the line for 10:00.</p>
         <button class="btn btn-primary" data-act="play"><span>Play${save.storm.level > 0 ? `<small>Storm Level ${save.storm.level}</small>` : ''}</span> <span class="key">${touch ? 'TAP' : 'ENTER'}</span></button>
         <div class="menu-grid">
+          ${save.stats.runs > 0 ? `<button class="btn btn-break wide" data-act="break"><span>Coffee Break</span><span class="meta">${breakMeta(save)}</span></button>` : ''}
           <button class="btn btn-gold wide" data-act="daily">
             <span>Daily Run</span>
             <span class="meta">${esc(daily.modifier.name)} · ${played ? `best ${formatNumber(save.daily.best[daily.date] ?? 0)}` : `+${dailyBonus(streak + 1)} ◈`}${streak > 0 ? ` · <span class="streak">🔥 ${streak}</span>` : ''}</span>
@@ -647,6 +656,7 @@ export class UI {
       </div>`;
     this.bind(s, '[data-act="play"]', () => this.cb.play(false));
     this.bind(s, '[data-act="daily"]', () => this.cb.play(true));
+    this.bind(s, '[data-act="break"]', () => this.cb.flyBreak());
     this.bind(s, '[data-act="coop"]', () => this.cb.openCoop());
     this.bind(s, '[data-act="hangar"]', () => this.showHangar(save));
     this.bind(s, '[data-act="storm"]', () => this.showStorm(save));
@@ -1211,10 +1221,10 @@ export class UI {
           foot = `<span>${FUSIONS[o.id].needs.map((id) => esc(WEAPONS[id].name)).join(' + ')}</span>`;
         } else if (o.kind === 'weapon') {
           tag = o.isNew ? 'NEW WEAPON' : 'WEAPON';
-          foot = `${pips(o.level - 1, 5, o.level - 1)}<span>LV ${o.level}</span>`;
+          foot = levelFoot(o);
         } else if (o.kind === 'passive') {
           tag = o.isNew ? 'NEW PASSIVE' : 'PASSIVE';
-          foot = `${pips(o.level - 1, 5, o.level - 1)}<span>LV ${o.level}</span>`;
+          foot = levelFoot(o);
           const evolves = Object.values(WEAPONS).find((w) => w.evolvesWith === o.id);
           if (evolves && o.isNew) foot += `</div><div class="o-foot"><span>Evolves ${esc(evolves.name)}</span>`;
         } else if (o.kind === 'relic') {
@@ -1447,12 +1457,12 @@ export class UI {
     const s = this.screen('victory');
     s.className = 'screen modal scrim-heavy';
     this.coopMenus = world.coop;
-    const v = STORY.victory;
+    const v = world.pace > 1 ? STORY.victoryShort : STORY.victory;
     const score = world.coop
       ? `Your squad of ${world.players.length} held the line with <b class="num">${formatNumber(world.score)}</b> points. Fly on together into <b>Overtime</b>, where Overlord Facetius is about to finish his poem, or cash out now.`
       : `You held the line with <b class="num">${formatNumber(world.score)}</b> points. Keep going into <b>Overtime</b>, where Overlord Facetius is about to finish his poem, or cash out now.`;
     s.innerHTML = `<div class="panel modal-box victory-box">
-      <div><div class="eyebrow">Victory · 10:00 survived${world.coop ? ' · squad victory' : ''}</div><h2 class="victory-title">${esc(v.title)}</h2></div>
+      <div><div class="eyebrow">Victory · ${formatTime(VICTORY_TIME / world.pace)} survived${world.coop ? ' · squad victory' : ''}</div><h2 class="victory-title">${esc(v.title)}</h2></div>
       <div class="victory-text">${v.paragraphs.map((p, i) => `<p style="animation-delay:${(0.25 + i * 0.35).toFixed(2)}s">${esc(p)}</p>`).join('')}</div>
       <p class="victory-score">${score}</p>
       <div class="modal-actions">
@@ -1547,7 +1557,9 @@ export class UI {
     s.className = 'screen scrim-heavy';
     const coop = (r.players ?? 1) > 1 && !!r.team;
     const house = r.house ? ruleNames(r.house) : '';
-    const mode = house ? `${coop ? `Co-op · ${r.players} pilots` : 'Solo'} · Same house rules` : coop ? `Co-op · ${r.players} pilots` : r.daily ? 'Daily Run' : 'Solo · Normal run';
+    // The short storm is a run like any other: it moves the rank, and leads back to the long one.
+    const short = isBreak(r.house);
+    const mode = short && !coop ? 'Another four minutes' : house ? `${coop ? `Co-op · ${r.players} pilots` : 'Solo'} · Same house rules` : coop ? `Co-op · ${r.players} pilots` : r.daily ? 'Daily Run' : 'Solo · Normal run';
     this.coopMenus = coop;
     const killedBoss = r.bossesKilled.map((k) => ENEMIES[k].name).join(', ');
     const head = r.victory ? (coop ? 'Squad victory' : 'Victory') : story.retreat ? 'Retreated' : coop ? 'Squad down' : 'Ship lost';
@@ -1588,8 +1600,8 @@ export class UI {
           <div class="dim">${
             house
               ? sum.prevBest.score > 0
-                ? `Best with this mix ${formatNumber(Math.max(sum.prevBest.score, r.score))}`
-                : 'The first run with this mix'
+                ? `${short ? 'Best Coffee Break' : 'Best with this mix'} ${formatNumber(Math.max(sum.prevBest.score, r.score))}`
+                : short ? 'Your first Coffee Break' : 'The first run with this mix'
               : coop
               ? sum.prevBest.score > 0
                 ? `Team score · squad best (${r.players} captains) ${formatNumber(Math.max(sum.prevBest.score, r.score))}`
@@ -1606,7 +1618,7 @@ export class UI {
       ${offersHelp(sum, save) && !story.retreat ? `<div class="res-help"><button class="btn btn-sm" data-act="assist">${HELP_OFFER}</button></div>` : ''}
       <div class="result-actions">
         <button class="btn btn-primary" data-act="again"><span>Play again<small>${mode}${weather}</small></span><span class="key">${touch ? 'TAP' : coop ? 'ENTER · E · Ⓐ' : 'ENTER'}</span></button>
-        ${house ? '<button class="btn" data-act="house">Change the rules</button>' : !coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
+        ${house && !(short && !coop) ? '<button class="btn" data-act="house">Change the rules</button>' : !coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
         <button class="btn btn-gold" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : goal ? `${formatNumber(goal.missing)} ◈ to go` : ''}</span></button>
         <button class="btn" data-act="menu">Return to title</button>
       </div>
@@ -1631,7 +1643,7 @@ export class UI {
           </div>
           ${killedBoss ? `<p class="dim" style="margin:12px 0 0">Defeated: ${esc(killedBoss)}</p>` : ''}
           ${card ? `<div class="run-card"><div class="run-strip" role="img" aria-label="${esc(marksLabel(card.marks))}">${card.marks.map((m) => `<i class="${m}"></i>`).join('')}</div><button class="btn btn-sm" data-act="copy-card">Copy run card</button>${card.dare ? '<button class="btn btn-sm btn-gold" data-act="dare">Dare a friend</button>' : ''}</div>` : ''}
-          <div style="margin-top:16px" ${house ? 'hidden' : ''}>
+          <div style="margin-top:16px" ${house && !short ? 'hidden' : ''}>
             <div class="rank-row"><span class="eyebrow">Rank ${save.rank}</span><span class="dim num">+${formatNumber(sum.rankXpGained)} XP</span></div>
             <div class="meter" style="--c: var(--violet);margin-top:6px"><i id="res-rank" style="width:${sum.rankUps.length ? 0 : ((sum.rankXpBefore / need) * 100).toFixed(1)}%"></i></div>
           </div>
@@ -1659,6 +1671,7 @@ export class UI {
     this.bind(s, '[data-act="again"]', () => {
       if (this.inGrace()) return;
       if (coop) this.cb.again();
+      else if (short) this.cb.flyBreak();
       else if (house) this.cb.flyHouse(false);
       else this.cb.play(r.daily);
     });

@@ -118,8 +118,9 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
 | **Ship mastery**  | rank XP, per ship flown          | cores, a lendable ultimate, two paints     |
 | **Field Guide**   | meeting, beating, carrying       | cores at each quarter of its entries       |
 | **Daily Run**     | one seeded run per day           | streak bonus cores, daily best             |
-| **House Rules**   | any mix of sixteen silly twists  | cores by the minute, a best score per mix  |
-| **Trials**        | nine one-minute challenges       | cores once per medal, the Laurel trail     |
+| **Coffee Break**  | the whole storm in four minutes  | rank, mastery and lifetime totals, cores by the minute |
+| **House Rules**   | any mix of seventeen silly twists | cores by the minute, a best score per mix |
+| **Trials**        | ten one-minute challenges        | cores once per medal, the Laurel trail     |
 | **Fleet Board**   | score, in any run but a Trial    | cores once per place, someone to beat next |
 | **Personal best** | score / time / combo             | "NEW BEST" fanfare, ghost bar, pace line   |
 
@@ -254,8 +255,8 @@ bare code. Pasting the whole message into the box on the Trials screen works eve
 
 ### House Rules
 
-Sixteen twists, any number at once, solo or with a squad (`game/content/rules.ts`). The Daily Run draws one
-of the same sixteen each day; on the House Rules screen the player picks, or **Surprise me** deals two to four.
+Seventeen twists, any number at once, solo or with a squad (`game/content/rules.ts`). The Daily Run draws one
+of them each day, all but Coffee Break; on the House Rules screen the player picks, or **Surprise me** deals two to four.
 
 | Rule | What it does |
 | --- | --- |
@@ -269,6 +270,7 @@ of the same sixteen each day; on the House Rules screen the player picks, or **S
 | Full Arsenal | four weapons from the start (drawn from their own stream), 30% more aliens |
 | Lights Out | headlights only. Eyes glow in the dark; captains, elites, pickups, comets and blasts light up what is near them |
 | Double Booking | both keepers of each gate come at once, with half a hull each |
+| Coffee Break | the whole storm in four minutes, and every upgrade counts twice (see below) |
 
 - **Nothing at stake.** A run pays 15 cores a minute for at most ten minutes, whatever the mix does to the score.
   Records, missions, rank, mastery, unlocks, the Field Guide, the crew's memory and the Fleet Board stay as they
@@ -280,6 +282,24 @@ of the same sixteen each day; on the House Rules screen the player picks, or **S
 - Measured with a rank 5 bot and an empty Workshop (24 runs each for the two hardest, 12 for the rest): a run without rules reaches
   10:00 8 times in 12; Black Ice 9 in 24 and Double Booking 10 in 24 are the hard ones, Gold Rush (12 in 12) the
   easy one. Random mixes of two to five all reached 10:00 in at least one run of four.
+
+### Coffee Break
+
+For when there is no time for a full run: three captains, four sectors and a victory in 4:00, with a button of its
+own on the title screen once somebody has flown a run. It is the seventeenth house rule (`coffee`), so it mixes with the
+others and works for a squad.
+
+- **One clock for the pilot, one for the storm.** `world.time` stays in seconds; `world.age` is how old the storm is and
+  runs 2.5 times as fast (`RULE.coffee.pace`). Everything that asks how far along the run is asks `age`: the
+  director's schedule, enemy hulls and speed, signals, sectors, the finale. Captains come at 1:12, 2:24 and 3:36, the
+  Overlord at 4:24. Surges, elites, comets and weather come 1.6 times as often, not 2.5, so there is still room to fly.
+- **Every upgrade counts twice.** A new weapon arrives at level 2, the next card takes it to 4, tuning doubles, and the
+  card shows from where to where. That leaves about ten cards a minute against seven in a long run. Captains have 60% of their hull.
+- **A real run, only shorter.** Flown with no other rule on, it earns rank, ship mastery and lifetime totals (and so new
+  ships) like any four minutes would, pays 15 cores a minute and keeps its own best score. Records, missions, Storm
+  Levels and the Fleet Board belong to the long run. Seeing it through earns *Still Warm*.
+- Measured with bots, 20 runs each against the long run: a new player's gets to the end 7 times (8 in the long one), a
+  middling one 14 (14), a veteran's 14 (15).
 
 ### 3.5 Co-op (local, 2–4 captains)
 

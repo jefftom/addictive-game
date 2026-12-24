@@ -1,4 +1,4 @@
-import { TAU, clamp, formatNumber, lerp } from '../core/math';
+import { TAU, clamp, formatNumber, lerp, formatTime } from '../core/math';
 import { dashLayout, TOUCH_RADIUS, ultLayout } from '../core/touch';
 import { COMBO_TIERS } from '../game/combo';
 import { MAX_PLAYERS, PLAYER_COLORS, PLAYER_MARKS, ZOOM_MAX } from '../game/content/coop';
@@ -31,7 +31,7 @@ import { MateFx } from './matefx';
 import { LatticeFx } from './latticefx';
 import { SECTORS, type GalaxyEvent } from './galaxy';
 import { gridEvent, gridFrame } from './gridfx';
-import { anticipatedSector } from './sectorwarp';
+import { WARP_LEAD, anticipatedSector } from './sectorwarp';
 import { DARE_COLOR, rivalColor, type Rival } from '../meta/board';
 import { coopHudBand, drawHud, type HudState } from './hud';
 import { PAL, gemTier } from './palette';
@@ -402,7 +402,7 @@ export class Renderer {
   /** Starts the warp a little before a forced sector change (render-side only; reads the clock). */
   private anticipateSector(world: World): void {
     if (world.gameOver) return;
-    const next = anticipatedSector(world.sector, world.time);
+    const next = anticipatedSector(world.sector, world.age, WARP_LEAD * world.pace);
     if (next !== null) this.bg.galaxy.setSector(next, { warp: true });
   }
 
@@ -865,7 +865,7 @@ export class Renderer {
           P.confetti(cx, cy - 40, PAL.combo, 70);
           break;
         case 'victory':
-          this.callouts.add('10:00 SURVIVED', PAL.gold, 1.1, 'VICTORY', 2.5);
+          this.callouts.add(`${formatTime(Math.floor(world.time))} SURVIVED`, PAL.gold, 1.1, 'VICTORY', 2.5);
           P.confetti(cx, cy - 40, PAL.combo, 120);
           break;
         case 'shoot':

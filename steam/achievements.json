@@ -163,6 +163,13 @@
       "hidden": false
     },
     {
+      "id": "stillwarm",
+      "apiName": "ACH_STILLWARM",
+      "displayName": "Still Warm",
+      "description": "Outlast the storm on a Coffee Break",
+      "hidden": false
+    },
+    {
       "id": "nightmare",
       "apiName": "ACH_NIGHTMARE",
       "displayName": "Nightmare Walker",

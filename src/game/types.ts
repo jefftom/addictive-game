@@ -633,7 +633,7 @@ export interface ControlInput {
 
 /** A twist on the rules (content/rules.ts): the Daily Run has one, a run under house rules any number. */
 export type RuleId =
-  | 'swarm' | 'glass' | 'hyper' | 'bounty' | 'rich' | 'blitz' | 'giants'
+  | 'coffee' | 'swarm' | 'glass' | 'hyper' | 'bounty' | 'rich' | 'blitz' | 'giants'
   | 'popcorn' | 'comets' | 'front' | 'ice' | 'headline' | 'tidy' | 'arsenal' | 'dark' | 'double';
 
 /** A wingmate in flight. */

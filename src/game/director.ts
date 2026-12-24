@@ -3,7 +3,7 @@ import { TAU, clamp } from '../core/math';
 import { rollAffixes } from './affixes';
 import { coopScaling, type CoopScaling } from './content/coop';
 import { BOSS_SCHEDULE, ENEMIES, SPAWNABLE, VICTORY_TIME } from './content/enemies';
-import { RULE } from './content/rules';
+import { RULE, paceOf } from './content/rules';
 import { TRIALS } from './content/trials';
 import { STORM, stormToughness } from './content/storm';
 import { Rng } from '../core/rng';
@@ -48,11 +48,14 @@ export class Director {
   private readonly stoodIn: readonly boolean[];
   /** Co-op difficulty row (all 1 in solo). */
   private readonly scale: CoopScaling;
+  /** Seconds of storm to one of flying. The schedule below is in storm time; callers pass the run's own clock. */
+  private readonly pace: number;
 
   constructor(cfg: RunConfig) {
     this.cfg = cfg;
     this.stoodIn = castUnderstudies(cfg);
     this.scale = coopScaling(cfg.players.length);
+    this.pace = paceOf(cfg);
     this.eliteT = 45 * this.eliteGap();
   }
 
@@ -69,6 +72,7 @@ export class Director {
 
   /** Threat points per second. */
   rate(t: number): number {
+    t *= this.pace;
     t += this.head(t);
     let r = 1.2 + 0.03 * t + 0.45 * pow(t / 60, 2);
     if (this.cfg.storm >= STORM.crowd) r *= STORM.rate;
@@ -83,6 +87,7 @@ export class Director {
   }
 
   hpMult(t: number): number {
+    t *= this.pace;
     const age = t + this.head(t);
     let m = 1 + age / 75 + pow(age / 180, 2.5);
     m *= 1 + REFIT_AGE.hulls * clamp((t - REFIT_AGE.from) / (VICTORY_TIME - REFIT_AGE.from), 0, 1);
@@ -92,24 +97,26 @@ export class Director {
   }
 
   speedMult(t: number): number {
+    t *= this.pace;
     return (1 + Math.min(0.25, (t + this.head(t)) / 1200)) * (this.cfg.storm >= STORM.breeze ? STORM.speed : 1);
   }
 
   dmgMult(t: number): number {
+    t *= this.pace;
     return (1 + (t + this.head(t)) / 300 + Math.max(0, t - VICTORY_TIME) / 120) * stormToughness(this.cfg.storm);
   }
 
   bossHpMult(): number {
-    return (1 + this.overtimeCycle * 0.8) * this.scale.bossHp * stormToughness(this.cfg.storm);
+    return (1 + this.overtimeCycle * 0.8) * this.scale.bossHp * stormToughness(this.cfg.storm) * (this.pace > 1 ? RULE.coffee.captain : 1);
   }
 
   nextBossInfo(t: number): { name: string; at: number } | null {
     const next = BOSS_SCHEDULE[this.bossIdx];
-    if (next) return { name: ENEMIES[this.bossAt(this.bossIdx).kind].name, at: next.at };
-    if (t >= VICTORY_TIME) {
-      if (!this.overlordCame) return { name: ENEMIES.facetius.name, at: OVERLORD_AT };
+    if (next) return { name: ENEMIES[this.bossAt(this.bossIdx).kind].name, at: next.at / this.pace };
+    if (t * this.pace >= VICTORY_TIME) {
+      if (!this.overlordCame) return { name: ENEMIES.facetius.name, at: OVERLORD_AT / this.pace };
       const { kind } = this.overtimeBoss(this.overtimeCycle);
-      return { name: ENEMIES[kind].name, at: this.nextOvertimeBoss };
+      return { name: ENEMIES[kind].name, at: this.nextOvertimeBoss / this.pace };
     }
     return null;
   }
@@ -130,7 +137,8 @@ export class Director {
   }
 
   update(world: World, dt: number): void {
-    const t = world.time;
+    const t = world.time * this.pace;
+    const { brisk } = world;
     const rng = world.spawnRng;
 
     // Opening wave: a loose ring just off the team so the first kills (and level-up) come fast.
@@ -172,7 +180,7 @@ export class Director {
 
     // Continuous budget.
     const bossFactor = !world.boss ? 1 : world.boss.kind === 'facetius' ? 0.25 : 0.4;
-    this.budget = Math.min(60 * this.scale.spawn, this.budget + this.rate(t) * world.routes.mods.rate * bossFactor * dt);
+    this.budget = Math.min(60 * this.scale.spawn, this.budget + this.rate(world.time) * world.routes.mods.rate * bossFactor * dt);
     if (this.pendingKind === null) this.pendingKind = this.chooseKind(t, rng);
     let guard = 0;
     while (this.pendingKind !== null && guard++ < 40) {
@@ -200,7 +208,7 @@ export class Director {
     }
 
     // Surges: a ring of enemies closing in from every side.
-    this.surgeT -= dt;
+    this.surgeT -= dt * brisk;
     if (this.surgeT <= 0) {
       this.surgeT = this.cfg.storm >= STORM.surges ? STORM.surgeEvery : 45;
       // Draw from the seeded stream unconditionally so the sequence never depends on play.
@@ -223,7 +231,7 @@ export class Director {
     }
 
     // Elites.
-    this.eliteT -= dt * world.routes.mods.elites;
+    this.eliteT -= dt * brisk * world.routes.mods.elites;
     if (this.eliteT <= 0) {
       this.eliteT = (this.cfg.rules.includes('bounty') ? 25 : 50) * this.eliteGap();
       const pt = world.spawnPoint(80);
@@ -233,7 +241,7 @@ export class Director {
 
   private spawnElite(world: World, x: number, y: number): void {
     const rng = world.spawnRng;
-    const t = world.time;
+    const t = world.time * this.pace;
     const options = SPAWNABLE.filter((k) => k !== 'swarmling' && k !== 'tether' && ENEMIES[k].unlockAt <= t + this.head(t));
     const kind = options.length > 0 ? rng.pick(options) : 'drifter';
     world.spawnEnemy(kind, x, y, true, rollAffixes(rng, this.eliteCount++, t, this.cfg.hardMode, this.cfg.storm >= STORM.twists));

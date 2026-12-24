@@ -36,7 +36,7 @@ export class Signals {
 
     const s = this.active;
     if (!s) {
-      if (world.time >= this.nextT && this.clearSky(world)) this.start(world, this.podDue(world) ? 'pod' : this.draw(world.time));
+      if (world.age >= this.nextT && this.clearSky(world)) this.start(world, this.podDue(world) ? 'pod' : this.draw(world.age));
       return;
     }
     s.t += dt;
@@ -66,21 +66,21 @@ export class Signals {
 
   /** One pod a run, and a second chance if the first drifts off. */
   private podDue(world: World): boolean {
-    return !!world.cfg.rescue && !this.rescued && this.pods < POD.tries && world.time >= POD.from + this.pods * POD.again;
+    return !!world.cfg.rescue && !this.rescued && this.pods < POD.tries && world.age >= POD.from + this.pods * POD.again;
   }
 
   /** Quiet around capital ships: never during one, nor right before one arrives, nor while the gates are open. */
   private clearSky(world: World): boolean {
     if (world.boss) {
-      this.nextT = Math.max(this.nextT, world.time + 8);
+      this.nextT = Math.max(this.nextT, world.age + 8);
       return false;
     }
     if (world.routes.gates.length > 0) {
-      this.nextT = Math.max(this.nextT, world.time + 6);
+      this.nextT = Math.max(this.nextT, world.age + 6);
       return false;
     }
     const next = world.nextBoss();
-    return !next || next.at - world.time > SIGNAL_BOSS_QUIET;
+    return !next || (next.at - world.time) * world.pace > SIGNAL_BOSS_QUIET;
   }
 
   /** Shuffled bag: every signal comes up before any repeats, and never twice in a row. */
@@ -116,7 +116,7 @@ export class Signals {
         break;
       case 'hunt': {
         // The order brings its own prey, so it can always be met.
-        const n = this.wave(world, cx, cy, a, 16 + world.time / 14);
+        const n = this.wave(world, cx, cy, a, 16 + world.age / 14);
         s.goal = Math.round(clamp(this.rate * def.limit + n * 0.75, 14, 900));
         break;
       }
@@ -152,7 +152,7 @@ export class Signals {
         const e = world.spawnEnemy('courier', cx + cos(a) * 420, cy + sin(a) * 420);
         if (!e) {
           this.active = null;
-          this.nextT = world.time + 5;
+          this.nextT = world.age + 5;
           return;
         }
         // A squad brings several times the guns to one hull.
@@ -176,7 +176,7 @@ export class Signals {
     for (let i = 0; i < n; i++) {
       const a = offset + (i / n) * TAU;
       const r = world.clearRadius(x, y, a, radius);
-      if (world.spawnEnemy(world.time > 60 && i % 2 === 0 ? 'swarmling' : 'drifter', x + cos(a) * r, y + sin(a) * r)) spawned++;
+      if (world.spawnEnemy(world.age > 60 && i % 2 === 0 ? 'swarmling' : 'drifter', x + cos(a) * r, y + sin(a) * r)) spawned++;
     }
     return spawned;
   }
@@ -187,7 +187,7 @@ export class Signals {
     if (inside > 0) {
       if (!s.lit) {
         s.lit = true;
-        this.wave(world, s.x, s.y, this.rng.next() * TAU, 12 + world.time / 14);
+        this.wave(world, s.x, s.y, this.rng.next() * TAU, 12 + world.age / 14);
         world.events.push({ t: 'signalstep', id: s.id, x: s.x, y: s.y, n: 0 });
       }
       s.progress += dt * (1 + 0.4 * (inside - 1));
@@ -247,7 +247,7 @@ export class Signals {
       s.limit = Math.max(s.limit, s.t + POD.perCrack);
       if (!s.lit) {
         s.lit = true;
-        this.wave(world, s.x, s.y, this.rng.next() * TAU, 10 + world.time / 16);
+        this.wave(world, s.x, s.y, this.rng.next() * TAU, 10 + world.age / 16);
       }
       world.events.push({ t: 'signalstep', id: s.id, x: s.x, y: s.y, n: s.progress });
       if (s.progress >= s.goal) {
@@ -285,12 +285,12 @@ export class Signals {
 
   private finish(world: World, s: Signal, ok: boolean): void {
     this.active = null;
-    this.nextT = world.time + SIGNAL_GAP;
+    this.nextT = world.age + SIGNAL_GAP;
     if (ok) {
       world.runStats.signals++;
       if (!world.runStats.answered.includes(s.id)) world.runStats.answered.push(s.id);
       this.reward(world, s);
-      world.addScore(Math.round(400 * (1 + world.time / 60) * world.scoreMult()));
+      world.addScore(Math.round(400 * (1 + world.age / 60) * world.scoreMult()));
     }
     world.events.push({ t: 'signalend', id: s.id, ok, x: s.x, y: s.y });
   }

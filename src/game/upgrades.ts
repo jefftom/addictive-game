@@ -1,6 +1,7 @@
 import { pow } from '../core/dmath';
 import { MAX_PASSIVE_LEVEL, MAX_PASSIVES, MAX_RELICS, PASSIVES, PASSIVE_IDS, RARITY_WEIGHT, RELICS, RELIC_IDS, TUNES, TUNE_IDS } from './content/passives';
 import { REFITS, REFIT_IDS } from './content/refits';
+import { RULE } from './content/rules';
 import { FUSIONS, FUSION_COLOR } from './content/fusions';
 import { MAX_WEAPON_LEVEL, WEAPONS } from './content/weapons';
 import { availableFusions, fuse, mountsUsed } from './fusions';
@@ -9,13 +10,14 @@ import type { FusionId, PassiveId, Rarity, RefitId, RelicId, TuneId, WeaponId } 
 import type { World } from './world';
 
 export type Offer =
-  | { kind: 'weapon'; id: WeaponId; level: number; isNew: boolean }
+  /** `from`: the level it is at now, on a card that is worth more than one. */
+  | { kind: 'weapon'; id: WeaponId; level: number; isNew: boolean; from?: number }
   | { kind: 'evolve'; id: WeaponId }
   | { kind: 'fuse'; id: FusionId }
   | { kind: 'refit'; id: RefitId }
-  | { kind: 'passive'; id: PassiveId; level: number; isNew: boolean }
+  | { kind: 'passive'; id: PassiveId; level: number; isNew: boolean; from?: number }
   | { kind: 'relic'; id: RelicId }
-  | { kind: 'tune'; id: TuneId; size: TuneSize }
+  | { kind: 'tune'; id: TuneId; size: TuneSize; times?: number }
   | { kind: 'heal' }
   | { kind: 'cores'; amount: number }
   | { kind: 'score'; amount: number };
@@ -74,13 +76,14 @@ interface Candidate {
 
 export function offerCandidates(world: World, cache: boolean, pid = 0): Candidate[] {
   const { cfg } = world;
+  const step = cardStep(world);
   const { build, stats, jettisoned } = world.players[pid]!;
   const out: Candidate[] = [];
   const ownedWeapons = new Set(build.weapons.map((w) => w.id));
 
   for (const w of build.weapons) {
     if (!w.evolved && w.level < MAX_WEAPON_LEVEL) {
-      out.push({ offer: { kind: 'weapon', id: w.id, level: w.level + 1, isNew: false }, weight: 11 });
+      out.push({ offer: { kind: 'weapon', id: w.id, isNew: false, ...raise(w.level, step, MAX_WEAPON_LEVEL) }, weight: 11 });
     }
     if (w.level >= MAX_WEAPON_LEVEL) {
       for (const id of REFIT_IDS) if (REFITS[id].weapon === w.id && !w.refits.includes(id)) out.push({ offer: { kind: 'refit', id }, weight: REFIT_WEIGHT });
@@ -89,16 +92,16 @@ export function offerCandidates(world: World, cache: boolean, pid = 0): Candidat
   if (mountsUsed(build) < world.mounts) {
     const fresh = cfg.weaponPool.filter((id) => !ownedWeapons.has(id));
     const weight = Math.min(7, NEW_WEAPON_SHELF / fresh.length);
-    for (const id of fresh) out.push({ offer: { kind: 'weapon', id, level: 1, isNew: true }, weight });
+    for (const id of fresh) out.push({ offer: { kind: 'weapon', id, isNew: true, ...raise(0, step, MAX_WEAPON_LEVEL) }, weight });
   }
 
   const passiveCount = Object.keys(build.passives).length;
   for (const id of PASSIVE_IDS) {
     const lvl = build.passives[id] ?? 0;
     if (lvl > 0 && lvl < MAX_PASSIVE_LEVEL) {
-      out.push({ offer: { kind: 'passive', id, level: lvl + 1, isNew: false }, weight: 9 });
+      out.push({ offer: { kind: 'passive', id, isNew: false, ...raise(lvl, step, MAX_PASSIVE_LEVEL) }, weight: 9 });
     } else if (lvl === 0 && passiveCount < MAX_PASSIVES) {
-      out.push({ offer: { kind: 'passive', id, level: 1, isNew: true }, weight: 5 });
+      out.push({ offer: { kind: 'passive', id, isNew: true, ...raise(0, step, MAX_PASSIVE_LEVEL) }, weight: 5 });
     }
   }
 
@@ -198,7 +201,7 @@ export function generateOffers(world: World, count: number, cache = false, pid =
     { kind: 'score', amount: 500 + Math.floor(world.time) * 10 },
   ];
   // One tuning card always leads, then whatever the shuffle brings.
-  const [lead, ...rest] = offers.length < count ? rng.shuffle(TUNE_IDS.map((id): Offer => ({ kind: 'tune', id, size: tuneSize(world, pid) }))) : [];
+  const [lead, ...rest] = offers.length < count ? rng.shuffle(TUNE_IDS.map((id): Offer => ({ kind: 'tune', id, size: tuneSize(world, pid), ...(cardStep(world) > 1 ? { times: cardStep(world) } : {}) }))) : [];
   const fillers = lead ? [lead, ...rng.shuffle([...rest, ...bonus])] : [];
   for (const f of fillers) {
     if (offers.length >= count) break;
@@ -213,14 +216,25 @@ function tuneSize(world: World, pid: number): TuneSize {
   return roll < TUNE_LUCK.quad * luck ? 4 : roll < (TUNE_LUCK.quad + TUNE_LUCK.double) * luck ? 2 : 1;
 }
 
+/** What one card is worth: two levels on a Coffee Break. */
+const cardStep = (world: World): number => (world.cfg.rules.includes('coffee') ? RULE.coffee.step : 1);
+
+const tuneWorth = (o: Extract<Offer, { kind: 'tune' }>): number => o.size * (o.times ?? 1);
+
+const raise = (from: number, step: number, max: number): { level: number; from?: number } => ({ level: Math.min(max, from + step), ...(step > 1 ? { from } : {}) });
+
 export function applyOffer(world: World, offer: Offer, pid = 0): void {
   const p = world.players[pid]!;
   const { build } = p;
+  const step = cardStep(world);
   switch (offer.kind) {
     case 'weapon': {
       const existing = build.weapons.find((w) => w.id === offer.id);
-      if (existing) existing.level = Math.min(MAX_WEAPON_LEVEL, existing.level + 1);
-      else if (mountsUsed(build) < world.mounts) world.addWeapon(offer.id, pid);
+      if (existing) existing.level = Math.min(MAX_WEAPON_LEVEL, existing.level + step);
+      else if (mountsUsed(build) < world.mounts) {
+        world.addWeapon(offer.id, pid);
+        build.weapons.at(-1)!.level = step;
+      }
       break;
     }
     case 'evolve': {
@@ -242,7 +256,7 @@ export function applyOffer(world: World, offer: Offer, pid = 0): void {
       break;
     }
     case 'passive': {
-      build.passives[offer.id] = Math.min(MAX_PASSIVE_LEVEL, (build.passives[offer.id] ?? 0) + 1);
+      build.passives[offer.id] = Math.min(MAX_PASSIVE_LEVEL, (build.passives[offer.id] ?? 0) + step);
       break;
     }
     case 'relic': {
@@ -261,7 +275,7 @@ export function applyOffer(world: World, offer: Offer, pid = 0): void {
       break;
     }
     case 'tune':
-      build.tunes[offer.id] = (build.tunes[offer.id] ?? 0) + offer.size;
+      build.tunes[offer.id] = (build.tunes[offer.id] ?? 0) + tuneWorth(offer);
       break;
     case 'heal':
       world.heal(p.stats.maxHp * 0.4, pid);
@@ -291,7 +305,7 @@ export function offerTitle(o: Offer): string {
     case 'refit':
       return REFITS[o.id].name;
     case 'tune':
-      return o.size > 1 ? `${TUNES[o.id].name} ×${o.size}` : TUNES[o.id].name;
+      return tuneWorth(o) > 1 ? `${TUNES[o.id].name} ×${tuneWorth(o)}` : TUNES[o.id].name;
     case 'heal':
       return 'Field Repair';
     case 'cores':
@@ -304,19 +318,19 @@ export function offerTitle(o: Offer): string {
 export function offerText(o: Offer): string {
   switch (o.kind) {
     case 'weapon':
-      return o.isNew ? WEAPONS[o.id].blurb : WEAPONS[o.id].levelText[o.level - 2] ?? '';
+      return o.isNew ? WEAPONS[o.id].blurb : WEAPONS[o.id].levelText.slice((o.from ?? o.level - 1) - 1, o.level - 1).join('. ');
     case 'evolve':
       return WEAPONS[o.id].evolvedBlurb;
     case 'fuse':
       return `${FUSIONS[o.id].text}. Both weapons keep firing and share one mount, so there is room for a new one.`;
     case 'passive':
-      return PASSIVES[o.id].text;
+      return o.from !== undefined && o.level - o.from > 1 ? `${PASSIVES[o.id].text}. Twice` : PASSIVES[o.id].text;
     case 'relic':
       return RELICS[o.id].text;
     case 'refit':
       return `${REFITS[o.id].text}.`;
     case 'tune':
-      return TUNES[o.id].text(o.size);
+      return TUNES[o.id].text(tuneWorth(o));
     case 'heal':
       return 'Restore 40% of your max HP.';
     case 'cores':

@@ -10,6 +10,7 @@ import { MATES } from './game/content/mates';
 import { ULTS } from './game/content/ults';
 import { RunLog } from './game/replay';
 import { makeTrialConfig, makeRunConfig } from './game/runconfig';
+import { RULES } from './game/content/rules';
 import { TRIALS, TRIAL_IDS } from './game/content/trials';
 import type { Trial } from './game/trials';
 import type { ControlInput, GameEvent, ModuleId, Player, RuleId, TrialId } from './game/types';
@@ -26,7 +27,7 @@ import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
 import { TRAILS } from './meta/rank';
 import { LESSON, Lessons } from './meta/lessons';
 import { Chase, RIVALS, type PaceLine } from './meta/board';
-import { applyHouse, houseBest, surprise, tidyRules, toggleRule } from './meta/house';
+import { applyHouse, houseBest, isBreak, surprise, tidyRules, toggleRule } from './meta/house';
 import { applyDare, dareConfig, dareFrom, dareLink, dareRival, dareText, keepDare } from './meta/dare';
 import { decodeDare, encodeDare, type Dare } from './meta/darecode';
 import { MomentTape } from './meta/moments';
@@ -130,8 +131,8 @@ export class App {
   private squadTape = new SquadTape();
   /** The climb up the Fleet Board; none in a Trial. */
   private chase: Chase | null = null;
-  /** The next launch is under the house rules that are on. */
-  private house = false;
+  /** What the next launch is flown under. */
+  private house: readonly RuleId[] = [];
   private dailyRun = false;
   /** The dare being flown. */
   private dare: Dare | null = null;
@@ -192,12 +193,12 @@ export class App {
     this.ui = new UI(uiRoot, {
       play: (daily) => {
         if (this.state !== 'title' && this.state !== 'results') return;
-        this.house = false;
+        this.house = [];
         this.startRun(daily);
       },
       again: () => this.again(),
       openCoop: () => {
-        this.house = false;
+        this.house = [];
         this.openCoop();
       },
       setHouse: (change) => {
@@ -208,9 +209,14 @@ export class App {
       },
       flyHouse: (coop) => {
         if (this.state !== 'title' && this.state !== 'results') return;
-        this.house = true;
+        this.house = this.save.house.on;
         if (coop) this.openCoop();
         else this.startRun(false);
+      },
+      flyBreak: () => {
+        if (this.state !== 'title' && this.state !== 'results') return;
+        this.house = ['coffee'];
+        this.startRun(false);
       },
       lobbyMouse: (slot, action) => this.lobbyMouse(slot, action),
       addBot: () => {
@@ -476,7 +482,7 @@ export class App {
       rescue: strandedMate(this.save, seed),
       rank: this.save.rank,
       daily: daily ? info.modifier.id : null,
-      house: this.debug.house ?? (this.house && !daily ? this.save.house.on : []),
+      house: this.debug.house ?? (daily ? [] : [...this.house]),
       storm: this.debug.storm ?? this.save.storm.level,
     });
     this.dailyRun = daily;
@@ -532,6 +538,7 @@ export class App {
       const { ship, mate, storm } = this.world.cfg;
       this.storyLink.startRun(this.world, {
         daily,
+        short: isBreak(house),
         // A borrowed ship has no history with this crew, and a run for fun does not use one up.
         memory: dare || house.length > 0 ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, hour: now.getHours(), today: dateKey(now) }),
       });
@@ -553,7 +560,8 @@ export class App {
       this.tutorialStage = 0;
       this.ui.tutorial(null);
     }
-    if (house.length > 0) this.ui.toast(`House rules: ${ruleNames(house)}`, '⚄', true);
+    if (isBreak(house)) this.ui.toast(`${RULES.coffee.name}: ${RULES.coffee.text}`, RULES.coffee.icon, true);
+    else if (house.length > 0) this.ui.toast(`House rules: ${ruleNames(house)}`, '⚄', true);
     if (daily) this.ui.toast(`Daily Run: ${info.modifier.name}, ${info.modifier.text}`, '☀', true);
     if (this.debug.warp > 0) {
       const w = this.world;
@@ -958,7 +966,7 @@ export class App {
     this.storyLink.endRun();
     this.comms.clear();
     this.state = 'title';
-    this.house = false;
+    this.house = [];
     this.world = this.log = null;
     this.dropReel();
     this.coop = null;
@@ -994,7 +1002,7 @@ export class App {
 
   private renderLobby(): void {
     if (!this.lobby) return;
-    this.ui.showLobby({ lobby: this.lobby, pads: this.input.connectedPads(), allowCtrl: this.input.allowCtrlDash, bots: this.debug.bots, storm: this.save.storm.level, house: this.house ? this.save.house.on : [], ult: (ship) => fittedUlt(this.save, ship) });
+    this.ui.showLobby({ lobby: this.lobby, pads: this.input.connectedPads(), allowCtrl: this.input.allowCtrlDash, bots: this.debug.bots, storm: this.save.storm.level, house: this.house, ult: (ship) => fittedUlt(this.save, ship) });
   }
 
   private lobbyMouse(slot: number, action: LobbyMouseAction): void {

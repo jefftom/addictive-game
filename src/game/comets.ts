@@ -23,8 +23,8 @@ export class Comets {
   private captain = false;
 
   /** `season`: the house rule that brings them all the time. */
-  constructor(private readonly rng: Rng, private readonly season = false) {
-    this.nextT = season ? RULE.comets.from : COMET.from;
+  constructor(private readonly rng: Rng, private readonly season = false, pace = 1) {
+    this.nextT = (season ? RULE.comets.from : COMET.from) / pace;
   }
 
   update(world: World, dt: number): void {
@@ -45,7 +45,7 @@ export class Comets {
     }
     if (world.time < this.nextT) return;
     const [lo, hi] = this.captain ? COMET.captainGap : COMET.gap;
-    this.nextT = world.time + this.rng.range(lo, hi) * (this.season ? RULE.comets.gap : 1);
+    this.nextT = world.time + this.rng.range(lo, hi) * (this.season ? RULE.comets.gap : 1) / world.brisk;
     if (this.list.length < (this.season ? RULE.comets.most : COMET.most)) this.enter(world);
   }
 

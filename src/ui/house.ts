@@ -2,7 +2,7 @@
 import { formatNumber, formatTime } from '../core/math';
 import { RULES, RULE_IDS } from '../game/content/rules';
 import type { RuleId } from '../game/types';
-import { HOUSE_CORES, houseBest } from '../meta/house';
+import { HOUSE_CORES, houseBest, isBreak } from '../meta/house';
 import type { SaveData } from '../meta/save';
 import { esc } from './dom';
 
@@ -13,6 +13,12 @@ export function houseMeta(save: SaveData): string {
   if (Object.keys(save.house.best).length === 0) return '<span class="badge badge-ice">NEW</span>';
   const n = save.house.on.length;
   return n > 0 ? `${n} ${n === 1 ? 'rule' : 'rules'} on` : 'Pick a mix';
+}
+
+/** The same for the short storm, which has a button of its own. */
+export function breakMeta(save: SaveData): string {
+  const best = houseBest(save, ['coffee'], 1);
+  return best ? `4:00 · best ${formatNumber(best.score)}` : 'The whole storm in 4:00';
 }
 
 /** `dealt`: the mix was just drawn, so its cards arrive one after another. */
@@ -39,6 +45,6 @@ export function houseHtml(save: SaveData, coop: boolean, dealt: boolean): string
       ${coop ? `<button class="btn btn-coop" data-act="fly-coop" ${on.length > 0 ? '' : 'disabled'}><span class="label">Co-op<span class="marks" aria-hidden="true">▲●■◆</span></span></button>` : ''}
       ${on.length > 0 ? '<button class="btn btn-sm" data-act="clear">Everything off</button>' : ''}
     </div>`;
-  return `<p class="dim">Any mix, any number, and nothing at stake: a run pays ${HOUSE_CORES} cores a minute for ten minutes and keeps a best score of its own. Records, missions, rank and unlocks stay exactly where they are.</p>
+  return `<p class="dim">Any mix, any number, and nothing at stake: a run pays ${HOUSE_CORES} cores a minute for ten minutes and keeps a best score of its own. ${isBreak(on) ? 'A Coffee Break on its own is a real run, only shorter: it earns rank and mastery too.' : 'Records, missions, rank and unlocks stay exactly where they are.'}</p>
     <div class="storm-split"><div class="rule-grid">${cards.join('')}</div>${now}</div>`;
 }

@@ -20,7 +20,7 @@ export type Speaker = '@pilot' | '@ai' | '@villain' | string;
 export interface Line { speaker: Speaker; text: string }
 export interface CharacterDef { id: string; name: string; role: string; color: string; glyph: string; voice: string }
 export type BarkTrigger =
-  | 'run_start' | 'daily_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
+  | 'run_start' | 'daily_start' | 'coffee_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
@@ -47,6 +47,8 @@ export interface StoryScript {
   pilotBarks: Record<string, Partial<Record<BarkTrigger, Line[]>>>;
   gameOver: Line[];
   victory: { title: string; paragraphs: string[] };
+  /** The same, after a Coffee Break. */
+  victoryShort: { title: string; paragraphs: string[] };
   overtime: Line[];
   logbook: LogbookEntry[];
 }
@@ -487,6 +489,13 @@ export const STORY: StoryScript = {
       { speaker: SCI, text: 'Daily Run parameters received. Regulation 1: do your best.' },
       { speaker: AI, text: 'Daily Run! Everyone gets the same storm. A shard experience!' },
       { speaker: V, text: 'EACH DAY YOU COME. EACH DAY YOU FALL. ONE POEM WILL DO FOR ALL.' },
+    ],
+    coffee_start: [
+      { speaker: ENG, text: 'Four minutes, Captain! I have put the kettle on! Race you!' },
+      { speaker: SCI, text: 'Regulation 11: a break lasts as long as the tea stays warm.' },
+      { speaker: AI, text: 'Quick storm! Same aliens, less waiting. Rather like toast. 9/10.' },
+      { speaker: COM, text: 'Told the armada we have a kettle on. They said they would hurry!' },
+      { speaker: V, text: 'FOUR MINUTES?! MY PROLOGUE ALONE TAKES SIX!' },
     ],
     first_kill: [
       { speaker: AI, text: 'First kill! That drone got a crystal-clear message. 7/10.' },
@@ -976,6 +985,14 @@ export const STORY: StoryScript = {
     { speaker: V, text: 'RATE MY VICTORY POEM, ONE TO FIVE SHARDS! ...HELLO? ANYONE?' },
   ],
 
+  victoryShort: {
+    title: 'The Kettle Whistles',
+    paragraphs: [
+      'Four minutes. Three capital ships. One mug of tea, still warm. Fleet Command had booked this storm for the whole afternoon.',
+      'Overlord Facetius had barely cleared his throat. He says it does not count. Lt. Gauge has checked the regulations, and it counts.',
+      'Biscuit has taken the good chair. Nobody is brave enough to ask for it back.',
+    ],
+  },
   victory: {
     title: 'The Light Holds',
     paragraphs: [

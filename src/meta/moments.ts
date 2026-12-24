@@ -70,7 +70,7 @@ export class MomentTape {
       if (ev.t === 'kill') n++;
       else if (ev.t === 'ult') this.ult = { at: tick, name: ULTS[ev.id].name };
       else if (ev.t === 'bossdead') this.found.push(clip('captain', tick, `${ev.name} falls`, this.standing(w), 100 + this.found.length));
-      else if (ev.t === 'victory') this.found.push(clip('won', tick, 'Ten minutes. Still flying.', '', 95, 2.5, 2));
+      else if (ev.t === 'victory') this.found.push(clip('won', tick, `${w.pace > 1 ? 'Four' : 'Ten'} minutes. Still flying.`, '', 95, 2.5, 2));
       else if (ev.t === 'revived') this.found.push(clip('back', tick, `P${ev.pid + 1} back in the fight`, `Pulled out by P${ev.by + 1}`, 60));
       else if (ev.t === 'cometend') this.bowled(tick, ev.kills, ev.n);
       else if (ev.t === 'gasend') this.flashover(tick, ev.kills);

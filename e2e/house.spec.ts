@@ -134,3 +134,47 @@ test('Lights Out hides the armada, never its shots', async ({ page }) => {
   expect(seen.dark).toBeLessThan(seen.lit * 0.6);
   expect(seen.shotDark).toBeGreaterThan(seen.shotLit * 0.75);
 });
+
+test('Coffee Break: four minutes from the title, and the rank moves', async ({ page }) => {
+  await open(page);
+  await page.locator('#screen-title [data-act="break"]').click();
+  expect(await rules(page)).toEqual(['coffee']);
+  await expect(page.locator('.toast').filter({ hasText: 'Every upgrade counts twice' })).toBeVisible();
+  await page.evaluate(() => {
+    const { world } = (window as unknown as Probe).shardstorm;
+    world.addXp(world.xpNext);
+  });
+  const card = page.locator('#screen-levelup .offer').filter({ hasText: /NEW (WEAPON|PASSIVE)/ }).first();
+  await expect(card).toContainText('LV 2');
+  await expect(card.locator('.pips i.next')).toHaveCount(2);
+  await page.waitForTimeout(700);
+  await card.click();
+  await page.evaluate(() => {
+    const { world } = (window as unknown as Probe).shardstorm;
+    world.addXp = () => {};
+    world.players[0]!.stats.maxHp = world.players[0]!.hp = 1e6;
+    world.time = 239.8;
+  });
+  const won = page.locator('#screen-victory');
+  await expect(won).toContainText('04:00 survived');
+  await expect(won).toContainText('The Kettle Whistles');
+  await page.waitForTimeout(1200);
+  await won.locator('[data-act="cashout"]').click();
+  const s = page.locator('#screen-results');
+  await expect(s).toContainText('Your first Coffee Break');
+  await expect(s.locator('.rank-row').first()).toBeVisible();
+  await expect(s.locator('.run-strip i')).toHaveCount(4);
+  const save = await page.evaluate(() => (window as unknown as Probe).shardstorm.save);
+  expect(save.rank * 1e6 + save.rankXp).toBeGreaterThan(4e6);
+  expect([save.stats.runs, save.stats.bestScore, save.house.on]).toEqual([7, 9000, []]);
+  await page.waitForTimeout(1200);
+  await s.locator('[data-act="again"]').click();
+  await expect.poll(() => rules(page)).toEqual(['coffee']);
+});
+
+test('Coffee Break waits until a run has been flown', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('shardstorm.save', JSON.stringify({ version: 2, tutorialDone: true, story: { introSeen: true } })));
+  await page.goto('/');
+  await expect(page.locator('#screen-title [data-act="play"]')).toBeVisible();
+  await expect(page.locator('#screen-title [data-act="break"]')).toHaveCount(0);
+});

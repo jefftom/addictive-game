@@ -146,6 +146,7 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   run_start: { priority: S, chance: 1, cooldown: 0 },
   daily_start: { priority: S, chance: 1, cooldown: 0 },
   coop_start: { priority: S, chance: 1, cooldown: 0 },
+  coffee_start: { priority: S, chance: 1, cooldown: 0 },
   first_kill: { priority: C, chance: 1, cooldown: 0 },
   levelup: { priority: C, chance: 0.5, cooldown: 10 },
   evolve: { priority: R, chance: 1, cooldown: 3 },
@@ -252,6 +253,8 @@ export interface RunStartOptions {
   /** Index of the local player (whose captain voices generic '@pilot' lines). Default 0. */
   local?: number;
   daily?: boolean;
+  /** A Coffee Break. */
+  short?: boolean;
   /** Defaults to ships.length > 1. */
   coop?: boolean;
   /** Queue the sector 0 arrival + opening bark. Default true. */
@@ -390,7 +393,7 @@ export class StoryDirector {
       this.sectorsSeen.add(0);
       return;
     }
-    const opener: BarkTrigger = opts.daily ? 'daily_start' : this.coop ? 'coop_start' : 'run_start';
+    const opener: BarkTrigger = opts.daily ? 'daily_start' : opts.short ? 'coffee_start' : this.coop ? 'coop_start' : 'run_start';
     if (this.memory && !this.memory.fresh) this.sectorsSeen.add(0);
     else this.queueSector(0);
     if (this.memory?.scene) {

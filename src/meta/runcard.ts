@@ -10,15 +10,17 @@ import type { RunResult } from './result';
 export type MinuteMark = 'clean' | 'hit' | 'captain' | 'lost' | 'none';
 
 const GLYPHS: Record<MinuteMark, string> = { clean: '🟦', hit: '🟧', captain: '⭐', lost: '💥', none: '⬛' };
-const MINUTES = VICTORY_TIME / 60;
 
 /** Watches a run from outside the simulation and keeps one mark per minute. */
 export class RunTape {
   private seen: MinuteMark[] = [];
+  /** Minutes in a whole run: ten, or four on a Coffee Break. */
+  private minutes = VICTORY_TIME / 60;
 
   frame(world: World): void {
+    this.minutes = VICTORY_TIME / 60 / world.pace;
     const i = Math.floor(world.time / 60);
-    if (i >= MINUTES) return;
+    if (i >= this.minutes) return;
     let mark = this.seen[i] ?? 'clean';
     for (const ev of world.events) {
       if (ev.t === 'bossdead') mark = 'captain';
@@ -27,10 +29,10 @@ export class RunTape {
     this.seen[i] = mark;
   }
 
-  /** The ten minutes of the run; `time` and `lost` say where it ended, if it was before 10:00. */
+  /** Every minute of the run; `time` and `lost` say where it ended, if it was before the storm did. */
   marks(time: number, lost: boolean): MinuteMark[] {
     const end = Math.floor(time / 60);
-    return Array.from({ length: MINUTES }, (_, i) => (i > end ? 'none' : i === end && lost ? 'lost' : this.seen[i] ?? 'clean'));
+    return Array.from({ length: this.minutes }, (_, i) => (i > end ? 'none' : i === end && lost ? 'lost' : this.seen[i] ?? 'clean'));
   }
 }
 

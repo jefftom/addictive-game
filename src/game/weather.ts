@@ -50,7 +50,7 @@ export class Weather {
     if (world.time < this.nextT) return;
     const id = this.front ? this.rng.pick(FRONTS) : own!;
     const [lo, hi] = id === 'gas' ? GAS.gap : id === 'sinkhole' ? HOLE.gap : THUNDER.gap;
-    this.nextT = world.time + this.rng.range(lo, hi) * (this.front ? RULE.front.gap : 1);
+    this.nextT = world.time + this.rng.range(lo, hi) * (this.front ? RULE.front.gap : 1) / world.brisk;
     if (id === 'gas' && this.list.filter((f) => f.id === 'gas').length >= GAS.most) return;
     this.enter(world, id);
   }
