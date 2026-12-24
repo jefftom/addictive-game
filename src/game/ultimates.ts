@@ -41,16 +41,16 @@ export function chargeForKill(world: World, p: PlayerState, e: Enemy): void {
 }
 
 /** Ultimates keep pace with enemy hulls, so a late one clears a screen just like an early one. */
-function power(world: World): number {
+export function hullScale(world: World): number {
   return world.director.hpMult(world.time) / world.scaling.hp;
 }
 
 function strike(world: World, p: PlayerState, e: Enemy, base: number, dx: number, dy: number, knock: number): void {
-  const [dmg, crit] = world.rollDamage(base * power(world) * (e.boss ? ULT_BOSS_DAMAGE : 1), p.pid);
+  const [dmg, crit] = world.rollDamage(base * hullScale(world) * (e.boss ? ULT_BOSS_DAMAGE : 1), p.pid);
   world.damageEnemy(e, dmg, crit, dx, dy, knock, false, p.pid);
 }
 
-function inReach(world: World, x: number, y: number, radius: number): Enemy[] {
+export function inReach(world: World, x: number, y: number, radius: number): Enemy[] {
   const buf = world.queryBuf;
   const n = world.grid.query(x, y, radius + 64, buf);
   const out: Enemy[] = [];
@@ -129,7 +129,7 @@ function finale(world: World, p: PlayerState): void {
       vx: cos(a) * speed,
       vy: sin(a) * speed,
       r: 7 * Math.sqrt(p.stats.area),
-      damage: 15 * power(world),
+      damage: 15 * hullScale(world),
       pierce: 4,
       life: 0.95,
       speed,

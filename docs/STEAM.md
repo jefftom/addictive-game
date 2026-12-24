@@ -169,7 +169,7 @@ Art sizes (2024-2025 Steam asset spec; the upload pages reject wrong sizes) **[c
 | Screenshots | 1920 x 1080 (16:9), at least 5 | show co-op, bosses, the four sectors |
 | Trailer | 1920 x 1080 MP4, 5000+ kbps | optional but recommended |
 | Community icon | 184 x 184 | JPG |
-| Achievement icons | 256 x 256 | 2 per achievement (earned + grey): 94 files for 47 achievements |
+| Achievement icons | 256 x 256 | 2 per achievement (earned + grey): 96 files for 48 achievements |
 | App icons | `build/icon.png` 1024 x 1024, `build/icon.ico` (16/32/48/256), `build/icon.icns` | picked up by electron-builder automatically |
 
 ---

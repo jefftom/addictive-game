@@ -1,4 +1,5 @@
 import type { GameEvent, UltId } from '../game/types';
+import { STRIKE } from '../game/content/comets';
 import { Music } from './music';
 
 /** Pentatonic scale (A minor pentatonic, two octaves) for the pickup streak. */
@@ -366,6 +367,32 @@ export class AudioEngine {
           if (this.ok('shave', 0.03)) this.tone(740 * 2 ** (SHAVE_SCALE[this.shaveN % 5]! / 12 + Math.floor(this.shaveN / 5)), 0.09, { type: 'triangle', vol: 0.09 });
           break;
         }
+        case 'comet': {
+          // A mallet on ice: a thump, then glass that rings higher with every hit in a row.
+          const up = 1.122 ** ((ev.n - 1) * 2);
+          this.tone(190, 0.22, { type: 'sine', vol: 0.3, to: 52 });
+          this.noiseBurst(0.35, { type: 'bandpass', freq: 900, to: 3600, q: 1.2, vol: 0.16 });
+          [1046, 1568, 2349].forEach((f, i) => this.tone(f * up, 0.4 - i * 0.08, { type: 'triangle', vol: 0.09 - i * 0.02, delay: i * 0.012 }));
+          break;
+        }
+        case 'cometkill':
+          // Pins: every hull it takes with it is a step up the scale.
+          if (this.ok('cometkill', 0.028)) {
+            const n = Math.min(19, ev.n - 1);
+            this.tone(392 * 2 ** (SHAVE_SCALE[n % 5]! / 12 + Math.floor(n / 5)), 0.13, { type: 'triangle', vol: 0.11 });
+          }
+          break;
+        case 'cometback':
+          this.tone(660 * 1.122 ** ev.n, 0.16, { type: 'square', vol: 0.07, to: 495 * 1.122 ** ev.n });
+          this.tone(330, 0.7, { type: 'sine', vol: 0.05, to: 880, attack: 0.2 });
+          break;
+        case 'cometburst':
+          this.noiseBurst(0.4, { type: 'highpass', freq: 2600, to: 6000, q: 0.8, vol: 0.14 });
+          [2637, 3136, 2093].forEach((f, i) => this.tone(f, 0.25, { type: 'sine', vol: 0.05, delay: 0.03 + i * 0.045 }));
+          break;
+        case 'cometend':
+          if (ev.kills >= STRIKE) [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.24, { type: 'square', vol: 0.045, delay: 0.1 + i * 0.07 }));
+          break;
         case 'ultready':
           [784, 1175, 1568].forEach((n, i) => this.tone(n, 0.35, { type: 'triangle', vol: 0.1, delay: i * 0.07 }));
           break;

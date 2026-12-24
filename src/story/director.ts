@@ -11,6 +11,7 @@
  * and reads consumeShown() (messages that started since the last call) or `current`.
  */
 import { hashString, type Rng } from '../core/rng';
+import { STRIKE } from '../game/content/comets';
 import type { GameEvent, ShipId } from '../game/types';
 import { BOSS_IDS, STORY, type BarkTrigger, type BossId, type CharacterDef, type Line, type Speaker } from './script';
 
@@ -172,6 +173,8 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   resonance: { priority: R, chance: 1, cooldown: 10 },
   route: { priority: R, chance: 1, cooldown: 0 },
   sulk: { priority: R, chance: 1, cooldown: 6 },
+  strike: { priority: R, chance: 0.6, cooldown: 60 },
+  volley: { priority: R, chance: 1, cooldown: 60 },
   sig_lost: { priority: C, chance: 0.8, cooldown: 20 },
   boss_half: { priority: R, chance: 1, cooldown: 0 },
   new_best: { priority: R, chance: 1, cooldown: 0 },
@@ -495,6 +498,10 @@ export class StoryDirector {
         break;
       case 'route':
         this.bark('route', ctx);
+        break;
+      case 'cometend':
+        if (ev.n >= 3) this.bark('volley', ctx);
+        else if (ev.kills >= STRIKE) this.bark('strike', ctx);
         break;
       case 'heckle':
         if (ev.sulk) this.bark('sulk', ctx);

@@ -85,6 +85,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'allaboard', name: 'All Aboard', text: 'Rescue all eight wingmates', check: (s) => matesFound(s) >= MATE_IDS.length, progress: (s) => [matesFound(s), MATE_IDS.length] },
   { id: 'bestfriends', name: 'Best Friends', text: 'Reach three stars with a wingmate', check: (s) => MATE_IDS.some((id) => mateStars(s, id) >= MAX_STARS) },
   { id: 'harmony', name: 'In Harmony', text: 'Set off 3 resonances in one run', check: (_s, r) => has(r, (x) => (x.resonances ?? 0) >= 3) },
+  { id: 'volley', name: 'Return to Sender', text: 'Hit the same comet 3 times in a row', check: (_s, r) => has(r, (x) => (x.volley ?? 0) >= 3) },
   { id: 'jackpot', name: 'Three of a Kind', text: 'Open a cache with three picks inside', check: (_s, r) => has(r, (x) => (x.bestHaul ?? 1) >= 3) },
   // Co-op (ids match the Steam names ACH_SQUAD / ACH_MEDIC in src/platform/achievements.ts).
   { id: 'squad', name: 'Squad Goals', text: 'Win a co-op run', check: (s) => s.coop.victories >= 1 },

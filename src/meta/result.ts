@@ -53,6 +53,9 @@ export interface RunResult {
   ults?: number;
   /** Enemy shots that only just missed (team value). */
   shaves?: number;
+  /** Destroyed with comets (team value), and the most hits in a row on one. */
+  cometKills?: number;
+  volley?: number;
   signals?: number;
   couriers?: number;
   /** Readings broken up. */
@@ -113,6 +116,8 @@ export function resultFromWorld(world: World): RunResult {
     modules: world.cfg.modules.length,
     mates: mateLines(world),
     ults: s.ults,
+    cometKills: ps.reduce((n, p) => n + p.run.cometKills, 0),
+    volley: world.runStats.bestVolley,
     shaves: ps.reduce((n, p) => n + p.run.shaves, 0),
     signals: s.signals,
     couriers: s.couriers,

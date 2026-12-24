@@ -2,6 +2,7 @@ import { formatTime } from '../core/math';
 import { AFFIXES, AFFIX_IDS } from '../game/content/affixes';
 import { BOSS_KINDS, BOSS_SCHEDULE, ENEMIES } from '../game/content/enemies';
 import { OVERLORD_AT } from '../game/facetius';
+import { COMET } from '../game/content/comets';
 import { MATES, MATE_IDS } from '../game/content/mates';
 import { PASSIVES, RELICS, RELIC_IDS } from '../game/content/passives';
 import { REFITS, REFIT_IDS } from '../game/content/refits';
@@ -78,6 +79,7 @@ export const GUIDE: readonly GuideEntry[] = [
   ...[...BOSS_KINDS].map(foe('captain', captainHint)),
   ...AFFIX_IDS.map((id): GuideEntry => ({ key: `twist:${id}`, group: 'twist', ...pickDef(AFFIXES[id]), hint: 'Destroy an elite that has it' })),
   ...([...SIGNAL_IDS, 'pod'] as const).map((id): GuideEntry => ({ key: `signal:${id}`, group: 'signal', ...pickDef(SIGNALS[id]), hint: 'Answer this signal' })),
+  { key: 'signal:comet', group: 'signal', ...pickDef(COMET), text: `${COMET.text}.`, hint: 'Drifts past now and then, from the second minute on' },
   ...MATE_IDS.map((id): GuideEntry => ({ key: `mate:${id}`, group: 'mate', ...pickDef({ ...MATES[id], text: `${MATES[id].role}. ${MATES[id].text}.` }), hint: 'Stuck in a crystal pod, somewhere in the storm' })),
   ...ROUTE_IDS.map((id): GuideEntry => ({ key: `route:${id}`, group: 'route', ...pickDef({ ...ROUTES[id], text: `${ROUTES[id].pay}. ${ROUTES[id].price}.` }), hint: 'One of the gates that open when a captain falls' })),
   ...WEAPON_IDS.map((id): GuideEntry => {
@@ -107,7 +109,7 @@ export const GUIDE_GROUPS: readonly { id: GuideGroup; title: string }[] = [
   { id: 'enemy', title: 'The Lattice' },
   { id: 'captain', title: 'Capital ships' },
   { id: 'twist', title: 'Elite twists' },
-  { id: 'signal', title: 'Signals' },
+  { id: 'signal', title: 'Signals and strays' },
   { id: 'mate', title: 'Wingmates' },
   { id: 'route', title: 'Routes' },
   { id: 'weapon', title: 'Weapons' },
@@ -140,6 +142,7 @@ export function guideFinds(world: World): Record<string, number> {
   for (const [kind, n] of Object.entries(s.felled)) out[`${BOSS_KINDS.has(kind as EnemyKind) ? 'captain' : 'enemy'}:${kind}`] = n;
   for (const id of s.twists) out[`twist:${id}`] = 1;
   for (const id of s.answered) out[`signal:${id}`] = 1;
+  if (s.comets > 0) out['signal:comet'] = 1;
   for (const m of world.mates) out[`mate:${m.id}`] = 1;
   for (const id of world.routes.flown) out[`route:${id}`] = 1;
   for (const p of world.players) {

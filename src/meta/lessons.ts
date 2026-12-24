@@ -67,6 +67,7 @@ export class Lessons {
   /** What the last lesson was about is over, so its advice is too. */
   over(world: World): boolean {
     const [group, id] = this.last.split(':');
+    if (this.last === 'signal:comet') return !world.comets.list.some((c) => c.state !== 'fly');
     if (group === 'signal') return world.signals.active?.id !== id;
     if (group === 'route') return world.routes.gates.length === 0;
     if (group === 'captain') return !world.enemies.some((e) => !e.dead && e.kind === id);
@@ -107,6 +108,9 @@ export class Lessons {
     if (s && this.fresh(`signal:${s.id}`)) {
       const def = SIGNALS[s.id];
       return { key: `signal:${s.id}`, title: def.text.toUpperCase(), text: `${def.name}. Worth it: ${def.reward.toLowerCase()}. Ignoring it costs nothing.` };
+    }
+    if (this.fresh('signal:comet') && world.comets.list.some((c) => c.state === 'drift' && Math.abs(c.x - p.x) < world.viewHalfW * 0.8 && Math.abs(c.y - p.y) < world.viewHalfH * 0.8)) {
+      return { key: 'signal:comet', title: 'DASH INTO THE COMET', text: 'It flies through the swarm. If something is too tough, it bounces back: dash it again.' };
     }
     if (world.routes.gates.length > 0 && !this.taught.has('route') && !Object.keys(this.save.guide.seen).some((k) => k.startsWith('route:'))) {
       return { key: 'route', title: 'PICK A GATE, OR FLY ON', text: 'Its rules hold until the next captain falls. Good news in white, the catch below it.' };

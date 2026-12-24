@@ -13,7 +13,7 @@ export interface SquadFacts {
   together: number;
 }
 
-export type PilotFacts = Pick<PlayerRunStats, 'kills' | 'damage' | 'dashKills' | 'perfects' | 'gems' | 'shaves' | 'ults' | 'evolutions' | 'downs' | 'revivesGiven' | 'hitsTaken' | 'damageTaken'> & SquadFacts;
+export type PilotFacts = Pick<PlayerRunStats, 'kills' | 'damage' | 'dashKills' | 'perfects' | 'gems' | 'shaves' | 'cometKills' | 'ults' | 'evolutions' | 'downs' | 'revivesGiven' | 'hitsTaken' | 'damageTaken'> & SquadFacts;
 
 /** Watches a squad from outside the simulation. */
 export class SquadTape {
@@ -70,6 +70,7 @@ export const AWARDS: readonly AwardDef[] = [
   { name: 'Heavy Hitter', speaker: 'gauge', quip: 'The sensors have asked for a day off.', value: (p) => p.damage, min: 2000, noise: 6000, best: true, why: (p) => `${formatNumber(p.damage)} damage, more than anyone` },
   { name: 'Guardian Angel', speaker: 'static', quip: 'Nobody gets left behind! NOBODY!', value: (p) => p.revivesGiven, min: 1, noise: 1.2, why: (p) => `${times(p.revivesGiven, 'squadmate', 'squadmates')} brought back` },
   { name: 'Daredevil', speaker: 'wink', quip: 'So close I could count the facets. 9/10.', value: (p) => p.perfects, min: 3, noise: 4, why: (p) => `${formatNumber(p.perfects)} perfect dashes` },
+  { name: 'Ten-Pin Captain', speaker: 'gasket', quip: 'Bowling! Out here! Why is this not every day?!', value: (p) => p.cometKills, min: 12, noise: 14, why: (p) => `${formatNumber(p.cometKills)} bowled over with comets` },
   { name: 'By a Whisker', speaker: 'biscuit', quip: 'Mrrp. (That is what whiskers are for.)', value: (p) => p.shaves, min: 5, noise: 8, why: (p) => `${formatNumber(p.shaves)} shots missed by next to nothing` },
   { name: 'Battering Ram', speaker: 'gasket', quip: "That's what the front's FOR!", value: (p) => p.dashKills, min: 10, noise: 15, why: (p) => `${formatNumber(p.dashKills)} rammed to pieces` },
   { name: 'Crate Expectations', speaker: 'magpie', quip: 'A rival bidder! I respect it! I hate it!', value: (p) => p.caches, min: 2, noise: 2, why: (p) => `${formatNumber(p.caches)} gold crates grabbed` },

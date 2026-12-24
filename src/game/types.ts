@@ -331,6 +331,28 @@ export interface Patch {
   pool?: boolean;
 }
 
+/** A lump of ice: drifting by, thrown by a dash, or on its way back from something it could not break. */
+export interface Comet {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  state: 'drift' | 'fly' | 'back';
+  /** Seconds in this state. */
+  t: number;
+  /** Dashes since it last drifted, and what it destroyed in that time. */
+  hits: number;
+  kills: number;
+  /** Who threw it, and with which dash. */
+  pid: number;
+  dash: number;
+  /** What it bounced off. */
+  foe: Enemy | null;
+  /** Enemy ids already hit on this throw. */
+  struck: Set<number>;
+}
+
 /** A falling star: lands on its mark when the fuse runs out. Harmless to pilots. */
 export interface Strike {
   x: number;
@@ -504,6 +526,8 @@ export interface PlayerRunStats {
   gems: number;
   /** Enemy shots that only just missed. */
   shaves: number;
+  /** Destroyed with a thrown comet. */
+  cometKills: number;
   downs: number;
   revivesGiven: number;
   evolutions: number;
@@ -602,6 +626,15 @@ export type GameEvent =
   | { t: 'perfect'; x: number; y: number; pid: number }
   /** An enemy shot (at x, y) only just missed. */
   | { t: 'shave'; x: number; y: number; pid: number }
+  /** A comet was dashed into: its `n`th hit in a row. */
+  | { t: 'comet'; x: number; y: number; dx: number; dy: number; n: number; pid: number }
+  /** It destroyed something: its `n`th on this throw. */
+  | { t: 'cometkill'; x: number; y: number; n: number }
+  /** It hit something it could not break and is on its way back to the pilot. */
+  | { t: 'cometback'; x: number; y: number; n: number; pid: number }
+  | { t: 'cometburst'; x: number; y: number; r: number }
+  /** The throw is over: what it destroyed, and how many hits it took. */
+  | { t: 'cometend'; x: number; y: number; kills: number; n: number; pid: number }
   /** The ultimate meter just filled. */
   | { t: 'ultready'; pid: number }
   | { t: 'ult'; id: UltId; x: number; y: number; pid: number }

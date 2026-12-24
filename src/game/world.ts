@@ -25,6 +25,7 @@ import {
   type CoopScaling,
 } from './content/coop';
 import { BOSS_ARMOUR, BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enemies';
+import { Comets } from './comets';
 import { MODULES } from './content/modules';
 import { REFIT } from './content/refits';
 import { SHIPS } from './content/ships';
@@ -111,6 +112,10 @@ export interface RunStats {
   couriers: number;
   /** Readings broken up. */
   sulks: number;
+  /** Comets thrown, the most hits in a row on one, and the most one destroyed. */
+  comets: number;
+  bestVolley: number;
+  bestStrike: number;
   /** Most picks out of a single cache. */
   bestHaul: number;
   /** For the Field Guide: destroyed by kind, elite twists beaten, signals answered. */
@@ -237,6 +242,8 @@ export class World {
   readonly signals: Signals;
   /** The gates that open when a captain falls, and the rules of the one flown. */
   readonly routes: Routes;
+  /** Old ice drifting by, for dashing into (its own seeded stream). */
+  readonly comets: Comets;
   /** Weapons a ship has room for. */
   readonly mounts: number;
   /** Set in a trial: it replaces the director, signals, levels and drops. */
@@ -274,6 +281,9 @@ export class World {
     signals: 0,
     couriers: 0,
     sulks: 0,
+    comets: 0,
+    bestVolley: 0,
+    bestStrike: 0,
     bestHaul: 1,
     felled: {},
     twists: [],
@@ -306,6 +316,7 @@ export class World {
     this.director = new Director(cfg);
     this.signals = new Signals(root.fork(5));
     this.routes = new Routes(root.fork(6), cfg.routes, cfg.modules);
+    this.comets = new Comets(root.fork(7));
     this.mounts = Math.min(MAX_WEAPONS, ...cfg.modules.map((id) => MODULES[id].mounts ?? MAX_WEAPONS));
     this.trial = cfg.trial ? new Trial(cfg.trial) : null;
     const n = cfg.players.length;
@@ -397,6 +408,7 @@ export class World {
         damageTaken: 0,
         gems: 0,
         shaves: 0,
+        cometKills: 0,
         downs: 0,
         revivesGiven: 0,
         evolutions: 0,
@@ -664,6 +676,7 @@ export class World {
     this.updateBeams(dt);
     updateArsenal(this, dt);
     updateRelics(this, dt);
+    if (!this.trial) this.comets.update(this, dt);
     if (this.mates.length > 0) updateMates(this, dt);
     if (this.freezeT <= 0) {
       this.updateBullets(dt);
@@ -928,10 +941,14 @@ export class World {
   /** Slipstream gate: a burst of speed and a dash back. */
   slipstream(p: PlayerState, time: number): void {
     p.slipT = Math.max(p.slipT, time);
-    if (p.dashCharges < p.stats.dashCharges) {
-      p.dashRecharge = 0;
-      this.settleDashRecharge(p);
-    }
+    this.returnDash(p);
+  }
+
+  /** One dash charge, now. */
+  returnDash(p: PlayerState): void {
+    if (p.dashCharges >= p.stats.dashCharges) return;
+    p.dashRecharge = 0;
+    this.settleDashRecharge(p);
   }
 
   /** Co-op: the pilot becomes a ghost until a teammate revives them. */

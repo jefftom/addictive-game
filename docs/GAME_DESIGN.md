@@ -635,6 +635,25 @@ better and adds a line to their file. There is no rarity, no duplicates and noth
 costs a star. They are small help on purpose, never a second gun: in 32 bot runs a weak pilot with Crumb reached
 10:00 fourteen times instead of six, and a fair one 21 times instead of 19. The Daily Run and Trials fly without them.
 
+### 5.12 Stray comets
+
+From 1:00 a lump of old ice drifts past every 20 to 30 seconds, and every 11 to 16 while a captain holds the gate
+(`COMET` in `content/comets.ts`, `game/comets.ts`). It belongs to nobody and hurts nobody. **Dash into it** and it is
+yours:
+
+- **It bowls.** A pilot keeps the swarm behind them, so a throw does not have to be aimed: the comet leaves along the
+  dash, then bends round to the next hull it can see for 1.1 s and shatters. Every hull is a note up the scale. Ten or
+  more with one comet is a **Strike**, twenty-five a **Perfect Game**.
+- **It bounces off what it cannot break** (elites, haulers, domes, captains) and flies back to whoever threw it, with a
+  ring closing in on it. Dash again and it goes back harder: +50% a hit, or 2% of a captain's hull times the hits so
+  far. The fifth hit shatters it. A squadmate can take the return.
+- The dash that throws one is given back, so a volley never leaves a pilot standing. A missed return cools down and
+  drifts on for another try.
+- No comets in Trials. They draw from their own random stream, so nothing else in a run depends on them.
+
+In bot runs a throw takes about 7 enemies, and one in three is a strike. New players' wins did not move (24% to 25%),
+but the first captain falls more often (85% to 91%) and the median run lasts 7:45 instead of 6:29.
+
 ## 6. Balance targets
 
 The final bot confirmation uses 48 seeds per squad at rank 1 and skill 0.6, on shared bases 1000 and 5000. The full paired tables are in the README; the original 16-run/pre-determinism figures are superseded.

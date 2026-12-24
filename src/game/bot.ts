@@ -205,10 +205,29 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
     fy += sin(t * 0.9) * 0.25;
   }
 
+  // Comets: worth a small detour, and one on its way back is worth a dash.
+  let bowl = false;
+  if (!reviving && !ram) {
+    for (const c of world.comets.list) {
+      if (c.state === 'fly' || (c.state === 'back' && c.pid !== p.pid)) continue;
+      const dx = c.x - p.x;
+      const dy = c.y - p.y;
+      const d = hypot(dx, dy) || 1;
+      if (d > (c.state === 'back' ? 300 : 380) || pressure > 1.2 + 2.4 * opts.skill) continue;
+      fx += (dx / d) * (0.6 + opts.skill);
+      fy += (dy / d) * (0.6 + opts.skill);
+      if (d > 105 || p.dashT > 0 || p.dashCharges < 1 || !rng.chance(0.1 + 0.5 * opts.skill)) continue;
+      bowl = true;
+      fx = dx * 100;
+      fy = dy * 100;
+      break;
+    }
+  }
+
   const m = hypot(fx, fy);
   const mx = m > 0.05 ? fx / m : 0;
   const my = m > 0.05 ? fy / m : 0;
-  const dash = (threat > 0 && rng.chance(0.25 + 0.6 * opts.skill)) || ram;
+  const dash = (threat > 0 && rng.chance(0.25 + 0.6 * opts.skill)) || ram || bowl;
   // Ultimates: a sharp bot waits for a crowd or trouble; a clumsy one often sits on it.
   const ult = ultReady(p) && (crowd >= 18 || p.hp < p.stats.maxHp * 0.35) && rng.chance(0.02 + 0.1 * opts.skill);
   return { mx, my, dash, ult };

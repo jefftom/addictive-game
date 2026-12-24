@@ -24,7 +24,7 @@ export type BarkTrigger =
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
-  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'route' | 'sulk';
+  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'route' | 'sulk' | 'strike' | 'volley';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
 export type BossId = 'warden' | 'hydra' | 'voidheart' | 'loom' | 'magpie' | 'metronome' | 'facetius';
@@ -670,6 +670,19 @@ export const STORY: StoryScript = {
       { speaker: ENG, text: 'Jump gate! Hold on to your tea! ...That was my tea.' },
       { speaker: COM, text: 'The gate says "no returns"! It says it very politely!' },
       { speaker: V, text: 'THAT GATE IS FOR RESIDENTS. DO YOU HAVE A PERMIT? DO THEY?' },
+    ],
+    strike: [
+      { speaker: ENG, text: 'STRIKE! Did you see that?! I lost my hat! I do not own a hat!' },
+      { speaker: AI, text: 'Captain bowls a perfect ice ball! Pun quality: 10/10!' },
+      { speaker: SCI, text: 'One comet. Many regrets. None of them ours.' },
+      { speaker: COM, text: 'They all fell over at once! That was very tidy of them!' },
+      { speaker: V, text: 'THAT WAS AN ANTIQUE COMET! I HAD PLANS FOR THAT COMET!' },
+    ],
+    volley: [
+      { speaker: ENG, text: "It's coming back! Hit it again! Hit it aga— HA! Love this game!" },
+      { speaker: SCI, text: 'A rally with a hostile vessel. Score: us, several. Them, dented.' },
+      { speaker: AI, text: 'Game, set and mothership! Keep swinging, Captain!' },
+      { speaker: V, text: 'STOP HITTING IT BACK! THAT IS NOT IN THE RULES! I WROTE THE RULES!' },
     ],
     sulk: [
       { speaker: V, text: 'I AM NOT SULKING. I AM COMPOSING. WITH MY BACK TO YOU.' },

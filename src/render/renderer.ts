@@ -11,6 +11,7 @@ import { AFFIXES } from '../game/content/affixes';
 import { ENEMIES } from '../game/content/enemies';
 import { RESONANCES } from '../game/content/resonances';
 import { MEDAL_NAMES } from '../game/content/trials';
+import { STRIKE } from '../game/content/comets';
 import { MATES } from '../game/content/mates';
 import { ROUTES } from '../game/content/routes';
 import { GATES, SIGNALS } from '../game/content/signals';
@@ -20,6 +21,7 @@ import { followCamera, viewOf } from './camera';
 import { PilotOverlay } from './pilots';
 import { EntityFx, DOWNED_ACCENT } from './entityfx';
 import { ArsenalFx } from './arsenalfx';
+import { COMET_COLORS, CometFx, cometColor } from './cometfx';
 import { FieldFx } from './fieldfx';
 import { MateFx } from './matefx';
 import { LatticeFx } from './latticefx';
@@ -109,6 +111,7 @@ export class Renderer {
   private readonly mates = new MateFx();
   private readonly lattice = new LatticeFx();
   private readonly arsenal = new ArsenalFx();
+  private readonly comets = new CometFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
   readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, chase: null };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
@@ -464,6 +467,32 @@ export class Renderer {
           if (s.n === 5 || s.n % 10 === 0) this.callouts.add(s.n >= 10 ? `CLOSE SHAVE ×${s.n}` : 'CLOSE SHAVE', ULT_COLOR, 0.7, 'Near misses charge your ultimate and hold your combo', 1.4);
           break;
         }
+        case 'comet': {
+          const color = cometColor(ev.n);
+          this.wave(ev.x, ev.y, 210, 14 + 3 * ev.n, 0.45, 0.2, 24);
+          P.spray(ev.x, ev.y, -ev.dx, -ev.dy, color, 18 + 6 * ev.n, 420, 0.6);
+          P.ring(ev.x, ev.y, 34, color, 22);
+          this.shake.add(0.1 + 0.04 * ev.n);
+          if (ev.n > 1) this.texts.add(ev.x, ev.y - 40, `VOLLEY ×${ev.n}`, color, 16 + 2 * ev.n, 0.8, true);
+          break;
+        }
+        case 'cometkill':
+          P.burst(ev.x, ev.y, COMET_COLORS[0], 4, 200, 0.35, 2.2);
+          break;
+        case 'cometback':
+          this.wave(ev.x, ev.y, 170, 14, 0.4, 0.15, 20);
+          P.burst(ev.x, ev.y, '#ffffff', 14, 300, 0.4, 2.6);
+          this.shake.add(0.1);
+          break;
+        case 'cometburst':
+          this.wave(ev.x, ev.y, ev.r * 1.9, 14, 0.5, 0.15, 26);
+          P.burst(ev.x, ev.y, COMET_COLORS[0], 30, 340, 0.7, 3.2);
+          this.blasts.push({ x: ev.x, y: ev.y, r: ev.r, life: 0.4, max: 0.4, color: COMET_COLORS[0] });
+          this.shake.add(0.12);
+          break;
+        case 'cometend':
+          if (ev.kills >= STRIKE) this.callouts.add(`${ev.kills >= STRIKE * 2.5 ? 'PERFECT GAME' : 'STRIKE'} · ${ev.kills}`, COMET_COLORS[1], 0.85, coop ? `${ev.kills} with one comet · P${ev.pid + 1}` : `${ev.kills} with one comet`, 1.5);
+          break;
         case 'ultready':
           P.ring(at(ev.pid).x, at(ev.pid).y, 24, ULT_COLOR, 24);
           this.callouts.add('ULTIMATE READY', ULT_COLOR, 0.7, `${coop ? `P${ev.pid + 1} · ` : ''}${this.arena.ultKeys[ev.pid] ?? 'Q'} · ${ULTS[at(ev.pid).ult].name}`, 1.5);
@@ -907,6 +936,7 @@ export class Renderer {
     fx.drawProjectiles(ctx, world, PAL.bolt);
     world2();
     this.arsenal.drawOver(ctx, world, this.time, view, this.settings.flashes);
+    this.comets.draw(ctx, world, this.time, view);
     for (const bl of world.blades) {
       this.drawSprite('blade', '#a6ffef', bl.r, 'normal', bl.x, bl.y, this.time * 14, k, ox, oy);
     }

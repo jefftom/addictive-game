@@ -1,9 +1,10 @@
+import { STRIKE } from '../game/content/comets';
 import { ULTS } from '../game/content/ults';
 import type { World } from '../game/world';
 
 /** A stretch of a run worth watching again. Times are in ticks, as in the run's recording. */
 export interface Moment {
-  kind: 'burst' | 'captain' | 'escape' | 'shaves' | 'back' | 'won' | 'end';
+  kind: 'burst' | 'captain' | 'escape' | 'shaves' | 'comet' | 'back' | 'won' | 'end';
   from: number;
   /** The beat it is all about: played in slow motion. */
   at: number;
@@ -44,6 +45,7 @@ export class MomentTape {
   private row = { n: 0, at: 0 };
   private bestRow = MIN_SHAVES - 1;
   private shaves: Scored | null = null;
+  private comet: Scored | null = null;
 
   /** Call after every batch of ticks, before the world's events are cleared. */
   frame(w: World, tick: number): void {
@@ -54,6 +56,7 @@ export class MomentTape {
       else if (ev.t === 'bossdead') this.found.push(clip('captain', tick, `${ev.name} falls`, this.standing(w), 100 + this.found.length));
       else if (ev.t === 'victory') this.found.push(clip('won', tick, 'Ten minutes. Still flying.', '', 95, 2.5, 2));
       else if (ev.t === 'revived') this.found.push(clip('back', tick, `P${ev.pid + 1} back in the fight`, `Pulled out by P${ev.by + 1}`, 60));
+      else if (ev.t === 'cometend') this.bowled(tick, ev.kills, ev.n);
       else if (ev.t === 'shave') this.nearMiss(tick);
       else if (ev.t === 'hurt') this.hurt(w, ev.pid, tick);
     }
@@ -76,6 +79,12 @@ export class MomentTape {
     const start = this.kills[0]!.at;
     const by = this.ult && this.ult.at > start - 2.5 * SECOND ? this.ult.name : '';
     this.burst = { kind: 'burst', from: Math.max(0, start - 1.5 * SECOND), at: start + (tick - start) / 2, to: tick + SECOND, title: `${this.recent} gone in a blink`, sub: by, score: 90 };
+  }
+
+  private bowled(tick: number, kills: number, hits: number): void {
+    const score = 40 + kills * 1.5 + (hits > 1 ? hits * 8 : 0);
+    if ((kills < STRIKE && hits < 3) || score <= (this.comet?.score ?? 0)) return;
+    this.comet = clip('comet', tick, hits > 2 ? `A volley of ${hits}` : `Strike: ${kills} with one comet`, hits > 2 ? `And ${kills} bowled over` : '', Math.min(94, score), hits > 2 ? 4.5 : 3, 1.2);
   }
 
   private nearMiss(tick: number): void {
@@ -108,7 +117,7 @@ export class MomentTape {
 
   /** The reel, in the order it happened. `lost` says what ended the run, when something did. */
   reel(end: number, lost: string | null): Moment[] {
-    const all = [...this.found, this.burst, this.escape, this.shaves].filter((m) => m !== null).filter((m) => m.at <= end);
+    const all = [...this.found, this.burst, this.escape, this.shaves, this.comet].filter((m) => m !== null).filter((m) => m.at <= end);
     all.sort((a, b) => b.score - a.score || b.at - a.at);
     const out: Moment[] = lost === null ? [] : [{ kind: 'end', from: Math.max(0, end - 4.5 * SECOND), at: end, to: end, title: 'How it ended', sub: lost }];
     for (const { score: _, ...m } of all) {
