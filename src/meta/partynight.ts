@@ -19,6 +19,8 @@ export interface PartySetup {
   seed: number;
   /** Nobody is at the controls: the crew flies every ship. */
   autoplay?: boolean;
+  /** The two people share a touch screen, face to face. */
+  across?: boolean;
 }
 
 /** A match and the round on the ring: who sits where, who flies what, and what the captains make of it. */
@@ -45,6 +47,14 @@ export class PartyNight {
     return new PartyNight({ ...this.setup, seed: this.seed() }, this.match.seats);
   }
 
+  get people(): number {
+    return this.setup.people.length;
+  }
+
+  get across(): boolean {
+    return !!this.setup.across;
+  }
+
   get names(): string[] {
     return this.match.seats.map((s) => s.name.toUpperCase());
   }
@@ -53,7 +63,7 @@ export class PartyNight {
   open(): World {
     const { people, level, autoplay } = this.setup;
     const { seats, game } = this.match;
-    this.world = new World(makePartyConfig(game, this.seed(), seats.map((s, pid) => people[pid] ?? { ship: s.ship })));
+    this.world = new World(makePartyConfig(game, this.seed(), seats.map((s, pid) => people[pid] ?? { ship: s.ship }), this.across));
     this.brains = seats.map((s) => (s.crew || autoplay ? new PartyBrain(new Rng(this.seed()), CREW_LEVELS[level]!.skill, nerveOf(s.crew)) : null));
     return this.world;
   }

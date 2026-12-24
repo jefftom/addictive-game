@@ -110,3 +110,38 @@ test('two keyboards gather round, with or without the crew', async ({ page, isMo
   await page.keyboard.up('KeyD');
   await page.keyboard.up('ArrowLeft');
 });
+
+test('two captains share one phone, face to face', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'needs a touch screen');
+  await setup(page);
+  await page.locator('[data-act="across"][data-crew=""]').tap();
+  await expect.poll(() => on(page, (a) => a.world?.party?.phase)).toBe('play');
+  expect(await on(page, (a) => a.night!.names)).toEqual(['P1', 'P2']);
+  // Each at their own end of the screen, which is also where their thumbs are.
+  const start = await on(page, (a) => a.world!.players.map((p) => Math.sign(p.y)));
+  expect(start).toEqual([1, -1]);
+
+  const cdp = await page.context().newCDPSession(page);
+  const { width: w, height: h } = page.viewportSize()!;
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]): Promise<unknown> =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  await on(page, (a) => a.world!.players.forEach((p) => Object.assign(p, { x: 0, vx: 0, vy: 0 })));
+  // Two thumbs at once: the near one pulls right, the far one left.
+  await touch('touchStart', [[80, h - 90]]);
+  await touch('touchStart', [[80, h - 90], [w - 80, 90]]);
+  await touch('touchMove', [[130, h - 90], [w - 130, 90]]);
+  await expect.poll(() => on(page, (a) => Math.min(a.world!.players[0]!.x, -a.world!.players[1]!.x))).toBeGreaterThan(40);
+  await touch('touchEnd', []);
+
+  // The far captain's button is upside down, at the top left.
+  await on(page, (a) => a.world!.players.forEach((p, i) => Object.assign(p, { x: 0, y: i === 0 ? 150 : -150, vx: 0, vy: 0, dashCharges: 1 })));
+  const button = await on(page, (a) => { const { renderer: r } = a as unknown as { renderer: { dpr: number; seats: { w: number; h: number; dash: { x: number; y: number }[] } } }, d = r.seats.dash[1]!; return [(r.seats.w - d.x) / r.dpr, (r.seats.h - d.y) / r.dpr] as [number, number]; });
+  await touch('touchStart', [button]);
+  await touch('touchEnd', []);
+  await expect.poll(() => on(page, (a) => a.world!.players.map((p) => p.dashCharges))).toEqual([1, 0]);
+
+  // The far captain wins, and the board turns round to them.
+  await on(page, (a) => { const { party } = a.world!; (party as unknown as { end(w: World, won: (c: object) => boolean): void }).end(a.world!, (c) => c === party!.crew[1]); });
+  await expect(page.locator(`${board} .party-board`)).toHaveClass(/turned/, { timeout: 15_000 });
+  await expect(page.locator(`${board} h2`)).toHaveText('P2 wins the round');
+});

@@ -21,6 +21,8 @@ const LUMP: readonly (readonly [number, number])[] = [[0, 1], [0.8, 0.86], [1.5,
 
 /** The ring the party games are played on, and everything on it that is not a ship. */
 export class PartyFx {
+  /** Two captains face to face: what is written on the floor is there for both. */
+  across = false;
   /** Ships on their way down. */
   falls: Fall[] = [];
   private trails: { x: number; y: number }[][] = [];
@@ -118,13 +120,21 @@ export class PartyFx {
 
   /** Written on the floor, where everybody looks and nobody has to look up. */
   private clock(ctx: CanvasRenderingContext2D, g: Party): void {
-    const n = Math.ceil(g.left), beat = n - g.left, last = n <= SHARDS.rush, lamp = g.id === 'beams';
+    const n = Math.ceil(g.left), beat = n - g.left, last = n <= SHARDS.rush, lamp = g.id === 'beams', two = this.across ? 0.6 : 1;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `900 ${lamp ? 44 : 170 + (last ? 40 * (1 - beat) ** 3 : 0)}px ${FONT_DISPLAY}`;
+    ctx.font = `900 ${(lamp ? 44 : 170 + (last ? 40 * (1 - beat) ** 3 : 0)) * two}px ${FONT_DISPLAY}`;
     ctx.fillStyle = lamp ? '#1b1436' : last ? '#ff9fb5' : '#ffffff';
     ctx.globalAlpha = lamp ? 0.9 : last ? 0.42 : 0.16;
-    ctx.fillText(String(n), 0, 0);
+    if (this.across) {
+      // Once for each side of the table.
+      for (const turn of [0, Math.PI]) {
+        ctx.save();
+        ctx.rotate(turn);
+        ctx.fillText(String(n), 0, lamp ? 19 : 100);
+        ctx.restore();
+      }
+    } else ctx.fillText(String(n), 0, 0);
     ctx.globalAlpha = 1;
   }
 

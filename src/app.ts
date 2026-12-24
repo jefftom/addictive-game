@@ -2,6 +2,7 @@ import { AudioEngine } from './audio/audio';
 import { INPUT_SLOTS, deviceLabels, isPadSlot, padIndex, type InputSlot, type MenuAction } from './core/bindings';
 import { Haptics } from './core/haptics';
 import { Input } from './core/input';
+import { onDash, seatAt } from './core/table';
 import { clamp, formatTime } from './core/math';
 import { Rng, dateKey, randomSeed } from './core/rng';
 import { botInput, botPick, botResolvePending } from './game/bot';
@@ -196,6 +197,11 @@ export class App {
       const b = this.renderer.hud.dashButton;
       return this.renderer.hud.touch && Math.hypot(x - b.x, y - b.y) <= b.r * 1.25;
     };
+    this.input.seatHit = (x, y) => {
+      const t = this.renderer.seats, seat = t ? seatAt(t, y) : 0;
+      return { seat, dash: !!t && onDash(t, seat, x, y) };
+    };
+    this.renderer.sticks = this.input.sticks;
     this.input.ultButtonHit = (x, y) => {
       const b = this.renderer.arena.ultButton;
       return this.renderer.hud.touch && !this.world?.trial && Math.hypot(x - b.x, y - b.y) <= b.r * 1.25;
@@ -253,6 +259,11 @@ export class App {
         if (this.state !== 'title') return;
         if (gather) this.openCoop([], true);
         else this.startNight([{ device: 'kbA', ship: this.save.ship, assist: this.save.settings.assist }], true);
+      },
+      flyAcross: (crew) => {
+        if (this.state !== 'title') return;
+        const { ship } = this.save, other = SHIP_IDS.find((id) => id !== ship)!;
+        this.startNight([{ device: 'kbA', ship }, { device: 'kbB', ship: other }], crew, true);
       },
       nextRound: () => this.nextRound(),
       addBot: () => {
@@ -359,7 +370,7 @@ export class App {
     });
 
     this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable());
-    if (this.debug.party) this.startNight([{ device: 'kbA', ship: this.save.ship }], true, [this.debug.party]);
+    if (this.debug.party) this.startNight([{ device: 'kbA', ship: this.save.ship }], true, false, [this.debug.party]);
     else if (this.debug.coop >= 2) this.startDebugCoop(this.debug.coop);
     else if (this.debug.trial) this.startRun(false, undefined, this.debug.trial);
     // First launch: the opening briefing plays over the attract mode (replayable from the Ship's Log).
@@ -455,6 +466,7 @@ export class App {
   }
 
   private onResize(): void {
+    this.renderer.table.across = !!this.world?.party && !!this.night?.across;
     const { halfW, halfH } = this.renderer.resize();
     for (const w of [this.world, this.attract]) {
       if (!w) continue;
@@ -463,6 +475,8 @@ export class App {
     }
     this.log?.act({ t: 'view', halfW, halfH });
     this.input.stickRadius = this.renderer.hud.stickRadius ?? 56 * this.renderer.ui;
+    const at = this.renderer.seats?.pause, { dpr } = this.renderer;
+    this.ui.placePause(at ? { x: at.x / dpr, y: at.y / dpr } : null);
     this.input.releaseAll();
   }
 
@@ -718,14 +732,14 @@ export class App {
 
   private openParty(): void {
     this.toTitle();
-    this.ui.showParty(this.save);
+    this.ui.showParty(this.save, this.isTouch());
   }
 
   /** Seats everybody, and the crew if asked to, for a match of `games`. */
-  private startNight(people: RosterEntry[], crew: boolean, games: readonly PartyId[] = gamesOn(this.save.party)): void {
+  private startNight(people: RosterEntry[], crew: boolean, across = false, games: readonly PartyId[] = gamesOn(this.save.party)): void {
     this.audio.unlock();
-    this.night = new PartyNight({ people: people.map(({ ship, assist }) => ({ ship, assist })), games, crew, level: this.save.party.level, seed: this.debug.seed ?? randomSeed(), autoplay: this.debug.autoplay });
-    this.coop = people.length > 1 ? { roster: people } : null;
+    this.night = new PartyNight({ people: people.map(({ ship, assist }) => ({ ship, assist })), games, crew, level: this.save.party.level, seed: this.debug.seed ?? randomSeed(), autoplay: this.debug.autoplay, across });
+    this.coop = people.length > 1 && !across ? { roster: people } : null;
     this.lobby = null;
     this.log = null;
     this.dare = this.ui.dare = null;
@@ -734,14 +748,14 @@ export class App {
     this.comms.clear();
     this.ui.tutorial(null);
     this.audio.music?.start('game');
-    this.input.setMode(this.coop ? 'coop' : 'solo', people.map((r) => r.device).filter((d): d is InputSlot => d !== 'bot'));
+    this.input.setMode(across ? 'table' : this.coop ? 'coop' : 'solo', people.map((r) => r.device).filter((d): d is InputSlot => d !== 'bot'));
     this.openRound();
   }
 
   private openRound(): void {
     const night = this.night!;
     this.world = night.open();
-    this.renderer.table = { names: night.names, stars: night.match.stars, people: this.coop?.roster.length ?? 1 };
+    this.renderer.table = { names: night.names, stars: night.match.stars, people: night.people, across: night.across };
     this.onResize();
     this.renderer.setPaint(null);
     this.renderer.reset(this.world);
@@ -804,6 +818,7 @@ export class App {
         let steps = 0;
         while (this.acc >= DT && steps < MAX_STEPS && !party.done) {
           night.tick(DT, (pid) => {
+            if (night.across) return this.input.readSeat(pid === 1 ? 1 : 0);
             const d = roster?.[pid]?.device;
             if (!roster) return this.input.read(psx, psy);
             return d && d !== 'bot' ? this.input.readSlot(d, pid === mousePid ? psx : 0, pid === mousePid ? psy : 0) : { mx: 0, my: 0, dash: false };

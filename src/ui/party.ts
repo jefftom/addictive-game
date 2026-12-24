@@ -25,7 +25,7 @@ export function partyMeta(save: SaveData): string {
   return wins > 0 ? `${wins} ${wins === 1 ? 'cup' : 'cups'}` : 'No cup yet';
 }
 
-export function partyHtml(save: SaveData, coop: boolean): string {
+export function partyHtml(save: SaveData, coop: boolean, touch: boolean): string {
   const { party } = save;
   const cards = PARTY_IDS.map((id) => {
     const g = PARTY_GAMES[id], on = !party.off.includes(id), won = party.rounds[id] ?? 0;
@@ -44,6 +44,8 @@ export function partyHtml(save: SaveData, coop: boolean): string {
       <div class="party-crew"><span class="eyebrow">How awake is the crew?</span><div class="segs" role="group" aria-label="How awake is the crew">${levels.join('')}</div></div>
       <button class="btn btn-primary" data-act="fly"><span>Against the crew</span></button>
       ${coop ? '<button class="btn btn-coop" data-act="gather"><span class="label">Gather captains<span class="marks" aria-hidden="true">▲●■◆</span></span></button>' : ''}
+      ${touch ? `<div class="party-two" role="group" aria-label="Two captains, one screen"><span class="eyebrow">Two of you? Lay it between you</span><div>
+        <button class="btn btn-coop" data-act="across" data-crew="1">With two crew</button><button class="btn btn-coop" data-act="across" data-crew="">Just us two</button></div></div>` : ''}
     </div></div>`;
 }
 
@@ -67,11 +69,14 @@ function table(night: PartyNight, gained: readonly number[]): string {
     .join('')}</ol>`;
 }
 
+/** Face to face, the board turns to whoever won: the captain at the top of the screen reads it the right way up. */
+const turned = (night: PartyNight, won: readonly number[]): string => (night.across && won.includes(1) && !won.includes(0) ? ' turned' : '');
+
 export function roundHtml(b: PartyBoard, touch: boolean): string {
   const { night } = b, { match } = night, next = PARTY_GAMES[match.game];
   const won = match.last.length > 1 ? `${names(night, match.last)} share it` : isYou(night, match.last) ? 'You win the round' : `${names(night, match.last)} wins the round`;
   const close = match.close.length > 0 ? `<p class="party-close">${esc(names(night, match.close))} ${match.close.length > 1 || isYou(night, match.close) ? 'need' : 'needs'} one more star.</p>` : '';
-  return `<div class="panel modal-box party-board">
+  return `<div class="panel modal-box party-board${turned(night, match.last)}">
     <div><div class="eyebrow">Round ${match.round} · ${esc(PARTY_GAMES[b.played].name)}</div><h2>${esc(won)}</h2></div>
     ${table(night, match.last)}
     ${speech(b)}${close}
@@ -88,7 +93,7 @@ export function podiumHtml(b: PartyBoard, touch: boolean): string {
   const you = isYou(night, match.champions);
   const kos = Math.max(...night.kos), brawlers = night.kos.flatMap((n, pid) => (n === kos ? [pid] : []));
   const brawl = kos > 1 && brawlers.length === 1 ? `<p class="dim">Most rivals sent out: ${esc(names(night, brawlers))}, ${kos}.</p>` : '';
-  return `<div class="panel modal-box party-board podium">
+  return `<div class="panel modal-box party-board podium${turned(night, match.champions)}">
     <div><div class="eyebrow">After ${match.round} rounds</div><h2>${you ? 'The cup is yours' : match.champions.length > 1 ? `${esc(names(night, match.champions))} share the cup` : `The cup goes to ${esc(names(night, match.champions))}`}</h2></div>
     ${table(night, match.champions)}
     ${speech(b)}${brawl}

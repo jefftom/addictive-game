@@ -153,6 +153,8 @@ export interface UiCallbacks {
   setParty(change: PartyId | number): void;
   /** Against the crew, or first to the lobby. */
   flyParty(gather: boolean): void;
+  /** Two captains at one touch screen, with or without the crew. */
+  flyAcross(crew: boolean): void;
   /** The next round; after the cup, a rematch. */
   nextRound(): void;
   /** Results: back to the lobby with everybody who just flew. */
@@ -344,6 +346,11 @@ export class UI {
   showHud(): void {
     this.show('hud');
     (document.activeElement as HTMLElement | null)?.blur?.();
+  }
+
+  /** Where the pause button goes, in CSS pixels; null = its own corner. */
+  placePause(at: { x: number; y: number } | null): void {
+    Object.assign(this.pauseBtn.style, at ? { left: `${at.x - 20}px`, top: `${at.y - 20}px`, right: 'auto' } : { left: '', top: '', right: '' });
   }
 
   hideAll(): void {
@@ -838,21 +845,22 @@ export class UI {
 
   // ───────────────────────── Party games ─────────────────────────
 
-  showParty(save: SaveData, focus = '[data-act="fly"]'): void {
+  showParty(save: SaveData, touch: boolean, focus = '[data-act="fly"]'): void {
     const s = this.screen('party');
     const top = this.current === 'party' ? s.scrollTop : 0;
     s.className = 'screen scrim-heavy';
     s.innerHTML = `<div class="sub">
       <div class="sub-head"><div><div class="eyebrow">Six small games, one ring</div><h2>Party Games</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">ESC</span></button></div>
-      ${partyHtml(save, this.coopAvailable)}
+      ${partyHtml(save, this.coopAvailable, touch)}
     </div>`;
     const change = (what: PartyId | number, back: string) => {
       this.cb.setParty(what);
-      this.showParty(save, back);
+      this.showParty(save, touch, back);
     };
     this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
     this.bind(s, '[data-act="fly"]', () => this.cb.flyParty(false));
     this.bind(s, '[data-act="gather"]', () => this.cb.flyParty(true));
+    this.bind(s, '[data-act="across"]', (b) => this.cb.flyAcross(!!b.dataset.crew));
     this.bind(s, '[data-game]', (b) => change(b.dataset.game as PartyId, `[data-game="${b.dataset.game}"]`));
     this.bind(s, '[data-level]', (b) => change(Number(b.dataset.level), `[data-level="${b.dataset.level}"]`));
     this.renderTopbar(save);

@@ -370,6 +370,11 @@ six-year-old in the first ship and a veteran in the seventh start even. The firs
 
 - **Nobody watches.** Whoever is out rides the rim and throws a cushion every two seconds (dash). It shoves, that is
   all, and a dash bats it aside. It can still decide a round, and who fell to it knows whom to thank.
+- **Face to face.** Two people can share one phone or tablet: lay it down, one at each end, with a stick and a dash
+  button each (`src/core/table.ts`). Both start at their own end, everything there is to read stands twice, the right way
+  up for each, pilots carry marks instead of names, and the board between two rounds turns to whoever won. With two
+  crew members or without. Six rules a line long and no pairing, accounts or second device: the shortest way there is
+  from "what are you playing?" to playing together.
 - **The crew.** Empty seats go to the fleet's captains, flying their own ships and marked by name. They are the game's
   characters and never pass for people online. Three levels: Half asleep, Awake, After coffee. The bots
   (`src/game/partybot.ts`) see what a player sees and look at it less often the sleepier they are.

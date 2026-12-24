@@ -1,4 +1,6 @@
 import { TAU, clamp, formatNumber, lerp, formatTime } from '../core/math';
+import type { StickState } from '../core/input';
+import { tableLayout, type TableLayout } from '../core/table';
 import { dashLayout, TOUCH_RADIUS, ultLayout } from '../core/touch';
 import { COMBO_TIERS } from '../game/combo';
 import { MAX_PLAYERS, PLAYER_COLORS, PLAYER_MARKS, ZOOM_MAX } from '../game/content/coop';
@@ -50,7 +52,7 @@ import { WeatherFx } from './weatherfx';
 import { GHOST_COLOR, GhostFx } from './ghostfx';
 import { ENGINE_COLOR, OverboardFx } from './overboardfx';
 import { HAZARD, PartyFx, type PartyEvent } from './partyfx';
-import { drawPartyHud, partyLayout, type PartyTable } from './partyhud';
+import { drawPartyHud, drawTableHud, forBoth, partyLayout, type PartyTable } from './partyhud';
 
 /** What to call a wrecking ball at each of its sizes (`BALL.steps`). */
 const GERALD = ['GERALD IS GROWING', 'BIG GERALD', 'HUGE GERALD', 'COLOSSAL GERALD'];
@@ -139,7 +141,11 @@ export class Renderer {
   private readonly overboard = new OverboardFx();
   private readonly party = new PartyFx();
   /** Names and stars for a party game. */
-  table: PartyTable = { names: [], stars: [], people: 0 };
+  table: PartyTable = { names: [], stars: [], people: 0, across: false };
+  /** Two captains face to face at one touch screen: whose hands go where. */
+  seats: TableLayout | null = null;
+  /** Their thumbs (the app points this at the input's own). */
+  sticks: readonly StickState[] = [];
   /** HUD additions beside the classic HUD (ultimate meters). */
   readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, race: null, chase: null };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
@@ -233,6 +239,9 @@ export class Renderer {
     }
     this.arena.ultButton = ultLayout(this.hud.dashButton);
     this.hud.stickRadius = this.phone ? TOUCH_RADIUS * this.dpr : undefined;
+    const safe = getComputedStyle(document.documentElement), inset = (side: string): number => parseFloat(safe.getPropertyValue(`--safe-${side}`)) || 0;
+    this.seats = this.table.across ? tableLayout(this.w, this.h, this.dpr, [inset('bottom'), inset('top')]) : null;
+    this.party.across = !!this.seats;
     this.applyEffectBudget();
     this.applyGridTier();
     // The DOM pause button is 40px + 10px margin (CSS px).
@@ -278,6 +287,7 @@ export class Renderer {
 
   /** Below the row of plates. */
   private partyCam(): { zoom: number; camY: number } {
+    if (this.seats) return { zoom: (PARTY.ring * this.scale * this.dpr) / this.seats.ring, camY: 0 };
     return partyView(PARTY.ring, this.cssW, this.cssH, this.scale, partyLayout(2, this.w, this.h, this.ui, this.hud.pauseInset).top / this.dpr);
   }
 
@@ -1369,7 +1379,7 @@ export class Renderer {
     }
 
     if (!opts.attract) {
-      if (this.phone) {
+      if (this.phone && !(world.party && this.seats)) {
         // Protect status text from bright enemies without hiding the playfield.
         const height = Math.min(HH * 0.23, 118 * this.dpr);
         const shade = hud.createLinearGradient(0, 0, 0, height);
@@ -1378,6 +1388,12 @@ export class Renderer {
       }
       this.hud.showFps = this.settings.showFps;
       this.hud.fxLabel = this.fxOn && this.postfx ? `FX q${this.postfx.quality}${this.worldScale < 1 ? ' ×' + this.worldScale : ''}` : this.fxWanted && this.postfx?.autoOff ? '2D (auto)' : '2D';
+      if (world.party && this.seats) {
+        const t = this.seats;
+        drawTableHud(hud, world, v, t, this.ui, pilotScale, this.table, this.sticks, this.hud.stickRadius ?? 56 * this.ui);
+        forBoth(hud, HW, HH, () => this.callouts.draw(hud, HW, HH, this.ui, HH / 2 + t.ring * 0.4));
+        return;
+      }
       if (world.party) {
         drawPartyHud(hud, world, v, HW, HH, this.ui, this.hud.pauseInset, pilotScale, this.table);
         touchControls(hud, world, this.ui, this.hud);

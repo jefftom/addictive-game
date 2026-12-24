@@ -74,7 +74,7 @@ export class Party {
     const n = world.players.length;
     const turn = rng.next() * TAU;
     this.crew = world.players.map((p, i) => {
-      const a = turn + (i / n) * TAU;
+      const a = world.cfg.across ? ENDS[i]! : turn + (i / n) * TAU;
       p.x = cos(a) * PARTY.spots;
       p.y = sin(a) * PARTY.spots;
       p.facingX = -cos(a);
@@ -779,6 +779,9 @@ export class Party {
     world.events.push({ t: 'party', e, x, y, pid, by, n });
   }
 }
+
+/** Face to face: bottom and top for the two at the screen, the sides for the crew. */
+const ENDS = [TAU / 4, -TAU / 4, 0, TAU / 2];
 
 const shrink = (t: number, from: number, to: number, small: number): number => PARTY.ring + (small - PARTY.ring) * clamp((t - from) / (to - from), 0, 1);
 

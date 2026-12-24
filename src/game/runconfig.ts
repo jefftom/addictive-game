@@ -68,8 +68,8 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
 }
 
 /** One round of a party game: everybody flies the same, whatever ship they are in and whatever the save has. */
-export function makePartyConfig(game: PartyId, seed: number, players: readonly PlayerConfig[]): RunConfig {
-  return { ...makeRunConfig({ seed, players: [...players] }), party: game, routes: false };
+export function makePartyConfig(game: PartyId, seed: number, players: readonly PlayerConfig[], across = false): RunConfig {
+  return { ...makeRunConfig({ seed, players: [...players] }), party: game, across, routes: false };
 }
 
 /** A trial brings its own ship and seed, and nothing from the save. */

@@ -684,6 +684,8 @@ export interface RunConfig {
   trial: TrialId | null;
   /** One round of a party game instead of a run. */
   party: PartyId | null;
+  /** Party games at one touch screen: the first two start at their own ends of it. */
+  across?: boolean;
 }
 
 export type PartyId = 'shove' | 'potato' | 'crown' | 'shards' | 'beams' | 'dodge';
