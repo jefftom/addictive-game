@@ -24,6 +24,7 @@ import { LatticeFx } from './latticefx';
 import { SECTORS, type GalaxyEvent } from './galaxy';
 import { gridEvent, gridFrame } from './gridfx';
 import { anticipatedSector } from './sectorwarp';
+import { rivalColor, type Rival } from '../meta/board';
 import { coopHudBand, drawHud, type HudState } from './hud';
 import { PAL, gemTier } from './palette';
 import { Particles } from './particles';
@@ -104,7 +105,7 @@ export class Renderer {
   private readonly lattice = new LatticeFx();
   private readonly arsenal = new ArsenalFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
-  readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null };
+  readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, chase: null };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
   onGalaxy: ((e: GalaxyEvent) => void) | null = null;
   readonly grid = new WarpGrid();
@@ -234,6 +235,11 @@ export class Renderer {
   }
 
   get viewZoom(): number { return this.camZoom; }
+
+  /** A place on the Fleet Board taken for the first time. */
+  overtake(rival: Rival, place: number): void {
+    this.callouts.add(`PASSED ${rival.short}`, rivalColor(rival), 0.75, `Fleet Board: place ${place}`, 1.5);
+  }
 
   /** Solo hull colour from the Hangar; null = the ship's own. Call before `reset`. */
   setPaint(color: string | null): void {

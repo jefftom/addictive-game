@@ -57,6 +57,8 @@ export interface RunResult {
   resonances?: number;
   /** Field Guide entries met, by key. */
   finds?: Record<string, number>;
+  /** The score as it climbed (`PaceTape`). */
+  pace?: number[];
   /** P1's ship. */
   ship: ShipId;
   hard: boolean;

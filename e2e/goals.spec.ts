@@ -64,3 +64,31 @@ test('the Field Guide shows what was met and hints at the rest', async ({ page }
   await expect(page.locator('.guide-card.unknown').first()).toContainText('Not met yet');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test('a run climbs the Fleet Board and the place is paid once', async ({ page }) => {
+  type Run = App & { renderer: { arena: { chase: { next: { id: string }; passedT: number } | null } }; save: { cores: number; board: { best: number; paid: number }; pace: Record<string, unknown> }; world: { score: number; time: number; gameOver: boolean; addScore(n: number): void } | null };
+  const errors = await open(page, { ...VETERAN, stats: { runs: 3, bestScore: 5000 }, board: { best: 5000, paid: 2 } });
+  await expect(page.locator('.board-goal')).toContainText('2,501 more beats W.I.N.K.');
+  await page.locator('#screen-title [data-act="play"]').click();
+  await expect.poll(() => read(page, (a) => a.state)).toBe('playing');
+  await read(page, (a) => (a as Run).world!.addScore(20_000 - (a as Run).world!.score));
+  await expect.poll(() => read(page, (a) => (a as Run).renderer.arena.chase?.next.id)).toBe('warden');
+  await read(page, (a) => { (a as Run).world!.gameOver = true; });
+  const panel = page.locator('#screen-results .board-panel');
+  await expect(panel).toContainText('to go', { timeout: 20_000 });
+  await expect(panel).toContainText('Beaten!');
+  await expect(page.locator('#res-rewards')).toContainText('Fleet Board: 2 places up');
+  expect(await read(page, (a) => [(a as Run).save.board.paid, Object.keys((a as Run).save.pace)])).toEqual([4, ['1']]);
+  await panel.locator('[data-act="board"]').click();
+  await expect(page.locator('#screen-log .board-row')).toHaveCount(18);
+  await expect(page.locator('#screen-log .board-row.you')).toContainText('14');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
+test('Trials keep the Fleet Board out of the way', async ({ page }) => {
+  await open(page, VETERAN);
+  await page.goto('/?trial=duel');
+  await expect.poll(() => read(page, (a) => a.state)).toBe('playing');
+  expect(await page.evaluate('window.shardstorm.renderer.arena.chase')).toBeNull();
+});

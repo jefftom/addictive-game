@@ -157,6 +157,13 @@ export class AudioEngine {
     this.tone(220, 0.15, { type: 'square', vol: 0.06, to: 180 });
   }
 
+  /** A place gained on the Fleet Board; brighter the first time. */
+  overtake(first: boolean): void {
+    this.tone(1047, 0.09, { type: 'triangle', vol: first ? 0.12 : 0.06 });
+    this.tone(1568, 0.2, { type: 'triangle', vol: first ? 0.12 : 0.06, delay: 0.07 });
+    if (first) this.tone(2093, 0.32, { type: 'sine', vol: 0.09, delay: 0.15 });
+  }
+
   /** A short "tick" used while results count up. */
   tick(pitch = 1): void {
     if (this.ok('tick', 0.025)) this.tone(1400 * pitch, 0.03, { type: 'square', vol: 0.035 });

@@ -12,6 +12,7 @@ import type { ModuleId, PassiveId, RelicId, ShipId, TrialId, UltId, WeaponId } f
 import { canJettison, offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
+import { boardPlace } from '../meta/board';
 import { currentStreak, dailyBonus, playedDailyToday, type DailyInfo } from '../meta/daily';
 import { GUIDE, guideFound } from '../meta/guide';
 import { missionDef, missionReward, missionText } from '../meta/missions';
@@ -29,9 +30,10 @@ import { VesselArt, vesselIcon } from '../render/vessels';
 import { characterById, type ResolvedLine } from '../story/director';
 import { logbookFraction, logbookHint, logbookView, markLogSeen, unseenLogCount } from '../story/logbook';
 import { BOSS_IDS, STORY, type CharacterDef, type LogbookEntry } from '../story/script';
+import { boardGoal, boardHtml, boardResultHtml, ordinal } from './board';
 import { castRole, signatureLine } from './cast';
 import { OpeningCrawl } from './crawl';
-import { $, copyText, el, esc, focusables, moveFocus, pips } from './dom';
+import { $, copyText, el, esc, focusables, moveFocus, pips, portrait } from './dom';
 import { evolutionPath } from './evolution';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
 import type { RunReview } from './runreview';
@@ -108,7 +110,7 @@ export interface ResultsStory {
 /** A toast on screen for less than this has probably not been read yet. */
 const TOAST_READ_MS = 2000;
 
-type LogTab = 'entries' | 'guide' | 'cast' | 'fleet';
+type LogTab = 'entries' | 'guide' | 'board' | 'cast' | 'fleet';
 
 /** Desktop (Electron) build extras; the web build passes null and shows neither. */
 export interface DesktopUi {
@@ -590,6 +592,7 @@ export class UI {
           <div class="rank-row"><span class="eyebrow">Rank</span><span class="dim num">${formatNumber(save.rankXp)} / ${formatNumber(need)} XP</span></div>
           <div class="rank-row"><span class="rank-num">${save.rank}</span><span class="dim">${best > 0 ? `Best score <b class="num">${formatNumber(best)}</b>` : 'No runs yet'}</span></div>
           <div class="meter" style="--c: var(--violet)"><i style="width:${((save.rankXp / need) * 100).toFixed(1)}%"></i></div>
+          ${boardGoal(save)}
         </div>
         <div class="panel">
           <div class="rank-row"><h3>Missions</h3><span class="eyebrow">${save.missionsCompleted} done</span></div>
@@ -1453,12 +1456,13 @@ export class UI {
         <button class="btn btn-gold" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : goal ? `${formatNumber(goal.missing)} ◈ to go` : ''}</span></button>
         <button class="btn" data-act="menu">Return to title</button>
       </div>
+      ${coop ? '' : boardResultHtml(sum.board, false)}
       ${review && !coop ? `<div class="panel res-review"><h3>Final build</h3><p>${review.weapons.map(esc).join(' · ')}</p>${review.equipment.length ? `<p class="dim">${review.equipment.map(esc).join(' · ')}</p>` : ''}${review.routes.length ? `<p class="dim">Route: ${review.routes.map(esc).join(' → ')}</p>` : ''}${review.modules.length ? `<p class="dim">Modules: ${review.modules.map(esc).join(' + ')}</p>` : ''}${review.goal ? `<div class="res-goal"><h3>${esc(review.goal.title)}</h3><p>${esc(review.goal.detail)}</p></div>` : ''}</div>` : ''}
       ${!coop && !r.daily && save.transmission?.unlocked ? '<div class="panel signal-invite"><span>A transmission is available. Decode it now or come back from the title screen.</span><button class="btn" data-act="transmission">Transmission · Optional</button></div>' : ''}
       ${story.taunt ? `<div class="res-taunt" style="--cc:${story.taunt.speaker.color}">${portrait(story.taunt.speaker, 'md')}<div><div class="res-taunt-name">${esc(story.taunt.speaker.name)}</div><q>${esc(story.taunt.text)}</q></div></div>` : ''}
       ${!story.taunt && story.quip ? `<div class="res-quip" style="--cc:${story.quip.speaker.color}">${portrait(story.quip.speaker, 'sm')}<div><span class="res-quip-name">${esc(story.quip.speaker.name)}</span><q>${esc(story.quip.text)}</q></div></div>` : ''}
       ${sum.nearMiss ? `<div class="near-miss">${esc(sum.nearMiss)}</div>` : ''}
-      ${coop ? this.coopTable(r) : ''}
+      ${coop ? this.coopTable(r) + boardResultHtml(sum.board, true) : ''}
       <div class="results-grid">
         <div class="panel">
           <div class="kpis">
@@ -1509,6 +1513,7 @@ export class UI {
       this.showStorm(save);
     });
     this.bind(s, '[data-act="guide"]', () => this.showLog(save, { tab: 'guide' }));
+    this.bind(s, '[data-act="board"]', () => this.showLog(save, { tab: 'board' }));
     this.bind(s, '[data-act="copy-card"]', (b) => {
       if (card) void this.copyCard(card.text, b);
     });
@@ -1679,6 +1684,7 @@ export class UI {
     const tabs: [LogTab, string, string][] = [
       ['entries', 'Entries', `${unlockedCount}/${rows.length}`],
       ['guide', 'Field Guide', `${guideFound(save)}/${GUIDE.length}`],
+      ['board', 'Fleet Board', save.board.best > 0 ? ordinal(boardPlace(save.board.best)) : '–'],
       ['cast', 'Crew & cast', String(STORY.characters.length)],
       ['fleet', 'Vessels', String(SHIP_IDS.length)],
     ];
@@ -1694,6 +1700,7 @@ export class UI {
     let body = '';
     if (this.logTab === 'entries') body = this.logEntriesHtml(rows, reading);
     else if (this.logTab === 'guide') body = guideHtml(save);
+    else if (this.logTab === 'board') body = boardHtml(save);
     else if (this.logTab === 'cast') body = this.castHtml();
     else body = this.fleetHtml(save);
 
@@ -1824,10 +1831,6 @@ export class UI {
 }
 
 /** A character's glyph in a chamfered portrait chip tinted with their colour. */
-export function portrait(c: CharacterDef, size: 'sm' | 'md' | 'lg'): string {
-  return `<span class="portrait ${size}" style="--cc:${c.color}" aria-hidden="true">${esc(c.glyph)}</span>`;
-}
-
 /** Progress text for a locked log entry ('' for yes/no unlocks). */
 function progressLabel(entry: LogbookEntry, cur: number, goal: number): string {
   const k = entry.unlock.kind;

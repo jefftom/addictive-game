@@ -230,6 +230,8 @@ export type StorySignal =
   /** Galaxy backdrop changed to sector `index` (0-3). Index 0 is covered by startRun. */
   | { kind: 'sector'; index: number }
   | { kind: 'overtime' }
+  /** A place taken on the Fleet Board for the first time: its old owner calls in. */
+  | { kind: 'rival'; speaker: Speaker; text: string }
   /** Force an idle bark attempt (the director also detects idle time itself). */
   | { kind: 'idle' }
   /** Co-op: `player` went down; `by` = the ally expected to help (optional). */
@@ -491,6 +493,9 @@ export class StoryDirector {
         break;
       case 'lowHp':
         this.bark('low_hp', this.ctx(s.player));
+        break;
+      case 'rival':
+        if (!this.rareBlocked()) this.enqueue(this.message(resolveLine(s, this.shipOf(), `rival.${s.speaker}`), 'rival', PRIORITY.rare, this.local));
         break;
       case 'bossHalf': {
         const id = s.boss ?? this.currentBoss;

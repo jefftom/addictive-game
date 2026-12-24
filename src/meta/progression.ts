@@ -7,6 +7,7 @@ import type { ModuleDef } from '../game/content/modules';
 import { WORKSHOP, workshopCost, type WorkshopDef } from '../game/content/workshop';
 import type { ShipId } from '../game/types';
 import { checkAchievements, type AchievementDef } from './achievements';
+import { applyBoard, type BoardResult } from './board';
 import { recordDaily, dailyBonus } from './daily';
 import { applyGuide, type GuideEntry } from './guide';
 import { applyRunToMissions, missionDef, missionReward, missionText, refillMissions } from './missions';
@@ -47,6 +48,8 @@ export interface RunSummary {
   mastery: MasteryGain[];
   /** Field Guide entries met for the first time. */
   discoveries: GuideEntry[];
+  /** Where the score landed on the Fleet Board. */
+  board: BoardResult;
 }
 
 export interface MasteryGain {
@@ -181,6 +184,10 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
   const guide = applyGuide(save, r.finds);
   if (guide.cores > 0) rewards.push({ label: 'Field Guide pay-out', amount: guide.cores });
 
+  const board = applyBoard(save, r.score);
+  if (board.cores > 0) rewards.push({ label: `Fleet Board: ${board.fresh.length} ${board.fresh.length === 1 ? 'place' : 'places'} up`, amount: board.cores });
+  if (r.pace && r.score > prevBest.score) save.pace[String(n)] = { at: r.pace, time: Math.round(r.time), score: r.score };
+
   const totalCores = rewards.reduce((a, b) => a + b.amount, 0);
   save.cores += totalCores;
   st.coresEarned += totalCores;
@@ -211,6 +218,7 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
     storm,
     mastery,
     discoveries: guide.fresh,
+    board,
   };
 }
 

@@ -19,6 +19,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Routes: two gates after each captain, eight sets of rules | `content/routes.ts`, `game/routes.ts`, `render/fieldfx.ts`, `render/arenahud.ts` |
 | Modules: twelve parts bought with cores, two bays | `content/modules.ts`, `meta/modules.ts`, `ui/modules.ts` |
 | Overlord Facetius: the finale at 11:00, and his crown | `game/facetius.ts`, `content/verses.ts`, `render/latticefx.ts`, `render/entityfx.ts` |
+| Fleet Board (crew high scores to overtake) and the pace line against your best run | `meta/board.ts`, `ui/board.ts`, `render/arenahud.ts` |
 | First-encounter lessons, copyable run card | `meta/lessons.ts`, `meta/runcard.ts` |
 | Readability cap, toasts wait for picks, co-op down/revive sounds | `render/effects.ts`, `render/entityfx.ts`, `ui/ui.ts`, `audio/audio.ts` |
 

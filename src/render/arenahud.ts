@@ -1,4 +1,4 @@
-import { TAU, clamp } from '../core/math';
+import { TAU, clamp, formatNumber } from '../core/math';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { BOSS_KINDS, ENEMIES } from '../game/content/enemies';
 import { GATEWAY, ROUTES } from '../game/content/routes';
@@ -6,6 +6,7 @@ import { SIGNALS } from '../game/content/signals';
 import { MEDAL_NAMES } from '../game/content/trials';
 import { ULTS } from '../game/content/ults';
 import type { PlayerState, World } from '../game/world';
+import { rivalColor, type ChaseHud } from '../meta/board';
 import type { Enemy, Signal } from '../game/types';
 import { coopPanelLayout, type HudState } from './hud';
 import { edgeIndicator } from './pilots';
@@ -21,6 +22,8 @@ export interface ArenaHudState {
   ultKeys: string[];
   /** The save's best in the trial being flown. */
   trialBest: number | null;
+  /** The climb up the Fleet Board and the race with the best run; null where neither applies. */
+  chase: ChaseHud | null;
 }
 
 const MEDALS = ['#8d8ca8', '#e0935a', '#cfd8ea', '#ffd23f'] as const;
@@ -211,6 +214,35 @@ function routeTab(ctx: CanvasRenderingContext2D, world: World, w: number, h: num
   ctx.fillText(text, x + 10 * ui, y + bh / 2);
 }
 
+/** Under the combo: the next score on the Fleet Board, and the race with your own best run. */
+function chaseLines(ctx: CanvasRenderingContext2D, chase: ChaseHud, w: number, h: number, ui: number, st: HudState): void {
+  const stacked = !!st.stickRadius && w < h;
+  // Phones on their side have the touch buttons down there: left of the combo instead.
+  const beside = !!st.stickRadius && !stacked;
+  const rx = w - (beside ? 146 : 16) * ui - (stacked ? 0 : st.pauseInset);
+  const y = (stacked ? 280 : beside ? 78 : 200) * ui;
+  const bw = 110 * ui;
+  const { passed, next, lead } = chase;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  ctx.font = `700 ${11 * ui}px ${FONT_MONO}`;
+  if (passed && chase.passedT > 0) {
+    ctx.fillStyle = rivalColor(passed);
+    ctx.fillText(`▲ PASSED ${passed.short}`, rx, y);
+    ctx.fillRect(rx - bw, y + 16 * ui, bw, 2 * ui);
+  } else if (next) {
+    ctx.fillStyle = PAL.textDim;
+    ctx.fillText(`${next.short} ${formatNumber(next.score)}`, rx, y);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(rx - bw, y + 16 * ui, bw, 2 * ui);
+    ctx.fillStyle = rivalColor(next);
+    ctx.fillRect(rx - bw, y + 16 * ui, bw * clamp(chase.k, 0, 1), 2 * ui);
+  }
+  if (lead === null) return;
+  ctx.fillStyle = lead < 0 ? '#ff9fb5' : PAL.xp;
+  ctx.fillText(lead === 0 ? 'LEVEL WITH BEST' : `${Math.abs(lead)}s ${lead < 0 ? 'BEHIND' : 'AHEAD OF'} BEST`, rx, y + 24 * ui);
+}
+
 /** A trial's own top line: clock, count, the next medal, and a track with all three. */
 function trialPanel(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState, best: number | null): void {
   const trial = world.trial!;
@@ -337,6 +369,7 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
     if (e.boss && !e.dead) edgeArrow(ctx, e, { icon: '♛', color: ENEMIES[e.kind].color }, w, h, ui, st);
   }
   ctx.globalAlpha = 1;
+  if (arena.chase) chaseLines(ctx, arena.chase, w, h, ui, st);
   if (world.trial) trialPanel(ctx, world, w, h, ui, st, arena.trialBest);
   else if (world.coop) {
     const panels = coopPanelLayout(world.players.length, w, h, ui);

@@ -1,3 +1,5 @@
+import type { CharacterDef } from '../story/script';
+
 export function esc(s: string | number): string {
   return String(s)
     .replace(/&/g, '&amp;')
@@ -109,4 +111,8 @@ export async function copyText(text: string): Promise<boolean> {
     back?.focus({ preventScroll: true });
     return ok;
   }
+}
+
+export function portrait(c: CharacterDef, size: 'sm' | 'md' | 'lg'): string {
+  return `<span class="portrait ${size}" style="--cc:${c.color}" aria-hidden="true">${esc(c.glyph)}</span>`;
 }

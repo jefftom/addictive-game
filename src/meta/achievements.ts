@@ -3,6 +3,7 @@ import { MODULE_IDS } from '../game/content/modules';
 import { ROUTE_IDS } from '../game/content/routes';
 import { SHIP_IDS } from '../game/content/ships';
 import { TRIAL_IDS } from '../game/content/trials';
+import { RIVALS, passedBy } from './board';
 import { GUIDE, guideFound } from './guide';
 import { MAX_MASTERY, shipMastery } from './mastery';
 import type { RunResult } from './result';
@@ -74,6 +75,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'fullcast', name: 'Curtain Call', text: 'Defeat all six capital ships', check: (s) => captains(s) >= GATEKEEPERS.length, progress: (s) => [captains(s), GATEKEEPERS.length] },
   { id: 'facetius', name: "Everyone's a Critic", text: 'Defeat Overlord Facetius in Overtime (he leaves you his crown)', check: (_s, r) => has(r, (x) => x.bossesKilled.includes('facetius')) },
   { id: 'heckler', name: 'Tough Crowd', text: 'Make Overlord Facetius sulk twice in one run', check: (_s, r) => has(r, (x) => (x.sulks ?? 0) >= 2) },
+  { id: 'digits', name: 'Too Many Digits', text: 'Beat every score on the Fleet Board', check: (s) => passedBy(s.board.best) >= RIVALS.length, progress: (s) => [passedBy(s.board.best), RIVALS.length] },
   { id: 'curator', name: 'Curator', text: 'Complete the Field Guide', check: (s) => guideFound(s) >= GUIDE.length, progress: (s) => [guideFound(s), GUIDE.length] },
   { id: 'encore', name: 'Encore', text: 'Fire 100 ultimates in total', check: (s) => s.stats.ults >= 100, progress: (s) => [Math.min(100, s.stats.ults), 100] },
   { id: 'repo', name: 'Repossessed', text: 'Catch 10 Loot Couriers', check: (s) => s.stats.couriers >= 10, progress: (s) => [Math.min(10, s.stats.couriers), 10] },

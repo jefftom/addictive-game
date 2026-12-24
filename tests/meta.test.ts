@@ -83,7 +83,8 @@ describe('save', () => {
       mastery: {}, loadout: { ult: {}, paint: {} },
       guide: { seen: Object.fromEntries(captains.map((id) => [`captain:${id}`, 1])), paid: 0 },
       trials: {},
-      modules: { owned: [], fitted: [] } });
+      modules: { owned: [], fitted: [] },
+      board: { best: 67890, paid: 6 }, pace: {} }); // the four-pilot squad's score
     const store = new MemStore();
     store.setItem('shardstorm.save', JSON.stringify(old));
     expect(loadSave(store)).toEqual(migrate(old));

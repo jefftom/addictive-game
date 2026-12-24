@@ -115,7 +115,8 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
 | **Field Guide**   | meeting, beating, carrying       | cores at each quarter of its entries       |
 | **Daily Run**     | one seeded run per day           | streak bonus cores, daily best             |
 | **Trials**        | eight one-minute challenges      | cores once per medal, the Laurel trail     |
-| **Personal best** | score / time / combo             | "NEW BEST" fanfare, ghost bar in the HUD   |
+| **Fleet Board**   | score, in any run but a Trial    | cores once per place, someone to beat next |
+| **Personal best** | score / time / combo             | "NEW BEST" fanfare, ghost bar, pace line   |
 
 ### Storm Levels, mastery and the Field Guide
 
@@ -149,6 +150,27 @@ cool, because warm hulls belong to the Lattice.
 **Field Guide** (Ship's Log): one entry per enemy, captain, twist, signal, weapon, evolution,
 relic and resonance. Entries stay "?" with a hint on how to find them; pay-outs come at 25, 50,
 75 and 100%.
+
+### The Fleet Board and the pace line
+
+`src/meta/board.ts`. Personal bests only pull while the best is close; on the way there, or far past
+it, nothing did. Two things now sit under the combo in every run but a Trial:
+
+- **The next score up.** The galley's arcade cabinet holds seventeen high scores, from Biscuit the
+  cat (1,000, asleep on the fire button) to Facetius (9,999,999, typed in by hand). Score roughly
+  doubles every minute of a good run, and so does the ladder: bots pass someone about every 30–60 s,
+  the first at 0:30, Hotwire around 7:00, and the top three only in Overtime or up the Storm ladder.
+  An overtake ticks in the corner. The first time a place is taken it gets a call-out, the old owner
+  calls in to complain, and the results screen pays 20 to 180 cores for it.
+- **The pace line.** "12s AHEAD OF BEST" compares the score with the best run's at the same moment.
+  It reads in seconds, because score grows too fast for a difference in points to mean anything. It
+  waits 30 s, goes quiet once the best is beaten, and stays out of the Daily Run, whose best was
+  flown under other rules. Solo and each squad size race their own best.
+
+The rivals are story characters and the game says so. They are never dressed up as other players:
+no invented names, no "someone just beat you", no score that moves while you are away. The results
+screen shows the places either side of the run; the whole table is a tab in the Ship's Log. A
+`Chase` follows the run from outside the simulation, as the run card does.
 
 ### Trials
 
@@ -208,7 +230,7 @@ sends the card nowhere and adds no link; the player pastes it wherever they like
 | **Short sessions + instant restart** | < 1 s from results to new run | Lowers the cost of "just one more" |
 | **Variable rewards** | card offers, relic rarity, caches, elite drops | Unpredictable rewards are more compelling than fixed ones |
 | **Near-miss framing** | results show "312 short of your best", "0:19 from the Warden", missions at 271/300 | A near miss motivates a retry more than a clear loss does |
-| **Goal gradient** | XP bar, rank bar, "need 12 more cores" for the next upgrade | Effort speeds up as a goal gets closer |
+| **Goal gradient** | XP bar, rank bar, the next rival on the Fleet Board, "need 12 more cores" for the next upgrade | Effort speeds up as a goal gets closer |
 | **Nested progress** | combo → level → boss → mission → rank → ship | There's always a goal seconds, minutes and runs away |
 | **Mastery curve** | perfect dash, combo upkeep, build synergies | Skill growth is the long-lasting hook |
 | **Progressive reveal** | weapons and relics unlock by rank | New content keeps arriving after the first few hours |
@@ -223,6 +245,7 @@ sends the card nowhere and adds no link; the player pastes it wherever they like
 This game is meant to be *compelling*, not *exploitative*:
 
 - No real money, no ads, no loot boxes, no energy/stamina timers.
+- No pretend people: the rivals on the Fleet Board are the game's own characters, and say so.
 - No punishment for leaving (streaks only add bonuses and never take
   progress away).
 - An optional **break reminder** (default: every 60 minutes, non-blocking

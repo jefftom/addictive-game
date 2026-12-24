@@ -21,6 +21,7 @@ import { applyRun, buyUpgrade, coopBest, isShipUnlocked, unlockedShips } from '.
 import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
 import { TRAILS } from './meta/rank';
 import { LESSON, Lessons } from './meta/lessons';
+import { Chase, RIVALS } from './meta/board';
 import { RunTape, runCard } from './meta/runcard';
 import { applyTrial, trialOpen } from './meta/trials';
 import { resultFromWorld } from './meta/result';
@@ -96,6 +97,8 @@ export class App {
   private nextBreak = 3600;
   private fps = 60;
   private tape = new RunTape();
+  /** The climb up the Fleet Board; none in a Trial. */
+  private chase: Chase | null = null;
   private dailyRun = false;
   private dailyDate = '';
   /**
@@ -412,6 +415,9 @@ export class App {
     const best = trial ? 0 : squad ? coopBest(this.save, squad.length) : daily ? this.save.daily.best[info.date] ?? 0 : this.save.stats.bestScore;
     this.world = new World(cfg, { bestScore: best });
     this.tape = new RunTape();
+    // The Daily's best was flown under other rules than the best run on file.
+    this.chase = trial ? null : new Chase(daily ? null : this.save.pace[String(cfg.players.length)] ?? null);
+    this.renderer.arena.chase = this.chase?.hud ?? null;
     this.lessons = trial || squad ? null : new Lessons(this.save);
     this.lessonT = -1;
     this.renderer.hud.bestScore = best;
@@ -677,6 +683,7 @@ export class App {
       result.daily = this.dailyRun;
       if (this.dailyRun) result.dailyDate = this.dailyDate;
     }
+    if (this.chase) result.pace = this.chase.tape.at;
     const summary = applyRun(this.save, result, this.metaRng);
     this.applySettings(this.save.settings);
     earnTransmission(this.save, result, w.gameOver || result.victory);
@@ -726,6 +733,18 @@ export class App {
       out.quip = quip;
     }
     return out;
+  }
+
+  /** Follows the score up the Fleet Board. A place never held before gets the full treatment. */
+  private climb(w: World, dt: number): void {
+    const rival = this.chase?.frame(w.time, w.score, dt);
+    if (!rival) return;
+    const i = RIVALS.indexOf(rival);
+    const first = i >= this.save.board.paid;
+    this.audio.overtake(first);
+    if (!first) return;
+    this.renderer.overtake(rival, RIVALS.length - i);
+    this.story.signal({ kind: 'rival', speaker: rival.id, text: rival.passed });
   }
 
   /** Mirrors the director's current line into the comms panel (filtered by the chatter setting). */
@@ -1069,6 +1088,7 @@ export class App {
     this.audio.consume(w.events);
     if (!w.trial) this.storyLink.frame(w, w.events);
     this.tape.frame(w);
+    this.climb(w, simDt);
     w.events.length = 0;
     if (this.state === 'playing' || this.state === 'dying') this.story.update(realDt);
     this.presentComms();

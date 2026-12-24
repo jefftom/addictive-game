@@ -3745,6 +3745,91 @@ button.crawl-skip:focus-visible {
   color: var(--faint);
 }
 
+/* ───────── Fleet Board ───────── */
+
+.board {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-panel .rank-row {
+  margin-bottom: 10px;
+}
+
+.board-row {
+  display: grid;
+  grid-template-columns: 26px 30px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px 8px 8px;
+  background: rgba(11, 9, 32, 0.72);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.board-row.you {
+  --cc: var(--gold);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 20%, transparent), rgba(11, 9, 32, 0.72));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent);
+}
+
+.board-row.you .portrait {
+  --cc: var(--gold);
+}
+
+.board-row.beaten .portrait {
+  opacity: 0.5;
+}
+
+.board-place {
+  font: 700 15px/1 var(--font-mono);
+  text-align: right;
+  color: var(--dim);
+}
+
+.board-main,
+.board-score {
+  display: grid;
+  gap: 3px;
+}
+
+.board-main b {
+  font: 700 14px/1.2 var(--font-display);
+}
+
+.board-main span {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--dim);
+}
+
+.board-score {
+  text-align: right;
+  font: 600 11px/1.3 var(--font-mono);
+  color: var(--dim);
+}
+
+.board-score b {
+  font: 700 15px/1.2 var(--font-mono);
+  color: var(--cc);
+}
+
+.board-new {
+  color: var(--gold);
+}
+
+.board-goal {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.board-goal b {
+  color: var(--gold);
+}
+
 /* ───────── Ship mastery ───────── */
 
 .mastery .rank-row {

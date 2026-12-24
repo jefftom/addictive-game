@@ -254,6 +254,13 @@
       "hidden": true
     },
     {
+      "id": "digits",
+      "apiName": "ACH_DIGITS",
+      "displayName": "Too Many Digits",
+      "description": "Beat every score on the Fleet Board",
+      "hidden": false
+    },
+    {
       "id": "curator",
       "apiName": "ACH_CURATOR",
       "displayName": "Curator",
