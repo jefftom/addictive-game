@@ -3,7 +3,7 @@ import { SHIPS } from '../game/content/ships';
 import { MAX_STORM, STORM } from '../game/content/storm';
 import { TRIALS, type Medal } from '../game/content/trials';
 import { ULTS } from '../game/content/ults';
-import type { ShipId, TrialId, UltId } from '../game/types';
+import type { EnemyKind, ShipId, TrialId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
 import { normalizeBoard, normalizePace, type BoardState, type PaceLine } from './board';
 import { normalizeMates, type MateState } from './mates';
@@ -133,14 +133,35 @@ export interface StoryState {
   logSeen: string[];
   /** Keys of recently shown game-over quips (newest last). */
   quipHistory: string[];
+  /** Bridge scenes heard, by id, in the order they were told (src/story/memory.ts). */
+  told: string[];
+  /** How the last run ended, for the crew to bring up. `to`: what finished it. */
+  last: { end: 'won' | 'lost' | 'left'; to: string | null; time: number } | null;
+  /** Capital ships met: runs lost to each, and who won the last round. */
+  duels: Record<string, { lost: number; last: 'won' | 'lost' }>;
 }
 
 export function defaultStoryState(): StoryState {
-  return { introSeen: false, logUnlocked: [], logSeen: [], quipHistory: [] };
+  return { introSeen: false, logUnlocked: [], logSeen: [], quipHistory: [], told: [], last: null, duels: {} };
 }
 
 const strList = (v: unknown, max: number): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(-max) : [];
+
+function normalizeLast(raw: unknown): StoryState['last'] {
+  const { end, to, time } = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  if (end !== 'won' && end !== 'lost' && end !== 'left') return null;
+  return { end, to: typeof to === 'string' ? to : null, time: count(time) };
+}
+
+function normalizeDuels(raw: unknown): StoryState['duels'] {
+  const out: StoryState['duels'] = {};
+  for (const [id, v] of Object.entries((raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>)) {
+    const { lost, last } = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+    if (BOSS_KINDS.has(id as EnemyKind) && (last === 'won' || last === 'lost')) out[id] = { lost: count(lost), last };
+  }
+  return out;
+}
 
 /** Sanitises a stored story block; missing or malformed fields fall back to defaults. */
 export function normalizeStoryState(raw: unknown): StoryState {
@@ -150,6 +171,9 @@ export function normalizeStoryState(raw: unknown): StoryState {
     logUnlocked: [...new Set(strList(r.logUnlocked, 200))],
     logSeen: [...new Set(strList(r.logSeen, 200))],
     quipHistory: strList(r.quipHistory, 32),
+    told: [...new Set(strList(r.told, 400))],
+    last: normalizeLast(r.last),
+    duels: normalizeDuels(r.duels),
   };
 }
 

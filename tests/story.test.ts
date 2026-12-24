@@ -853,9 +853,9 @@ describe('logbook unlocks', () => {
 
   it('migrates story state: defaults for old saves, sanitises bad data, survives round trips', () => {
     const old = migrate({ cores: 5 });
-    expect(old.story).toEqual({ introSeen: false, logUnlocked: [], logSeen: [], quipHistory: [] });
-    const bad = migrate({ story: { introSeen: 'yes', logUnlocked: ['a', 3, 'a'], logSeen: null, quipHistory: 'x' } });
-    expect(bad.story).toEqual({ introSeen: false, logUnlocked: ['a'], logSeen: [], quipHistory: [] });
+    expect(old.story).toEqual({ introSeen: false, logUnlocked: [], logSeen: [], quipHistory: [], told: [], last: null, duels: {} });
+    const bad = migrate({ story: { introSeen: 'yes', logUnlocked: ['a', 3, 'a'], logSeen: null, quipHistory: 'x', told: [7, 'mug.1', 'mug.1'], last: { end: 'exploded' }, duels: { warden: { lost: -2, last: 'lost' }, nobody: { lost: 1, last: 'won' }, hydra: 3 } } });
+    expect(bad.story).toEqual({ introSeen: false, logUnlocked: ['a'], logSeen: [], quipHistory: [], told: ['mug.1'], last: null, duels: { warden: { lost: 0, last: 'lost' } } });
     const save = defaultSave();
     markIntroSeen(save);
     save.stats.runs = 1;

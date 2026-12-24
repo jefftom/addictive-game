@@ -91,7 +91,7 @@ describe('save v2 (co-op)', () => {
     expect(m.stats.bestScore).toBe(54321);
     expect(m.daily.best['2026-10-01']).toBe(900);
     expect(m.history).toHaveLength(1);
-    expect(m.story).toEqual({ introSeen: true, logUnlocked: ['first_light'], logSeen: [], quipHistory: ['a'] });
+    expect(m.story).toEqual({ introSeen: true, logUnlocked: ['first_light'], logSeen: [], quipHistory: ['a'], told: [], last: null, duels: {} });
     expect(m.coop).toEqual({ runs: 0, victories: 0, best: {}, revives: 0, lastRoster: [] });
   });
 

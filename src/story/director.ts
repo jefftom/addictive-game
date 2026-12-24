@@ -122,6 +122,8 @@ export interface CommsMessage {
    * the speaker in co-op: two pilots may fly the same ship.
    */
   player: number | null;
+  /** On a scene's last line: the id of the scene, now told in full. */
+  tells?: string;
 }
 
 export interface TriggerRule {
@@ -212,6 +214,24 @@ export const DEFAULT_DIRECTOR_CONFIG: DirectorConfig = {
   firstKillWindow: 40,
 };
 
+/** A short exchange with an id the save can remember. */
+export interface Scene {
+  id: string;
+  lines: readonly Line[];
+}
+
+/** What the crew and the capital ships know about earlier runs (./memory.ts). */
+export interface RunMemory {
+  /** Nobody has flown here before: the full arrival, and nothing to bring up. */
+  fresh: boolean;
+  /** Said at launch in place of the opening bark; null = just that bark. */
+  scene: Scene | null;
+  /** Sectors seen before, by index: one line out of this pool. Null = the full arrival. */
+  returns: readonly (readonly Line[] | null)[];
+  /** What a capital ship opens with when it has met you. Absent = its usual speech. */
+  captains: Partial<Record<BossId, Scene>>;
+}
+
 export interface RunStartOptions {
   /** Ship of each player; index = player index. Solo: one entry. */
   ships: readonly ShipId[];
@@ -222,6 +242,8 @@ export interface RunStartOptions {
   coop?: boolean;
   /** Queue the sector 0 arrival + opening bark. Default true. */
   opening?: boolean;
+  /** Absent: everything is told as if for the first time. */
+  memory?: RunMemory;
 }
 
 /** App-level moments the simulation does not emit as GameEvents. */
@@ -296,6 +318,7 @@ export class StoryDirector {
   private bossHalfSeen = new Set<BossId>();
   private bossDefeatSeen = new Set<BossId>();
   private sectorsSeen = new Set<number>();
+  private memory: RunMemory | null = null;
 
   constructor(
     private readonly rng: Rng,
@@ -346,12 +369,18 @@ export class StoryDirector {
     this.local = Math.min(Math.max(0, opts.local ?? 0), this.players.length - 1);
     this.coop = opts.coop ?? this.players.length > 1;
     this.runTime = 0;
+    this.memory = opts.memory ?? null;
     if (opts.opening === false) {
       this.sectorsSeen.add(0);
       return;
     }
     const opener: BarkTrigger = opts.daily ? 'daily_start' : this.coop ? 'coop_start' : 'run_start';
-    this.queueSector(0);
+    if (this.memory && !this.memory.fresh) this.sectorsSeen.add(0);
+    else this.queueSector(0);
+    if (this.memory?.scene) {
+      this.queueScene(this.memory.scene);
+      return;
+    }
     const [line, voice] = this.pickBark(opener, this.ctx());
     this.enqueue(this.message(line, opener, PRIORITY.story, voice));
   }
@@ -374,6 +403,7 @@ export class StoryDirector {
     this.bossHalfSeen.clear();
     this.bossDefeatSeen.clear();
     this.sectorsSeen.clear();
+    this.memory = null;
   }
 
   /** Dismisses the current message (e.g. the player tapped it). */
@@ -558,6 +588,11 @@ export class StoryDirector {
     this.currentBoss = id;
     if (!this.bossIntroSeen.has(id)) {
       this.bossIntroSeen.add(id);
+      const known = this.memory?.captains[id];
+      if (known) {
+        this.queueScene(known, `boss_intro:${id}`);
+        return;
+      }
       this.queueSequence(STORY.bosses[id].intro, `bosses.${id}.intro`, `boss_intro:${id}`, this.shipOf());
       return;
     }
@@ -579,11 +614,24 @@ export class StoryDirector {
     const sector = STORY.sectors[index];
     if (!sector || this.sectorsSeen.has(index)) return;
     this.sectorsSeen.add(index);
+    const known = this.memory?.returns[index];
+    if (known) {
+      this.queueOneOf(known, `returns.${index}`, `sector:${index}`, () => true);
+      return;
+    }
     this.queueSequence(sector.arrival, `sectors.${index}.arrival`, `sector:${index}`, this.shipOf());
   }
 
   private queueSequence(lines: readonly Line[], keyBase: string, source: string, ship: ShipId): void {
     lines.forEach((line, i) => this.enqueue(this.message(resolveLine(line, ship, `${keyBase}.${i}`), source, PRIORITY.story, this.local)));
+  }
+
+  private queueScene(scene: Scene, source = 'scene'): void {
+    scene.lines.forEach((line, i) => {
+      const msg = this.message(resolveLine(line, this.shipOf(), `scene.${scene.id}.${i}`), source, PRIORITY.story, this.local);
+      if (i === scene.lines.length - 1) msg.tells = scene.id;
+      this.enqueue(msg);
+    });
   }
 
   private queueOneOf(lines: readonly Line[], keyBase: string, source: string, filter: (l: Line) => boolean): void {

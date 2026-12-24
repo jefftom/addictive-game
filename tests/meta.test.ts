@@ -78,6 +78,7 @@ describe('save', () => {
     expect(hardMode).toBe(false);
     expect(migrate(old)).toEqual({ ...old, settings: { ...settings, postfx: true, crown: true, gridMotion: old.settings.shake },
       transmission: { unlocked: false, letters: '', hinted: false, solved: false, revealed: false },
+      story: { ...old.story, told: [], last: null, duels: {} },
       stats: { ...old.stats, ults: 0, signals: 0, couriers: 0 },
       storm: { unlocked: old.stats.victories > 0 || old.rank >= 7 ? 1 : 0, level: 0, won: {} },
       mastery: {}, loadout: { ult: {}, paint: {} },

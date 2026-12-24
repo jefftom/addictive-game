@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { MOMENTS, SERIALS } from '../src/story/scenes';
 import { STORY } from '../src/story/script';
 import { skipIntro } from './helpers';
 
@@ -278,5 +279,40 @@ test('the comms panel fades while gameplay is under it, and never hides', async 
   await page.evaluate(() => { (window as unknown as { clearComms: boolean }).clearComms = true; });
   await expect(comms).not.toHaveClass(/under/, { timeout: 2000 });
   await expect(comms).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the crew brings up the last run, and the Ship\'s Log keeps what was said', async ({ page }) => {
+  const errors = trackErrors(page);
+  await skipIntro(page);
+  await page.goto('/');
+  await page.locator('#screen-title [data-act="log"]').click();
+  const log = page.locator('#screen-log');
+  await log.locator('[data-tab="heard"]').click();
+  await expect(log.locator('.heard')).toHaveCount(SERIALS.length);
+  await expect(log.locator('.heard').first()).toContainText('???');
+  await log.locator('[data-act="back"]').click();
+
+  await page.locator('#screen-title [data-act="play"]').click();
+  await expect.poll(() => appState(page)).toBe('playing');
+  await page.keyboard.press('Escape');
+  await page.locator('#screen-pause [data-act="quit"]').click();
+  await expect(page.locator('#screen-results')).toBeVisible();
+  expect((await savedJson(page)).story.last.end).toBe('left');
+  // The results screen ignores presses for a moment, so a held dash can't skip it.
+  await page.waitForTimeout(1000);
+  await page.locator('#screen-results [data-act="again"]').click();
+  const text = page.locator('#comms .comms-text');
+  await expect(text).toHaveText(MOMENTS.left[0]!.text);
+  await expect(text).toHaveText(MOMENTS.left[1]!.text, { timeout: 12_000 });
+
+  await wipe(page);
+  await expect(page.locator('#screen-results')).toBeVisible();
+  expect((await savedJson(page)).story.told).toEqual(['left']);
+  await page.locator('#screen-results [data-act="menu"]').click();
+  await page.locator('#screen-title [data-act="log"]').click();
+  await log.locator('[data-tab="heard"]').click();
+  await expect(log.locator('.heard-moments li')).toHaveCount(1);
+  await expect(log.locator('.heard-moments')).toContainText(MOMENTS.left[1]!.text);
   expect(errors).toEqual([]);
 });

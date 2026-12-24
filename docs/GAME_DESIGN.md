@@ -462,6 +462,22 @@ simulation each frame: events go through with their own `pid` (so co-op lines
 resolve per pilot's captain), `sector`/`downed`/`revived` events become
 signals, and it detects low-HP crossings per pilot and the boss crossing 50%.
 
+**They remember you.** After the first run the grand tour of each sector makes way for something about the
+player (words in `src/story/scenes.ts`, choice in `src/story/memory.ts`, facts in `save.story`: how the last run
+ended, who won the last duel with each captain, scenes told).
+
+- A launch opens with one short scene, each told once: a captain coming aboard with a new ship, a win, a near miss,
+  a new wingmate on the wing, or what finished the last run, with a hint in it.
+- With nothing to bring up, the next part of one of three running stories plays: *The Case of the Missing Mug*,
+  *Getting on the List* (which pays off at the Warden's gate) and *Mabel's Big Day*. They take turns. Squads get
+  these too; the Daily Run keeps its orders.
+- Capital ships greet you as somebody who beat them, or whom they beat, and work through their lines before going
+  back to the usual speech.
+- A scene counts as told once its last line has been on screen, so switching the chatter off loses nothing. All of
+  them can be read again under **Ship's Log → Overheard**.
+
+The crew never blames or guilts: coming back after a week is met with a warm chair, not a lost streak.
+
 ### 5.7 Signals
 
 Optional mid-run objectives (`SIGNALS`), dealt from a shuffled bag so every kind comes

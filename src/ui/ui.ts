@@ -35,6 +35,7 @@ import { boardGoal, boardHtml, boardResultHtml, ordinal } from './board';
 import { castRole, signatureLine } from './cast';
 import { OpeningCrawl } from './crawl';
 import { $, copyText, el, esc, focusables, moveFocus, pips, portrait } from './dom';
+import { heardCount, heardHtml } from './heard';
 import { evolutionPath } from './evolution';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
 import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
@@ -112,7 +113,7 @@ export interface ResultsStory {
 /** A toast on screen for less than this has probably not been read yet. */
 const TOAST_READ_MS = 2000;
 
-type LogTab = 'entries' | 'guide' | 'board' | 'cast' | 'fleet';
+type LogTab = 'entries' | 'heard' | 'guide' | 'board' | 'cast' | 'fleet';
 
 /** Desktop (Electron) build extras; the web build passes null and shows neither. */
 export interface DesktopUi {
@@ -1701,6 +1702,7 @@ export class UI {
 
     const tabs: [LogTab, string, string][] = [
       ['entries', 'Entries', `${unlockedCount}/${rows.length}`],
+      ['heard', 'Overheard', String(heardCount(save))],
       ['guide', 'Field Guide', `${guideFound(save)}/${GUIDE.length}`],
       ['board', 'Fleet Board', save.board.best > 0 ? ordinal(boardPlace(save.board.best)) : '–'],
       ['cast', 'Crew & cast', String(STORY.characters.length)],
@@ -1717,6 +1719,7 @@ export class UI {
 
     let body = '';
     if (this.logTab === 'entries') body = this.logEntriesHtml(rows, reading);
+    else if (this.logTab === 'heard') body = heardHtml(save);
     else if (this.logTab === 'guide') body = guideHtml(save);
     else if (this.logTab === 'board') body = boardHtml(save);
     else if (this.logTab === 'cast') body = this.castHtml();

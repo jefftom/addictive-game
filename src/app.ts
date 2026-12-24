@@ -2,7 +2,7 @@ import { AudioEngine } from './audio/audio';
 import { INPUT_SLOTS, deviceLabels, isPadSlot, padIndex, type InputSlot, type MenuAction } from './core/bindings';
 import { Input } from './core/input';
 import { clamp } from './core/math';
-import { Rng, randomSeed } from './core/rng';
+import { Rng, dateKey, randomSeed } from './core/rng';
 import { botInput, botPick, botResolvePending } from './game/bot';
 import { MAX_PLAYERS } from './game/content/coop';
 import { MATES } from './game/content/mates';
@@ -34,6 +34,7 @@ import type { GalaxyEvent } from './render/galaxy';
 import { Renderer } from './render/renderer';
 import { StoryDirector, bossIdFromName, pickBossVictoryTaunt, pickGameOverQuip, sectorInfo } from './story/director';
 import { checkLogbook, markIntroSeen, recordQuip } from './story/logbook';
+import { markTold, recall, rememberRun } from './story/memory';
 import { StoryRunLink } from './story/runlink';
 import { MATE_STORY } from './story/mates';
 import type { BossId } from './story/script';
@@ -451,7 +452,14 @@ export class App {
       this.world.players.map((p) => p.ship),
       this.world.coop,
     );
-    if (!trial) this.storyLink.startRun(this.world, { daily });
+    if (!trial) {
+      const now = new Date();
+      const { ship, mate, storm } = this.world.cfg;
+      this.storyLink.startRun(this.world, {
+        daily,
+        memory: recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, hour: now.getHours(), today: dateKey(now) }),
+      });
+    }
     if (trial) {
       const def = TRIALS[trial];
       this.tutorialStage = 0;
@@ -698,7 +706,9 @@ export class App {
     this.applySettings(this.save.settings);
     earnTransmission(this.save, result, w.gameOver || result.victory);
     const marks = this.tape.marks(result.time, w.gameOver && !result.victory);
-    const story = this.resultsStory(w, result.victory, !w.gameOver && !result.victory);
+    const left = !w.gameOver && !result.victory;
+    const story = this.resultsStory(w, result.victory, left);
+    rememberRun(this.save, w, left);
     writeSave(this.save);
     this.link.unlocked(summary.achievements);
     this.link.runEnded();
@@ -763,7 +773,8 @@ export class App {
     const mode = this.save.settings.chatter;
     // Filtered lines are skipped at once so the queue keeps moving.
     for (let guard = 0; d.current && !chatterAllows(mode, d.current) && guard < 16; guard++) d.skipCurrent();
-    d.consumeShown();
+    // A scene has been told once its last line is on screen.
+    for (const m of d.consumeShown()) if (m.tells && chatterAllows(mode, m)) markTold(this.save, m.tells);
     const cur = d.current;
     const live = this.state === 'playing' || this.state === 'dying';
     if (cur && live) this.comms.show(cur, d.currentElapsed);

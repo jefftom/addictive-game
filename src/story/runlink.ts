@@ -14,7 +14,7 @@
  */
 import type { GameEvent } from '../game/types';
 import type { World } from '../game/world';
-import { bossIdFromName, type StoryDirector } from './director';
+import { bossIdFromName, type RunMemory, type StoryDirector } from './director';
 
 export interface RunLinkConfig {
   /** HP fraction below which a pilot counts as low (matches the HUD's red bar). */
@@ -44,7 +44,7 @@ export class StoryRunLink {
   }
 
   /** Starts the director's run for this world (queues the sector 0 opening). */
-  startRun(world: LinkWorld, opts: { daily?: boolean; local?: number } = {}): void {
+  startRun(world: LinkWorld, opts: { daily?: boolean; local?: number; memory?: RunMemory } = {}): void {
     this.low = world.players.map(() => false);
     this.bossEntity = -1;
     this.bossHalfSent = false;
@@ -53,6 +53,7 @@ export class StoryRunLink {
       daily: !!opts.daily,
       coop: world.coop,
       local: opts.local ?? 0,
+      memory: opts.memory,
     });
   }
 

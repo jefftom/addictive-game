@@ -2156,13 +2156,16 @@ body.comms-on #tutorial {
   bottom: max(150px, calc(env(safe-area-inset-bottom, 0px) + 150px));
 }
 
-/* Portrait screens: dock under the HUD's top rows (level/HP/build left, score/combo right). */
+/* Portrait screens: dock under level/HP/build, and to the left of combo and Fleet Board. */
 @media (orientation: portrait) {
   .comms,
   .comms.prio-common {
     top: calc(env(safe-area-inset-top, 0px) + 200 * var(--u));
     bottom: auto;
-    width: calc(100% - 2 * var(--gutter));
+    left: var(--gutter);
+    translate: none;
+    width: calc(100% - 2 * var(--gutter) - 126 * var(--u));
+    min-width: 0;
     max-width: 540px;
   }
 
@@ -3743,6 +3746,49 @@ button.crawl-skip:focus-visible {
 .guide-card.unknown b,
 .guide-card.unknown .guide-icon {
   color: var(--faint);
+}
+
+/* ───────── Overheard ───────── */
+
+.heard-serials {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+  align-items: start;
+  margin-bottom: 12px;
+}
+
+.heard ol {
+  display: grid;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.heard .heard-moments {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+}
+
+.heard li {
+  padding-left: 10px;
+  box-shadow: inset 2px 0 0 var(--line);
+}
+
+.heard li:focus-visible,
+.heard:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 2px;
+}
+
+.heard p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.heard p b {
+  color: var(--cc);
 }
 
 /* ───────── Fleet Board ───────── */
