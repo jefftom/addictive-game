@@ -46,6 +46,7 @@ export class Lessons {
   private taught = new Set<string>();
   private wait = 0;
   private look = 0;
+  private last = '';
 
   constructor(private save: SaveData) {}
 
@@ -58,8 +59,18 @@ export class Lessons {
     const lesson = this.find(world, this.wait > 0);
     if (!lesson) return null;
     this.taught.add(lesson.key);
+    this.last = lesson.key;
     this.wait = LESSON.show + LESSON.gap;
     return lesson;
+  }
+
+  /** What the last lesson was about is over, so its advice is too. */
+  over(world: World): boolean {
+    const [group, id] = this.last.split(':');
+    if (group === 'signal') return world.signals.active?.id !== id;
+    if (group === 'route') return world.routes.gates.length === 0;
+    if (group === 'captain') return !world.enemies.some((e) => !e.dead && e.kind === id);
+    return false;
   }
 
   private half(world: World, here: ReadonlySet<EnemyKind>): Lesson | null {

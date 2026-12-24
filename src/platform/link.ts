@@ -30,6 +30,8 @@ export interface PresenceSnapshot {
     overtime: boolean;
     /** The capital ship on the field, if any. */
     boss: BossId | null;
+    /** Not a normal run. */
+    special?: 'trial' | 'dare' | null;
   } | null;
   /** Pilots of the last finished run (results screen). */
   lastPlayers?: number;
@@ -39,7 +41,7 @@ const SHIPYARD_SCREENS: ReadonlySet<string> = new Set(['hangar', 'workshop']);
 
 /**
  * Rich presence for an App snapshot (steam.md 2.5): title and menus, the shipyard (Hangar,
- * Workshop, co-op lobby), a run with sector, clock, ship and pilot count, a boss fight, the
+ * Workshop, co-op lobby), a Trial or a dare, a run with sector, clock, ship and pilot count, a boss fight, the
  * victory screen, Overtime, and the results.
  */
 export function presenceFor(s: PresenceSnapshot): Presence {
@@ -61,6 +63,7 @@ export function presenceFor(s: PresenceSnapshot): Presence {
         victory: s.state === 'victory',
         overtime: r.overtime && s.state !== 'victory',
         boss: r.boss,
+        special: r.special,
       });
     }
   }

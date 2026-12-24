@@ -9,7 +9,7 @@
 
 const SHIP_IDS = Object.freeze(['spark', 'vanguard', 'tempest', 'bastion', 'phantom']);
 const BOSS_IDS = Object.freeze(['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome', 'facetius']);
-const PRESENCE_MODES = Object.freeze(['menu', 'hangar', 'run', 'boss', 'victory', 'overtime', 'results']);
+const PRESENCE_MODES = Object.freeze(['menu', 'hangar', 'run', 'boss', 'victory', 'overtime', 'results', 'trial', 'dare']);
 /** Steam rich presence tokens per mode (see steam/rich_presence_english.vdf). */
 const PRESENCE_TOKENS = Object.freeze({
   menu: '#Status_Menu',
@@ -19,6 +19,8 @@ const PRESENCE_TOKENS = Object.freeze({
   victory: '#Status_Victory',
   overtime: '#Status_Overtime',
   results: '#Status_Results',
+  trial: '#Status_Trial',
+  dare: '#Status_Dare',
 });
 /** Every key we ever set; clear() resets exactly these. */
 const PRESENCE_KEYS = Object.freeze(['steam_display', 'sector', 'ship', 'players', 'time', 'boss', 'steam_player_group_size']);

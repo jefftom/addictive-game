@@ -216,6 +216,8 @@ seconds, plus one on every mode change. With more than one local pilot it also s
 | The 10:00 victory screen | `#Status_Victory` | run keys |
 | Overtime | `#Status_Overtime` | run keys |
 | Results screen | `#Status_Results` | `ship`, `players` |
+| In a Trial | `#Status_Trial` | run keys |
+| Flying a friend's dare | `#Status_Dare` | run keys |
 
 `ship` is P1's ship in co-op. The final boss's token is worded without its name, so friends'
 lists do not spoil it (its achievement is hidden for the same reason).

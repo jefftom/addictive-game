@@ -337,6 +337,8 @@ describe('presence helpers', () => {
       mode: 'run', sector: 2, ship: 'tempest', players: 3, time: '4:12',
     });
     expect(runPresence({ time: 610, ship: 'spark', overtime: true }).mode).toBe('overtime');
+    expect(runPresence({ time: 610, ship: 'spark', overtime: true, boss: 'warden', special: 'dare' })).toMatchObject({ mode: 'dare', time: '10:10' });
+    expect(runPresence({ time: 30, ship: 'spark', special: 'trial' }).mode).toBe('trial');
     expect(sanitizePresence({ mode: 'run', ship: 'xwing', players: 9, sector: 2, time: '<b>', extra: 1 })).toEqual({ mode: 'run', sector: 2 });
     expect(sanitizePresence({ mode: 'evil' })).toBeNull();
     expect(sanitizePresence('run')).toBeNull();

@@ -13,6 +13,8 @@
 		"#Status_Victory"   "Survived the Shardstorm! Shields at 20%."
 		"#Status_Overtime"  "Overtime in the Gilded Throne ({#Ship_%ship%})"
 		"#Status_Results"   "Filing the after-action report"
+		"#Status_Trial"     "Trying for gold in a Trial"
+		"#Status_Dare"      "Answering a dare in {#Ship_%ship%} · %time%"
 
 		"#Sector_1"         "The Turquoise Whorl"
 		"#Sector_2"         "The Garnet Nebula"

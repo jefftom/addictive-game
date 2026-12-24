@@ -45,6 +45,21 @@ describe('first-encounter lessons', () => {
     expect(listen(l, w, 1).map((x) => x.key)).toEqual(['captain:hydra']);
   });
 
+  it('knows when what it explained is gone', () => {
+    const w = world();
+    const l = new Lessons(defaultSave());
+    w.signals.start(w, 'beacon');
+    expect(listen(l, w, 1).map((x) => x.key)).toEqual(['signal:beacon']);
+    expect(l.over(w)).toBe(false);
+    w.signals.active = null;
+    expect(l.over(w)).toBe(true);
+    const boss = put(w, 'warden');
+    expect(listen(l, w, 1).map((x) => x.key)).toEqual(['captain:warden']);
+    expect(l.over(w)).toBe(false);
+    boss.dead = true;
+    expect(l.over(w)).toBe(true);
+  });
+
   it('stays quiet about anything already in the Field Guide', () => {
     const w = world();
     put(w, 'warden');

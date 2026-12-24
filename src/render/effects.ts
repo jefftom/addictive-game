@@ -87,6 +87,12 @@ function calloutRank(text: string): number {
 export class Callouts {
   items: Callout[] = [];
   compact = false;
+  private held: { args: [string, string, number, string, number]; wait: number } | null = null;
+
+  /** News that can wait: shown once nothing else is up, and dropped if that takes too long. */
+  addLater(text: string, color: string, size: number, sub: string, life: number): void {
+    this.held = { args: [text, color, size, sub, life], wait: 4 };
+  }
 
   add(text: string, color: string, size = 1, sub = '', life = 1.1): void {
     // Replace an identical callout instead of stacking duplicates.
@@ -111,6 +117,10 @@ export class Callouts {
   update(dt: number): void {
     for (const c of this.items) c.life -= dt;
     this.items = this.items.filter((c) => c.life > 0);
+    if (!this.held) return;
+    if (this.items.length === 0) this.add(...this.held.args);
+    else if ((this.held.wait -= dt) > 0) return;
+    this.held = null;
   }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, ui: number, top = h * 0.3): void {
@@ -149,6 +159,7 @@ export class Callouts {
 
   clear(): void {
     this.items = [];
+    this.held = null;
   }
 }
 

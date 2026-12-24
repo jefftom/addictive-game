@@ -241,7 +241,7 @@ export class Renderer {
 
   /** A place on the Fleet Board taken for the first time. */
   overtake(rival: Rival, place: number): void {
-    this.callouts.add(`PASSED ${rival.short}`, rivalColor(rival), 0.75, `Fleet Board: place ${place}`, 1.5);
+    this.callouts.addLater(`PASSED ${rival.short}`, rivalColor(rival), 0.75, `Fleet Board: place ${place}`, 1.5);
   }
 
   dareBeaten(): void {

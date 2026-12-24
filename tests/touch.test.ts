@@ -51,6 +51,24 @@ describe('phone combat readability', () => {
     expect(volleyAlpha(50)).toBeLessThan(1);
     expect(volleyAlpha(500)).toBeCloseTo(0.55);
   });
+  it('holds news that can wait until the others are done, and forgets it when that takes too long', () => {
+    const callouts = new Callouts();
+    const shown = () => callouts.items.map((c) => c.text);
+    callouts.add('SIGNAL ANSWERED', '#fff', 1, '', 1);
+    callouts.addLater('PASSED GASKET', '#fff', 1, '', 1);
+    callouts.update(0.5);
+    expect(shown()).toEqual(['SIGNAL ANSWERED']);
+    callouts.update(0.6);
+    expect(shown()).toEqual(['PASSED GASKET']);
+    callouts.addLater('PASSED THE WARDEN', '#fff', 1, '', 1);
+    for (let i = 0; i < 10; i++) {
+      callouts.add('WARNING', '#fff', 1, '', 9);
+      callouts.update(0.5);
+    }
+    callouts.clear();
+    callouts.update(0.1);
+    expect(shown()).toEqual([]);
+  });
   it('never stacks more than three announcements, and applause makes room for news', () => {
     const callouts = new Callouts();
     const shown = () => callouts.items.map((c) => c.text);

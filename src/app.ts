@@ -317,6 +317,7 @@ export class App {
             players: w.players.length,
             overtime: w.victory,
             boss: w.boss && !w.boss.dead ? bossIdFromName(w.boss.kind) : null,
+            special: w.trial ? 'trial' : this.dare ? 'dare' : null,
           }
         : null,
       lastPlayers: this.lastRunPlayers,
@@ -1315,7 +1316,7 @@ export class App {
     if (!this.lessons || !w || this.state !== 'playing') return;
     if (this.lessonT >= 0) {
       this.lessonT += realDt;
-      if (this.lessonT > LESSON.show) {
+      if (this.lessonT > LESSON.show || this.lessons.over(w)) {
         this.lessonT = -1;
         this.ui.tutorial(null);
       }
