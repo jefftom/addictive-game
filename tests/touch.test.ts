@@ -69,6 +69,19 @@ describe('phone combat readability', () => {
     callouts.update(0.1);
     expect(shown()).toEqual([]);
   });
+  it('takes a reward that keeps coming for news only once in a while', () => {
+    const callouts = new Callouts();
+    expect(callouts.news('MAGNET')).toBe(true);
+    expect(callouts.news('BOMB')).toBe(true);
+    // Every ten seconds, for as long as it likes: never big news again.
+    for (let i = 0; i < 12; i++) {
+      callouts.update(10);
+      expect(callouts.news('MAGNET')).toBe(false);
+    }
+    expect(callouts.news('BOMB')).toBe(true);
+    callouts.clear();
+    expect(callouts.news('MAGNET')).toBe(true);
+  });
   it('keeps call-outs below a crew message at the top, and the second one off the ship', () => {
     const callouts = new Callouts(); callouts.compact = true;
     const rows = (): number[] => {

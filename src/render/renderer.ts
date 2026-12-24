@@ -314,6 +314,12 @@ export class Renderer {
     this.postfx?.shockwave(x, y, { radius, strength: strength / this.camZoom, duration, glow, thickness, major });
   }
 
+  /** Good news that keeps coming: a call-out while it is new, then just a word over the ship. */
+  private cheer(x: number, y: number, text: string, color: string, size: number, sub: string, life: number): void {
+    if (this.callouts.news(text)) this.callouts.add(text, color, size, sub, life);
+    else this.texts.add(x, y - 34, text, color, 15, 0.8, true);
+  }
+
   private hurtAberration(): void {
     if (this.hurtCaT > 0) return;
     this.postfx?.kickAberration(0.25);
@@ -427,7 +433,7 @@ export class Renderer {
             this.texts.add(at(ev.pid).x, at(ev.pid).y - 20, `+${ev.value} ◈`, PAL.gold, 14, 0.9, true);
           } else if (ev.kind === 'cache') {
             P.burst(at(ev.pid).x, at(ev.pid).y, PAL.gold, 40, 300, 0.8, 3);
-            this.callouts.add('CACHE', PAL.gold, 0.8, coop ? `P${ev.pid + 1} · Bonus upgrade` : 'Bonus upgrade');
+            this.cheer(at(ev.pid).x, at(ev.pid).y, 'CACHE', PAL.gold, 0.8, coop ? `P${ev.pid + 1} · Bonus upgrade` : 'Bonus upgrade', 1.1);
           }
           break;
         case 'jackpot':
@@ -453,7 +459,7 @@ export class Renderer {
         case 'perfect':
           this.wave(ev.x, ev.y, 170, 16, 0.45, 0.25, 22);
           this.postfx?.kickBloom(0.35);
-          this.callouts.add('PERFECT', '#7ff9ff', 0.85, '+3 combo · dash refund', 0.8);
+          this.cheer(ev.x, ev.y, 'PERFECT', '#7ff9ff', 0.85, '+3 combo · dash refund', 0.8);
           P.ring(ev.x, ev.y, 26, '#7ff9ff', 28);
           // The perfect-dash ring is drawn by EntityFx (thin, no filled disc over the ship).
           this.shake.add(0.12);
@@ -577,7 +583,7 @@ export class Renderer {
           P.burst(ev.x, ev.y, '#ff4d6d', 14, 240, 0.4);
           break;
         case 'shieldbreak':
-          this.callouts.add('SHIELD', '#7ff9ff', 0.7, (coop ? `P${ev.pid + 1} · ` : '') + 'Blocked a hit', 0.8);
+          this.cheer(ev.x, ev.y, 'SHIELD', '#7ff9ff', 0.7, (coop ? `P${ev.pid + 1} · ` : '') + 'Blocked a hit', 0.8);
           P.ring(ev.x, ev.y, 24, '#7ff9ff', 30);
           this.shake.add(0.25);
           break;
@@ -591,7 +597,7 @@ export class Renderer {
           if (ev.combo >= 10) this.hud.comboBreak = { value: ev.combo, t: 1 };
           break;
         case 'milestone':
-          this.callouts.add(ev.name, PAL.gold, 0.9, `${ev.combo} COMBO`, 1.3);
+          this.cheer(cx, cy, ev.name, PAL.gold, 0.9, `${ev.combo} COMBO`, 1.3);
           P.ring(cx, cy, 40, PAL.gold, 40);
           this.shake.add(0.2);
           break;
@@ -758,10 +764,10 @@ export class Renderer {
           this.addFlash('#ffffff', 0.7);
           this.shake.add(0.6);
           this.blasts.push({ x: ev.x, y: ev.y, r: 900, life: 0.5, max: 0.5, color: '#ffffff' });
-          this.callouts.add('BOMB', '#ffffff', 0.8, '', 0.8);
+          this.cheer(ev.x, ev.y, 'BOMB', '#ffffff', 0.8, '', 0.8);
           break;
         case 'magnet':
-          this.callouts.add('MAGNET', PAL.xp, 0.7, '', 0.8);
+          this.cheer(cx, cy, 'MAGNET', PAL.xp, 0.7, '', 0.8);
           P.ring(cx, cy, 40, PAL.xp, 30);
           break;
         case 'newbest':
@@ -858,17 +864,19 @@ export class Renderer {
     world2();
 
     // ── Rings (under everything) ──
+    // Many at once share their brightness: a wall of rings hides what is inside it.
+    const crowd = Math.min(1, Math.sqrt(3 / Math.max(1, world.rings.length)));
     for (const r of world.rings) {
       if (r.t < 0) continue;
       const kk = Math.min(1, r.t / r.duration);
       const fade = r.t > r.duration ? 1 - (r.t - r.duration) / 0.25 : 1;
-      ctx.globalAlpha = (1 - kk * 0.7) * fade;
+      ctx.globalAlpha = (1 - kk * 0.7) * fade * crowd;
       ctx.strokeStyle = r.color;
-      ctx.lineWidth = 3 + (1 - kk) * 12;
+      ctx.lineWidth = 3 + (1 - kk) * 12 * crowd;
       ctx.beginPath();
       ctx.arc(r.x, r.y, Math.max(1, r.radius), 0, TAU);
       ctx.stroke();
-      ctx.globalAlpha = 0.08 * (1 - kk) * fade;
+      ctx.globalAlpha = 0.08 * (1 - kk) * fade * crowd;
       ctx.fillStyle = r.color;
       ctx.fill();
     }
@@ -952,27 +960,7 @@ export class Renderer {
 
     // ── Additive layer: beams, projectiles, bullets, blades, particles ──
     ctx.globalCompositeOperation = 'lighter';
-    for (const b of world.beams) {
-      if (b.t < 0) continue;
-      const kk = b.t / b.duration;
-      const fade = kk > 1 ? Math.max(0, 1 - (b.t - b.duration) / 0.2) : 1;
-      const widthK = kk < 0.15 ? kk / 0.15 : 1;
-      const ex = b.x + Math.cos(b.angle) * b.length;
-      const ey = b.y + Math.sin(b.angle) * b.length;
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = 0.35 * fade;
-      ctx.strokeStyle = WEAPONS.lance.color;
-      ctx.lineWidth = b.width * 1.8 * widthK;
-      ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
-      ctx.globalAlpha = fade;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = b.width * 0.45 * widthK;
-      ctx.stroke();
-      ctx.lineCap = 'butt';
-    }
+    this.arsenal.drawBeams(ctx, world.beams, this.time, this.settings.flashes);
     ctx.globalAlpha = 1;
 
     fx.drawProjectiles(ctx, world, PAL.bolt);

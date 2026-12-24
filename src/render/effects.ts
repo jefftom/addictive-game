@@ -80,6 +80,9 @@ interface Callout {
 /** Most announcements on screen at once; past this the least important one makes room. */
 const MAX_CALLOUTS = 3;
 
+/** Seconds before a pick-up or a combo reward is worth a big announcement again. */
+const REPEAT = 45;
+
 /** 2 = act on it now, 1 = news about the run, 0 = applause. */
 function calloutRank(text: string): number {
   if (/WARNING|BOSS|SURVIVED|LAST CAPTAIN|DOWN$|BACK IN THE FIGHT|SECOND WIND/.test(text)) return 2;
@@ -94,11 +97,21 @@ export class Callouts {
   floor = 0;
   /** The floor in use: slides, so a call-out never jumps when a message comes or goes. */
   private eased = 0;
+  /** When each call-out was last up, on this clock. */
+  private clock = 0;
+  private shownAt = new Map<string, number>();
   private held: { args: [string, string, number, string, number]; wait: number } | null = null;
 
   /** News that can wait: shown once nothing else is up, and dropped if that takes too long. */
   addLater(text: string, color: string, size: number, sub: string, life: number): void {
     this.held = { args: [text, color, size, sub, life], wait: 4 };
+  }
+
+  /** Whether this one is news: true the first time, and again once it has been away for REPEAT seconds. */
+  news(text: string): boolean {
+    const last = this.shownAt.get(text);
+    this.shownAt.set(text, this.clock);
+    return last === undefined || this.clock - last > REPEAT;
   }
 
   add(text: string, color: string, size = 1, sub = '', life = 1.1): void {
@@ -122,6 +135,7 @@ export class Callouts {
   }
 
   update(dt: number): void {
+    this.clock += dt;
     for (const c of this.items) c.life -= dt;
     this.items = this.items.filter((c) => c.life > 0);
     this.eased = this.items.length === 0 ? this.floor : this.eased + (this.floor - this.eased) * (1 - Math.exp(-10 * dt));
@@ -170,6 +184,7 @@ export class Callouts {
 
   clear(): void {
     this.items = [];
+    this.shownAt.clear();
     this.held = null;
     this.floor = this.eased = 0;
   }

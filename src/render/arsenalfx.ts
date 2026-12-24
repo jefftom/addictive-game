@@ -3,7 +3,7 @@ import { fencePairs } from '../game/arsenal';
 import { REFIT } from '../game/content/refits';
 import { WEAPONS } from '../game/content/weapons';
 import { carries } from '../game/refits';
-import type { Enemy, Patch, Projectile, Sentry, Strike } from '../game/types';
+import type { Beam, Enemy, Patch, Projectile, Sentry, Strike } from '../game/types';
 import type { World } from '../game/world';
 import { PAL } from './palette';
 import { seen, type ViewRect } from './view';
@@ -11,6 +11,8 @@ import { seen, type ViewRect } from './view';
 const FADE_STEPS = 3;
 /** How far above its mark a star starts. */
 const STAR_DROP = 420;
+/** Where a beam starts, from the middle of the ship. */
+const BEAM_GAP = 24;
 
 const ageStep = (f: Patch): number => Math.min(FADE_STEPS - 1, Math.floor(clamp(f.life / f.max, 0, 1) * FADE_STEPS));
 
@@ -54,6 +56,49 @@ export class ArsenalFx {
     for (const pr of world.projectiles) if (pr.kind === 'disc' && seen(view, pr.x, pr.y, 60)) this.disc(ctx, pr, flashes ? time * 22 : time * 6);
     for (const s of world.strikes) if (seen(view, s.x, s.y, STAR_DROP)) this.star(ctx, s);
     ctx.restore();
+  }
+
+  /**
+   * Lances: a thin white-hot core in a coloured glow as wide as the cut, with light running outward. They start a
+   * little way off the hull, and a volley shares its glow, so the ship stays visible where nine of them meet.
+   */
+  drawBeams(ctx: CanvasRenderingContext2D, beams: readonly Beam[], time: number, flashes: boolean): void {
+    if (beams.length === 0) return;
+    const share = Math.min(1, Math.sqrt(3 / beams.length));
+    ctx.lineCap = 'round';
+    for (const b of beams) {
+      if (b.t < 0) continue;
+      const k = b.t / b.duration;
+      const fade = k > 1 ? Math.max(0, 1 - (b.t - b.duration) / 0.2) : 1;
+      const width = b.width * (k < 0.15 ? k / 0.15 : 1);
+      const cos = Math.cos(b.angle);
+      const sin = Math.sin(b.angle);
+      const line = (from: number): void => {
+        ctx.beginPath();
+        ctx.moveTo(b.x + cos * from, b.y + sin * from);
+        ctx.lineTo(b.x + cos * b.length, b.y + sin * b.length);
+        ctx.stroke();
+      };
+      ctx.strokeStyle = WEAPONS.lance.color;
+      ctx.globalAlpha = 0.13 * fade * share;
+      ctx.lineWidth = width * 1.8;
+      line(BEAM_GAP + width);
+      ctx.globalAlpha = 0.34 * fade * share;
+      ctx.lineWidth = width * 0.9;
+      line(BEAM_GAP + width * 0.4);
+      ctx.strokeStyle = '#fffbe8';
+      ctx.globalAlpha = 0.9 * fade;
+      ctx.lineWidth = Math.max(1.5, width * 0.2);
+      line(BEAM_GAP);
+      if (!flashes) continue;
+      ctx.globalAlpha = 0.5 * fade * share;
+      ctx.lineWidth = width * 0.42;
+      ctx.setLineDash([b.length * 0.05, b.length * 0.2]);
+      ctx.lineDashOffset = -time * b.length * 2.2;
+      line(BEAM_GAP);
+      ctx.setLineDash([]);
+    }
+    ctx.lineCap = 'butt';
   }
 
   /**
@@ -105,23 +150,29 @@ export class ArsenalFx {
   private pools(ctx: CanvasRenderingContext2D, patches: readonly Patch[], view: ViewRect, time: number): void {
     ctx.fillStyle = ctx.strokeStyle = WEAPONS.mines.color;
     ctx.lineWidth = 1.5;
+    // One shape for the lot: ground that burns twice is not drawn twice as bright.
+    const ground = new Path2D();
+    const edge = new Path2D();
+    let n = 0;
     for (const f of patches) {
       if (!f.pool || !seen(view, f.x, f.y, f.r)) continue;
+      n++;
       const left = clamp(f.life / f.max, 0, 1);
-      ctx.globalAlpha = 0.12 * Math.min(1, left * 3);
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, TAU);
-      ctx.fill();
-      ctx.globalAlpha = 0.5 * Math.min(1, left * 3);
-      ctx.beginPath();
+      const size = f.r * Math.min(1, left * 4);
+      ground.moveTo(f.x + size, f.y);
+      ground.arc(f.x, f.y, size, 0, TAU);
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * TAU + f.x;
-        const r = f.r * (0.94 + 0.06 * Math.sin(time * 8 + i * 2.1));
-        ctx.moveTo(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r);
-        ctx.arc(f.x, f.y, r, a, a + 0.6 * left);
+        const r = size * (0.94 + 0.06 * Math.sin(time * 8 + i * 2.1));
+        edge.moveTo(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r);
+        edge.arc(f.x, f.y, r, a, a + 0.6 * left);
       }
-      ctx.stroke();
     }
+    if (n === 0) return;
+    ctx.globalAlpha = 0.12;
+    ctx.fill(ground);
+    ctx.globalAlpha = 0.5 * Math.min(1, Math.sqrt(5 / n));
+    ctx.stroke(edge);
   }
 
   /** Small flames drifting off the ribbon. */

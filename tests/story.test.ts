@@ -372,7 +372,7 @@ describe('StoryDirector pacing', () => {
   it('plays at most one common bark every 4-6 s', () => {
     const d = fresh(5);
     const starts: number[] = [];
-    for (let i = 0; i < 1200; i++) {
+    for (let i = 0; i < 1500; i++) {
       d.onEvent({ t: 'levelup', level: 2 });
       d.onEvent({ t: 'perfect', x: 0, y: 0, pid: 0 });
       d.onEvent({ t: 'shieldbreak', x: 0, y: 0, pid: 0 });
@@ -380,7 +380,7 @@ describe('StoryDirector pacing', () => {
       for (const m of d.consumeShown()) if (m.priority === PRIORITY.common) starts.push(d.time);
     }
     expect(starts.length).toBeGreaterThan(10);
-    expect(starts.length).toBeLessThanOrEqual(Math.ceil(120 / 4));
+    expect(starts.length).toBeLessThanOrEqual(Math.ceil(150 / d.config.breath));
     for (let i = 1; i < starts.length; i++) expect(starts[i]! - starts[i - 1]!).toBeGreaterThanOrEqual(4 - 1e-6);
   });
 
@@ -397,8 +397,8 @@ describe('StoryDirector pacing', () => {
     const d = fresh(2);
     d.signal({ kind: 'idle' });
     expect(d.current!.priority).toBe(PRIORITY.common);
-    d.signal({ kind: 'relic' });
-    expect(d.current!.source).toBe('relic');
+    d.signal({ kind: 'evolve' });
+    expect(d.current!.source).toBe('evolve');
     d.consumeShown();
     d.onEvent({ t: 'boss', name: 'The Warden', title: 'Keeper of the First Gate' });
     expect(d.current!.source).toBe('boss_intro:warden');
@@ -425,7 +425,7 @@ describe('StoryDirector pacing', () => {
   });
 
   it('says banter on the spot after a quiet spell, or not at all', () => {
-    const d = fresh(2);
+    const d = fresh(2, { idleAfter: 99 });
     const surge = (): void => d.onEvent({ t: 'surge' });
     d.signal({ kind: 'evolve' });
     surge();
@@ -513,9 +513,9 @@ describe('no-repeat shuffle bags and pilot mixing', () => {
   it('a trigger does not repeat a line until its pool is exhausted', () => {
     const d = fresh(8, { pilotMix: 0 });
     const keys: string[] = [];
-    const n = STORY.barks.relic.length;
+    const n = STORY.barks.evolve.length;
     for (let i = 0; i < n * 3; i++) {
-      d.signal({ kind: 'relic' });
+      d.signal({ kind: 'evolve' });
       keys.push(...d.consumeShown().map((m) => m.key));
       drain(d);
       run(d, 5, 1);

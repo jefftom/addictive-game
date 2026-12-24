@@ -762,7 +762,7 @@ With weather, new pilots in bot runs win 28% (25% before) and two captains 31% (
 | Revived | coloured ring, marked P# BACK IN THE FIGHT, reviving captain credited; screen-reader announcement | the same notes climbing back |
 | Last captain standing | LAST CAPTAIN STANDING, marked captain, halo and panel border; steady with reduced flashing | three slow heartbeats |
 | Boss intro | darken, "WARNING" banner | siren |
-| Crowded screen | at most three call-outs (two on phones), warnings push applause out; our own bolts dim to 55% past 20 on screen; the dark pocket under the hull deepens; toasts wait until the upgrade is picked | none |
+| Crowded screen | at most three call-outs (two on phones), warnings push applause out; our own bolts dim to 55% past 20 on screen; the dark pocket under the hull deepens; toasts wait until the upgrade is picked. Blasts, rings and burning ground share a budget of light instead of adding up to white, and beams start off the hull. A reward that keeps coming (PERFECT, MAGNET, BOMB, SHIELD, CACHE, combo rewards) is a call-out once, then a word over the ship until it has been away for 45 s | the crew comments on everyday rewards at most once in 90 to 120 s, and leaves 8 s of silence after a line |
 | Boss death | hit-stop, slow-mo, huge burst; two refracting shockwaves, bloom surge and lens streaks with enhanced graphics | boom + fanfare |
 | Sector change | spool, tunnel, soft punch and arrival; sector card stays clear of boss callouts | rising warp tone, arrival boom |
 | Death | 1 s slow-mo, ship shatters | descending tone |

@@ -211,6 +211,9 @@ interface MissileTrail {
   n: number;
 }
 
+/** Blast light allowed on screen at full strength: two big mines going off at once, or a steady string of small ones. */
+const LIGHT = 16000;
+
 /** Short-lived flashes and shockwave rings. */
 class Booms {
   private static CAP = 256;
@@ -275,6 +278,17 @@ class Booms {
   }
 
   draw(ctx: CanvasRenderingContext2D, fx: EntityFx, v: FxView, flashK: number): void {
+    // A chain of blasts shares a budget of light, or it adds up to a white wall with the aliens behind it.
+    let light = 0;
+    let rings = 0;
+    for (let i = 0; i < this.count; i++) {
+      if (this.delay[i]! > 0) continue;
+      const left = 1 - this.t[i]! / this.max[i]!;
+      if (this.kind[i] === 1) rings += left;
+      else light += left * left * this.peak[i]! * this.r[i]! * this.r[i]!;
+    }
+    const dim = Math.min(1, LIGHT / Math.max(1, light));
+    const thin = Math.min(1, Math.sqrt(8 / Math.max(1, rings)));
     for (let i = 0; i < this.count; i++) {
       if (this.delay[i]! > 0) continue;
       const k = this.t[i]! / this.max[i]!;
@@ -283,7 +297,7 @@ class Booms {
       const r = this.r[i]!;
       if (x + r * 1.2 < v.minX || x - r * 1.2 > v.maxX || y + r * 1.2 < v.minY || y - r * 1.2 > v.maxY) continue;
       if (this.kind[i] !== 1) {
-        const a = (1 - k) * (1 - k) * flashK * this.peak[i]!;
+        const a = (1 - k) * (1 - k) * flashK * this.peak[i]! * dim;
         if (a < 0.01) continue;
         ctx.globalAlpha = a;
         const c = this.color[i]!;
@@ -292,7 +306,7 @@ class Booms {
         const e = 1 - (1 - k) * (1 - k) * (1 - k);
         const rr = r * (0.12 + 0.88 * e);
         ctx.setTransform(v.k, 0, 0, v.k, v.ox, v.oy);
-        ctx.globalAlpha = Math.pow(1 - k, 1.4) * 0.85 * this.peak[i]!;
+        ctx.globalAlpha = Math.pow(1 - k, 1.4) * 0.85 * this.peak[i]! * thin;
         ctx.strokeStyle = this.color[i]!;
         ctx.lineWidth = this.w[i]! * (1 - k) + 0.6;
         ctx.beginPath();
