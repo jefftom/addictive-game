@@ -39,7 +39,10 @@ export class FieldFx {
     for (const h of world.hazards) if (seen(view, h.x, h.y, h.r)) this.hazard(ctx, h);
     ctx.globalCompositeOperation = 'lighter';
     const s = world.signals.active;
-    if (s?.id === 'beacon') this.beacon(ctx, s, time);
+    if (s?.id === 'beacon') {
+      if (world.trial) this.holdLine(ctx, s, time);
+      else this.beacon(ctx, s, time);
+    }
     else if (s?.id === 'slipstream') this.gates(ctx, s, time, flashes);
     for (const e of world.enemies) {
       if (e.dead || e.affixes.length === 0 || !seen(view, e.x, e.y, COMMANDER.radius)) continue;
@@ -168,6 +171,22 @@ export class FieldFx {
     hexPath(ctx, x, y, 8, h.x);
     ctx.fill();
     ctx.lineCap = 'butt';
+  }
+
+  /** Cease Fire's circle: a cool boundary that turns orange while the pilot is outside it. */
+  private holdLine(ctx: CanvasRenderingContext2D, s: Signal, time: number): void {
+    ctx.fillStyle = ctx.strokeStyle = s.lit ? SIGNALS.beacon.color : '#ff9f43';
+    ctx.globalAlpha = 0.04;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = s.lit ? 0.5 : 0.95;
+    ctx.lineWidth = s.lit ? 2 : 5;
+    ctx.setLineDash([22, 10]);
+    ctx.lineDashOffset = -time * 20;
+    ring(ctx, s.x, s.y, s.r);
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
   }
 
   private beacon(ctx: CanvasRenderingContext2D, s: Signal, time: number): void {

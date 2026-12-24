@@ -10,6 +10,7 @@ import { Background, hexAlpha } from './background';
 import { AFFIXES } from '../game/content/affixes';
 import { ENEMIES } from '../game/content/enemies';
 import { RESONANCES } from '../game/content/resonances';
+import { MEDAL_NAMES } from '../game/content/trials';
 import { GATES, SIGNALS } from '../game/content/signals';
 import { ULT_COLOR, drawArenaHud, type ArenaHudState } from './arenahud';
 import { Arcs, Callouts, FloatTexts, SectorCard, Shake } from './effects';
@@ -28,6 +29,8 @@ import { Particles } from './particles';
 import { PostFx, flashBudget, lowHpPressure, type FxQuality } from './postfx';
 import { SpriteCache, makeGlowDot, type SpriteShape } from './sprites';
 import { GRID_TINTS, WarpGrid, gridSpacingFor } from './warpgrid';
+
+const MEDAL_TINTS = ['', '#e0935a', '#cfd8ea', '#ffd23f'];
 
 export interface RenderSettings {
   shake: number;
@@ -98,7 +101,7 @@ export class Renderer {
   private readonly lattice = new LatticeFx();
   private readonly arsenal = new ArsenalFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
-  readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'] };
+  readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
   onGalaxy: ((e: GalaxyEvent) => void) | null = null;
   readonly grid = new WarpGrid();
@@ -565,7 +568,7 @@ export class Renderer {
         }
         case 'signalstep':
           P.ring(ev.x, ev.y, 50, SIGNALS[ev.id].color, 26);
-          if (ev.id === 'slipstream') this.texts.add(ev.x, ev.y - 30, `${ev.n} / ${GATES.count}`, '#e6d8ff', 18, 0.8, true);
+          if (ev.id === 'slipstream') this.texts.add(ev.x, ev.y - 30, world.trial ? String(ev.n) : `${ev.n} / ${GATES.count}`, '#e6d8ff', 18, 0.8, true);
           break;
         case 'signalend': {
           const def = SIGNALS[ev.id];
@@ -576,6 +579,17 @@ export class Renderer {
           } else this.callouts.add('SIGNAL LOST', PAL.textDim, 0.5, ev.id === 'courier' ? 'It got away' : 'Another will come', 1.1);
           break;
         }
+        case 'medal': {
+          const color = MEDAL_TINTS[ev.medal] ?? PAL.gold;
+          this.callouts.add(`${(MEDAL_NAMES[ev.medal] ?? '').toUpperCase()}!`, color, 0.85, ev.medal < 3 ? 'Keep going' : 'Now show off', 1.3);
+          P.confetti(cx, cy - 20, [color, '#ffffff'], 36);
+          this.wave(cx, cy, 420, 16, 0.6, 0.15, 40);
+          break;
+        }
+        case 'trialend':
+          if (ev.done) this.callouts.add('FINISHED', PAL.gold, 1, '', 1.6);
+          else if (ev.time) this.callouts.add('TIME', PAL.text, 1, '', 1.6);
+          break;
         case 'surge':
           this.callouts.add('SURGE', '#ff6b8a', 0.75, 'They are closing in', 1);
           break;

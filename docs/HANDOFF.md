@@ -14,6 +14,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Four weapons with evolutions, relics, resonances, jackpots | `game/arsenal.ts`, `content/resonances.ts`, `render/arsenalfx.ts` |
 | Four specialist enemies, three understudy captains, boss armour | `game/specialists.ts`, `game/understudies.ts`, `render/latticefx.ts` |
 | Storm Levels 0–10, ship mastery, Field Guide | `content/storm.ts`, `meta/mastery.ts`, `meta/guide.ts`, `ui/goals.ts` |
+| Eight Trials with medals (thresholds come from bots and need a human playtest) | `content/trials.ts`, `game/trials.ts`, `meta/trials.ts`, `ui/trials.ts` |
 | Readability cap, toasts wait for picks, co-op down/revive sounds | `render/effects.ts`, `render/entityfx.ts`, `ui/ui.ts`, `audio/audio.ts` |
 
 Things to know:

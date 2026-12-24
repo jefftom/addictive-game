@@ -1,14 +1,15 @@
 import { BOSS_KINDS } from '../game/content/enemies';
 import { SHIPS } from '../game/content/ships';
 import { MAX_STORM, STORM } from '../game/content/storm';
+import { TRIALS, type Medal } from '../game/content/trials';
 import { ULTS } from '../game/content/ults';
-import type { ShipId, UltId } from '../game/types';
+import type { ShipId, TrialId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
 import { PAINT_IDS, type PaintId } from './paint';
 import { STORM_RANK } from './rank';
 import { defaultTransmission, normalizeTransmission, type TransmissionState } from './transmission';
 
-export type TrailId = 'default' | 'ember' | 'aurora' | 'prism';
+export type TrailId = 'default' | 'ember' | 'aurora' | 'prism' | 'laurel';
 /** In-run comms: every line, only story/rare lines, or none. */
 export type ChatterMode = 'all' | 'important' | 'off';
 export const CHATTER_MODES: readonly ChatterMode[] = ['all', 'important', 'off'];
@@ -169,6 +170,9 @@ export interface GuideState {
   paid: number;
 }
 
+/** Best result and medal per trial. A 'fastest' trial only records finished attempts. */
+export type TrialRecords = Partial<Record<TrialId, { best: number; medal: Medal }>>;
+
 export interface SaveData {
   version: number;
   cores: number;
@@ -196,6 +200,7 @@ export interface SaveData {
   mastery: Partial<Record<ShipId, number>>;
   loadout: Loadout;
   guide: GuideState;
+  trials: TrialRecords;
 }
 
 export const SAVE_KEY = 'shardstorm.save';
@@ -262,6 +267,7 @@ export function defaultSave(): SaveData {
     mastery: {},
     loadout: { ult: {}, paint: {} },
     guide: { seen: {}, paid: 0 },
+    trials: {},
   };
 }
 
@@ -296,6 +302,15 @@ function normalizeLoadout(raw: unknown): Loadout {
     ult: perShip(r.ult, (v) => (typeof v === 'string' && v in ULTS ? (v as UltId) : undefined)),
     paint: perShip(r.paint, (v) => (PAINT_IDS.includes(v as PaintId) ? (v as PaintId) : undefined)),
   };
+}
+
+function normalizeTrials(raw: unknown): TrialRecords {
+  const out: TrialRecords = {};
+  for (const [id, v] of Object.entries(obj(raw))) {
+    const { best, medal } = obj(v);
+    if (id in TRIALS && typeof best === 'number' && Number.isFinite(best) && best > 0) out[id as TrialId] = { best, medal: Math.min(3, count(medal)) as Medal };
+  }
+  return out;
 }
 
 function normalizeGuide(raw: unknown, save: SaveData): GuideState {
@@ -344,6 +359,7 @@ export function migrate(raw: unknown): SaveData {
   out.mastery = perShip(r.mastery, (v) => count(v) || undefined);
   out.loadout = normalizeLoadout(r.loadout);
   out.guide = normalizeGuide(r.guide, out);
+  out.trials = normalizeTrials(r.trials);
   // The old Nightmare switch became a rung of the ladder.
   delete (out.settings as unknown as Record<string, unknown>)['hardMode'];
   return out;

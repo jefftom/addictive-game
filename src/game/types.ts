@@ -59,6 +59,9 @@ export type UltId = 'finale' | 'ram' | 'thunder' | 'hug' | 'timeout';
 /** Twists an elite can carry. */
 export type AffixId = 'warded' | 'volatile' | 'swift' | 'commander' | 'hoarder';
 /** Optional mid-run objectives. */
+/** Short solo challenges (content/trials.ts). */
+export type TrialId = 'rings' | 'contact' | 'ceasefire' | 'chain' | 'repo' | 'rocks' | 'duel' | 'glass';
+
 export type SignalId = 'beacon' | 'hunt' | 'meteors' | 'slipstream' | 'courier';
 export type EnemyKind =
   | 'drifter'
@@ -463,6 +466,8 @@ export interface RunConfig {
   storm: number;
   /** Alternate capital ships can hold a gate. */
   understudies: boolean;
+  /** A trial instead of a run. */
+  trial: TrialId | null;
 }
 
 export type GameEvent =
@@ -530,6 +535,10 @@ export type GameEvent =
   /** Two relics found each other. */
   | { t: 'resonance'; id: ResonanceId; pid: number }
   | { t: 'surge' }
+  /** A trial's count just reached a medal. */
+  | { t: 'medal'; medal: number }
+  /** A trial is over: finished (`done`), out of time (`time`) or out of hull. */
+  | { t: 'trialend'; medal: number; done: boolean; time: boolean }
   | { t: 'victory' }
   | { t: 'sector'; index: number }
   | { t: 'bomb'; x: number; y: number }

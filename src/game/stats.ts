@@ -1,6 +1,7 @@
 import { pow } from '../core/dmath';
 import { PASSIVES, RELICS, TUNES } from './content/passives';
 import { SHIPS } from './content/ships';
+import { TRIALS } from './content/trials';
 import { WORKSHOP } from './content/workshop';
 import type { PassiveId, RelicId, RunConfig, ShipId, Stats, TuneId } from './types';
 
@@ -58,6 +59,12 @@ export function computeStats(
   for (const id of relics) RELICS[id].apply?.(s);
   for (const id of Object.keys(tunes) as TuneId[]) TUNES[id].apply(s, tunes[id] ?? 0);
 
+  if (cfg.trial) {
+    // No ultimates: a trial is about one skill at a time.
+    s.ultGain = 0;
+    TRIALS[cfg.trial].tune?.(s);
+  }
+
   switch (cfg.daily) {
     case 'glass':
       s.maxHp *= 0.5;
@@ -72,7 +79,8 @@ export function computeStats(
       break;
   }
 
-  s.maxHp = Math.max(10, Math.round(s.maxHp));
+  // One Hit Wonder flies a hull of 1; no build in a normal run may go that low.
+  s.maxHp = Math.max(cfg.trial ? 1 : 10, Math.round(s.maxHp));
   s.crit = Math.min(1, s.crit);
   s.dashCooldown = Math.max(0.4, s.dashCooldown);
   s.cooldown = Math.max(0.25, s.cooldown);

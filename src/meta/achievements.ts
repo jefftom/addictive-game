@@ -1,5 +1,6 @@
 import { BOSS_KINDS } from '../game/content/enemies';
 import { SHIP_IDS } from '../game/content/ships';
+import { TRIAL_IDS } from '../game/content/trials';
 import { GUIDE, guideFound } from './guide';
 import { MAX_MASTERY, shipMastery } from './mastery';
 import type { RunResult } from './result';
@@ -20,6 +21,7 @@ const has = (run: RunResult | null, f: (r: RunResult) => boolean) => (run ? f(ru
 /** Highest Storm Level won with any ship. */
 const bestStorm = (s: SaveData): number => Math.max(0, ...Object.values(s.storm.won));
 const topMastery = (s: SaveData): number => Math.max(1, ...SHIP_IDS.map((id) => shipMastery(s, id)));
+const golds = (s: SaveData): number => TRIAL_IDS.filter((id) => s.trials[id]?.medal === 3).length;
 const captains = (s: SaveData): number => [...BOSS_KINDS].filter((k) => s.guide.seen[`captain:${k}`]).length;
 
 export const ACHIEVEMENTS: AchievementDef[] = [
@@ -57,6 +59,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'level30', name: 'Ascendant', text: 'Reach level 30 in a run', check: (s) => s.stats.bestLevel >= 30 },
   { id: 'rank10', name: 'Veteran', text: 'Reach rank 10', check: (s) => s.rank >= 10, progress: (s) => [Math.min(10, s.rank), 10] },
   { id: 'nightmare', name: 'Nightmare Walker', text: 'Survive 5:00 on Storm Level 6 or higher', check: (_s, r) => has(r, (x) => x.hard && x.time >= 300) },
+  { id: 'gold1', name: 'Show-Off', text: 'Win a gold medal in a Trial', check: (s) => golds(s) >= 1 },
+  { id: 'gold8', name: 'Clean Sweep', text: 'Win gold in every Trial', check: (s) => golds(s) >= TRIAL_IDS.length, progress: (s) => [golds(s), TRIAL_IDS.length] },
   { id: 'storm1', name: 'Second Helping', text: 'Win on Storm Level 1', check: (s) => bestStorm(s) >= 1 },
   { id: 'storm5', name: 'Weatherproof', text: 'Win on Storm Level 5', check: (s) => bestStorm(s) >= 5, progress: (s) => [Math.min(5, bestStorm(s)), 5] },
   { id: 'storm10', name: 'Eye to Eye', text: 'Win on Storm Level 10', check: (s) => bestStorm(s) >= 10, progress: (s) => [bestStorm(s), 10] },

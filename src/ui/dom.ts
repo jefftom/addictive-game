@@ -90,3 +90,23 @@ export function moveFocus(root: ParentNode, dx: number, dy: number): void {
   }
   if (best) focus(best);
 }
+
+/** Copies plain text; false when the page has no way to (the caller then shows it instead). */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Local files and the desktop shell have no async clipboard: use the old command.
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.cssText = 'position:fixed;top:0;opacity:0';
+    const back = document.activeElement as HTMLElement | null;
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    back?.focus({ preventScroll: true });
+    return ok;
+  }
+}

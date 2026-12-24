@@ -112,6 +112,7 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
 | **Ship mastery**  | rank XP, per ship flown          | cores, a lendable ultimate, two paints     |
 | **Field Guide**   | meeting, beating, carrying       | cores at each quarter of its entries       |
 | **Daily Run**     | one seeded run per day           | streak bonus cores, daily best             |
+| **Trials**        | eight one-minute challenges      | cores once per medal, the Laurel trail     |
 | **Personal best** | score / time / combo             | "NEW BEST" fanfare, ghost bar in the HUD   |
 
 ### Storm Levels, mastery and the Field Guide
@@ -146,6 +147,38 @@ cool, because warm hulls belong to the Lattice.
 **Field Guide** (Ship's Log): one entry per enemy, captain, twist, signal, weapon, evolution,
 relic and resonance. Entries stay "?" with a hint on how to find them; pay-outs come at 25, 50,
 75 and 100%.
+
+### Trials
+
+**Trials** (`src/game/content/trials.ts`, `src/game/trials.ts`) are for the player who has a minute, not
+ten. Each one takes a single verb of the game and strips the rest away: a fixed ship, fixed guns, a fixed
+seed, no levels, no loot, no ultimate. Restarting takes one key (R).
+
+| Trial | Goal | Bronze / silver / gold | Opens at |
+|---|---|---|---|
+| Ring Road | Fly 36 gates, fastest | 45 / 34 / 27 s | open |
+| Full Contact | Kills with the dash only, 60 s | 130 / 230 / 340 | open |
+| Cease Fire | No guns; survive inside a circle | 25 / 40 / 60 s | open |
+| Don't Let Go | Longest combo, 75 s | 90 / 170 / 250 | 1 medal |
+| Repo Day | Loot Couriers shot down, 75 s | 8 / 14 / 20 | 3 medals |
+| Rock Garden | No guns; meteors do the work, 60 s | 180 / 320 / 460 | 5 medals |
+| Express Lane | Beat the Warden, fastest | 48 / 38 / 31 s | 8 medals |
+| One Hit Wonder | Kills with a hull of 1, 90 s | 180 / 450 / 800 | 11 medals |
+
+- A gold counts as three medals, so there is always more than one way to the next trial.
+- Medals pay 25 / 50 / 100 cores, once each. Repeats pay nothing, so a trial is flown for its own sake and
+  is never the best way to farm. An attempt does not touch runs, records, missions, rank or mastery.
+- Medals are called out the moment they are reached, and the HUD track shows all three plus the pilot's best.
+- The result screen always says how far off the next medal was. Leaving through the pause menu books nothing.
+- 20 of the 24 medals open the Laurel trail; nothing that affects a run is behind a medal.
+- The thresholds were set from bot runs, not people: expect to retune them after playtests.
+
+### Run card
+
+Every results screen shows the run as ten squares, one per minute: clean, hit, captain beaten, lost, not
+flown (`src/meta/runcard.ts`). **Copy run card** puts the same strip on the clipboard as a few lines of
+text. On the Daily everyone meets the same storm, so two cards can be compared minute by minute. The game
+sends the card nowhere and adds no link; the player pastes it wherever they like.
 
 ### 3.5 Co-op (local, 2–4 captains)
 

@@ -34,6 +34,7 @@ import { affixDeath, applyAffixes, soakWard, updateHoarders } from './affixes';
 import { GATES } from './content/signals';
 import { Signals } from './signals';
 import { computeStats, xpForLevel } from './stats';
+import { Trial } from './trials';
 import { growDisc, steerDisc, updateArsenal } from './arsenal';
 import { ENCORE_RATE, relicBigKill, relicDamage, relicDashHit, relicHurt, relicKill, relicPerfect, resonates, rollCache, shieldRecharge, updateRelics } from './relics';
 import type {
@@ -68,6 +69,7 @@ import type {
 } from './types';
 import { STORM, stormScore } from './content/storm';
 import { SHIP_ULT, ULT_CHARGE } from './content/ults';
+import type { TrialDef } from './content/trials';
 import { RAM_SPEED, chargeForKill, chargeUlt, startUlt, ultReady, updateUlts } from './ultimates';
 import { updateWeapons } from './weapons';
 
@@ -220,6 +222,8 @@ export class World {
   readonly director: Director;
   /** Mid-run objectives (their own seeded stream). */
   readonly signals: Signals;
+  /** Set in a trial: it replaces the director, signals, levels and drops. */
+  readonly trial: Trial | null;
   victory = false;
   /**
    * Galaxy sector 0..3 (backdrop and story). Sector i is left behind when its boss
@@ -283,17 +287,29 @@ export class World {
     this.xpNext = Math.round(xpForLevel(1) * this.scaling.xpReq);
     this.director = new Director(cfg);
     this.signals = new Signals(root.fork(5));
+    this.trial = cfg.trial ? new Trial(cfg.trial) : null;
     const n = cfg.players.length;
     this.coop = n > 1;
     this.players = cfg.players.map((pc, pid) => this.makePlayer(pid, pc, n));
     for (const p of this.players) {
-      this.addWeapon(SHIPS[p.ship].weapon, p.pid);
+      if (this.trial) this.fitTrial(p, this.trial.def);
+      else this.addWeapon(SHIPS[p.ship].weapon, p.pid);
       this.refreshStats(p.pid);
       p.hp = p.stats.maxHp;
       p.dashCharges = p.stats.dashCharges;
       p.rerolls = p.stats.rerolls;
       p.jettisons = p.stats.jettisons;
     }
+  }
+
+  private fitTrial(p: PlayerState, def: TrialDef): void {
+    for (const [id, level] of def.weapons) {
+      this.addWeapon(id, p.pid);
+      p.build.weapons[p.build.weapons.length - 1]!.level = level;
+    }
+    p.build.passives = { ...def.passives };
+    p.build.relics = [...(def.relics ?? [])];
+    this.sector = def.sector;
   }
 
   private makePlayer(pid: number, { ship, ult }: PlayerConfig, n: number): PlayerState {
@@ -575,8 +591,10 @@ export class World {
     this.time += dt;
     if (this.overdriveT > 0) this.overdriveT -= dt;
 
-    this.director.update(this, dt);
-    this.signals.update(this, dt);
+    if (!this.trial) {
+      this.director.update(this, dt);
+      this.signals.update(this, dt);
+    }
     const many = Array.isArray(input);
     let anyUp = false;
     if (this.coop) {
@@ -631,7 +649,8 @@ export class World {
       this.victory = true;
       this.events.push({ t: 'victory' });
     }
-    this.updateSector();
+    if (this.trial) this.trial.update(this, dt);
+    else this.updateSector();
     this.cleanup();
   }
 
@@ -851,6 +870,15 @@ export class World {
         this.teamWipe(p);
       }
     }
+  }
+
+  /** Slow damage that ignores armour and dashes and never knocks the pilot about (trials). */
+  leakHull(p: PlayerState, dmg: number): void {
+    p.hp -= dmg;
+    this.runStats.damageTaken += dmg;
+    if (p.hp > 0) return;
+    this.defeat = { pid: p.pid, cause: { kind: 'unknown' } };
+    this.teamWipe(p);
   }
 
   /** Slipstream gate: a burst of speed and a dash back. */
@@ -1724,7 +1752,7 @@ export class World {
   // ───────────────────────────── pickups ─────────────────────────────
 
   dropXp(x: number, y: number, value: number): void {
-    if (value <= 0) return;
+    if (value <= 0 || this.trial) return;
     if (this.pickups.length >= MAX_PICKUPS) {
       // Merge into a nearby gem to keep entity counts bounded.
       let best: Pickup | null = null;
@@ -1746,6 +1774,8 @@ export class World {
   }
 
   dropPickup(kind: PickupKind, x: number, y: number, value: number): void {
+    // Trials have no loot: no luck, no levels.
+    if (this.trial) return;
     const a = this.rng.next() * TAU;
     const sp = kind === 'xp' ? this.rng.range(20, 90) : this.rng.range(80, 160);
     this.pickups.push({
@@ -1999,8 +2029,7 @@ export class World {
 
   /** Upcoming boss (for HUD), or null. */
   nextBoss(): { name: string; at: number } | null {
-    const next = this.director.nextBossInfo(this.time);
-    return next;
+    return this.trial ? null : this.director.nextBossInfo(this.time);
   }
 
   private updateSector(): void {

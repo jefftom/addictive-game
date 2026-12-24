@@ -6,8 +6,10 @@ import { Rng, randomSeed } from './core/rng';
 import { botInput, botPick, botResolvePending } from './game/bot';
 import { MAX_PLAYERS } from './game/content/coop';
 import { ULTS } from './game/content/ults';
-import { makeRunConfig } from './game/runconfig';
-import type { ControlInput, GameEvent, Player } from './game/types';
+import { makeTrialConfig, makeRunConfig } from './game/runconfig';
+import { TRIALS, TRIAL_IDS } from './game/content/trials';
+import type { Trial } from './game/trials';
+import type { ControlInput, GameEvent, Player, TrialId } from './game/types';
 import { applyOffer, canJettison, generateOffers, jettison, offerRarity, type Offer } from './game/upgrades';
 import { ultReady } from './game/ultimates';
 import { World, type PickRequest } from './game/world';
@@ -17,6 +19,8 @@ import { missionReward, missionText, missionsSatisfiedLive, refillMissions } fro
 import { applyRun, buyUpgrade, coopBest, isShipUnlocked, unlockedShips } from './meta/progression';
 import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
 import { TRAILS } from './meta/rank';
+import { RunTape, runCard } from './meta/runcard';
+import { applyTrial, trialOpen } from './meta/trials';
 import { resultFromWorld } from './meta/result';
 import { clearSave, defaultSave, loadSave, writeSave, type SaveData, type Settings } from './meta/save';
 import { PlatformLink, type PresenceSnapshot } from './platform/link';
@@ -86,12 +90,13 @@ export class App {
   private sessionPlay = 0;
   private nextBreak = 3600;
   private fps = 60;
+  private tape = new RunTape();
   private dailyRun = false;
   private dailyDate = '';
   /**
    * Debug/testing: `?autoplay` lets the bot play; `?warp=N` fast-forwards N seconds of a run;
    * `?coop=N` starts an N-pilot run at once (kbA, kbB, then bots); `?bots` adds "Add bot" to the lobby;
-   * `?storm=N` flies at that Storm Level whatever the save has open.
+   * `?storm=N` flies at that Storm Level whatever the save has open; `?trial=id` starts that trial at once.
    */
   private readonly debug = readDebugParams();
   private botRng = new Rng(1234);
@@ -132,7 +137,7 @@ export class App {
     };
     this.input.ultButtonHit = (x, y) => {
       const b = this.renderer.arena.ultButton;
-      return this.renderer.hud.touch && Math.hypot(x - b.x, y - b.y) <= b.r * 1.25;
+      return this.renderer.hud.touch && !this.world?.trial && Math.hypot(x - b.x, y - b.y) <= b.r * 1.25;
     };
     this.input.onPadNav = (nav) => this.ui.padNav(nav);
     this.input.onMenu = (slot, action) => this.onMenu(slot, action);
@@ -155,7 +160,9 @@ export class App {
       reroll: (slot) => this.reroll(slot),
       toss: (slot) => this.toss(slot),
       resume: () => this.resume(),
-      quitRun: () => this.endRun(),
+      quitRun: () => (this.world?.trial ? this.openTrials() : this.endRun()),
+      openTrials: () => this.openTrials(),
+      startTrial: (id) => this.startTrial(id),
       continueOvertime: () => this.continueOvertime(),
       cashOut: () => this.endRun(),
       buy: (id) => this.buy(id),
@@ -234,6 +241,7 @@ export class App {
 
     this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable());
     if (this.debug.coop >= 2) this.startDebugCoop(this.debug.coop);
+    else if (this.debug.trial) this.startRun(false, undefined, this.debug.trial);
     // First launch: the opening briefing plays over the attract mode (replayable from the Ship's Log).
     else if (!this.save.story?.introSeen && !this.debug.autoplay && this.debug.warp === 0) {
       this.ui.showCrawl(() => {
@@ -366,13 +374,13 @@ export class App {
    * pilots): one ship per roster entry, every device reads only its own pilot,
    * no Daily (solo-only) and no tutorial.
    */
-  private startRun(daily: boolean, roster?: RosterEntry[]): void {
+  private startRun(daily: boolean, roster?: RosterEntry[], trial: TrialId | null = null): void {
     this.audio.unlock();
     const info = dailyInfo();
     const squad = roster && roster.length > 1 ? roster.slice(0, MAX_PLAYERS) : null;
     if (squad) daily = false;
     const debugSeed = daily ? null : this.debug.seed;
-    const cfg = makeRunConfig({
+    const cfg = trial ? makeTrialConfig(trial) : makeRunConfig({
       seed: daily ? info.seed : debugSeed ?? randomSeed(),
       ship: squad ? squad[0]!.ship : this.save.ship,
       players: squad ? squad.map((r) => ({ ship: r.ship, ult: fittedUlt(this.save, r.ship) })) : undefined,
@@ -393,9 +401,11 @@ export class App {
     this.ui.runGoal = null;
     this.botRngs = cfg.players.map((_, pid) => new Rng(debugSeed === null ? randomSeed() : cfg.seed ^ 0xabcdef ^ Math.imul(pid + 1, 0x9e3779b1)));
     if (debugSeed !== null) this.botRng = new Rng(cfg.seed ^ 0xabcdef);
-    const best = squad ? coopBest(this.save, squad.length) : daily ? this.save.daily.best[info.date] ?? 0 : this.save.stats.bestScore;
+    const best = trial ? 0 : squad ? coopBest(this.save, squad.length) : daily ? this.save.daily.best[info.date] ?? 0 : this.save.stats.bestScore;
     this.world = new World(cfg, { bestScore: best });
+    this.tape = new RunTape();
     this.renderer.hud.bestScore = best;
+    this.renderer.arena.trialBest = trial ? this.save.trials[trial]?.best ?? null : null;
     this.onResize();
     this.renderer.setPaint(paintOf(cfg.ship, wornPaint(this.save, cfg.ship)).color);
     this.renderer.reset(this.world);
@@ -416,8 +426,13 @@ export class App {
       this.world.players.map((p) => p.ship),
       this.world.coop,
     );
-    this.storyLink.startRun(this.world, { daily });
-    if (squad) {
+    if (!trial) this.storyLink.startRun(this.world, { daily });
+    if (trial) {
+      const def = TRIALS[trial];
+      this.tutorialStage = 0;
+      this.tutorialT = 0;
+      this.ui.tutorial(def.text.toUpperCase(), def.tip);
+    } else if (squad) {
       this.tutorialStage = 0;
       this.ui.tutorial(null);
       this.ui.toast(`Squad of ${squad.length} launched. Stick together: fly over a downed captain to revive them.`, '✦');
@@ -436,12 +451,39 @@ export class App {
         if (w.coop) w.update(DT, w.players.map((_, i) => botInput(w, this.botRngs[i]!, { skill: 1 }, i)));
         else w.update(DT, botInput(w, this.botRng, { skill: 1 }, 0));
         botResolvePending(w, this.botRng, (o, pid) => applyOffer(w, o, pid));
+        this.tape.frame(w);
         w.events.length = 0;
       }
       w.hitstop = 0;
       w.slowmoT = 0;
       this.renderer.reset(w);
     }
+  }
+
+  /** A trial can start from the list, right after another one, or as a restart from its pause menu. */
+  private startTrial(id: TrialId): void {
+    if (this.state !== 'title' && this.state !== 'results' && !(this.state === 'paused' && this.world?.trial)) return;
+    if (!trialOpen(this.save, id)) return;
+    this.startRun(false, undefined, id);
+  }
+
+  private openTrials(): void {
+    this.toTitle();
+    this.ui.showTrials(this.save);
+  }
+
+  /** Books the attempt and offers the next one. Nothing else in the save moves. */
+  private endTrial(trial: Trial): void {
+    const summary = applyTrial(this.save, trial.def.id, trial.value, trial.done);
+    writeSave(this.save);
+    this.link.unlocked(summary.achievements);
+    this.state = 'results';
+    this.input.gameActive = false;
+    this.input.releaseAll();
+    this.ui.tutorial(null);
+    this.audio.music?.start('menu');
+    this.attract = this.newAttractWorld();
+    this.ui.showTrialEnd(summary, this.save, this.isTouch());
   }
 
   private pause(note = ''): void {
@@ -615,6 +657,10 @@ export class App {
   private endRun(): void {
     const w = this.world;
     if (!w || this.state === 'results' || this.state === 'title' || this.state === 'lobby') return;
+    if (w.trial) {
+      this.endTrial(w.trial);
+      return;
+    }
     document.body.classList.remove('coop-run');
     const result = resultFromWorld(w);
     if (!this.coop) {
@@ -623,6 +669,7 @@ export class App {
     }
     const summary = applyRun(this.save, result, this.metaRng);
     earnTransmission(this.save, result, w.gameOver || result.victory);
+    const marks = this.tape.marks(result.time, w.gameOver && !result.victory);
     const story = this.resultsStory(w, result.victory, !w.gameOver && !result.victory);
     writeSave(this.save);
     this.link.unlocked(summary.achievements);
@@ -642,7 +689,7 @@ export class App {
     this.ui.tutorial(null);
     this.audio.music?.start('menu');
     this.attract = this.newAttractWorld();
-    this.ui.showResults(summary, this.save, this.isTouch(), story, reviewRun(w, this.save, this.ui.runGoal));
+    this.ui.showResults(summary, this.save, this.isTouch(), story, reviewRun(w, this.save, this.ui.runGoal), { marks, text: runCard(result, marks) });
     if (this.save.settings.breakReminder && this.sessionPlay >= this.nextBreak) {
       this.nextBreak = this.sessionPlay + 3600;
       this.ui.toast("You've played for over an hour. A short stretch keeps your reflexes sharp.", '☕');
@@ -994,7 +1041,8 @@ export class App {
     if (this.coop) this.announceCoop(w.events);
     this.renderer.consume(w.events, w);
     this.audio.consume(w.events);
-    this.storyLink.frame(w, w.events);
+    if (!w.trial) this.storyLink.frame(w, w.events);
+    this.tape.frame(w);
     w.events.length = 0;
     if (this.state === 'playing' || this.state === 'dying') this.story.update(realDt);
     this.presentComms();
@@ -1035,7 +1083,7 @@ export class App {
       this.killedBy = w.boss && !w.boss.dead ? bossIdFromName(w.boss.kind) : null;
       this.state = 'dying';
 
-      this.dyingT = 1.3;
+      this.dyingT = w.trial ? 1 : 1.3;
       this.input.gameActive = false;
       this.ui.tutorial(null);
       return;
@@ -1067,6 +1115,14 @@ export class App {
   }
 
   private updateTutorial(realDt: number): void {
+    if (this.world?.trial && this.tutorialT >= 0) {
+      this.tutorialT += realDt;
+      if (this.tutorialT > 4.5) {
+        this.tutorialT = -1;
+        this.ui.tutorial(null);
+      }
+      return;
+    }
     if (this.tutorialStage === 0) return;
     // The last lesson waits for the first full ultimate meter.
     const p = this.world?.players[0];
@@ -1091,7 +1147,7 @@ export class App {
 
   private liveMissions(realDt: number): void {
     const w = this.world;
-    if (!w) return;
+    if (!w || w.trial) return;
     this.missionCheckT -= realDt;
     if (this.missionCheckT > 0) return;
     this.missionCheckT = 0.5;
@@ -1107,7 +1163,7 @@ export class App {
   }
 }
 
-function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bots: boolean; noFx: boolean; seed: number | null; fxq: 0 | 1 | 2 | 3 | 'auto'; storm: number | null } {
+function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bots: boolean; trial: TrialId | null; noFx: boolean; seed: number | null; fxq: 0 | 1 | 2 | 3 | 'auto'; storm: number | null } {
   try {
     const q = new URLSearchParams(window.location.search);
     const seed = q.has('seed') && /^\d+$/.test(q.get('seed')!) ? Number(q.get('seed')) : NaN;
@@ -1117,11 +1173,12 @@ function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bot
       warp: Math.max(0, Number(q.get('warp') ?? 0) || 0),
       coop: Math.min(MAX_PLAYERS, Math.max(0, Math.floor(Number(q.get('coop') ?? 0) || 0))),
       bots: q.has('bots'),
+      trial: TRIAL_IDS.find((id) => id === q.get('trial')) ?? null,
       noFx: q.get('fx') === '0',
       fxq: /^[0-3]$/.test(q.get('fxq') ?? '') ? Number(q.get('fxq')) as 0 | 1 | 2 | 3 : 'auto',
       storm: /^\d+$/.test(q.get('storm') ?? '') ? Number(q.get('storm')) : null,
     };
   } catch {
-    return { autoplay: false, warp: 0, coop: 0, bots: false, noFx: false, seed: null, fxq: 'auto', storm: null };
+    return { autoplay: false, warp: 0, coop: 0, bots: false, trial: null, noFx: false, seed: null, fxq: 'auto', storm: null };
   }
 }

@@ -53,7 +53,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, world: World, w: number, 
 }
 
 function drawSoloHud(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState): void {
-  xpBar(ctx, world, w, ui, st);
+  if (!world.trial) xpBar(ctx, world, w, ui, st);
   soloStatus(ctx, world, ui, st);
   topCentre(ctx, world, w, ui, !!st.stickRadius && w < h);
   topRight(ctx, world, w, ui, st, !!st.stickRadius && w < h);
@@ -81,7 +81,7 @@ function soloStatus(ctx: CanvasRenderingContext2D, world: World, ui: number, st:
   ctx.textAlign = 'left';
   ctx.font = `800 ${13 * ui}px ${FONT_DISPLAY}`;
   ctx.fillStyle = PAL.xp;
-  ctx.fillText(`LV ${world.level}`, m, y);
+  ctx.fillText(world.trial ? world.trial.def.name.toUpperCase() : `LV ${world.level}`, m, y);
   y += 20 * ui;
 
   const hpW = 190 * ui;
@@ -198,11 +198,12 @@ function topCentre(ctx: CanvasRenderingContext2D, world: World, w: number, ui: n
   ctx.textBaseline = 'top';
   ctx.font = `700 ${28 * ui}px ${FONT_MONO}`;
   ctx.fillStyle = world.victory ? PAL.gold : PAL.text;
-  ctx.fillText(formatTime(world.time), cx, xpH + 10 * ui);
+  if (!world.trial) ctx.fillText(formatTime(world.time), cx, xpH + 10 * ui);
   const boss = world.boss;
   if (boss && !boss.dead) {
     const bw = Math.min(460 * ui, portrait ? w - 232 * ui : w * 0.5);
-    const by = xpH + 64 * ui;
+    // A trial keeps its medal track above the captain's hull.
+    const by = xpH + (world.trial ? 80 : 64) * ui;
     ctx.font = `800 ${12 * ui}px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#ff6b8a';
     ctx.fillText(nameOf(boss.kind).toUpperCase(), cx, by - 18 * ui);
@@ -232,7 +233,7 @@ function topRight(ctx: CanvasRenderingContext2D, world: World, w: number, ui: nu
     ctx.shadowColor = PAL.gold;
     ctx.shadowBlur = 12 * ui;
   }
-  ctx.fillText(formatNumber(world.score), rx, xpH + 10 * ui);
+  if (!world.trial) ctx.fillText(formatNumber(world.score), rx, xpH + 10 * ui);
   ctx.shadowBlur = 0;
   ctx.font = `600 ${11 * ui}px ${FONT_MONO}`;
   if (st.bestScore > 0) {

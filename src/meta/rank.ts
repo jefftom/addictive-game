@@ -42,11 +42,13 @@ export function rankReward(rank: number): string {
   }
 }
 
-export const TRAILS: Record<TrailId, { name: string; color: string; rank: number }> = {
+/** `medals`: Trials medals needed on top of the rank. */
+export const TRAILS: Record<TrailId, { name: string; color: string; rank: number; medals?: number }> = {
   default: { name: 'Ice', color: '#7ff9ff', rank: 1 },
   ember: { name: 'Ember', color: '#ff8c42', rank: 8 },
   aurora: { name: 'Aurora', color: '#6dff8a', rank: 10 },
   prism: { name: 'Prism', color: '#ff4fd2', rank: 12 },
+  laurel: { name: 'Laurel', color: '#ffd75e', rank: 1, medals: 20 },
 };
 
 /** The Storm Level ladder opens with the first win, or at this rank. */

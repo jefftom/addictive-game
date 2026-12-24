@@ -170,6 +170,20 @@
       "hidden": false
     },
     {
+      "id": "gold1",
+      "apiName": "ACH_GOLD1",
+      "displayName": "Show-Off",
+      "description": "Win a gold medal in a Trial",
+      "hidden": false
+    },
+    {
+      "id": "gold8",
+      "apiName": "ACH_GOLD8",
+      "displayName": "Clean Sweep",
+      "description": "Win gold in every Trial",
+      "hidden": false
+    },
+    {
       "id": "storm1",
       "apiName": "ACH_STORM1",
       "displayName": "Second Helping",

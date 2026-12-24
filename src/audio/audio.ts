@@ -444,6 +444,16 @@ export class AudioEngine {
           if (ev.ok) [659, 784, 988, 1318, 1568].forEach((n, i) => this.tone(n, 0.22, { type: 'triangle', vol: 0.11, delay: i * 0.06 }));
           else this.tone(392, 0.4, { type: 'triangle', vol: 0.08, to: 247 });
           break;
+        case 'medal':
+          [784, 988, 1175].slice(0, ev.medal).forEach((n, i) => {
+            this.tone(n, 0.34, { type: 'triangle', vol: 0.13, delay: i * 0.09 });
+            this.tone(n * 2, 0.4, { type: 'sine', vol: 0.05, delay: i * 0.09 + 0.02 });
+          });
+          break;
+        case 'trialend':
+          // A referee's whistle, unless the hull already had the last word.
+          if (ev.time || ev.done) for (let i = 0; i < 2; i++) this.tone(2350, i ? 0.42 : 0.12, { type: 'square', vol: 0.045, delay: i * 0.18 });
+          break;
         case 'surge':
           this.tone(110, 1, { type: 'sawtooth', vol: 0.07, to: 220 });
           break;

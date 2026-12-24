@@ -8,7 +8,7 @@ import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import { WORKSHOP } from '../game/content/workshop';
-import type { PassiveId, RelicId, ShipId, UltId, WeaponId } from '../game/types';
+import type { PassiveId, RelicId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
 import { canJettison, offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
@@ -19,6 +19,9 @@ import { affordableUpgrades, coopBest, isShipUnlocked, nextCost, nextWorkshopGoa
 import { fittedUlt, paintOf, wornPaint } from '../meta/mastery';
 import type { PaintId } from '../meta/paint';
 import { TRAILS, rankXpNeeded } from '../meta/rank';
+import { marksLabel, type MinuteMark } from '../meta/runcard';
+import { MAX_MEDALS, medalCount, trailOpen, type TrialSummary } from '../meta/trials';
+import { trialEndHtml, trialsHtml, trialsMeta } from './trials';
 import type { ChatterMode, SaveData, Settings, TrailId } from '../meta/save';
 import { decodeTransmission, SIGNAL_LETTERS, SIGNAL_MESSAGE } from '../meta/transmission';
 import { VesselArt, vesselIcon } from '../render/vessels';
@@ -27,13 +30,13 @@ import { logbookFraction, logbookHint, logbookView, markLogSeen, unseenLogCount 
 import { BOSS_IDS, STORY, type CharacterDef, type LogbookEntry } from '../story/script';
 import { castRole, signatureLine } from './cast';
 import { OpeningCrawl } from './crawl';
-import { $, el, esc, focusables, moveFocus, pips } from './dom';
+import { $, copyText, el, esc, focusables, moveFocus, pips } from './dom';
 import { evolutionPath } from './evolution';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
 
-export type ScreenId = 'title' | 'hangar' | 'storm' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'hud';
+export type ScreenId = 'title' | 'hangar' | 'storm' | 'trials' | 'trialend' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'hud';
 
 /** Mouse/touch actions on a lobby slot card. */
 export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'leave';
@@ -130,7 +133,10 @@ export interface UiCallbacks {
   /** Arm or disarm the airlock (the next card picked leaves the run). */
   toss(slot?: InputSlot): void;
   resume(): void;
+  /** Ends the run (a trial goes back to the list instead). */
   quitRun(): void;
+  openTrials(): void;
+  startTrial(id: TrialId): void;
   continueOvertime(): void;
   cashOut(): void;
   buy(id: string): boolean;
@@ -196,7 +202,7 @@ export class UI {
     this.vessels.setResolution(4);
     this.cb = cb;
     this.desktop = desktop;
-    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results'];
+    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'trials', 'trialend', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results'];
     for (const id of ids) {
       const s = el(`<section class="screen" id="screen-${id}" hidden></section>`);
       this.screens.set(id, s);
@@ -228,7 +234,7 @@ export class UI {
     window.addEventListener('keydown', (e) => this.onKey(e));
     // Space is the dash key: on screens that appear mid-action it must never activate a button.
     window.addEventListener('keyup', (e) => {
-      if (e.code === 'Space' && (this.current === 'levelup' || this.current === 'results' || this.current === 'lobby')) e.preventDefault();
+      if (e.code === 'Space' && (this.current === 'levelup' || this.current === 'results' || this.current === 'trialend' || this.current === 'lobby')) e.preventDefault();
     });
   }
 
@@ -244,7 +250,7 @@ export class UI {
     else for (const t of this.heldToasts.splice(0)) this.toast(...t);
     this.pauseBtn.hidden = id !== 'hud';
     this.tutorialEl.style.visibility = id === 'hud' ? 'visible' : 'hidden';
-    this.topbar.hidden = !(id === 'title' || id === 'hangar' || id === 'storm' || id === 'workshop' || id === 'records' || id === 'log');
+    this.topbar.hidden = !(id === 'title' || id === 'hangar' || id === 'storm' || id === 'trials' || id === 'workshop' || id === 'records' || id === 'log');
   }
 
   private screen(id: ScreenId): HTMLElement {
@@ -287,7 +293,7 @@ export class UI {
    * mashed key/button cannot pick a card or skip the results by accident.
    */
   private inGrace(): boolean {
-    const grace = this.current === 'levelup' ? 350 : this.current === 'results' ? 900 : this.current === 'pause' ? this.pauseGrace : 0;
+    const grace = this.current === 'levelup' ? 350 : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'pause' ? this.pauseGrace : 0;
     return performance.now() - this.shownAt < grace;
   }
 
@@ -313,7 +319,7 @@ export class UI {
       return;
     }
     const activates = e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space';
-    if ((id === 'levelup' || id === 'results') && (e.code === 'Space' || (activates && (e.repeat || this.inGrace())))) {
+    if ((id === 'levelup' || id === 'results' || id === 'trialend') && (e.code === 'Space' || (activates && (e.repeat || this.inGrace())))) {
       e.preventDefault();
       return;
     }
@@ -368,12 +374,21 @@ export class UI {
       } else if (e.code === 'Escape' && s.classList.contains('tossing')) this.cb.toss();
       return;
     }
+    if (e.code === 'KeyR' && (id === 'trialend' || id === 'pause') && !this.inGrace()) {
+      const again = s.querySelector<HTMLButtonElement>('[data-act="retry"]');
+      if (again) {
+        e.preventDefault();
+        if (!e.repeat) again.click();
+        return;
+      }
+    }
     if (e.code === 'Escape' || (e.code === 'KeyP' && id === 'pause')) {
       if (id === 'transmission') { e.preventDefault(); this.closeTransmission(); return; }
       if (id === 'pause') this.cb.resume();
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
-      else if (id === 'hangar' || id === 'storm' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
+      else if (id === 'trialend') this.cb.openTrials();
+      else if (id === 'hangar' || id === 'storm' || id === 'trials' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
       return;
     }
     if (id === 'title' && (e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) {
@@ -445,7 +460,8 @@ export class UI {
       if (id === 'pause') this.cb.resume();
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
-      else if (id === 'hangar' || id === 'storm' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
+      else if (id === 'trialend') this.cb.openTrials();
+      else if (id === 'hangar' || id === 'storm' || id === 'trials' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
     }
   }
 
@@ -532,7 +548,7 @@ export class UI {
     s.innerHTML = `
       <div class="title-left">
         <h1 class="logo"><span>ALLIED BEACON FLEET</span>SHARD<br/>STORM</h1>
-        <p class="tagline">Captain one small starship against the Shardstorm, a crystal armada led by an overlord who writes poetry. Your guns fire on their own: steer, dash through the swarm, chain the combo and hold the line for 10:00.</p>
+        <p class="tagline">One small starship against a crystal armada, led by an overlord who writes poetry. Your guns fire on their own: steer, dash, chain the combo and hold the line for 10:00.</p>
         <button class="btn btn-primary" data-act="play"><span>Play${save.storm.level > 0 ? `<small>Storm Level ${save.storm.level}</small>` : ''}</span> <span class="key">${touch ? 'TAP' : 'ENTER'}</span></button>
         <div class="menu-grid">
           <button class="btn btn-gold wide" data-act="daily">
@@ -549,10 +565,11 @@ export class UI {
           <button class="btn" data-act="log"><span>Ship's Log</span><span class="meta">${unread > 0 ? `<span class="badge badge-ice">${unread} NEW</span>` : `${logCount}/${STORY.logbook.length}`}</span></button>
           <button class="btn" data-act="records"><span>Records</span><span class="meta">${Object.keys(save.achievements).length}/${ACHIEVEMENTS.length}</span></button>
           <button class="btn" data-act="storm"><span>Storm Level</span><span class="meta">${stormMeta(save)}</span></button>
-          <button class="btn" data-act="settings"><span>Settings</span><span class="meta"></span></button>
-          ${this.desktop ? '<button class="btn wide" data-act="quit"><span>Quit to desktop</span><span class="meta"></span></button>' : ''}
+          <button class="btn" data-act="trials"><span>Trials</span><span class="meta">${trialsMeta(save)}</span></button>
+          <button class="btn${this.desktop ? '' : ' wide'}" data-act="settings"><span>Settings</span><span class="meta"></span></button>
+          ${this.desktop ? '<button class="btn" data-act="quit"><span>Quit to desktop</span><span class="meta"></span></button>' : ''}
         </div>
-        <p class="hint">${touch ? 'Drag to move · tap DASH or a second finger to dash · tap the gold ring for your ultimate' : 'WASD / arrows to move · SPACE to dash · Q for your ultimate · ESC to pause'}</p>
+        <p class="hint">${touch ? 'Drag to move · tap DASH or a second finger to dash · tap the gold ring for your ultimate' : 'WASD / arrows · SPACE to dash · Q for your ultimate'}</p>
       </div>
       <div class="title-right">
         ${save.transmission?.unlocked ? `<button class="btn" data-act="transmission">Transmission <span class="meta">${save.transmission.solved || save.transmission.revealed ? 'READ' : 'DECODE · OPTIONAL'}</span></button>` : ''}
@@ -571,6 +588,7 @@ export class UI {
     this.bind(s, '[data-act="coop"]', () => this.cb.openCoop());
     this.bind(s, '[data-act="hangar"]', () => this.showHangar(save));
     this.bind(s, '[data-act="storm"]', () => this.showStorm(save));
+    this.bind(s, '[data-act="trials"]', () => this.showTrials(save));
     this.bind(s, '[data-act="workshop"]', () => this.showWorkshop(save));
     this.bind(s, '[data-act="records"]', () => this.showRecords(save));
     this.bind(s, '[data-act="log"]', () => this.showLog(save));
@@ -580,6 +598,36 @@ export class UI {
     this.renderTopbar(save);
     this.show('title');
     this.focusFirst('title', '[data-act="play"]');
+  }
+
+  // ───────────────────────── Trials ─────────────────────────
+
+  showTrials(save: SaveData): void {
+    const s = this.screen('trials');
+    s.className = 'screen scrim-heavy';
+    s.innerHTML = `<div class="sub">
+      <div class="sub-head"><div><div class="eyebrow">${medalCount(save)} of ${MAX_MEDALS} medals</div><h2>Trials</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">ESC</span></button></div>
+      ${trialsHtml(save)}
+    </div>`;
+    this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
+    this.bind(s, '[data-trial]', (b) => this.cb.startTrial(b.dataset.trial as TrialId));
+    this.renderTopbar(save);
+    this.show('trials');
+    s.scrollTop = 0;
+    this.focusFirst('trials', '[data-trial]');
+  }
+
+  showTrialEnd(r: TrialSummary, save: SaveData, touch: boolean): void {
+    const s = this.screen('trialend');
+    s.className = 'screen modal scrim-heavy';
+    s.innerHTML = trialEndHtml(r, save, touch);
+    this.bind(s, '[data-act="retry"]', () => this.cb.startTrial(r.id));
+    this.bind(s, '[data-act="next"]', (b) => this.cb.startTrial(b.dataset.next as TrialId));
+    this.bind(s, '[data-act="list"]', () => this.cb.openTrials());
+    this.show('trialend');
+    this.focusFirst('trialend', '[data-act="retry"]');
+    if (r.gained.length > 0) this.cb.sfx.fanfare();
+    for (const a of r.achievements) this.toast(`Achievement: ${a.name}`, '★', true);
   }
 
   // ───────────────────────── Storm Levels ─────────────────────────
@@ -890,7 +938,7 @@ export class UI {
     const toggle = (id: keyof Settings, label: string, sub: string, v: boolean, disabled = false) =>
       `<div class="setting"><label for="set-${id}">${label}<small>${sub}</small></label><input type="checkbox" class="toggle" id="set-${id}" ${v ? 'checked' : ''} ${disabled ? 'disabled' : ''} /></div>`;
     const trails = (Object.keys(TRAILS) as TrailId[])
-      .map((t) => `<option value="${t}" ${st.trail === t ? 'selected' : ''} ${save.rank < TRAILS[t].rank ? 'disabled' : ''}>${TRAILS[t].name}${save.rank < TRAILS[t].rank ? ` (rank ${TRAILS[t].rank})` : ''}</option>`)
+      .map((t) => `<option value="${t}" ${st.trail === t ? 'selected' : ''} ${trailOpen(save, t) ? '' : 'disabled'}>${TRAILS[t].name}${trailOpen(save, t) ? '' : TRAILS[t].medals ? ` (${TRAILS[t].medals} medals)` : ` (rank ${TRAILS[t].rank})`}</option>`)
       .join('');
     const chatterLabels: Record<ChatterMode, string> = { all: 'All', important: 'Important only', off: 'Off' };
     const chatter = (Object.keys(chatterLabels) as ChatterMode[])
@@ -915,7 +963,7 @@ export class UI {
         ${toggle('damageNumbers', 'Damage numbers', 'Show numbers when enemies are hit', st.damageNumbers)}
         ${toggle('breakReminder', 'Break reminder', 'A gentle nudge after an hour of play', st.breakReminder)}
         ${toggle('showFps', 'Show FPS', 'Performance overlay', st.showFps)}
-        <div class="setting"><label for="set-trail">Ship trail<small>Unlock more by ranking up</small></label><select id="set-trail">${trails}</select></div>
+        <div class="setting"><label for="set-trail">Ship trail<small>Unlock more with ranks and Trials medals</small></label><select id="set-trail">${trails}</select></div>
         ${
           from === 'title'
             ? `<div class="setting"><label>Reset progress<small>Erases cores, upgrades, ranks and records</small></label><div class="confirm-row" id="reset-row"><button class="btn btn-sm btn-rose" data-act="reset">Reset…</button></div></div>`
@@ -1186,15 +1234,18 @@ export class UI {
           )
           .join('')}</div>`
       : `<div class="build-list">${this.buildChips(world, 0)}</div>`;
+    const trial = world.trial;
     s.innerHTML = `<div class="panel modal-box${world.coop ? ' wide' : ''}">
-      <div><div class="eyebrow">${formatTime(world.time)} · Level ${world.level} · ${formatNumber(world.score)} pts${world.coop ? ` · ${world.players.length} captains` : ''}</div><h2>Paused</h2></div>
+      <div><div class="eyebrow">${trial ? `Trial · ${esc(trial.def.name)} · ` : ''}${formatTime(world.time)}${trial ? '' : ` · Level ${world.level} · ${formatNumber(world.score)} pts`}${world.coop ? ` · ${world.players.length} captains` : ''}</div><h2>Paused</h2></div>
+      ${trial ? `<p class="dim">${esc(trial.def.text)}. ${esc(trial.def.tip)}</p>` : ''}
       ${note ? `<div class="pause-note${noteOk ? ' ok' : ''}" role="status">${esc(note)}</div>` : ''}
       ${build}
-      ${world.coop ? '' : this.evolutionGuide(world, 0, true, 'pause')}
+      ${world.coop || trial ? '' : this.evolutionGuide(world, 0, true, 'pause')}
       <div class="modal-actions">
         <button class="btn btn-primary" data-act="resume">Resume <span class="key">${world.coop ? 'ESC · START' : 'ESC'}</span></button>
+        ${trial ? '<button class="btn" data-act="retry">Start over <span class="key">R</span></button>' : ''}
         <button class="btn" data-act="settings">Settings</button>
-        <button class="btn btn-rose" data-act="quit">End run</button>
+        <button class="btn btn-rose" data-act="quit">${trial ? 'All trials' : 'End run'}</button>
       </div>
     </div>`;
     this.bindEvolution(s);
@@ -1205,6 +1256,7 @@ export class UI {
       this.pauseGrace = 700;
       this.shownAt = performance.now();
     }
+    if (trial) this.bind(s, '[data-act="retry"]', () => this.cb.startTrial(trial.def.id));
     this.bind(s, '[data-act="quit"]', () => this.cb.quitRun());
     this.show('pause');
     this.focusFirst('pause', '[data-act="resume"]');
@@ -1306,7 +1358,7 @@ export class UI {
 
   // ───────────────────────── Results ─────────────────────────
 
-  showResults(sum: RunSummary, save: SaveData, touch: boolean, story: ResultsStory = { newLog: [] }, review?: RunReview): void {
+  showResults(sum: RunSummary, save: SaveData, touch: boolean, story: ResultsStory = { newLog: [] }, review?: RunReview, card?: { marks: MinuteMark[]; text: string }): void {
     for (const t of this.resultTimers) window.clearTimeout(t);
     this.resultTimers = [];
     const r = sum.result;
@@ -1387,6 +1439,7 @@ export class UI {
             <div class="kpi"><b>${r.bossesKilled.length}</b><span>Bosses</span></div>
           </div>
           ${killedBoss ? `<p class="dim" style="margin:12px 0 0">Defeated: ${esc(killedBoss)}</p>` : ''}
+          ${card ? `<div class="run-card"><div class="run-strip" role="img" aria-label="${esc(marksLabel(card.marks))}">${card.marks.map((m) => `<i class="${m}"></i>`).join('')}</div><button class="btn btn-sm" data-act="copy-card">Copy run card</button></div>` : ''}
           <div style="margin-top:16px">
             <div class="rank-row"><span class="eyebrow">Rank ${save.rank}</span><span class="dim num">+${formatNumber(sum.rankXpGained)} XP</span></div>
             <div class="meter" style="--c: var(--violet);margin-top:6px"><i id="res-rank" style="width:${sum.rankUps.length ? 0 : ((sum.rankXpBefore / need) * 100).toFixed(1)}%"></i></div>
@@ -1425,6 +1478,9 @@ export class UI {
       this.showStorm(save);
     });
     this.bind(s, '[data-act="guide"]', () => this.showLog(save, { tab: 'guide' }));
+    this.bind(s, '[data-act="copy-card"]', (b) => {
+      if (card) void this.copyCard(card.text, b);
+    });
     this.bind(s, '[data-act="menu"]', () => this.cb.toTitle());
     this.bind(s, '[data-log]', (b) => this.showLog(save, { entry: b.dataset.log }));
     this.renderTopbar(save);
@@ -1457,6 +1513,18 @@ export class UI {
         if (sum.rankUps.length) this.cb.sfx.rankUp();
       }, 900),
     );
+  }
+
+  private async copyCard(text: string, button: HTMLElement): Promise<void> {
+    if (await copyText(text)) {
+      button.textContent = 'Copied';
+      this.announce('Run card copied');
+      return;
+    }
+    // No clipboard here: show the card so it can be selected by hand.
+    const pre = el(`<pre class="run-text" tabindex="0">${esc(text)}</pre>`);
+    button.replaceWith(pre);
+    window.getSelection()?.selectAllChildren(pre);
   }
 
   /** Co-op results: one row per pilot plus a few friendly awards. */

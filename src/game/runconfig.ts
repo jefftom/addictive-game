@@ -1,7 +1,8 @@
 import { WEAPONS, WEAPON_IDS } from './content/weapons';
 import { MAX_PLAYERS } from './content/coop';
 import { MAX_STORM, STORM } from './content/storm';
-import type { DailyModifierId, PlayerConfig, RunConfig, ShipId, UltId, WeaponId } from './types';
+import { TRIALS } from './content/trials';
+import type { DailyModifierId, PlayerConfig, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
 
 export interface RunConfigInput {
   seed: number;
@@ -45,5 +46,11 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
     hardMode: (input.hardMode ?? false) || storm >= STORM.nightmare,
     storm,
     understudies: rank >= UNDERSTUDY_RANK,
+    trial: null,
   };
+}
+
+/** A trial brings its own ship and seed, and nothing from the save. */
+export function makeTrialConfig(id: TrialId): RunConfig {
+  return { ...makeRunConfig({ seed: TRIALS[id].seed, ship: TRIALS[id].ship }), trial: id };
 }

@@ -81,7 +81,8 @@ describe('save', () => {
       stats: { ...old.stats, ults: 0, signals: 0, couriers: 0 },
       storm: { unlocked: old.stats.victories > 0 || old.rank >= 7 ? 1 : 0, level: 0, won: {} },
       mastery: {}, loadout: { ult: {}, paint: {} },
-      guide: { seen: Object.fromEntries(captains.map((id) => [`captain:${id}`, 1])), paid: 0 } });
+      guide: { seen: Object.fromEntries(captains.map((id) => [`captain:${id}`, 1])), paid: 0 },
+      trials: {} });
     const store = new MemStore();
     store.setItem('shardstorm.save', JSON.stringify(old));
     expect(loadSave(store)).toEqual(migrate(old));

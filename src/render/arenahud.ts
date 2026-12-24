@@ -2,6 +2,7 @@ import { TAU, clamp } from '../core/math';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { BOSS_KINDS, ENEMIES } from '../game/content/enemies';
 import { SIGNALS } from '../game/content/signals';
+import { MEDAL_NAMES } from '../game/content/trials';
 import { ULTS } from '../game/content/ults';
 import type { PlayerState, World } from '../game/world';
 import type { Enemy, Signal } from '../game/types';
@@ -17,7 +18,11 @@ export interface ArenaHudState {
   ultButton: { x: number; y: number; r: number };
   /** The key or button that fires each pilot's ultimate (index = pid). */
   ultKeys: string[];
+  /** The save's best in the trial being flown. */
+  trialBest: number | null;
 }
+
+const MEDALS = ['#8d8ca8', '#e0935a', '#cfd8ea', '#ffd23f'] as const;
 
 /** 0..1: charge while filling, time left while running. */
 export function ultGauge(p: PlayerState): number {
@@ -72,6 +77,10 @@ function signalStrip(ctx: CanvasRenderingContext2D, world: World, w: number, h: 
   // Portrait phones: under the build rows on the left, clear of the combo and the comms panel.
   const cx = portrait ? 16 * ui + bw / 2 : w / 2;
   const y = (portrait ? 146 : world.boss ? (secondCaptain(world) ? 112 : 96) : 72) * ui - (1 - slide) * 14 * ui;
+  if (world.trial) {
+    signalArrow(ctx, s, w, h, ui, st);
+    return;
+  }
   const { k, text } = signalCount(s);
   const left = Math.max(0, s.limit - s.t);
   ctx.globalAlpha = slide;
@@ -99,6 +108,11 @@ function signalStrip(ctx: CanvasRenderingContext2D, world: World, w: number, h: 
     ctx.fillRect(bx, y + 28 * ui, bwIn * clamp(left / Math.max(def.limit, 0.1), 0, 1), 1.5 * ui);
   }
 
+  signalArrow(ctx, s, w, h, ui, st);
+}
+
+function signalArrow(ctx: CanvasRenderingContext2D, s: Signal, w: number, h: number, ui: number, st: HudState): void {
+  const def = SIGNALS[s.id];
   if (s.id === 'hunt' || s.id === 'meteors' || !st.view) return;
   const { k: zk, ox, oy } = st.view;
   const edge = edgeIndicator(s.x * zk + ox, s.y * zk + oy, w, h, 46 * ui);
@@ -124,6 +138,86 @@ function signalStrip(ctx: CanvasRenderingContext2D, world: World, w: number, h: 
   ctx.closePath();
   ctx.fill();
   ctx.restore();
+}
+
+/** A trial's own top line: clock, count, the next medal, and a track with all three. */
+function trialPanel(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState, best: number | null): void {
+  const trial = world.trial!;
+  const { def, value } = trial;
+  const portrait = !!st.stickRadius && w < h;
+  // Portrait phones: between the hull bar and the pause button.
+  const x = portrait ? 222 * ui : w / 2 - Math.min(190 * ui, w * 0.21);
+  const bw = portrait ? w - st.pauseInset - 14 * ui - x : Math.min(380 * ui, w * 0.42);
+  const cx = x + bw / 2;
+  const race = def.goal === 'fastest';
+  const left = Math.max(0, def.limit - world.time);
+  // Races count down through the medals still on offer, everything else climbs toward them.
+  const have = race ? def.medals.filter((m) => value <= m).length : trial.medal;
+  const next = race ? have : Math.min(3, have + 1);
+  const target = next > 0 ? def.medals[next - 1]! : 0;
+  const s = world.signals.active;
+
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'center';
+  ctx.font = `700 ${28 * ui}px ${FONT_MONO}`;
+  ctx.fillStyle = have > 0 ? MEDALS[have]! : PAL.text;
+  ctx.fillText(def.goal === 'most' ? String(value) : value.toFixed(1), cx, 12 * ui);
+
+  ctx.font = `700 ${(portrait ? 11 : 13) * ui}px ${FONT_MONO}`;
+  const row = (portrait ? 58 : 20) * ui;
+  ctx.textAlign = 'left';
+  if (race) {
+    ctx.fillStyle = PAL.text;
+    if (s) ctx.fillText(`${s.progress}/${s.goal}`, x, row);
+  } else {
+    ctx.fillStyle = left < 10 ? '#ff6b8a' : PAL.text;
+    ctx.fillText(`${left.toFixed(left < 10 ? 1 : 0)} s`, x, row);
+  }
+  ctx.textAlign = 'right';
+  if (next > 0) {
+    ctx.fillStyle = MEDALS[next]!;
+    ctx.fillText(have === 3 && !race ? 'GOLD!' : `${MEDAL_NAMES[next]!.toUpperCase()} ${target}${def.goal === 'most' ? '' : ' s'}`, x + bw, row);
+  }
+
+  const end = race ? def.medals[0] : def.medals[2];
+  const y = 47 * ui;
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(x, y, bw, 4 * ui);
+  ctx.fillStyle = MEDALS[have]!;
+  ctx.fillRect(x, y, bw * clamp(value / end, 0, 1), 4 * ui);
+  for (let i = 0; i < 3; i++) {
+    const on = race ? value <= def.medals[i]! : value >= def.medals[i]!;
+    const mx = x + bw * (def.medals[i]! / end);
+    const r = 6 * ui;
+    ctx.beginPath();
+    ctx.moveTo(mx, y + 2 * ui - r);
+    ctx.lineTo(mx + r, y + 2 * ui);
+    ctx.lineTo(mx, y + 2 * ui + r);
+    ctx.lineTo(mx - r, y + 2 * ui);
+    ctx.closePath();
+    ctx.fillStyle = on ? MEDALS[i + 1]! : '#15122e';
+    ctx.fill();
+    ctx.lineWidth = 1.5 * ui;
+    ctx.strokeStyle = MEDALS[i + 1]!;
+    ctx.stroke();
+  }
+  if (best !== null && best < end) {
+    // The pilot's own best: a notch to beat.
+    const mx = x + bw * (best / end);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(mx, y - 2 * ui);
+    ctx.lineTo(mx - 4 * ui, y - 8 * ui);
+    ctx.lineTo(mx + 4 * ui, y - 8 * ui);
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (def.id === 'ceasefire' && s && !s.lit) {
+    ctx.textAlign = 'center';
+    ctx.font = `800 ${15 * ui}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = '#ff9f43';
+    ctx.fillText('BACK INTO THE CIRCLE', cx, (portrait ? 76 : 62) * ui);
+  }
 }
 
 function gauge(ctx: CanvasRenderingContext2D, p: PlayerState, x: number, y: number, r: number, ui: number, time: number, flashes: boolean): void {
@@ -167,7 +261,8 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
   if (second) secondBossBar(ctx, second, w, h, ui, st);
   signalStrip(ctx, world, w, h, ui, st);
   ctx.globalAlpha = 1;
-  if (world.coop) {
+  if (world.trial) trialPanel(ctx, world, w, h, ui, st, arena.trialBest);
+  else if (world.coop) {
     const panels = coopPanelLayout(world.players.length, w, h, ui);
     for (const p of world.players) {
       const panel = panels[p.pid]!;

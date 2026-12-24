@@ -3,6 +3,7 @@ import { TAU, clamp } from '../core/math';
 import { rollAffixes } from './affixes';
 import { coopScaling, type CoopScaling } from './content/coop';
 import { BOSS_SCHEDULE, ENEMIES, SPAWNABLE, VICTORY_TIME } from './content/enemies';
+import { TRIALS } from './content/trials';
 import { STORM, stormToughness } from './content/storm';
 import { Rng } from '../core/rng';
 import type { EnemyKind, RunConfig } from './types';
@@ -48,8 +49,9 @@ export class Director {
     this.eliteT = 45 * this.eliteGap();
   }
 
-  /** Storm Level 9: how far the clock the spawner believes in has run ahead of the run's. */
+  /** How far the clock the spawner believes in is ahead of the run's (Storm Level 9, and a trial's age). */
   private head(t: number): number {
+    if (this.cfg.trial) return TRIALS[this.cfg.trial].age;
     return this.cfg.storm >= STORM.early ? STORM.headStart * clamp(t / STORM.headBy, 0, 1) : 0;
   }
 
@@ -239,7 +241,7 @@ export class Director {
     return w;
   }
 
-  private spawnBoss(world: World, kind: EnemyKind, title: string): void {
+  spawnBoss(world: World, kind: EnemyKind, title: string): void {
     const c = world.teamCenter();
     const cx = c.x;
     const cy = c.y;

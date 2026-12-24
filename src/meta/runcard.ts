@@ -1,0 +1,59 @@
+import { SHIPS } from '../game/content/ships';
+import { VICTORY_TIME } from '../game/content/enemies';
+import type { World } from '../game/world';
+import { formatNumber, formatTime } from '../core/math';
+import { dailyInfo } from './daily';
+import type { RunResult } from './result';
+
+/** What a minute of the run is remembered for. 'none' = never flown. */
+export type MinuteMark = 'clean' | 'hit' | 'captain' | 'lost' | 'none';
+
+const GLYPHS: Record<MinuteMark, string> = { clean: '🟦', hit: '🟧', captain: '⭐', lost: '💥', none: '⬛' };
+const MINUTES = VICTORY_TIME / 60;
+
+/** Watches a run from outside the simulation and keeps one mark per minute. */
+export class RunTape {
+  private seen: MinuteMark[] = [];
+
+  frame(world: World): void {
+    const i = Math.floor(world.time / 60);
+    if (i >= MINUTES) return;
+    let mark = this.seen[i] ?? 'clean';
+    for (const ev of world.events) {
+      if (ev.t === 'bossdead') mark = 'captain';
+      else if (ev.t === 'hurt' && mark === 'clean') mark = 'hit';
+    }
+    this.seen[i] = mark;
+  }
+
+  /** The ten minutes of the run; `time` and `lost` say where it ended, if it was before 10:00. */
+  marks(time: number, lost: boolean): MinuteMark[] {
+    const end = Math.floor(time / 60);
+    return Array.from({ length: MINUTES }, (_, i) => (i > end ? 'none' : i === end && lost ? 'lost' : this.seen[i] ?? 'clean'));
+  }
+}
+
+/** The card as plain text, for the player to paste wherever they like. The game sends it nowhere. */
+export function runCard(r: RunResult, marks: readonly MinuteMark[]): string {
+  const pilots = r.players ?? 1;
+  const mode = r.daily && r.dailyDate ? `Daily ${r.dailyDate} · ${dailyInfo(r.dailyDate).modifier.name}` : pilots > 1 ? `Co-op · ${pilots} pilots` : r.victory ? 'Victory' : 'Solo run';
+  const beaten = r.bossesKilled.length;
+  const flown = [
+    pilots > 1 ? '' : SHIPS[r.ship].name,
+    r.storm ? `Storm Level ${r.storm}` : '',
+    beaten ? `${beaten} ${beaten === 1 ? 'captain' : 'captains'} beaten` : '',
+  ].filter(Boolean);
+  return [
+    `SHARDSTORM · ${mode}`,
+    marks.map((m) => GLYPHS[m]).join(''),
+    `${r.victory ? '🏆 ' : ''}${formatTime(r.time)} · ${formatNumber(r.score)} pts · ${formatNumber(r.maxCombo)} combo`,
+    ...(flown.length ? [flown.join(' · ')] : []),
+  ].join('\n');
+}
+
+/** Read out in place of the strip. */
+export function marksLabel(marks: readonly MinuteMark[]): string {
+  const n = (m: MinuteMark): number => marks.filter((x) => x === m).length;
+  const say = (k: number, one: string, many: string): string => (k === 0 ? '' : `${k} ${k === 1 ? one : many}`);
+  return `Minute by minute: ${[say(n('clean'), 'minute without a hit', 'minutes without a hit'), say(n('hit'), 'minute with hits', 'minutes with hits'), say(n('captain'), 'captain beaten', 'captains beaten'), n('lost') ? `lost in minute ${marks.indexOf('lost') + 1}` : ''].filter(Boolean).join(', ')}`;
+}

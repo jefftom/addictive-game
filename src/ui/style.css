@@ -1050,6 +1050,51 @@ select {
   text-transform: uppercase;
 }
 
+/* The run in ten minutes: clean, hit, captain beaten, lost, not flown. */
+.run-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+}
+
+.run-strip {
+  display: flex;
+  gap: 4px;
+}
+
+.run-strip i {
+  width: 16px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.run-strip .clean {
+  background: #38a9d8;
+}
+
+.run-strip .hit {
+  background: #ff9f43;
+}
+
+.run-strip .captain {
+  background: var(--gold);
+  clip-path: polygon(50% 0, 64% 34%, 100% 38%, 73% 62%, 81% 98%, 50% 79%, 19% 98%, 27% 62%, 0 38%, 36% 34%);
+}
+
+.run-strip .lost {
+  background: linear-gradient(45deg, transparent 38%, #ff4d6d 38% 62%, transparent 62%), linear-gradient(-45deg, transparent 38%, #ff4d6d 38% 62%, transparent 62%);
+}
+
+.run-text {
+  margin: 0;
+  width: 100%;
+  font: 600 13px/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  user-select: text;
+}
+
 .reward-line {
   display: flex;
   justify-content: space-between;
@@ -3180,6 +3225,182 @@ button.crawl-skip:focus-visible {
   text-align: center;
   font-weight: 600;
   color: #ffb2c2;
+}
+
+/* ───────── Trials ───────── */
+
+.medal {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--mc) 45%, #fff), var(--mc) 55%, color-mix(in srgb, var(--mc) 55%, #000));
+  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+}
+
+.medal.sm {
+  width: 15px;
+  height: 16px;
+}
+
+.medal.big {
+  width: 76px;
+  height: 84px;
+}
+
+.medal.off {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.medal-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.trial-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 10px;
+}
+
+.trial-card {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 12px 14px;
+  align-items: center;
+  padding: 14px 16px;
+  background: rgba(11, 9, 32, 0.76);
+  box-shadow: inset 0 0 0 1px var(--line);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+.trial-card:hover:not(:disabled),
+.trial-card:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--oc) 11%, rgba(11, 9, 32, 0.9));
+  box-shadow: inset 0 0 0 2px var(--oc);
+}
+
+.trial-card.locked {
+  cursor: default;
+  color: var(--dim);
+}
+
+.trial-card.locked .trial-icon {
+  opacity: 0.4;
+}
+
+.trial-icon {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  color: var(--oc);
+  background: color-mix(in srgb, var(--oc) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oc) 50%, transparent);
+}
+
+.trial-main {
+  display: grid;
+  gap: 4px;
+}
+
+.trial-main b {
+  font: 800 18px/1.15 var(--font-display);
+}
+
+.trial-main span {
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--dim);
+}
+
+.trial-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 600 12px/1 var(--font-mono);
+}
+
+.trial-goal {
+  color: var(--mc, var(--dim));
+}
+
+.trial-best {
+  margin-left: auto;
+  color: var(--text);
+}
+
+.trial-score {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.trial-score > div:not(.trial-was) {
+  display: grid;
+  gap: 4px;
+}
+
+.trial-score .num {
+  font: 800 44px/1 var(--font-display);
+}
+
+.trial-score span {
+  color: var(--dim);
+}
+
+.trial-was {
+  margin-left: auto;
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  font: 600 13px/1 var(--font-mono);
+}
+
+.trial-was em {
+  font-style: normal;
+  color: var(--gold);
+}
+
+.trial-end p {
+  margin: 0;
+}
+
+.trial-end.won {
+  border-color: var(--gold);
+}
+
+.trial-ladder {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 20px;
+  font: 600 14px/1 var(--font-mono);
+  color: var(--dim);
+}
+
+.trial-ladder li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.trial-ladder li.on {
+  color: var(--mc);
+}
+
+.trial-unlock {
+  background: rgba(255, 201, 60, 0.1);
+  border-left-color: var(--gold);
 }
 
 /* ───────── Storm Levels ───────── */
