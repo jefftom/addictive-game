@@ -106,7 +106,7 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
 
 | System            | Fills up from                    | Pays out                                   |
 | ----------------- | -------------------------------- | ------------------------------------------ |
-| **Cores**         | score, bosses, missions, streak  | Workshop upgrades (permanent stat boosts)  |
+| **Cores**         | score, bosses, missions, streak  | Workshop upgrades (permanent stat boosts), then ship modules |
 | **Rank**          | every run's score + time         | new weapons/relics into the pool, cores    |
 | **Missions** (3)  | specific goals, tiered           | cores; replaced with harder ones           |
 | **Achievements**  | milestones                       | unlock new ships                           |
@@ -457,6 +457,32 @@ storm. Routes flown are listed on the results screen and collected in the Field 
 
 Bots flew every route from the first captain on: a strong one on Storm Level 6 wins 4–9 runs of 14 whichever it
 takes (7 without one), and a new pilot 0–5 of 20 (3 without one). Rush Hour and Thin Ice are the risky pair.
+
+### 5.9 Modules
+
+The Workshop costs 7,099 cores in all, which a strong pilot earns in six runs. After that cores buy **modules**
+(`content/modules.ts`, `meta/modules.ts`): parts from Gasket's back room that change how a run is flown instead of
+only making it easier. The first bay opens at rank 5, the second at rank 9. A module is bought once, fits in any
+bay, and applies to every pilot in normal and co-op runs. The Daily Run and Trials ignore them.
+
+| Module | Cores | Gives | Takes |
+| --- | --- | --- | --- |
+| Grabby Beam | 600 | shards come from twice as far | you fly 5% slower |
+| Spare Tank | 600 | one more dash | dashes refill 50% slower |
+| Glass Canopy | 900 | weapons hit 40% harder | 35% less hull |
+| Battering Ram | 900 | dashes hit three times as hard | weapons hit 10% softer |
+| Drum Machine | 1,200 | combos last 2 seconds longer | 20% less hull |
+| Salvage Licence | 1,200 | cores count 50% more | alien hulls 15% tougher |
+| Big Breakfast | 1,600 | launch with three upgrades | shards worth 15% less |
+| Loudspeaker | 1,600 | shards worth 15% more | aliens fly 15% faster |
+| Loaded Dice | 2,200 | 10% extra critical chance | no rerolls, no jettisons |
+| Stage Amp | 2,200 | ultimates charge 60% faster | weapons fire 10% slower |
+| Two Big Guns | 3,000 | weapons hit 40% harder | room for only two of them |
+| Lucky Shelf | 3,000 | launch with a cache to open | 15% less hull |
+
+Percentages apply after the whole build. Bots flew each one: a strong one on Storm Level 6 wins 25–55% of its
+runs whichever it carries (36% without, 16–36 runs each), and a rank 5 pilot on a normal run 8–17 of 20 (11 without).
+Loaded Dice looks better in that table than it is, because the bot never misses a reroll.
 
 ---
 

@@ -1,6 +1,7 @@
 import { formatNumber, formatTime } from '../core/math';
 import { ENEMIES } from '../game/content/enemies';
 import { PASSIVES, RELICS } from '../game/content/passives';
+import { MODULES } from '../game/content/modules';
 import { ROUTES } from '../game/content/routes';
 import { WEAPONS } from '../game/content/weapons';
 import type { Hazard, PassiveId, WeaponId } from '../game/types';
@@ -14,6 +15,7 @@ export interface RunReview {
   equipment: string[];
   /** The way flown, gate by gate. */
   routes: string[];
+  modules: string[];
   goal?: { title: string; detail: string };
   cause?: string;
 }
@@ -33,6 +35,7 @@ export function reviewRun(w: World, save: SaveData, pinned: WeaponId | null): Ru
       ...b.relics.map(id => RELICS[id].name),
     ],
     routes: w.routes.flown.map(id => ROUTES[id].name),
+    modules: w.cfg.modules.map(id => MODULES[id].name),
   };
   if (w.gameOver && !w.victory) {
     const hit = w.defeat;

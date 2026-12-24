@@ -1,6 +1,6 @@
 import { pow } from '../core/dmath';
 import { MAX_PASSIVE_LEVEL, MAX_PASSIVES, MAX_RELICS, PASSIVES, PASSIVE_IDS, RARITY_WEIGHT, RELICS, RELIC_IDS, TUNES, TUNE_IDS } from './content/passives';
-import { MAX_WEAPONS, MAX_WEAPON_LEVEL, WEAPONS } from './content/weapons';
+import { MAX_WEAPON_LEVEL, WEAPONS } from './content/weapons';
 import { activeResonances, wouldResonate } from './content/resonances';
 import type { PassiveId, Rarity, RelicId, TuneId, WeaponId } from './types';
 import type { World } from './world';
@@ -69,7 +69,7 @@ export function offerCandidates(world: World, cache: boolean, pid = 0): Candidat
       out.push({ offer: { kind: 'weapon', id: w.id, level: w.level + 1, isNew: false }, weight: 11 });
     }
   }
-  if (build.weapons.length < MAX_WEAPONS) {
+  if (build.weapons.length < world.mounts) {
     const fresh = cfg.weaponPool.filter((id) => !ownedWeapons.has(id));
     const weight = Math.min(7, NEW_WEAPON_SHELF / fresh.length);
     for (const id of fresh) out.push({ offer: { kind: 'weapon', id, level: 1, isNew: true }, weight });
@@ -194,7 +194,7 @@ export function applyOffer(world: World, offer: Offer, pid = 0): void {
     case 'weapon': {
       const existing = build.weapons.find((w) => w.id === offer.id);
       if (existing) existing.level = Math.min(MAX_WEAPON_LEVEL, existing.level + 1);
-      else if (build.weapons.length < MAX_WEAPONS) world.addWeapon(offer.id, pid);
+      else if (build.weapons.length < world.mounts) world.addWeapon(offer.id, pid);
       break;
     }
     case 'evolve': {

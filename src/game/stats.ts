@@ -1,4 +1,5 @@
 import { pow } from '../core/dmath';
+import { MODULES } from './content/modules';
 import { PASSIVES, RELICS, TUNES } from './content/passives';
 import { SHIPS } from './content/ships';
 import { TRIALS } from './content/trials';
@@ -58,6 +59,8 @@ export function computeStats(
   }
   for (const id of relics) RELICS[id].apply?.(s);
   for (const id of Object.keys(tunes) as TuneId[]) TUNES[id].apply(s, tunes[id] ?? 0);
+
+  for (const id of cfg.modules) MODULES[id].tune?.(s);
 
   if (cfg.trial) {
     // No ultimates: a trial is about one skill at a time.

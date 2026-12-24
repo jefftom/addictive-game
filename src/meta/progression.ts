@@ -3,6 +3,7 @@ import { Rng, dateKey } from '../core/rng';
 import { BOSS_SCHEDULE, ENEMIES } from '../game/content/enemies';
 import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { MAX_STORM, stormCores, stormPrize } from '../game/content/storm';
+import type { ModuleDef } from '../game/content/modules';
 import { WORKSHOP, workshopCost, type WorkshopDef } from '../game/content/workshop';
 import type { ShipId } from '../game/types';
 import { checkAchievements, type AchievementDef } from './achievements';
@@ -10,6 +11,7 @@ import { recordDaily, dailyBonus } from './daily';
 import { applyGuide, type GuideEntry } from './guide';
 import { applyRunToMissions, missionDef, missionReward, missionText, refillMissions } from './missions';
 import { MASTERY_XP, MAX_MASTERY, masteryCores, masteryFraction, masteryLevel, masteryReward } from './mastery';
+import { modulesForSale } from './modules';
 import { STORM_RANK, rankCoreBonus, rankReward, rankXpForRun, rankXpNeeded } from './rank';
 import { isCoopResult, pilotCount, type RunResult } from './result';
 import type { MissionState, SaveData } from './save';
@@ -293,14 +295,14 @@ export function affordableUpgrades(save: SaveData): number {
   return WORKSHOP.filter((d) => {
     const c = nextCost(save, d);
     return c !== null && c <= save.cores;
-  }).length;
+  }).length + modulesForSale(save).filter((m) => m.cost <= save.cores).length;
 }
 
-/** The cheapest upgrade not yet affordable (a "next goal" for the results screen). */
-export function nextWorkshopGoal(save: SaveData): { def: WorkshopDef; cost: number; missing: number } | null {
-  let best: { def: WorkshopDef; cost: number; missing: number } | null = null;
-  for (const def of WORKSHOP) {
-    const cost = nextCost(save, def);
+/** The cheapest upgrade or module not yet affordable (a "next goal" for the results screen). */
+export function nextWorkshopGoal(save: SaveData): { def: WorkshopDef | ModuleDef; cost: number; missing: number } | null {
+  let best: { def: WorkshopDef | ModuleDef; cost: number; missing: number } | null = null;
+  for (const def of [...WORKSHOP, ...modulesForSale(save)]) {
+    const cost = 'cost' in def ? def.cost : nextCost(save, def);
     if (cost === null || cost <= save.cores) continue;
     if (!best || cost < best.cost) best = { def, cost, missing: cost - save.cores };
   }

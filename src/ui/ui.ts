@@ -8,7 +8,7 @@ import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import { WORKSHOP } from '../game/content/workshop';
-import type { PassiveId, RelicId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
+import type { ModuleId, PassiveId, RelicId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
 import { canJettison, offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
@@ -21,6 +21,7 @@ import type { PaintId } from '../meta/paint';
 import { TRAILS, rankXpNeeded } from '../meta/rank';
 import { marksLabel, type MinuteMark } from '../meta/runcard';
 import { MAX_MEDALS, medalCount, trailOpen, type TrialSummary } from '../meta/trials';
+import { moduleNames, modulesHtml } from './modules';
 import { trialEndHtml, trialsHtml, trialsMeta } from './trials';
 import type { ChatterMode, SaveData, Settings, TrailId } from '../meta/save';
 import { decodeTransmission, SIGNAL_LETTERS, SIGNAL_MESSAGE } from '../meta/transmission';
@@ -140,6 +141,7 @@ export interface UiCallbacks {
   continueOvertime(): void;
   cashOut(): void;
   buy(id: string): boolean;
+  module(id: ModuleId): 'bought' | 'moved' | null;
   selectShip(id: ShipId): void;
   /** Storm Level for the next runs. */
   setStorm(level: number): void;
@@ -840,8 +842,10 @@ export class UI {
 
   // ───────────────────────── Workshop ─────────────────────────
 
-  showWorkshop(save: SaveData, focusId?: string): void {
+  /** `focus`: the button to land on after a purchase. */
+  showWorkshop(save: SaveData, focus?: string): void {
     const s = this.screen('workshop');
+    const y = focus ? s.scrollTop : 0;
     s.className = 'screen scrim-heavy';
     const cards = WORKSHOP.map((def) => {
       const lvl = workshopLevel(save, def.id);
@@ -857,19 +861,35 @@ export class UI {
       </div>`;
     }).join('');
     const goal = nextWorkshopGoal(save);
+    // Whatever can still be bought comes first.
+    const sold = WORKSHOP.every((def) => nextCost(save, def) === null);
     s.innerHTML = `<div class="sub">
       <div class="sub-head"><div><div class="eyebrow">Permanent upgrades</div><h2>Workshop</h2></div>
         <div style="display:flex;gap:12px;align-items:center"><span class="cores" style="font-size:22px">${formatNumber(save.cores)}</span><button class="btn btn-sm" data-act="back">Back <span class="key">ESC</span></button></div></div>
       ${goal ? `<p class="dim">Next goal: <b>${esc(goal.def.name)}</b>, ${formatNumber(goal.missing)} more cores.</p>` : ''}
+      ${sold ? modulesHtml(save) : ''}
       <div class="grid-cards">${cards}</div>
+      ${sold ? '' : modulesHtml(save)}
     </div>`;
     this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
+    s.querySelectorAll<HTMLElement>('[data-module]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const id = b.dataset.module as ModuleId;
+        const done = this.cb.module(id);
+        if (!done) {
+          this.cb.sfx.deny();
+          return;
+        }
+        if (done === 'bought') this.cb.sfx.buy();
+        this.showWorkshop(save, `[data-module="${id}"]`);
+      }),
+    );
     s.querySelectorAll<HTMLElement>('[data-buy]').forEach((b) =>
       b.addEventListener('click', () => {
         const id = b.dataset.buy!;
         if (this.cb.buy(id)) {
           this.cb.sfx.buy();
-          this.showWorkshop(save, id);
+          this.showWorkshop(save, `[data-buy="${id}"]`);
         } else {
           this.cb.sfx.deny();
         }
@@ -877,7 +897,8 @@ export class UI {
     );
     this.renderTopbar(save);
     this.show('workshop');
-    this.focusFirst('workshop', focusId ? `[data-buy="${focusId}"]` : undefined);
+    this.focusFirst('workshop', focus);
+    s.scrollTop = y;
   }
 
   // ───────────────────────── Records ─────────────────────────
@@ -1247,6 +1268,7 @@ export class UI {
       ${trial ? `<p class="dim">${esc(trial.def.text)}. ${esc(trial.def.tip)}</p>` : ''}
       ${note ? `<div class="pause-note${noteOk ? ' ok' : ''}" role="status">${esc(note)}</div>` : ''}
       ${build}
+      ${world.cfg.modules.length ? `<p class="dim">Modules: ${esc(moduleNames(world.cfg.modules))}</p>` : ''}
       ${world.coop || trial ? '' : this.evolutionGuide(world, 0, true, 'pause')}
       <div class="modal-actions">
         <button class="btn btn-primary" data-act="resume">Resume <span class="key">${world.coop ? 'ESC · START' : 'ESC'}</span></button>
@@ -1429,7 +1451,7 @@ export class UI {
         <button class="btn btn-gold" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : goal ? `${formatNumber(goal.missing)} ◈ to go` : ''}</span></button>
         <button class="btn" data-act="menu">Return to title</button>
       </div>
-      ${review && !coop ? `<div class="panel res-review"><h3>Final build</h3><p>${review.weapons.map(esc).join(' · ')}</p>${review.equipment.length ? `<p class="dim">${review.equipment.map(esc).join(' · ')}</p>` : ''}${review.routes.length ? `<p class="dim">Route: ${review.routes.map(esc).join(' → ')}</p>` : ''}${review.goal ? `<div class="res-goal"><h3>${esc(review.goal.title)}</h3><p>${esc(review.goal.detail)}</p></div>` : ''}</div>` : ''}
+      ${review && !coop ? `<div class="panel res-review"><h3>Final build</h3><p>${review.weapons.map(esc).join(' · ')}</p>${review.equipment.length ? `<p class="dim">${review.equipment.map(esc).join(' · ')}</p>` : ''}${review.routes.length ? `<p class="dim">Route: ${review.routes.map(esc).join(' → ')}</p>` : ''}${review.modules.length ? `<p class="dim">Modules: ${review.modules.map(esc).join(' + ')}</p>` : ''}${review.goal ? `<div class="res-goal"><h3>${esc(review.goal.title)}</h3><p>${esc(review.goal.detail)}</p></div>` : ''}</div>` : ''}
       ${!coop && !r.daily && save.transmission?.unlocked ? '<div class="panel signal-invite"><span>A transmission is available. Decode it now or come back from the title screen.</span><button class="btn" data-act="transmission">Transmission · Optional</button></div>' : ''}
       ${story.taunt ? `<div class="res-taunt" style="--cc:${story.taunt.speaker.color}">${portrait(story.taunt.speaker, 'md')}<div><div class="res-taunt-name">${esc(story.taunt.speaker.name)}</div><q>${esc(story.taunt.text)}</q></div></div>` : ''}
       ${!story.taunt && story.quip ? `<div class="res-quip" style="--cc:${story.quip.speaker.color}">${portrait(story.quip.speaker, 'sm')}<div><span class="res-quip-name">${esc(story.quip.speaker.name)}</span><q>${esc(story.quip.text)}</q></div></div>` : ''}

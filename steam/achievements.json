@@ -191,6 +191,20 @@
       "hidden": false
     },
     {
+      "id": "warranty",
+      "apiName": "ACH_WARRANTY",
+      "displayName": "Warranty Void",
+      "description": "Win with two modules fitted",
+      "hidden": false
+    },
+    {
+      "id": "showroom",
+      "apiName": "ACH_SHOWROOM",
+      "displayName": "Cash Customer",
+      "description": "Own every module",
+      "hidden": false
+    },
+    {
       "id": "storm1",
       "apiName": "ACH_STORM1",
       "displayName": "Second Helping",

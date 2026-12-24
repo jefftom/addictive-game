@@ -25,6 +25,7 @@ import {
   type CoopScaling,
 } from './content/coop';
 import { BOSS_ARMOUR, BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enemies';
+import { MODULES } from './content/modules';
 import { SHIPS } from './content/ships';
 import { Director } from './director';
 import { updateEnemies, separateEnemies, driftFrozen } from './enemyai';
@@ -70,6 +71,7 @@ import type {
 } from './types';
 import { STORM, stormScore } from './content/storm';
 import { SHIP_ULT, ULT_CHARGE } from './content/ults';
+import { MAX_WEAPONS } from './content/weapons';
 import type { TrialDef } from './content/trials';
 import { RAM_SPEED, chargeForKill, chargeUlt, startUlt, ultReady, updateUlts } from './ultimates';
 import { updateWeapons } from './weapons';
@@ -225,6 +227,8 @@ export class World {
   readonly signals: Signals;
   /** The gates that open when a captain falls, and the rules of the one flown. */
   readonly routes: Routes;
+  /** Weapons a ship has room for. */
+  readonly mounts: number;
   /** Set in a trial: it replaces the director, signals, levels and drops. */
   readonly trial: Trial | null;
   victory = false;
@@ -290,7 +294,8 @@ export class World {
     this.xpNext = Math.round(xpForLevel(1) * this.scaling.xpReq);
     this.director = new Director(cfg);
     this.signals = new Signals(root.fork(5));
-    this.routes = new Routes(root.fork(6), cfg.routes);
+    this.routes = new Routes(root.fork(6), cfg.routes, cfg.modules);
+    this.mounts = Math.min(MAX_WEAPONS, ...cfg.modules.map((id) => MODULES[id].mounts ?? MAX_WEAPONS));
     this.trial = cfg.trial ? new Trial(cfg.trial) : null;
     const n = cfg.players.length;
     this.coop = n > 1;
@@ -303,6 +308,11 @@ export class World {
       p.dashCharges = p.stats.dashCharges;
       p.rerolls = p.stats.rerolls;
       p.jettisons = p.stats.jettisons;
+    }
+    for (const id of cfg.modules) {
+      const { levels = 0, caches = 0 } = MODULES[id];
+      for (let i = 0; i < levels; i++) this.levelUp();
+      for (const p of this.players) p.pendingCaches += caches;
     }
   }
 
@@ -1976,11 +1986,15 @@ export class World {
     this.xp += amount * this.players[pid]!.stats.xpGain * this.routes.mods.xp;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext;
-      this.level++;
-      this.xpNext = Math.round(xpForLevel(this.level) * this.scaling.xpReq);
-      this.pendingLevelUps++;
-      this.events.push({ t: 'levelup', level: this.level });
+      this.levelUp();
     }
+  }
+
+  private levelUp(): void {
+    this.level++;
+    this.xpNext = Math.round(xpForLevel(this.level) * this.scaling.xpReq);
+    this.pendingLevelUps++;
+    this.events.push({ t: 'levelup', level: this.level });
   }
 
   addScore(points: number): void {

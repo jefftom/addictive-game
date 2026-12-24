@@ -5,6 +5,7 @@ import { TRIALS, type Medal } from '../game/content/trials';
 import { ULTS } from '../game/content/ults';
 import type { ShipId, TrialId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
+import { normalizeModules, type ModuleState } from './modules';
 import { PAINT_IDS, type PaintId } from './paint';
 import { STORM_RANK } from './rank';
 import { defaultTransmission, normalizeTransmission, type TransmissionState } from './transmission';
@@ -201,6 +202,7 @@ export interface SaveData {
   loadout: Loadout;
   guide: GuideState;
   trials: TrialRecords;
+  modules: ModuleState;
 }
 
 export const SAVE_KEY = 'shardstorm.save';
@@ -268,6 +270,7 @@ export function defaultSave(): SaveData {
     loadout: { ult: {}, paint: {} },
     guide: { seen: {}, paid: 0 },
     trials: {},
+    modules: { owned: [], fitted: [] },
   };
 }
 
@@ -360,6 +363,7 @@ export function migrate(raw: unknown): SaveData {
   out.loadout = normalizeLoadout(r.loadout);
   out.guide = normalizeGuide(r.guide, out);
   out.trials = normalizeTrials(r.trials);
+  out.modules = normalizeModules(r.modules, out.rank);
   // The old Nightmare switch became a rung of the ladder.
   delete (out.settings as unknown as Record<string, unknown>)['hardMode'];
   return out;

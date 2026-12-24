@@ -1,8 +1,9 @@
 import { WEAPONS, WEAPON_IDS } from './content/weapons';
 import { MAX_PLAYERS } from './content/coop';
+import { MODULE_BAYS } from './content/modules';
 import { MAX_STORM, STORM } from './content/storm';
 import { TRIALS } from './content/trials';
-import type { DailyModifierId, PlayerConfig, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
+import type { DailyModifierId, ModuleId, PlayerConfig, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
 
 export interface RunConfigInput {
   seed: number;
@@ -10,6 +11,8 @@ export interface RunConfigInput {
   /** Solo: a borrowed ultimate. */
   ult?: UltId;
   workshop?: Record<string, number>;
+  /** Fitted modules; the Daily Run ignores them. */
+  modules?: readonly ModuleId[];
   rank?: number;
   daily?: DailyModifierId | null;
   hardMode?: boolean;
@@ -39,6 +42,7 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
     ship: players[0]!.ship,
     players,
     workshop: input.workshop ?? {},
+    modules: daily ? [] : (input.modules ?? []).slice(0, MODULE_BAYS),
     rank,
     daily,
     weaponPool: weaponPoolForRank(rank),

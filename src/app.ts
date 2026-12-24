@@ -9,13 +9,14 @@ import { ULTS } from './game/content/ults';
 import { makeTrialConfig, makeRunConfig } from './game/runconfig';
 import { TRIALS, TRIAL_IDS } from './game/content/trials';
 import type { Trial } from './game/trials';
-import type { ControlInput, GameEvent, Player, TrialId } from './game/types';
+import type { ControlInput, GameEvent, ModuleId, Player, TrialId } from './game/types';
 import { applyOffer, canJettison, generateOffers, jettison, offerRarity, type Offer } from './game/upgrades';
 import { ultReady } from './game/ultimates';
 import { World, type PickRequest } from './game/world';
 import { checkAchievements } from './meta/achievements';
 import { dailyInfo } from './meta/daily';
 import { missionReward, missionText, missionsSatisfiedLive, refillMissions } from './meta/missions';
+import { buyModule, toggleModule } from './meta/modules';
 import { applyRun, buyUpgrade, coopBest, isShipUnlocked, unlockedShips } from './meta/progression';
 import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
 import { TRAILS } from './meta/rank';
@@ -170,6 +171,7 @@ export class App {
       continueOvertime: () => this.continueOvertime(),
       cashOut: () => this.endRun(),
       buy: (id) => this.buy(id),
+      module: (id) => this.module(id),
       selectShip: (id) => {
         this.save.ship = id;
         writeSave(this.save);
@@ -390,6 +392,7 @@ export class App {
       players: squad ? squad.map((r) => ({ ship: r.ship, ult: fittedUlt(this.save, r.ship) })) : undefined,
       ult: fittedUlt(this.save, this.save.ship),
       workshop: this.save.workshop,
+      modules: this.save.modules.fitted,
       rank: this.save.rank,
       daily: daily ? info.modifier.id : null,
       storm: this.debug.storm ?? this.save.storm.level,
@@ -918,7 +921,19 @@ export class App {
   }
 
   private buy(id: string): boolean {
-    const ok = buyUpgrade(this.save, id);
+    return this.settle(buyUpgrade(this.save, id));
+  }
+
+  /** The one button on a module: buys it, fits it or takes it off. */
+  private module(id: ModuleId): 'bought' | 'moved' | null {
+    if (!this.save.modules.owned.includes(id)) return this.settle(buyModule(this.save, id)) ? 'bought' : null;
+    if (!toggleModule(this.save, id)) return null;
+    writeSave(this.save);
+    return 'moved';
+  }
+
+  /** What follows a purchase. */
+  private settle(ok: boolean): boolean {
     if (ok) {
       const unlocked = checkAchievements(this.save, null);
       for (const a of unlocked) this.ui.toast(`Achievement: ${a.name}`, '★', true);

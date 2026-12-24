@@ -2,10 +2,18 @@ import { atan2, cos, hypot, sin } from '../core/dmath';
 import { TAU } from '../core/math';
 import type { Rng } from '../core/rng';
 import { GATEWAY, OPEN_SPACE, ROUTES, ROUTE_IDS, type RouteMods } from './content/routes';
+import { MODULES } from './content/modules';
 import { METEOR } from './content/signals';
 import type { PlayerState } from './world';
-import type { RouteGate, RouteId } from './types';
+import type { ModuleId, RouteGate, RouteId } from './types';
 import type { World } from './world';
+
+/** Both sets of rules at once. */
+function together(a: Readonly<RouteMods>, b: Partial<RouteMods>): Readonly<RouteMods> {
+  const out = { ...a };
+  for (const k of Object.keys(b) as (keyof RouteMods)[]) out[k] = k === 'rocks' ? Math.max(a[k], b[k]!) : a[k] * b[k]!;
+  return out;
+}
 
 /**
  * The way on. When a captain falls two gates open; flying through one sets the rules until the next captain
@@ -21,11 +29,19 @@ export class Routes {
   private wait = 0;
   private rockT = 0;
   private bag: RouteId[] = [];
+  /** The rules off and on each route, with the fitted modules worked in. */
+  private readonly open: Readonly<RouteMods>;
+  private readonly rules: Record<RouteId, Readonly<RouteMods>>;
 
-  constructor(private readonly rng: Rng, private readonly on: boolean) {}
+  constructor(private readonly rng: Rng, private readonly on: boolean, modules: readonly ModuleId[] = []) {
+    const extra = modules.flatMap((id) => MODULES[id].mods ?? []);
+    const fit = (own: Readonly<RouteMods>): Readonly<RouteMods> => extra.reduce(together, own);
+    this.open = fit(OPEN_SPACE);
+    this.rules = Object.fromEntries(ROUTE_IDS.map((id) => [id, fit(ROUTES[id].mods)])) as Record<RouteId, Readonly<RouteMods>>;
+  }
 
   get mods(): Readonly<RouteMods> {
-    return this.active ? ROUTES[this.active].mods : OPEN_SPACE;
+    return this.active ? this.rules[this.active] : this.open;
   }
 
   /** The last captain in the sky is gone: its road ends here. */
@@ -42,13 +58,13 @@ export class Routes {
     }
     if (this.wait > 0) {
       this.wait -= dt;
-      if (this.wait <= 0) this.open(world);
+      if (this.wait <= 0) this.openGates(world);
     }
     if (this.gates.length > 0) this.watch(world, dt);
     if (this.mods.rocks > 0) this.rocks(world, dt);
   }
 
-  private open(world: World): void {
+  private openGates(world: World): void {
     const c = world.teamCenter();
     const v = world.teamVelocity();
     // Left and right on a wide view, upper right and lower left on a tall one: both in sight, clear of the thumbs.

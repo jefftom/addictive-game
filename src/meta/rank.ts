@@ -24,7 +24,7 @@ export function rankReward(rank: number): string {
     case 4:
       return 'Gravity Mines joins the upgrade pool, new capital ships may hold the gates';
     case 5:
-      return 'Prism Lance joins the upgrade pool';
+      return 'Prism Lance joins the upgrade pool, and Gasket opens a module bay in the Workshop';
     case 6:
       return 'Sentry Buoys joins the upgrade pool, +1 reroll in every run';
     case 7:
@@ -32,7 +32,7 @@ export function rankReward(rank: number): string {
     case 8:
       return 'Plasma Wake joins the upgrade pool, Ember trail unlocked';
     case 9:
-      return 'Starfall joins the upgrade pool';
+      return 'Starfall joins the upgrade pool, second module bay';
     case 10:
       return 'Aurora trail unlocked';
     case 12:

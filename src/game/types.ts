@@ -61,6 +61,8 @@ export type AffixId = 'warded' | 'volatile' | 'swift' | 'commander' | 'hoarder';
 /** Short solo challenges (content/trials.ts). */
 export type TrialId = 'rings' | 'contact' | 'ceasefire' | 'chain' | 'repo' | 'rocks' | 'duel' | 'glass';
 /** Ways on after a captain falls (content/routes.ts). */
+/** Parts bolted on before launch: one gain, one catch. */
+export type ModuleId = 'grabby' | 'tank' | 'canopy' | 'ram' | 'drum' | 'salvage' | 'breakfast' | 'speaker' | 'dice' | 'amp' | 'guns' | 'shelf';
 export type RouteId = 'rubble' | 'rush' | 'thinice' | 'tailwind' | 'mess' | 'yard' | 'quiet' | 'livewire';
 /** Optional mid-run objectives. */
 export type SignalId = 'beacon' | 'hunt' | 'meteors' | 'slipstream' | 'courier';
@@ -464,6 +466,8 @@ export interface RunConfig {
   /** One entry per pilot, length 1..4. */
   players: PlayerConfig[];
   workshop: Record<string, number>;
+  /** Fitted to every ship in the run. */
+  modules: readonly ModuleId[];
   rank: number;
   daily: DailyModifierId | null;
   /** Unlocked content pools; computed from rank. */

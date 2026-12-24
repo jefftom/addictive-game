@@ -1,4 +1,5 @@
 import { BOSS_KINDS } from '../game/content/enemies';
+import { MODULE_IDS } from '../game/content/modules';
 import { ROUTE_IDS } from '../game/content/routes';
 import { SHIP_IDS } from '../game/content/ships';
 import { TRIAL_IDS } from '../game/content/trials';
@@ -64,6 +65,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'gold1', name: 'Show-Off', text: 'Win a gold medal in a Trial', check: (s) => golds(s) >= 1 },
   { id: 'gold8', name: 'Clean Sweep', text: 'Win gold in every Trial', check: (s) => golds(s) >= TRIAL_IDS.length, progress: (s) => [golds(s), TRIAL_IDS.length] },
   { id: 'routes8', name: 'Scenic Route', text: 'Fly all eight routes', check: (s) => routes(s) >= ROUTE_IDS.length, progress: (s) => [routes(s), ROUTE_IDS.length] },
+  { id: 'warranty', name: 'Warranty Void', text: 'Win with two modules fitted', check: (_s, r) => has(r, (x) => x.victory && (x.modules ?? 0) >= 2) },
+  { id: 'showroom', name: 'Cash Customer', text: 'Own every module', check: (s) => s.modules.owned.length >= MODULE_IDS.length, progress: (s) => [s.modules.owned.length, MODULE_IDS.length] },
   { id: 'storm1', name: 'Second Helping', text: 'Win on Storm Level 1', check: (s) => bestStorm(s) >= 1 },
   { id: 'storm5', name: 'Weatherproof', text: 'Win on Storm Level 5', check: (s) => bestStorm(s) >= 5, progress: (s) => [Math.min(5, bestStorm(s)), 5] },
   { id: 'storm10', name: 'Eye to Eye', text: 'Win on Storm Level 10', check: (s) => bestStorm(s) >= 10, progress: (s) => [bestStorm(s), 10] },

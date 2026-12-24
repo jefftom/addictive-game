@@ -43,6 +43,8 @@ export interface RunResult {
   nextBoss?: { name: string; at: number };
   /** Storm Level the run was flown at. */
   storm?: number;
+  /** Modules fitted. */
+  modules?: number;
   /** Ultimates fired, signals answered, couriers caught, best cache haul (team values). */
   ults?: number;
   signals?: number;
@@ -96,6 +98,7 @@ export function resultFromWorld(world: World): RunResult {
     victory: world.victory,
     daily: world.cfg.daily !== null,
     storm: world.cfg.storm,
+    modules: world.cfg.modules.length,
     ults: s.ults,
     signals: s.signals,
     couriers: s.couriers,
