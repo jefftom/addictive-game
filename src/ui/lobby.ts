@@ -1,6 +1,6 @@
 import type { InputSlot, MenuAction } from '../core/bindings';
-import { MAX_PLAYERS } from '../game/content/coop';
-import type { ShipId } from '../game/types';
+import { ASSIST, MAX_PLAYERS } from '../game/content/coop';
+import type { Assist, ShipId } from '../game/types';
 
 /** A co-op roster device: a real input slot, or a bot-driven pilot (testing / `?bots`). */
 export type RosterDevice = InputSlot | 'bot';
@@ -8,6 +8,8 @@ export type RosterDevice = InputSlot | 'bot';
 export interface RosterEntry {
   device: RosterDevice;
   ship: ShipId;
+  /** Helping hand; absent = off. */
+  assist?: Assist;
 }
 
 export interface LobbySlot extends RosterEntry {
@@ -28,8 +30,8 @@ export const MIN_COOP_PILOTS = 2;
  * - Default ship: the device's remembered ship (last roster), else `p1Ship`
  *   for the first slot, else the next unlocked ship nobody has picked yet
  *   (duplicates are allowed once every unlocked ship is taken).
- * - left / right cycle the unlocked ships while not ready; confirm readies;
- *   back un-readies, or leaves when not ready.
+ * - left / right cycle the unlocked ships while not ready, up / down step the
+ *   helping hand; confirm readies; back un-readies, or leaves when not ready.
  * - With 2+ pilots joined and all ready, a 2 s countdown starts. Any change
  *   cancels it. When it runs out, update() returns 'start' once.
  */
@@ -40,6 +42,7 @@ export class CoopLobby {
   private started = false;
   private readonly unlocked: ShipId[];
   private readonly remembered = new Map<RosterDevice, ShipId>();
+  private readonly helped = new Map<RosterDevice, Assist>();
 
   constructor(
     unlocked: readonly ShipId[],
@@ -47,7 +50,10 @@ export class CoopLobby {
     prev: readonly RosterEntry[] = [],
   ) {
     this.unlocked = unlocked.length > 0 ? [...unlocked] : [p1Ship];
-    for (const r of prev) if (this.unlocked.includes(r.ship)) this.remembered.set(r.device, r.ship);
+    for (const r of prev) {
+      if (this.unlocked.includes(r.ship)) this.remembered.set(r.device, r.ship);
+      if (r.assist) this.helped.set(r.device, r.assist);
+    }
   }
 
   /** Joined pilots in slot (= pid) order. */
@@ -67,7 +73,7 @@ export class CoopLobby {
 
   /** The roster to launch with (joined slots, packed, in pid order). */
   roster(): RosterEntry[] {
-    return this.joined().map((s) => ({ device: s.device, ship: s.ship }));
+    return this.joined().map((s) => ({ device: s.device, ship: s.ship, ...(s.assist ? { assist: s.assist } : {}) }));
   }
 
   /** Applies a menu action from a device. Returns true if the lobby changed (re-render). */
@@ -91,6 +97,8 @@ export class CoopLobby {
       }
     } else if ((a === 'left' || a === 'right') && !s.ready) {
       changed = this.cycle(i, a === 'left' ? -1 : 1);
+    } else if (a === 'up' || a === 'down') {
+      changed = this.help(i, a === 'up' ? 1 : -1);
     }
     if (changed) this.touch();
     return changed;
@@ -103,7 +111,7 @@ export class CoopLobby {
     const free = this.slots.findIndex((s) => s === null);
     if (free < 0 || free >= MAX_PLAYERS) return false;
     const pick = ship && this.unlocked.includes(ship) ? ship : this.defaultShip(device, free);
-    this.slots[free] = { device, ship: pick, ready: device === 'bot' };
+    this.slots[free] = { device, ship: pick, ready: device === 'bot', assist: this.helped.get(device) ?? 0 };
     this.touch();
     return true;
   }
@@ -125,6 +133,16 @@ export class CoopLobby {
     const n = this.unlocked.length;
     s.ship = this.unlocked[(((k < 0 ? 0 : k) + dir) % n + n) % n]!;
     if (s.device !== 'bot') this.remembered.set(s.device, s.ship);
+    this.touch();
+    return true;
+  }
+
+  /** Steps the slot's helping hand: off, a little, a lot, and round again. */
+  help(i: number, dir: -1 | 1 = 1): boolean {
+    const s = this.slots[i];
+    if (!s || s.ready || s.device === 'bot') return false;
+    s.assist = (((s.assist ?? 0) + dir + ASSIST.length) % ASSIST.length) as Assist;
+    this.helped.set(s.device, s.assist);
     this.touch();
     return true;
   }

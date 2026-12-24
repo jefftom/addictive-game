@@ -43,6 +43,7 @@ export function runCard(r: RunResult, marks: readonly MinuteMark[]): string {
   const flown = [
     pilots > 1 ? '' : SHIPS[r.ship].name,
     r.storm ? `Storm Level ${r.storm}` : '',
+    r.assisted ? 'with a helping hand' : '',
     beaten ? `${beaten} ${beaten === 1 ? 'captain' : 'captains'} beaten` : '',
   ].filter(Boolean);
   return [

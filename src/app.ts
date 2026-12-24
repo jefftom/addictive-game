@@ -446,8 +446,9 @@ export class App {
     const cfg = trial ? makeTrialConfig(trial) : dare ? dareConfig(dare) : makeRunConfig({
       seed,
       ship: squad ? squad[0]!.ship : this.save.ship,
-      players: squad ? squad.map((r) => ({ ship: r.ship, ult: fittedUlt(this.save, r.ship) })) : undefined,
+      players: squad ? squad.map((r) => ({ ship: r.ship, ult: fittedUlt(this.save, r.ship), assist: r.assist })) : undefined,
       ult: fittedUlt(this.save, this.save.ship),
+      assist: this.save.settings.assist,
       workshop: this.save.workshop,
       modules: this.save.modules.fitted,
       mate: mateAboard(this.save),
@@ -975,7 +976,7 @@ export class App {
     const l = this.lobby;
     if (!l || this.state !== 'lobby') return;
     const changed =
-      action === 'left' ? l.cycle(slot, -1) : action === 'right' ? l.cycle(slot, 1) : action === 'ready' ? l.toggleReady(slot) : l.leave(slot);
+      action === 'left' ? l.cycle(slot, -1) : action === 'right' ? l.cycle(slot, 1) : action === 'ready' ? l.toggleReady(slot) : action === 'help' ? l.help(slot) : l.leave(slot);
     if (changed) this.renderLobby();
   }
 
@@ -999,7 +1000,7 @@ export class App {
   private launchCoop(): void {
     const roster = this.lobby?.roster() ?? [];
     if (roster.length < 2) return;
-    this.save.coop.lastRoster = roster.filter((r) => r.device !== 'bot').map((r) => ({ device: r.device, ship: r.ship }));
+    this.save.coop.lastRoster = roster.filter((r) => r.device !== 'bot').map((r) => ({ device: r.device, ship: r.ship, assist: r.assist }));
     writeSave(this.save);
     this.startRun(false, roster);
   }

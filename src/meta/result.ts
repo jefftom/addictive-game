@@ -1,5 +1,8 @@
 import type { Award } from './awards';
+import { FUSIONS } from '../game/content/fusions';
 import { activeResonances } from '../game/content/resonances';
+import { nearestFusion } from '../game/fusions';
+import { ENEMIES } from '../game/content/enemies';
 import type { EnemyKind, ShipId } from '../game/types';
 import type { World } from '../game/world';
 import { guideFinds } from './guide';
@@ -43,6 +46,12 @@ export interface RunResult {
   dailyDate?: string;
   /** The capital ship that would have come next; absent when none was left (or in old results). */
   nextBoss?: { name: string; at: number };
+  /** The captain still flying at the end, and the share of its hull that was left. */
+  facing?: { name: string; left: number };
+  /** Solo: a fusion this build was one or two upgrades away from. */
+  unfused?: { name: string; steps: number };
+  /** Somebody aboard had a helping hand. */
+  assisted?: boolean;
   /** Storm Level the run was flown at. */
   storm?: number;
   /** Modules fitted. */
@@ -118,6 +127,7 @@ export function resultFromWorld(world: World): RunResult {
     victory: world.victory,
     daily: world.cfg.daily !== null,
     storm: world.cfg.storm,
+    assisted: world.cfg.players.some((p) => !!p.assist),
     modules: world.cfg.modules.length,
     mates: mateLines(world),
     ults: s.ults,
@@ -140,7 +150,15 @@ export function resultFromWorld(world: World): RunResult {
   };
   const next = world.nextBoss();
   if (next) out.nextBoss = next;
-  if (!world.coop) return out;
+  for (const e of world.enemies) {
+    const left = e.hp / e.maxHp;
+    if (e.boss && !e.dead && left < (out.facing?.left ?? 2)) out.facing = { name: ENEMIES[e.kind].name, left };
+  }
+  if (!world.coop) {
+    const f = nearestFusion(p1.build);
+    if (f && f.steps <= 2) out.unfused = { name: FUSIONS[f.id].name, steps: f.steps };
+    return out;
+  }
   const team = ps.map(
     (p): PilotResult => ({
       ship: p.ship,

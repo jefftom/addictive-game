@@ -79,3 +79,26 @@ test('repeated co-op confirmation keeps one new run and the same roster', async 
     return [w === a.world, a.world.players.length, a.world.coop, a.save.stats.runs];
   })).toEqual([true, 2, true, 1]);
 });
+
+test('early losses bring one offer of a helping hand, and it lasts until Settings says otherwise', async ({ page }) => {
+  await skipIntro(page); await page.goto('/?seed=77');
+  const lose = () => page.evaluate(() => {
+    const a = (window as unknown as Probe).shardstorm; a.startRun(false);
+    const p = a.world.players[0]!; p.invuln = 0; a.world.hurtPlayer(1e6, p.x + 1, p.y, 0); a.endRun();
+    return a.world.players[0]!.taken;
+  });
+  const offer = page.locator('#screen-results [data-act="assist"]');
+  await lose(); await expect(offer).toHaveCount(0);
+  await lose(); await lose();
+  await page.waitForTimeout(1000);
+  await offer.click();
+  await expect(offer).toContainText('is on');
+  expect(await lose()).toBeLessThan(1);
+  await expect(offer).toHaveCount(0);
+  await expect(page.locator('#screen-results .eyebrow').first()).toContainText('With a helping hand');
+  await page.reload();
+  await page.locator('#screen-title [data-act="settings"]').click();
+  await expect(page.locator('#set-assist')).toHaveValue('1');
+  await page.locator('#set-assist').selectOption('0');
+  expect(await page.evaluate(() => (window as unknown as Probe).shardstorm.save.settings.assist)).toBe(0);
+});

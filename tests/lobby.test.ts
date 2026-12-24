@@ -107,6 +107,28 @@ describe('co-op lobby', () => {
     expect(l.slots[1]!.ship).toBe('spark');
   });
 
+  it('up and down step the helping hand, which is remembered per device and never touches a ready pilot', () => {
+    const l = new CoopLobby(ALL, 'spark', [{ device: 'pad0', ship: 'phantom', assist: 2 }]);
+    l.action('kbA', 'confirm');
+    l.action('pad0', 'confirm');
+    expect(l.slots.map((s) => s?.assist)).toEqual([0, 2, undefined, undefined]);
+    l.action('kbA', 'up');
+    expect(l.slots[0]!.assist).toBe(1);
+    l.action('kbA', 'down');
+    l.action('kbA', 'down');
+    expect(l.slots[0]!.assist).toBe(2);
+    l.action('kbA', 'confirm');
+    expect(l.action('kbA', 'up')).toBe(false);
+    expect(l.help(1)).toBe(true);
+    // Off is not worth writing down.
+    expect(l.roster()).toEqual([{ device: 'kbA', ship: 'spark', assist: 2 }, { device: 'pad0', ship: 'phantom' }]);
+    l.leave(0);
+    l.action('kbA', 'confirm');
+    expect(l.slots[1]!.assist).toBe(2);
+    l.join('bot');
+    expect(l.help(2)).toBe(false);
+  });
+
   it('bots join ready; mouse helpers toggle and drop', () => {
     const l = new CoopLobby(ALL, 'spark');
     l.action('kbA', 'confirm');

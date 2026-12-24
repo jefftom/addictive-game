@@ -1,6 +1,6 @@
 import { deviceLabels, type InputSlot, type MenuAction } from '../core/bindings';
 import { formatNumber, formatTime } from '../core/math';
-import { PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
+import { ASSIST, PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
 import { ENEMIES } from '../game/content/enemies';
 import { MAX_RELICS, PASSIVES, RARITY_COLOR, RELICS } from '../game/content/passives';
 import { activeResonances, wouldResonate } from '../game/content/resonances';
@@ -10,7 +10,7 @@ import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import { WORKSHOP } from '../game/content/workshop';
-import type { MateId, ModuleId, PassiveId, RelicId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
+import type { Assist, MateId, ModuleId, PassiveId, RelicId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
 import { canJettison, offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
@@ -21,7 +21,7 @@ import { decodeDare, type Dare, type DareRecord } from '../meta/darecode';
 import { GUIDE, guideFound } from '../meta/guide';
 import { missionDef, missionReward, missionText } from '../meta/missions';
 import { PAWS, pawsFound } from '../meta/paws';
-import { affordableUpgrades, coopBest, isShipUnlocked, knownShips, nextCost, nextWorkshopGoal, workshopLevel, type RunSummary } from '../meta/progression';
+import { affordableUpgrades, coopBest, isShipUnlocked, knownShips, nextCost, nextWorkshopGoal, offersHelp, workshopLevel, type RunSummary } from '../meta/progression';
 import { fittedUlt, paintOf, wornPaint } from '../meta/mastery';
 import type { PaintId } from '../meta/paint';
 import { TRAILS, rankXpNeeded } from '../meta/rank';
@@ -55,7 +55,7 @@ import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } f
 export type ScreenId = 'title' | 'hangar' | 'storm' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'hud';
 
 /** Mouse/touch actions on a lobby slot card. */
-export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'leave';
+export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'help' | 'leave';
 
 /** What the lobby screen shows besides the lobby model itself. */
 export interface LobbyView {
@@ -93,6 +93,8 @@ export interface CoopPickInfo {
 const cacheTitle = (haul: number): string => (haul > 1 ? `JACKPOT ×${haul}` : 'CACHE');
 const cacheLine = (haul: number, left: number, plain: string): string =>
   haul > 1 ? (left > 0 ? `${left} more ${left === 1 ? 'pick' : 'picks'} after this one` : 'Last pick of the haul') : plain;
+
+const HELP_OFFER = 'Helping hand: take softer hits next run';
 
 /** Pilot number label, e.g. "P2". */
 export const pilotLabel = (pid: number): string => `P${pid + 1}`;
@@ -854,6 +856,7 @@ export class UI {
             <button class="slot-arrow" data-lobby="right" aria-label="Next ship" ${canCycle ? '' : 'disabled'}>▶</button>
           </div>
           <div class="slot-desc">${esc(def.trait)} <span class="dim">Starts with <b style="color:${w.color}">${esc(w.name)}</b>. Ultimate: <b class="ult-ink">${esc(ULTS[view.ult(slot.ship)].name)}</b>.</span></div>
+          ${slot.device === 'bot' ? '' : `<button class="slot-help${slot.assist ? ' on' : ''}" data-lobby="help" ${canCycle ? '' : 'disabled'}><span>Helping hand</span>${lab && canCycle ? `<i>${esc(lab.help)}</i>` : ''}<b>${ASSIST[slot.assist ?? 0]!.name}</b></button>`}
           ${
             slot.ready
               ? `<button class="btn btn-sm slot-ready is-ready" data-lobby="ready"><span>Ready ✓</span>${lab ? `<span class="key">${esc(lab.back)}<span class="k-word"> cancel</span></span>` : ''}</button>`
@@ -869,6 +872,7 @@ export class UI {
       <div class="lobby-foot">
         <div class="lobby-status" id="lobby-status"></div>
         <p class="hint">Shared XP and level-ups · every captain picks their own upgrades · fly over a downed captain to revive them</p>
+        <p class="hint">Helping hand: hits land softer on that captain. For younger siblings and first evenings</p>
         <p class="hint">Gamepads are best for 3–4 captains${view.pads.length > 0 ? ` · ${view.pads.length} controller${view.pads.length === 1 ? '' : 's'} detected` : ' · press a button on a controller to wake it up'}</p>
         ${view.bots && lobby.joined().length < 4 ? '<button class="btn btn-sm" data-act="bot">Add bot</button>' : ''}
       </div>
@@ -1076,6 +1080,7 @@ export class UI {
         ${toggle('damageNumbers', 'Damage numbers', 'Show numbers when enemies are hit', st.damageNumbers)}
         ${toggle('breakReminder', 'Break reminder', 'A gentle nudge after an hour of play', st.breakReminder)}
         ${toggle('showFps', 'Show FPS', 'Performance overlay', st.showFps)}
+        <div class="setting"><label for="set-assist">Helping hand<small>Hits land softer, from your next solo run. The Daily Run, Trials and dares stay as they are. In co-op, each captain sets their own in the lobby</small></label><select id="set-assist">${ASSIST.map((a, i) => `<option value="${i}" ${st.assist === i ? 'selected' : ''}>${a.name}</option>`).join('')}</select></div>
         <div class="setting"><label for="set-trail">Ship trail<small>Unlock more with ranks and Trials medals</small></label><select id="set-trail">${trails}</select></div>
         ${save.achievements.facetius ? toggle('crown', 'The crown', 'He would like you to wear it', st.crown) : ''}
         ${
@@ -1100,6 +1105,7 @@ export class UI {
       trail: ($(s, '#set-trail') as HTMLSelectElement).value as TrailId,
       crown: s.querySelector<HTMLInputElement>('#set-crown')?.checked ?? st.crown,
       chatter: ($(s, '#set-chatter') as HTMLSelectElement).value as ChatterMode,
+      assist: Number(($(s, '#set-assist') as HTMLSelectElement).value) as Assist,
     });
     // The fullscreen toggle is window state kept by the desktop shell, not part of the save.
     s.querySelectorAll('input:not(#set-fullscreen), select').forEach((i) => i.addEventListener('input', () => this.cb.settingsChanged(read())));
@@ -1538,7 +1544,7 @@ export class UI {
       <div class="results-head">
         ${coop ? '' : '<div class="res-ship" aria-hidden="true"></div>'}
         <div>
-          <div class="eyebrow">${head} · ${formatTime(r.time)}${coop ? ` · Co-op · ${r.players} captains` : ''}${r.daily ? ' · Daily Run' : ''}${weather}</div>
+          <div class="eyebrow">${head} · ${formatTime(r.time)}${coop ? ` · Co-op · ${r.players} captains` : ''}${r.daily ? ' · Daily Run' : ''}${weather}${r.assisted ? ' · With a helping hand' : ''}</div>
           <div class="big-score" id="res-score">0</div>
           <div class="dim">${
             coop
@@ -1553,6 +1559,8 @@ export class UI {
         <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">${stamps.map((t, i) => `<span class="stamp" style="animation-delay:${1.2 + i * 0.25}s">${t}</span>`).join('')}</div>
       </div>
       ${review?.cause ? `<p class="res-cause">${esc(review.cause)}</p>` : ''}
+      ${sum.nearMiss ? `<div class="near-miss">${esc(sum.nearMiss)}</div>` : ''}
+      ${offersHelp(sum, save) && !story.retreat ? `<div class="res-help"><button class="btn btn-sm" data-act="assist">${HELP_OFFER}</button></div>` : ''}
       <div class="result-actions">
         <button class="btn btn-primary" data-act="again"><span>Play again<small>${mode}${weather}</small></span><span class="key">${touch ? 'TAP' : coop ? 'ENTER · E · Ⓐ' : 'ENTER'}</span></button>
         ${!coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
@@ -1567,7 +1575,6 @@ export class UI {
       ${!coop && !r.daily && save.transmission?.unlocked ? '<div class="panel signal-invite"><span>A transmission is available. Decode it now or come back from the title screen.</span><button class="btn" data-act="transmission">Transmission · Optional</button></div>' : ''}
       ${story.taunt ? `<div class="res-taunt" style="--cc:${story.taunt.speaker.color}">${portrait(story.taunt.speaker, 'md')}<div><div class="res-taunt-name">${esc(story.taunt.speaker.name)}</div><q>${esc(story.taunt.text)}</q></div></div>` : ''}
       ${!story.taunt && story.quip ? `<div class="res-quip" style="--cc:${story.quip.speaker.color}">${portrait(story.quip.speaker, 'sm')}<div><span class="res-quip-name">${esc(story.quip.speaker.name)}</span><q>${esc(story.quip.text)}</q></div></div>` : ''}
-      ${sum.nearMiss ? `<div class="near-miss">${esc(sum.nearMiss)}</div>` : ''}
       ${coop ? this.coopTable(r) + boardResultHtml(sum.board, true) : ''}
       <div class="results-grid">
         <div class="panel">
@@ -1610,6 +1617,12 @@ export class UI {
       if (this.inGrace()) return;
       if (coop) this.cb.again();
       else this.cb.play(r.daily);
+    });
+    this.bind(s, '[data-act="assist"]', (b) => {
+      if (this.inGrace()) return;
+      const assist: Assist = save.settings.assist ? 0 : 1;
+      this.cb.settingsChanged({ ...save.settings, assist });
+      b.textContent = assist ? 'Helping hand is on. Press again to turn it off' : HELP_OFFER;
     });
     this.bind(s, '[data-act="workshop"]', () => this.showWorkshop(save));
     this.bind(s, '[data-act="mates"]', () => { if (!this.inGrace()) this.showHangar(save, !coop); });

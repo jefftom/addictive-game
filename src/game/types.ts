@@ -592,7 +592,12 @@ export interface PlayerConfig {
   ship: ShipId;
   /** A borrowed ultimate (ship mastery); absent = the ship's own. */
   ult?: UltId;
+  /** Helping hand: how much softer hits land on this pilot (`ASSIST`). */
+  assist?: Assist;
 }
+
+/** Off, a little, a lot. */
+export type Assist = 0 | 1 | 2;
 
 export interface ControlInput {
   /** Desired movement, each axis in [-1, 1]; magnitude <= 1. */

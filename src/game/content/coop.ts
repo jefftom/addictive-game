@@ -1,3 +1,5 @@
+import type { Assist } from '../types';
+
 /**
  * Local co-op tuning. Every N = 1 multiplier is exactly 1, so applying the row
  * in solo is free (x * 1 === x in IEEE-754) and solo play stays bit-identical.
@@ -34,6 +36,13 @@ export const coopScaling = (n: number): CoopScaling =>
   COOP_SCALING[Math.min(4, Math.max(1, Math.floor(n))) as 1 | 2 | 3 | 4];
 
 export const MAX_PLAYERS = 4;
+/** Helping hand, per pilot: the share of a hit that lands. For younger siblings, tired thumbs and first evenings. */
+export const ASSIST: readonly { name: string; taken: number }[] = [
+  { name: 'Off', taken: 1 },
+  { name: 'A little', taken: 0.6 },
+  { name: 'A lot', taken: 0.3 },
+];
+export const toAssist = (v: unknown): Assist => (v === 1 || v === 2 ? v : 0);
 /** Co-op start positions: x = (i - (n - 1) / 2) * SPAWN_SPACING. */
 export const SPAWN_SPACING = 70;
 /** A teammate this close to a downed pilot revives them. */

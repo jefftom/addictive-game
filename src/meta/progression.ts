@@ -1,6 +1,6 @@
 import { formatNumber, formatTime } from '../core/math';
 import { Rng, dateKey } from '../core/rng';
-import { BOSS_SCHEDULE, ENEMIES } from '../game/content/enemies';
+import { BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from '../game/content/enemies';
 import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { MAX_STORM, stormCores, stormPrize } from '../game/content/storm';
 import type { ModuleDef } from '../game/content/modules';
@@ -256,7 +256,19 @@ function gainMastery(save: SaveData, ship: ShipId, xp: number): MasteryGain {
 }
 
 /** One motivating line about how close the player came to something. */
+/** Three runs in and no captain in sight yet: worth saying that hits can be made softer. */
+export function offersHelp({ result: r }: RunSummary, save: SaveData): boolean {
+  return !isCoopResult(r) && !r.daily && !save.settings.assist && save.stats.runs >= 3 && save.stats.bestTime < BOSS_SCHEDULE[0]!.at;
+}
+
+/** The one honest reason to go again that is closest at hand, or nothing. Never a reproach. */
 export function nearMiss(save: SaveData, r: RunResult, prevBest: { score: number; time: number }): string | null {
+  if (r.facing && !r.victory && r.facing.left <= 0.3) {
+    return `${r.facing.name} had ${Math.max(1, Math.round(r.facing.left * 100))}% of its hull left.`;
+  }
+  if (!r.victory && r.time >= VICTORY_TIME - 45 && r.time < VICTORY_TIME) {
+    return `${Math.ceil(VICTORY_TIME - r.time)} seconds from ten minutes.`;
+  }
   if (prevBest.score > 0 && r.score < prevBest.score && r.score >= prevBest.score * 0.7) {
     const whose = isCoopResult(r) ? `your squad's best ${pilotCount(r)}-pilot score` : 'your best score';
     return `Only ${formatNumber(prevBest.score - r.score)} short of ${whose}.`;
@@ -265,6 +277,10 @@ export function nearMiss(save: SaveData, r: RunResult, prevBest: { score: number
   const nextBoss = r.nextBoss ?? (slot && { name: ENEMIES[slot.kind].name, at: slot.at });
   if (nextBoss && nextBoss.at > r.time && nextBoss.at - r.time <= 30) {
     return `${Math.ceil(nextBoss.at - r.time)} seconds from facing ${nextBoss.name}.`;
+  }
+  if (r.unfused) {
+    const { name, steps } = r.unfused;
+    return steps === 0 ? `Your next card would have been a fusion: ${name}.` : `${steps === 1 ? 'One upgrade' : 'Two upgrades'} short of a fusion: ${name}.`;
   }
   let best: { k: number; text: string } | null = null;
   for (const m of save.missions) {

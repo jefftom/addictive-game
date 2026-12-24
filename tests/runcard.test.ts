@@ -55,6 +55,8 @@ describe('run card', () => {
     expect(solo).toContain('Storm Level 4');
     expect(runCard({ ...r, bossesKilled: ['warden', 'hydra'] }, []).split('\n').at(-1)).toBe('Glimmer of Hope · Storm Level 4 · 2 captains beaten');
     expect(runCard({ ...r, players: 3 }, [])).toContain('Co-op · 3 pilots');
+    expect(solo).not.toContain('helping');
+    expect(runCard({ ...r, assisted: true }, [])).toContain('Storm Level 4 · with a helping hand');
     expect(runCard({ ...r, players: 3, storm: 0 }, []).split('\n')).toHaveLength(3);
   });
 

@@ -13,9 +13,9 @@ export const DARE_MIN = 60;
 
 // ───────────────────────────── flying one ─────────────────────────────
 
-/** The dare a finished solo run makes; null when there is nothing in it to beat. */
+/** The dare a finished solo run makes; null when there is nothing in it to beat, or a helping hand was on: a friend would fly it without. */
 export function dareFrom(cfg: RunConfig, line: PaceLine): Dare | null {
-  if (cfg.players.length > 1 || cfg.daily || cfg.trial || line.time < DARE_MIN || line.score < 1) return null;
+  if (cfg.players.length > 1 || cfg.players[0]!.assist || cfg.daily || cfg.trial || line.time < DARE_MIN || line.score < 1) return null;
   return {
     seed: cfg.seed,
     ship: cfg.ship,

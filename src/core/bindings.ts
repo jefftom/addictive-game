@@ -136,8 +136,9 @@ export interface DeviceLabels {
   dash: string;
   ult: string;
   join: string;
-  /** Lobby ship ◀ ▶ keys. */
+  /** Lobby ship ◀ ▶ keys, and the helping hand's. */
   cycle: string;
+  help: string;
   confirm: string;
   back: string;
   reroll: string;
@@ -149,7 +150,7 @@ export interface DeviceLabels {
 
 export function deviceLabels(slot: InputSlot, allowCtrl = false): DeviceLabels {
   if (slot === 'kbA') {
-    return { name: 'Keyboard · WASD', move: 'WASD', dash: 'SPACE', ult: 'Q', join: 'SPACE', cycle: 'A/D', confirm: 'E', back: 'Q', reroll: 'R', toss: 'X', picks: ['1', '2', '3'] };
+    return { name: 'Keyboard · WASD', move: 'WASD', dash: 'SPACE', ult: 'Q', join: 'SPACE', cycle: 'A/D', help: 'W/S', confirm: 'E', back: 'Q', reroll: 'R', toss: 'X', picks: ['1', '2', '3'] };
   }
   if (slot === 'kbB') {
     return {
@@ -159,6 +160,7 @@ export function deviceLabels(slot: InputSlot, allowCtrl = false): DeviceLabels {
       ult: '/',
       join: 'ENTER',
       cycle: '←/→',
+      help: '↑/↓',
       confirm: 'ENTER',
       back: 'BKSP',
       reroll: 'BKSP',
@@ -166,5 +168,5 @@ export function deviceLabels(slot: InputSlot, allowCtrl = false): DeviceLabels {
       picks: ['NUM1', 'NUM2', 'NUM3'],
     };
   }
-  return { name: `Controller ${padIndex(slot) + 1}`, move: 'STICK', dash: 'Ⓐ', ult: 'Ⓨ', join: 'Ⓐ', cycle: 'STICK / D-PAD', confirm: 'Ⓐ', back: 'Ⓑ', reroll: 'Ⓧ', toss: 'Ⓨ', picks: null };
+  return { name: `Controller ${padIndex(slot) + 1}`, move: 'STICK', dash: 'Ⓐ', ult: 'Ⓨ', join: 'Ⓐ', cycle: 'STICK / D-PAD', help: '↑/↓', confirm: 'Ⓐ', back: 'Ⓑ', reroll: 'Ⓧ', toss: 'Ⓨ', picks: null };
 }

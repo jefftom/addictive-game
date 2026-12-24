@@ -223,6 +223,14 @@ test('the lobby: leave, mouse controls and back to title', async ({ page }) => {
   await expect(joined.nth(0).locator('h3')).toHaveText('Immovable Object'); // keeps the ship it joined with
   await joined.nth(0).locator('[data-lobby="right"]').click();
   await expect(joined.nth(0).locator('h3')).toHaveText('Already Gone');
+  // The helping hand: by key or by click, and only until the captain is ready.
+  const help = joined.nth(0).locator('[data-lobby="help"]');
+  await page.keyboard.press('KeyW');
+  await expect(help).toContainText('A little');
+  await help.click();
+  await expect(help).toContainText('A lot');
+  await joined.nth(0).locator('[data-lobby="ready"]').click();
+  await expect(help).toBeDisabled();
   await joined.nth(0).locator('[data-lobby="leave"]').click();
   await expect(joined).toHaveCount(0);
   await page.keyboard.press('Escape');

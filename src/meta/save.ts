@@ -1,9 +1,10 @@
+import { toAssist } from '../game/content/coop';
 import { BOSS_KINDS } from '../game/content/enemies';
 import { SHIPS } from '../game/content/ships';
 import { MAX_STORM, STORM } from '../game/content/storm';
 import { TRIALS, type Medal } from '../game/content/trials';
 import { ULTS } from '../game/content/ults';
-import type { EnemyKind, ShipId, TrialId, UltId } from '../game/types';
+import type { Assist, EnemyKind, ShipId, TrialId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
 import { normalizeBoard, normalizePace, type BoardState, type PaceLine } from './board';
 import { normalizeDares, type DareRecord } from './darecode';
@@ -38,6 +39,8 @@ export interface Settings {
   crown: boolean;
   /** Crew chatter (story comms) filter. */
   chatter: ChatterMode;
+  /** Helping hand on solo runs. */
+  assist: Assist;
 }
 
 export interface MissionState {
@@ -84,6 +87,7 @@ export interface RunRecord {
 export interface CoopRosterRecord {
   device: string;
   ship: ShipId;
+  assist?: Assist;
 }
 
 /**
@@ -122,7 +126,7 @@ export function normalizeCoopStats(raw: unknown): CoopStats {
     ? r.lastRoster
         .filter((e): e is CoopRosterRecord => !!e && typeof e === 'object' && typeof (e as CoopRosterRecord).device === 'string' && (e as CoopRosterRecord).ship in SHIPS)
         .slice(0, 4)
-        .map((e) => ({ device: e.device, ship: e.ship }))
+        .map((e) => ({ device: e.device, ship: e.ship, ...(toAssist(e.assist) ? { assist: e.assist } : {}) }))
     : [];
   return { runs: count(r.runs), victories: count(r.victories), best, revives: count(r.revives), lastRoster };
 }
@@ -264,6 +268,7 @@ export function defaultSettings(): Settings {
     trail: 'default',
     crown: true,
     chatter: 'all',
+    assist: 0,
   };
 }
 
@@ -404,6 +409,7 @@ export function migrate(raw: unknown): SaveData {
   const vibration = r.settings?.vibration;
   out.settings.vibration = typeof vibration === 'number' && Number.isFinite(vibration) ? Math.max(0, Math.min(1, vibration)) : r.settings?.shake === 0 ? 0 : 1;
   if (!CHATTER_MODES.includes(out.settings.chatter)) out.settings.chatter = 'all';
+  out.settings.assist = toAssist(out.settings.assist);
   out.story = normalizeStoryState(r.story);
   out.coop = normalizeCoopStats(r.coop);
   out.transmission = normalizeTransmission(r.transmission);

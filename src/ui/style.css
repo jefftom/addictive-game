@@ -1027,9 +1027,9 @@ select {
 }
 
 .near-miss {
-  color: #ff9fb5;
-  font-weight: 600;
-  font-size: 16px;
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 18px;
 }
 
 .results-grid {
@@ -1369,6 +1369,27 @@ select {
   border-color: var(--pc);
   box-shadow: inset 0 0 0 1px var(--pc), inset 0 0 40px color-mix(in srgb, var(--pc) 14%, transparent);
 }
+
+.slot-help {
+  appearance: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--pc) 28%, transparent);
+  border-radius: 8px;
+  background: none;
+  color: var(--dim);
+  font: 500 13px var(--font-body);
+  cursor: pointer;
+}
+
+.slot-help i { margin-right: auto; font: 700 12px var(--font-mono); color: var(--text); }
+.slot-help b { color: var(--text); }
+.slot-help.on b { color: var(--pc); }
+.slot-help:disabled { cursor: default; }
 
 .slot-keys {
   display: flex;

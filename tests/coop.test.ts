@@ -4,9 +4,10 @@ import { Rng } from '../src/core/rng';
 import { botInput, botResolvePending } from '../src/game/bot';
 import { COOP_SCALING, REVIVE_HP, SPAWN_CLEARANCE, ZOOM_MAX } from '../src/game/content/coop';
 import { Director } from '../src/game/director';
-import { makeRunConfig } from '../src/game/runconfig';
+import { TRIALS } from '../src/game/content/trials';
+import { makeRunConfig, makeTrialConfig } from '../src/game/runconfig';
 import { xpForLevel } from '../src/game/stats';
-import type { ControlInput, GameEvent, ShipId } from '../src/game/types';
+import type { ControlInput, GameEvent, ShipId, TrialId } from '../src/game/types';
 import { applyOffer, generateOffers, offerKey } from '../src/game/upgrades';
 import { World } from '../src/game/world';
 import { simulateRun } from './helpers';
@@ -78,6 +79,31 @@ describe('co-op config', () => {
     expect(w.players.map((p) => p.x)).toEqual([-70, 0, 70]);
     expect(w.maxEnemies).toBe(COOP_SCALING[3].maxEnemies);
     expect(w.xpNext).toBe(Math.round(xpForLevel(1) * COOP_SCALING[3].xpReq));
+  });
+});
+
+describe('the helping hand', () => {
+  const lost = (w: World, pid: number): number => {
+    const p = w.players[pid]!;
+    p.stats.armor = 0;
+    p.invuln = 0;
+    const hp = p.hp;
+    w.hurtPlayer(20, p.x + 1, p.y, pid);
+    return hp - p.hp;
+  };
+
+  it('softens hits for the captain who asked for it and nobody else', () => {
+    const w = new World(makeRunConfig({ seed: 1, players: [{ ship: 'spark' }, { ship: 'vanguard', assist: 1 }, { ship: 'tempest', assist: 2 }] }));
+    quiet(w);
+    expect([0, 1, 2].map((pid) => Math.round(lost(w, pid)))).toEqual([20, 12, 6]);
+  });
+
+  it('stays out of the Daily Run, Trials, and any run that did not ask', () => {
+    expect(makeRunConfig({ seed: 1, assist: 2 }).players).toEqual([{ ship: 'spark', assist: 2 }]);
+    expect(makeRunConfig({ seed: 1, assist: 0 }).players).toEqual([{ ship: 'spark' }]);
+    expect(makeRunConfig({ seed: 1, assist: 2, daily: 'swarm' }).players).toEqual([{ ship: 'spark' }]);
+    expect(makeRunConfig({ seed: 1, assist: 7 as never }).players).toEqual([{ ship: 'spark' }]);
+    for (const id of Object.keys(TRIALS) as TrialId[]) expect(makeTrialConfig(id).players[0]!.assist).toBeUndefined();
   });
 });
 

@@ -23,6 +23,18 @@ export function availableFusions(build: Build): FusionId[] {
   return FUSION_IDS.filter((id) => FUSIONS[id].needs.every((n) => !fusionOf(build, n) && build.weapons.some((w) => w.id === n && finished(w))));
 }
 
+/** The pair on board that needs the fewest upgrades to be fused, and how many. A pair that is ready needs none. */
+export function nearestFusion(build: Build): { id: FusionId; steps: number } | null {
+  let best: { id: FusionId; steps: number } | null = null;
+  for (const id of FUSION_IDS) {
+    const pair = FUSIONS[id].needs.map((n) => (fusionOf(build, n) ? undefined : build.weapons.find((w) => w.id === n)));
+    if (!pair[0] || !pair[1]) continue;
+    const steps = pair.reduce((n, w) => n + MAX_WEAPON_LEVEL - w!.level + MAX_REFITS - w!.refits.length, 0);
+    if (!best || steps < best.steps) best = { id, steps };
+  }
+  return best;
+}
+
 /** Weapon mounts in use: a fused pair shares one. */
 export const mountsUsed = (build: Build): number => build.weapons.length - build.fusions.length;
 

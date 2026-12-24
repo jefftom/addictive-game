@@ -1,15 +1,17 @@
 import { WEAPONS, WEAPON_IDS } from './content/weapons';
-import { MAX_PLAYERS } from './content/coop';
+import { MAX_PLAYERS, toAssist } from './content/coop';
 import { MODULE_BAYS } from './content/modules';
 import { MAX_STORM, STORM } from './content/storm';
 import { TRIALS } from './content/trials';
-import type { DailyModifierId, MateConfig, ModuleId, PlayerConfig, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
+import type { Assist, DailyModifierId, MateConfig, ModuleId, PlayerConfig, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
 
 export interface RunConfigInput {
   seed: number;
   ship?: ShipId;
   /** Solo: a borrowed ultimate. */
   ult?: UltId;
+  /** Solo: the helping hand; the Daily Run ignores it. */
+  assist?: Assist;
   workshop?: Record<string, number>;
   /** Fitted modules; the Daily Run ignores them. */
   modules?: readonly ModuleId[];
@@ -34,11 +36,10 @@ export function weaponPoolForRank(rank: number): WeaponId[] {
 
 export function makeRunConfig(input: RunConfigInput): RunConfig {
   const rank = input.rank ?? 1;
-  const players: PlayerConfig[] = input.players?.length
-    ? input.players.slice(0, MAX_PLAYERS).map((p) => ({ ship: p.ship, ...(p.ult ? { ult: p.ult } : {}) }))
-    : [{ ship: input.ship ?? 'spark', ...(input.ult ? { ult: input.ult } : {}) }];
+  const pilots: PlayerConfig[] = input.players?.length ? input.players.slice(0, MAX_PLAYERS) : [{ ship: input.ship ?? 'spark', ult: input.ult, assist: input.assist }];
   // The Daily Run is solo-only.
-  const daily = players.length > 1 ? null : (input.daily ?? null);
+  const daily = pilots.length > 1 ? null : (input.daily ?? null);
+  const players: PlayerConfig[] = pilots.map((p) => ({ ship: p.ship, ...(p.ult ? { ult: p.ult } : {}), ...(!daily && toAssist(p.assist) ? { assist: p.assist } : {}) }));
   const storm = daily ? 0 : Math.max(0, Math.min(MAX_STORM, Math.floor(input.storm ?? 0)));
   return {
     seed: input.seed >>> 0,

@@ -12,6 +12,7 @@ import {
   REVIVE_GROWTH,
   REVIVE_HP,
   REVIVE_INVULN,
+  ASSIST,
   REVIVE_RADIUS,
   REVIVE_TIME,
   REVIVE_TIME_MAX,
@@ -144,6 +145,8 @@ export interface Build {
 export interface PlayerState extends Player {
   stats: Stats;
   build: Build;
+  /** Share of a hit that lands: less than 1 with a helping hand. */
+  taken: number;
   rerolls: number;
   jettisons: number;
   /** Upgrade cards (`offerKey`) thrown out for the rest of the run. */
@@ -369,9 +372,10 @@ export class World {
     this.sector = def.sector;
   }
 
-  private makePlayer(pid: number, { ship, ult }: PlayerConfig, n: number): PlayerState {
+  private makePlayer(pid: number, { ship, ult, assist }: PlayerConfig, n: number): PlayerState {
     return {
       pid,
+      taken: ASSIST[assist ?? 0]!.taken,
       ship,
       ult: ult ?? SHIP_ULT[ship],
       x: n > 1 ? (pid - (n - 1) / 2) * SPAWN_SPACING : 0,
@@ -906,7 +910,7 @@ export class World {
       relicHurt(this, p);
       return;
     }
-    const dmg = Math.max(1, raw * this.routes.mods.taken * (this.hasRelic('greed', pid) ? 1.35 : 1) - p.stats.armor);
+    const dmg = Math.max(1, raw * p.taken * this.routes.mods.taken * (this.hasRelic('greed', pid) ? 1.35 : 1) - p.stats.armor);
     p.hp -= dmg;
     p.invuln = 0.75;
     p.hurtT = 0.3;

@@ -258,6 +258,7 @@ bare code. Pasting the whole message into the box on the Trials screen works eve
 - **Level-ups.** XP and level are shared. A team level-up opens a round where every captain picks once, P1→P4, on a screen headed by whose turn it is (number, colour, ship, round chips, that device's key hints); caches go to whoever collected them and are picked first. Only the picker's device steers; mouse clicks are always accepted.
 - **Downs.** A captain at 0 HP is downed; a teammate flying over them for ~2.5 s revives them. The run ends when everyone is down.
 - **Difficulty.** Each squad size has a row in `COOP_SCALING`: spawn budget, ordinary and boss HP, XP requirements, elite interval, surge/opening size and regular-enemy cap. Solo and 2P retain their established rows; task 4 tunes only 3P/4P. Spawn multipliers stay fixed, so score-normalized rewards do not change. The 4P regular cap reserves space for scheduled bosses within the 600-total performance limit.
+- **Helping hand.** Each captain can take softer hits: Off, A little (60% of a hit lands) or A lot (30%). It is set per captain in the lobby (up / down, or a click) and remembered per device, so a parent and a six-year-old can fly the same run. Solo it is a setting, and the results screen offers it once somebody has flown three runs without meeting a captain. It touches damage taken and nothing else, everything earned counts as usual, and the results and the run card say "with a helping hand" without saying whose. The Daily Run, Trials and dares never have it, and a run flown with it makes no dare, so those comparisons stay fair. `ASSIST` in `game/content/coop.ts`.
 - **Awards.** The results screen gives every captain one award with a number and a remark from the cast (`src/meta/awards.ts`): Guardian Angel, Battering Ram, Scenic Route and twelve more. Each goes to the pilot it says the most about compared with the rest of the squad, so nobody sweeps the board and nobody leaves empty-handed. They also go on the copied run card.
 - **Meta.** One shared save. Lifetime totals, best time/level, victories, missions and ship unlocks count team values; the solo best score and best combo do not move, and the squad's score goes to a separate co-op best per pilot count. Cores and rank XP use score ÷ the co-op spawn multiplier. The score and Daily missions ignore co-op, perfect-dash goals use the best single captain, and the Daily Run is solo-only. Achievements: *Squad Goals* (win a co-op run) and *No Pilot Left Behind* (10 revives).
 
@@ -269,7 +270,7 @@ bare code. Pasting the whole message into the box on the Trials screen works eve
 | --- | --- | --- |
 | **Short sessions + instant restart** | < 1 s from results to new run | Lowers the cost of "just one more" |
 | **Variable rewards** | card offers, relic rarity, caches, elite drops | Unpredictable rewards are more compelling than fixed ones |
-| **Near-miss framing** | results show "312 short of your best", "0:19 from the Warden", missions at 271/300 | A near miss motivates a retry more than a clear loss does |
+| **Near-miss framing** | one line under the score, the closest true thing: "The Hydra had 8% of its hull left", "30 seconds from ten minutes", "312 short of your best", "One upgrade short of a fusion: Thunderhead", a mission at 271/300. Never a reproach | A near miss motivates a retry more than a clear loss does |
 | **Goal gradient** | XP bar, rank bar, the next rival on the Fleet Board, "need 12 more cores" for the next upgrade | Effort speeds up as a goal gets closer |
 | **Nested progress** | combo → level → boss → mission → rank → ship | There's always a goal seconds, minutes and runs away |
 | **Mastery curve** | perfect dash, combo upkeep, build synergies | Skill growth is the long-lasting hook |
@@ -967,8 +968,8 @@ Lethal-hit text comes from the final damaging collision: named enemy contact or
 a hostile projectile. Projectile shooter identity is not tracked. Co-op names
 the last pilot lost; shield breaks and self-revives do not count as defeat.
 Victory and retreat omit the panel, and unknown sources are labelled unavailable.
-Boss dialogue remains story flavour, separate from damage attribution. There is
-no environmental player-damage path in the current simulation.
+Boss dialogue remains story flavour, separate from damage attribution. Weather
+(a sinkhole's middle) and blasts are named like any other cause.
 
 ### Optional intercepted transmission (task 6d prototype)
 

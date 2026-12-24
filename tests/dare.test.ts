@@ -105,6 +105,8 @@ describe('flying a dare', () => {
     const cfg = makeRunConfig({ seed: 1 });
     expect(dareFrom(cfg, line)).not.toBeNull();
     expect(dareFrom(cfg, pace(59, 900))).toBeNull();
+    // A friend would fly it without the helping hand.
+    expect(dareFrom(makeRunConfig({ seed: 1, assist: 1 }), line)).toBeNull();
     expect(dareFrom(cfg, { ...line, score: 0 })).toBeNull();
     expect(dareFrom(makeRunConfig({ seed: 1, daily: 'blitz' }), line)).toBeNull();
     expect(dareFrom(makeRunConfig({ seed: 1, players: [{ ship: 'spark' }, { ship: 'spark' }] }), line)).toBeNull();
