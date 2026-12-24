@@ -13,7 +13,7 @@ const SHORT = 720;
 const BITS = 5_000_000;
 /** The first one this browser can write. Phones and chat apps all take the first. */
 const TYPES = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-const KIND_COLORS: Partial<Record<Moment['kind'], string>> = { captain: '#ffc93c', won: '#ffc93c', escape: '#ff7d9c', end: '#ff7d9c' };
+const KIND_COLORS: Partial<Record<Moment['kind'], string>> = { captain: '#ffc93c', won: '#ffc93c', fusion: '#ffd9a0', escape: '#ff7d9c', end: '#ff7d9c' };
 
 export function clipType(): string | null {
   if (typeof MediaRecorder === 'undefined' || typeof HTMLCanvasElement.prototype.captureStream !== 'function') return null;

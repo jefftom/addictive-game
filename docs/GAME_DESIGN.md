@@ -220,7 +220,8 @@ sends the card nowhere and adds no link; the player pastes it wherever they like
 
 **Highlights** on the results screen plays the run's best moments again: up to five, in order, each a few seconds
 long with a caption and its beat in slow motion. Candidates are captains falling, the biggest burst of kills, the
-lowest hull that flew on, a row of near misses, a co-op rescue and reaching 10:00; when the ship was lost, the last
+lowest hull that flew on, a row of near misses, a strike with a comet, a lit gas cloud, the first fusion, a full Ring
+of Fire, a co-op rescue and reaching 10:00; when the ship was lost, the last
 clip is always how it ended. A tap or → moves on, ← goes back, Esc returns to the results.
 
 - Nothing is filmed during the run. `RunLog` (`src/game/replay.ts`) keeps the pilots' input and every choice between

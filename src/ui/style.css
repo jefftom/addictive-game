@@ -4426,6 +4426,10 @@ button.mate-seat.on:focus-visible {
   color: var(--gold);
 }
 
+.reel[data-kind='fusion'] .reel-caption b {
+  color: #ffd9a0;
+}
+
 .reel[data-kind='end'] .reel-caption b,
 .reel[data-kind='escape'] .reel-caption b {
   color: #ff7d9c;

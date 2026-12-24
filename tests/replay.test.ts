@@ -56,6 +56,8 @@ describe('replay', () => {
   for (const [name, input, seconds] of RUNS) {
     it(`plays the same run again: ${name}`, () => {
       const { w, log } = fly(input, seconds);
+      // Long enough to have wired two weapons together, so that is replayed as well.
+      if (seconds > 600) expect(w.players[0]!.build.fusions.length).toBeGreaterThan(0);
       const again = new Replay(log);
       while (!again.done) again.step();
       expect(again.ok).toBe(true);

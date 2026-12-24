@@ -57,6 +57,17 @@ describe('moments', () => {
     expect(tape(3000, { 1500: [back] }, world(2)).reel(3000, null)).toMatchObject([{ title: 'P2 back in the fight', sub: 'Pulled out by P1' }]);
   });
 
+  it('shows the first fusion at work, and the fullest Ring of Fire', () => {
+    const wire = (id: string) => ({ t: 'fusion', id, pid: 0 }) as GameEvent;
+    const loop = (n: number) => ({ t: 'loop', points: [], n, pid: 0 }) as GameEvent;
+    const reel = tape(9000, { 2000: [wire('ringoffire')], 4000: [loop(4)], 5000: [loop(17)], 6000: [loop(12)], 7000: [wire('thunderhead')] }).reel(9000, null);
+    expect(reel).toMatchObject([
+      { kind: 'fusion', at: 2000, title: 'Ring of Fire', sub: 'Orbit Blades + Plasma Wake' },
+      { kind: 'loop', at: 5000, title: '17 inside one loop' },
+    ]);
+    expect(reel[0]!.to - reel[0]!.at).toBeGreaterThanOrEqual(3 * S);
+  });
+
   it('keeps the best few in order, without overlap, and always the ending', () => {
     const at: Record<number, GameEvent[]> = {};
     for (const [i, name] of ['A', 'B', 'C', 'D', 'E', 'F'].entries()) at[2000 + i * 1000] = [{ t: 'bossdead', x: 0, y: 0, name }];
