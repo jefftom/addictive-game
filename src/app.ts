@@ -60,6 +60,7 @@ import { ruleNames } from './ui/house';
 import { CoopLobby, type RosterDevice, type RosterEntry } from './ui/lobby';
 import { reviewRun } from './ui/runreview';
 import { earnTransmission } from './meta/transmission';
+import { isWinter } from './meta/winter';
 import { ClipRecorder, clipType, saveClip } from './ui/clip';
 import { UI, pilotLabel, type DesktopUi, type LobbyMouseAction, type ResultsStory } from './ui/ui';
 
@@ -491,7 +492,10 @@ export class App {
       showFps: s.showFps,
       trail: TRAILS[s.trail]?.color ?? TRAILS.default.color,
       crown: s.crown && !!this.save.achievements.facetius,
+      winter: isWinter(s, new Date()),
     };
+    document.body.classList.toggle('winter', this.renderer.settings.winter);
+    document.body.classList.toggle('calm', !s.flashes);
     this.renderer.particles.density = s.flashes ? 1 : 0.6;
     this.renderer.setPostFx(s.postfx && !this.debug.noFx);
   }
@@ -596,6 +600,7 @@ export class App {
       this.storyLink.startRun(this.world, {
         daily,
         short: isBreak(house),
+        winter: isWinter(this.save.settings, now),
         // A borrowed ship has no history with this crew, and a run for fun does not use one up.
         memory: dare || house.length > 0 ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, hour: now.getHours(), today: dateKey(now) }),
       });

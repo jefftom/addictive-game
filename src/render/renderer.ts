@@ -49,6 +49,7 @@ import { PostFx, flashBudget, lowHpPressure, type FxQuality } from './postfx';
 import { SpriteCache, makeGlowDot, type SpriteShape } from './sprites';
 import { GRID_TINTS, WarpGrid, gridSpacingFor } from './warpgrid';
 import { WeatherFx } from './weatherfx';
+import { drawSnow, paintBow } from './winterfx';
 import { GHOST_COLOR, GhostFx } from './ghostfx';
 import { ENGINE_COLOR, OverboardFx } from './overboardfx';
 import { HAZARD, PartyFx, type PartyEvent } from './partyfx';
@@ -68,6 +69,8 @@ export interface RenderSettings {
   trail: string;
   /** Every pilot wears the Overlord's crown. */
   crown: boolean;
+  /** Snow, a hat for everybody, and a bow on every cache. */
+  winter: boolean;
 }
 
 interface Blast {
@@ -171,7 +174,7 @@ export class Renderer {
   beat = 0;
   intensity = 0;
   hud: HudState;
-  settings: RenderSettings = { shake: 1, gridMotion: 1, flashes: true, damageNumbers: true, showFps: false, trail: '#7ff9ff', crown: false };
+  settings: RenderSettings = { shake: 1, gridMotion: 1, flashes: true, damageNumbers: true, showFps: false, trail: '#7ff9ff', crown: false, winter: false };
 
   constructor(canvas: HTMLCanvasElement, fxCanvas: HTMLCanvasElement | null = null) {
     this.canvas = canvas;
@@ -1121,6 +1124,7 @@ export class Renderer {
     const gridUpdateMs = performance.now() - gridStart;
 
     this.bg.draw(ctx, (w / 2 - ox) / k, (h / 2 - oy) / k, k, w, h, this.time, this.beat, this.intensity);
+    if (this.settings.winter) drawSnow(ctx, (w / 2 - ox) / k, (h / 2 - oy) / k, k, w, h, this.time, w / this.cssW);
 
     const gridDrawStart = performance.now();
     G.draw(ctx, (w / 2 - ox) / k, (h / 2 - oy) / k, k, w, h,
@@ -1199,6 +1203,7 @@ export class Renderer {
           break;
         case 'cache':
           this.drawSprite('cache', PAL.gold, 14, 'elite', pk.x, pk.y + bob, Math.sin(this.time * 3) * 0.2, k, ox, oy);
+          if (this.settings.winter) paintBow(ctx, 14);
           break;
       }
     }
@@ -1223,6 +1228,7 @@ export class Renderer {
     fx.drawDebris(ctx);
 
     // ── Enemies (crystal armada + capital ships) ──
+    fx.winter = this.settings.winter;
     fx.drawEnemies(ctx, world);
     world2();
     // Elite HP rings.

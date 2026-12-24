@@ -2,6 +2,7 @@ import { toAssist } from '../game/content/coop';
 import { BOSS_KINDS } from '../game/content/enemies';
 import { SHIPS } from '../game/content/ships';
 import { MAX_STORM, STORM } from '../game/content/storm';
+import { WINTER_MODES, type WinterMode } from './winter';
 import { TRIALS, type Medal } from '../game/content/trials';
 import { ULTS } from '../game/content/ults';
 import type { Assist, EnemyKind, ShipId, TrialId, UltId } from '../game/types';
@@ -42,6 +43,8 @@ export interface Settings {
   trail: TrailId;
   /** Wear the Overlord's crown, once it is yours. */
   crown: boolean;
+  /** Snow, hats and lanterns. */
+  winter: WinterMode;
   /** Crew chatter (story comms) filter. */
   chatter: ChatterMode;
   /** Helping hand on solo runs. */
@@ -278,6 +281,7 @@ export function defaultSettings(): Settings {
     ghost: true,
     trail: 'default',
     crown: true,
+    winter: 'season',
     chatter: 'all',
     assist: 0,
   };
@@ -423,6 +427,7 @@ export function migrate(raw: unknown): SaveData {
   const vibration = r.settings?.vibration;
   out.settings.vibration = typeof vibration === 'number' && Number.isFinite(vibration) ? Math.max(0, Math.min(1, vibration)) : r.settings?.shake === 0 ? 0 : 1;
   if (!CHATTER_MODES.includes(out.settings.chatter)) out.settings.chatter = 'all';
+  if (!WINTER_MODES.includes(out.settings.winter)) out.settings.winter = 'season';
   out.settings.assist = toAssist(out.settings.assist);
   out.story = normalizeStoryState(r.story);
   out.coop = normalizeCoopStats(r.coop);

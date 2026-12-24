@@ -44,7 +44,7 @@ export class StoryRunLink {
   }
 
   /** Starts the director's run for this world (queues the sector 0 opening). */
-  startRun(world: LinkWorld, opts: { daily?: boolean; short?: boolean; local?: number; memory?: RunMemory } = {}): void {
+  startRun(world: LinkWorld, opts: { daily?: boolean; short?: boolean; winter?: boolean; local?: number; memory?: RunMemory } = {}): void {
     this.low = world.players.map(() => false);
     this.bossEntity = -1;
     this.bossHalfSent = false;
@@ -52,6 +52,7 @@ export class StoryRunLink {
       ships: world.players.map((p) => p.ship),
       daily: !!opts.daily,
       short: !!opts.short,
+      winter: opts.winter,
       coop: world.coop,
       local: opts.local ?? 0,
       memory: opts.memory,

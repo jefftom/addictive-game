@@ -106,6 +106,7 @@ const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   run_start: null,
   daily_start: null,
   coffee_start: null,
+  lantern_start: null,
   coop_start: null,
   first_kill: (d) => d.onEvent(kill()),
   levelup: (d) => d.onEvent({ t: 'levelup', level: 2 }),

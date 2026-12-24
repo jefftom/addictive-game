@@ -683,6 +683,12 @@ ended, who won the last duel with each captain, scenes told).
 
 The crew never blames or guilts: coming back after a week is met with a warm chair, not a lost streak.
 
+**Lantern Week.** From 18 December to 2 January, by the player's own clock, the fleet is dressed for winter: snow
+falls behind the arena, every pilot and every captain of the armada wears a bobble hat (over the crown, if need be),
+caches come with a bow, lights hang over the title, and about every other run opens with a line about it. Looks
+only: no quests, no prizes, no countdown, nothing to miss. Settings can keep it up all year or take it down for good
+(`src/meta/winter.ts`, `src/render/winterfx.ts`). With reduced flashing the lights hold still.
+
 ### 5.7 Signals
 
 Optional mid-run objectives (`SIGNALS`), dealt from a shuffled bag so every kind comes

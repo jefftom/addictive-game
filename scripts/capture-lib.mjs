@@ -58,7 +58,7 @@ export async function openGame(browser, base, query = '', view = VIEWS.H, settin
     return route.continue();
   });
   await page.addInitScript(INIT);
-  await page.addInitScript(data => localStorage.setItem('shardstorm.save', JSON.stringify(data)), { ...VETERAN, ...save, settings: { master: 0, ...settings } });
+  await page.addInitScript(data => localStorage.setItem('shardstorm.save', JSON.stringify(data)), { ...VETERAN, ...save, settings: { master: 0, winter: 'off', ...settings } });
   await page.goto(`${base}${base.startsWith('file:') ? '' : '/'}${query}`);
   await page.waitForFunction(() => !!window.shardstorm, null, { timeout: 180000 });
   await page.addStyleTag({ content: '#toasts,#tutorial{display:none!important}' });

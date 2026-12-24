@@ -20,7 +20,7 @@ export type Speaker = '@pilot' | '@ai' | '@villain' | string;
 export interface Line { speaker: Speaker; text: string }
 export interface CharacterDef { id: string; name: string; role: string; color: string; glyph: string; voice: string }
 export type BarkTrigger =
-  | 'run_start' | 'daily_start' | 'coffee_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
+  | 'run_start' | 'daily_start' | 'coffee_start' | 'lantern_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive' | 'overboard' | 'caught'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
@@ -496,6 +496,14 @@ export const STORY: StoryScript = {
       { speaker: AI, text: 'Quick storm! Same aliens, less waiting. Rather like toast. 9/10.' },
       { speaker: COM, text: 'Told the armada we have a kettle on. They said they would hurry!' },
       { speaker: V, text: 'FOUR MINUTES?! MY PROLOGUE ALONE TAKES SIX!' },
+    ],
+    lantern_start: [
+      { speaker: ENG, text: "Lantern Week! I've hung lights on Mabel! She's purring, Captain!" },
+      { speaker: SCI, text: 'Regulation 24: every hull wears a hat. I knitted. Do not mention it.' },
+      { speaker: AI, text: 'Snow. In space. I checked the science and it said shhh. 10/10.' },
+      { speaker: COM, text: 'I sent the armada a card! They sent one back! It is only a bit on fire!' },
+      { speaker: P, text: 'Lanterns lit, crew. Somewhere out there... somebody is looking for one.' },
+      { speaker: V, text: 'WHO PUT A HAT ON MY FLAGSHIP?! ...NO. LEAVE IT. IT IS SLIMMING.' },
     ],
     first_kill: [
       { speaker: AI, text: 'First kill! That drone got a crystal-clear message. 7/10.' },

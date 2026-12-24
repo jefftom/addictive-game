@@ -30,6 +30,7 @@ import type { World } from '../game/world';
 import type { Particles } from './particles';
 import { ShardFx } from './shardfx';
 import { ALIEN_ART, FLEET_GLOW, FLEET_RIM, SHIP_ART, VesselArt, fragmentsOf, mix, paintVessel, rgba, type Poly, type Sprite } from './vessels';
+import { paintHat } from './winterfx';
 
 export const DOWNED_ACCENT = '#8890b0';
 
@@ -467,6 +468,8 @@ export class EntityFx {
   pilotScale = 1;
   /** Pilots wear the Overlord's crown. */
   crown = false;
+  /** Everybody has a hat on: pilots (unless there is a crown on that head) and the armada's captains. */
+  winter = false;
   private readonly pilotView: FxView = { k: 1, ox: 0, oy: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 };
   private v: FxView = { k: 1, ox: 0, oy: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 };
 
@@ -1021,7 +1024,12 @@ export class EntityFx {
     ctx.globalCompositeOperation = prevOp;
 
     for (const e of bosses) {
-      if (this.vis(e.x, e.y, e.r * 3)) this.drawBoss(ctx, e, world);
+      if (!this.vis(e.x, e.y, e.r * 3)) continue;
+      this.drawBoss(ctx, e, world);
+      if (this.winter && e.spawnT <= 0) {
+        this.drawHat(ctx, e.x, e.y - e.r * 0.86, e.r * 0.8, ENEMIES[e.kind].color, 0.12 + 0.04 * Math.sin(this.time * 1.7));
+        ctx.globalAlpha = 1;
+      }
     }
     if (this.sweepT <= 0) this.sweep(world);
   }
@@ -1372,6 +1380,12 @@ export class EntityFx {
     const sprite = this.art.part('facCrown', ENEMIES.facetius.color, ENEMIES.facetius.r);
     this.xf(ctx, p.x, p.y - up - 1.2 * Math.sin(this.time * 2.4 + p.pid), clamp(p.vx / 900, -0.25, 0.25), 0.24, 0.24);
     this.img(ctx, sprite);
+  }
+
+  /** A bobble hat, standing up straight whichever way its wearer flies. */
+  private drawHat(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, lean: number): void {
+    this.xf(ctx, x, y, lean * 0.5, 1, 1);
+    paintHat(ctx, size, color, clamp(0.55 - lean * 2, -1, 1));
   }
 
   /** Lub-dub pulse in 0..1. */
@@ -1921,6 +1935,9 @@ export class EntityFx {
     if (this.crown && !ghost) {
       ctx.globalAlpha = hullAlpha;
       this.drawCrown(ctx, p, art.extent + 4);
+    } else if (this.winter && !ghost) {
+      ctx.globalAlpha = hullAlpha;
+      this.drawHat(ctx, p.x, p.y - art.extent * 0.62, 17, accent, clamp(p.vx / 900, -0.3, 0.3) + 0.05 * Math.sin(t * 2.4 + p.pid));
     }
     if (p.hurtT > 0 && !ghost) {
       ctx.globalCompositeOperation = 'lighter';

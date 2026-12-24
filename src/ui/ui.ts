@@ -34,6 +34,7 @@ import { trialEndHtml, trialsHtml, trialsMeta } from './trials';
 import type { ChatterMode, SaveData, Settings, TrailId } from '../meta/save';
 import { decodeTransmission, SIGNAL_LETTERS, SIGNAL_MESSAGE } from '../meta/transmission';
 import { VesselArt, vesselIcon } from '../render/vessels';
+import { WINTER_MODES, type WinterMode } from '../meta/winter';
 import { characterById, type ResolvedLine } from '../story/director';
 import { logbookFraction, logbookHint, logbookView, markLogSeen, unseenLogCount } from '../story/logbook';
 import { BOSS_IDS, STORY, type CharacterDef, type LogbookEntry } from '../story/script';
@@ -1259,6 +1260,7 @@ export class UI {
         ${toggle('showFps', 'Show FPS', 'Performance overlay', st.showFps)}
         <div class="setting"><label for="set-assist">Helping hand<small>Hits land softer, from your next solo run. The Daily Run, Trials and dares stay as they are. In co-op, each captain sets their own in the lobby</small></label><select id="set-assist">${ASSIST.map((a, i) => `<option value="${i}" ${st.assist === i ? 'selected' : ''}>${a.name}</option>`).join('')}</select></div>
         <div class="setting"><label for="set-trail">Ship trail<small>Unlock more with ranks and Trials medals</small></label><select id="set-trail">${trails}</select></div>
+        <div class="setting"><label for="set-winter">Lantern Week<small>Snow, lights and a hat for everybody. The fleet hangs them up at the end of December</small></label><select id="set-winter">${WINTER_MODES.map((m) => `<option value="${m}" ${st.winter === m ? 'selected' : ''}>${{ season: 'In December', on: 'All year', off: 'Never' }[m]}</option>`).join('')}</select></div>
         ${save.achievements.facetius ? toggle('crown', 'The crown', 'He would like you to wear it', st.crown) : ''}
         ${
           from === 'title'
@@ -1282,6 +1284,7 @@ export class UI {
       showFps: ($(s, '#set-showFps') as HTMLInputElement).checked,
       trail: ($(s, '#set-trail') as HTMLSelectElement).value as TrailId,
       crown: s.querySelector<HTMLInputElement>('#set-crown')?.checked ?? st.crown,
+      winter: ($(s, '#set-winter') as HTMLSelectElement).value as WinterMode,
       chatter: ($(s, '#set-chatter') as HTMLSelectElement).value as ChatterMode,
       assist: Number(($(s, '#set-assist') as HTMLSelectElement).value) as Assist,
     });

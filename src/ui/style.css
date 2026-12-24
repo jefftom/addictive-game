@@ -4873,3 +4873,59 @@ button.mate-seat.on:focus-visible {
     animation: none;
   }
 }
+
+/* ───────── Lantern Week: lights along the top, a hat for everybody ───────── */
+
+.winter #screen-title::before,
+.winter #screen-title::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 52px;
+  pointer-events: none;
+  /* The cores are counted in that corner. */
+  mask-image: linear-gradient(to left, transparent 110px, #000 190px);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='52'%3E%3Cpath d='M0 6Q80 46 160 6Q240 46 320 6' fill='none' stroke='%233c4070' stroke-width='1.5'/%3E%3Cg transform='translate(16 13.2)'%3E%3Ccircle cy='9' r='13' fill='%23ffd76a' opacity='.16'/%3E%3Ccircle cy='9' r='8' fill='%23ffd76a' opacity='.25'/%3E%3Cpath d='M-2 0h4v3h-4z' fill='%235b5f8c'/%3E%3Cpath d='M0 3c4 0 5 3 5 6s-3 7-5 8c-2-1-5-5-5-8s1-6 5-6z' fill='%23ffd76a'/%3E%3C/g%3E%3Cg transform='translate(80 26.0)'%3E%3Ccircle cy='9' r='13' fill='%23ff9ff3' opacity='.16'/%3E%3Ccircle cy='9' r='8' fill='%23ff9ff3' opacity='.25'/%3E%3Cpath d='M-2 0h4v3h-4z' fill='%235b5f8c'/%3E%3Cpath d='M0 3c4 0 5 3 5 6s-3 7-5 8c-2-1-5-5-5-8s1-6 5-6z' fill='%23ff9ff3'/%3E%3C/g%3E%3Cg transform='translate(144 13.2)'%3E%3Ccircle cy='9' r='13' fill='%23ffa94d' opacity='.16'/%3E%3Ccircle cy='9' r='8' fill='%23ffa94d' opacity='.25'/%3E%3Cpath d='M-2 0h4v3h-4z' fill='%235b5f8c'/%3E%3Cpath d='M0 3c4 0 5 3 5 6s-3 7-5 8c-2-1-5-5-5-8s1-6 5-6z' fill='%23ffa94d'/%3E%3C/g%3E%3Cg transform='translate(208 22.8)'%3E%3Ccircle cy='9' r='13' fill='%237ff9ff' opacity='.16'/%3E%3Ccircle cy='9' r='8' fill='%237ff9ff' opacity='.25'/%3E%3Cpath d='M-2 0h4v3h-4z' fill='%235b5f8c'/%3E%3Cpath d='M0 3c4 0 5 3 5 6s-3 7-5 8c-2-1-5-5-5-8s1-6 5-6z' fill='%237ff9ff'/%3E%3C/g%3E%3Cg transform='translate(272 22.8)'%3E%3Ccircle cy='9' r='13' fill='%23b4ff6a' opacity='.16'/%3E%3Ccircle cy='9' r='8' fill='%23b4ff6a' opacity='.25'/%3E%3Cpath d='M-2 0h4v3h-4z' fill='%235b5f8c'/%3E%3Cpath d='M0 3c4 0 5 3 5 6s-3 7-5 8c-2-1-5-5-5-8s1-6 5-6z' fill='%23b4ff6a'/%3E%3C/g%3E%3C/svg%3E") repeat-x;
+  animation: lantern 5s ease-in-out infinite alternate;
+}
+
+.winter #screen-title::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='52'%3E%3Cg transform='translate(48 22.8)'%3E%3Ccircle cy='9' r='13' fill='%237ff9ff' opacity='.16'/%3E%3Ccircle cy='9' r='8' fill='%237ff9ff' opacity='.25'/%3E%3Cpath d='M-2 0h4v3h-4z' fill='%235b5f8c'/%3E%3Cpath d='M0 3c4 0 5 3 5 6s-3 7-5 8c-2-1-5-5-5-8s1-6 5-6z' fill='%237ff9ff'/%3E%3C/g%3E%3Cg transform='translate(112 22.8)'%3E%3Ccircle cy='9' r='13' fill='%23b4ff6a' opacity='.16'/%3E%3Ccircle cy='9' r='8' fill='%23b4ff6a' opacity='.25'/%3E%3Cpath d='M-2 0h4v3h-4z' fill='%235b5f8c'/%3E%3Cpath d='M0 3c4 0 5 3 5 6s-3 7-5 8c-2-1-5-5-5-8s1-6 5-6z' fill='%23b4ff6a'/%3E%3C/g%3E%3Cg transform='translate(176 13.2)'%3E%3Ccircle cy='9' r='13' fill='%23ffd76a' opacity='.16'/%3E%3Ccircle cy='9' r='8' fill='%23ffd76a' opacity='.25'/%3E%3Cpath d='M-2 0h4v3h-4z' fill='%235b5f8c'/%3E%3Cpath d='M0 3c4 0 5 3 5 6s-3 7-5 8c-2-1-5-5-5-8s1-6 5-6z' fill='%23ffd76a'/%3E%3C/g%3E%3Cg transform='translate(240 26.0)'%3E%3Ccircle cy='9' r='13' fill='%23ff9ff3' opacity='.16'/%3E%3Ccircle cy='9' r='8' fill='%23ff9ff3' opacity='.25'/%3E%3Cpath d='M-2 0h4v3h-4z' fill='%235b5f8c'/%3E%3Cpath d='M0 3c4 0 5 3 5 6s-3 7-5 8c-2-1-5-5-5-8s1-6 5-6z' fill='%23ff9ff3'/%3E%3C/g%3E%3Cg transform='translate(304 13.2)'%3E%3Ccircle cy='9' r='13' fill='%23ffa94d' opacity='.16'/%3E%3Ccircle cy='9' r='8' fill='%23ffa94d' opacity='.25'/%3E%3Cpath d='M-2 0h4v3h-4z' fill='%235b5f8c'/%3E%3Cpath d='M0 3c4 0 5 3 5 6s-3 7-5 8c-2-1-5-5-5-8s1-6 5-6z' fill='%23ffa94d'/%3E%3C/g%3E%3C/svg%3E");
+  animation-delay: -5s;
+}
+
+@keyframes lantern {
+  from { filter: brightness(1.12); }
+  to { filter: brightness(0.62); }
+}
+
+.winter #screen-title { isolation: isolate; }
+
+/* Short windows start their text higher up. */
+@media (min-width: 861px) and (max-height: 800px) {
+  .winter #screen-title::before,
+  .winter #screen-title::after { top: -16px; opacity: 0.8; }
+}
+
+.winter .portrait::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 46%;
+  aspect-ratio: 24 / 22;
+  translate: -44% 0;
+  rotate: 8deg;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M3.5 17C4 8 8 3 14 4.5 19 6 20 11 20.5 17Z' fill='%23a83a6c' stroke='%23ff9ff3' stroke-width='1.2'/%3E%3Crect x='1.5' y='15' width='21' height='5.5' rx='2.7' fill='%23f6f2ff'/%3E%3Ccircle cx='14' cy='4' r='3.6' fill='%23f6f2ff'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.winter .portrait { align-items: end; padding-bottom: 3px; box-sizing: border-box; }
+
+.winter.calm #screen-title::before,
+.winter.calm #screen-title::after { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .winter #screen-title::before,
+  .winter #screen-title::after { animation: none; }
+}
