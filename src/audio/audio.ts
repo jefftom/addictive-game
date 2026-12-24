@@ -373,6 +373,19 @@ export class AudioEngine {
           if (ev.id === 'carousel') this.noiseBurst(0.35, { type: 'bandpass', freq: 900, to: 3200, q: 3, vol: 0.12 });
           else this.tone(160, 1.2, { type: 'sine', vol: 0.2, to: 34 });
           break;
+        case 'tagteam':
+          // Two ships hum a fifth apart, and the band lands with them.
+          [110, 165, 220].slice(0, ev.pids.length).forEach((n) => this.tone(n, 1.6, { type: 'sawtooth', vol: 0.07, to: n * 2 }));
+          [523, 784, 1046, 1318, 1568].forEach((n, i) => this.tone(n, 0.35, { type: 'square', vol: 0.05, delay: 0.08 + i * 0.05 }));
+          this.music?.drop();
+          break;
+        case 'tagend':
+          if (ev.r <= 0) this.tone(440, 0.25, { type: 'triangle', vol: 0.12, to: 110 });
+          else {
+            this.tone(98, 1, { type: 'sine', vol: 0.4, to: 30 });
+            this.noiseBurst(0.8, { type: 'lowpass', freq: 2400, to: 80, vol: 0.4 });
+          }
+          break;
         case 'loop':
           this.noiseBurst(0.5, { type: 'lowpass', freq: 2600, to: 160, vol: 0.32 });
           if (ev.n >= 5) [784, 988, 1318].forEach((n, i) => this.tone(n, 0.22, { type: 'triangle', vol: 0.08, delay: i * 0.05 }));

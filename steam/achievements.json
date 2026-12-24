@@ -352,6 +352,13 @@
       "hidden": false
     },
     {
+      "id": "tagteam",
+      "apiName": "ACH_TAGTEAM",
+      "displayName": "Same Time!",
+      "description": "Fire two ultimates together in co-op",
+      "hidden": false
+    },
+    {
       "id": "squad",
       "apiName": "ACH_SQUAD",
       "displayName": "Squad Goals",

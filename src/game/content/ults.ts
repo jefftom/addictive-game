@@ -55,6 +55,13 @@ export const ULT_CHARGE = { kill: 1, elite: 14, boss: 45, perfect: 4, hurt: 10 }
  */
 export const SHAVE = { reach: 26, charge: 0.015, combo: 0.5 } as const;
 
+/**
+ * Tag team: a second captain who fires within `window` seconds of the first ties a burning rope between the ships.
+ * It hits whatever it touches `every` so often, hauls in aliens within `haul` of its middle at `pull` units a second
+ * (never towards the ships at its ends), and lets go with a blast that grows with every captain on it.
+ */
+export const TAG = { window: 2, duration: 5, reach: 30, haul: 190, pull: 210, every: 0.1, damage: 18, blast: 200, blastEach: 50, blastDamage: 110, invuln: 1.2 } as const;
+
 /** Charge requirement per pilot by squad size (kills are shared out between more pilots). */
 export const ULT_COOP_NEED = [1, 0.74, 0.6, 0.52] as const;
 

@@ -62,6 +62,8 @@ export interface RunResult {
   mates?: MateRunLine[];
   /** Ultimates fired, signals answered, couriers caught, best cache haul (team values). */
   ults?: number;
+  /** Co-op: the most tag teams any one captain was part of. */
+  tags?: number;
   /** Enemy shots that only just missed (team value). */
   shaves?: number;
   /** Destroyed with comets (team value), and the most hits in a row on one. */
@@ -134,6 +136,7 @@ export function resultFromWorld(world: World): RunResult {
     modules: world.cfg.modules.length,
     mates: mateLines(world),
     ults: s.ults,
+    ...(world.coop ? { tags: Math.max(...world.players.map((p) => p.run.tags)) } : {}),
     cometKills: ps.reduce((n, p) => n + p.run.cometKills, 0),
     volley: world.runStats.bestVolley,
     weatherKills: ps.reduce((n, p) => n + p.run.weatherKills, 0),

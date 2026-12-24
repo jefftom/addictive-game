@@ -237,7 +237,9 @@ test('dying in Overtime after a victory never shows the boss "you lost" taunt', 
   await page.locator('#screen-victory [data-act="continue"]').click();
   await expect.poll(() => appState(page)).toBe('playing');
   await page.evaluate(() => {
-    const w = (window as unknown as { shardstorm: { world: W } }).shardstorm.world;
+    const w = (window as unknown as { shardstorm: { world: W & { addXp(n: number): void } } }).shardstorm.world;
+    // A level gained just before the wipe would hold the results back behind the upgrade screen.
+    w.addXp = () => {};
     if (!w.boss) w.spawnEnemy('warden', w.player.x + 300, w.player.y);
   });
   expect(await page.evaluate(() => !!(window as unknown as { shardstorm: { world: W } }).shardstorm.world.boss)).toBe(true);

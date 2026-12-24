@@ -324,3 +324,30 @@ test('a controller that drops on a level-up: another captain picks for it, then 
   await expect.poll(async () => (await snap(page)).state).toBe('playing');
   expect(errors).toEqual([]);
 });
+
+test('two ultimates fired together tie a rope between the ships', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto('/?seed=5');
+  await page.locator('#screen-title [data-act="coop"]').click();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#screen-lobby .slot-card:not(.empty)')).toHaveCount(2);
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await snap(page)).state, { timeout: 10_000 }).toBe('playing');
+  type Squad = { shardstorm: { world: { addXp(n: number): void; tag: { t: number; members: number[] }; players: { ultCharge: number; invuln: number }[] } } };
+  await page.evaluate(() => {
+    const w = (window as unknown as Squad).shardstorm.world;
+    w.addXp = () => {};
+    for (const p of w.players) { p.ultCharge = 1; p.invuln = 60; }
+  });
+  // P1's key, then P2's, a moment later.
+  await page.keyboard.press('q');
+  await page.waitForTimeout(250);
+  expect(await page.evaluate(() => (window as unknown as Squad).shardstorm.world.tag.t)).toBeLessThanOrEqual(0);
+  await page.keyboard.press('Slash');
+  await expect.poll(() => page.evaluate(() => (window as unknown as Squad).shardstorm.world.tag.members)).toEqual([0, 1]);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Squad).shardstorm.world.tag.members), { timeout: 15_000 }).toEqual([]);
+  expect(errors).toEqual([]);
+});

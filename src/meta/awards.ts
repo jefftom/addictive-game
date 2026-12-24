@@ -13,7 +13,7 @@ export interface SquadFacts {
   together: number;
 }
 
-export type PilotFacts = Pick<PlayerRunStats, 'kills' | 'damage' | 'dashKills' | 'perfects' | 'gems' | 'shaves' | 'cometKills' | 'weatherKills' | 'ults' | 'evolutions' | 'downs' | 'revivesGiven' | 'hitsTaken' | 'damageTaken'> & SquadFacts;
+export type PilotFacts = Pick<PlayerRunStats, 'kills' | 'damage' | 'dashKills' | 'perfects' | 'gems' | 'shaves' | 'cometKills' | 'weatherKills' | 'ults' | 'tags' | 'evolutions' | 'downs' | 'revivesGiven' | 'hitsTaken' | 'damageTaken'> & SquadFacts;
 
 /** Watches a squad from outside the simulation. */
 export class SquadTape {
@@ -77,6 +77,7 @@ export const AWARDS: readonly AwardDef[] = [
   { name: 'Crate Expectations', speaker: 'magpie', quip: 'A rival bidder! I respect it! I hate it!', value: (p) => p.caches, min: 2, noise: 2, why: (p) => `${formatNumber(p.caches)} gold crates grabbed` },
   { name: 'Shard Vacuum', speaker: 'wink', quip: 'Nature abhors a vacuum. I adore this one. 8/10.', value: (p) => p.gems, min: 60, noise: 120, why: (p) => `${formatNumber(p.gems)} shards swept up` },
   { name: 'Big Red Button', speaker: 'gauge', quip: 'It was not designed to be pressed that often.', value: (p) => p.ults, min: 2, noise: 2.5, why: (p) => `${formatNumber(p.ults)} ultimates fired` },
+  { name: 'Rope Artist', speaker: 'static', quip: 'Same time! SAME TIME! You two PRACTISED!', value: (p) => p.tags, min: 2, noise: 1, why: (p) => `Part of ${times(p.tags, 'tag team', 'tag teams')}` },
   { name: 'Mad Scientist', speaker: 'gasket', quip: 'What did you DO to it? Do it AGAIN!', value: (p) => p.evolutions, min: 1, noise: 1.5, why: (p) => times(p.evolutions, 'weapon evolved', 'weapons evolved') },
   { name: 'Comeback Captain', speaker: 'gasket', quip: 'Good as new! There may be a few bolts left over!', value: (p) => p.downs, min: 2, noise: 2, why: (p) => `Went down ${formatNumber(p.downs)} times and kept coming back` },
   { name: 'Human Shield', speaker: 'static', quip: 'Took that one for the TEAM! And that one! And that one!', value: (p) => p.damageTaken, min: 80, noise: 90, why: (p) => `Soaked up ${formatNumber(p.damageTaken)} damage` },

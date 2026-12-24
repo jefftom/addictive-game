@@ -51,7 +51,7 @@ export function hullScale(world: World): number {
   return world.director.hpMult(world.time) / world.scaling.hp;
 }
 
-function strike(world: World, p: PlayerState, e: Enemy, base: number, dx: number, dy: number, knock: number): void {
+export function strike(world: World, p: PlayerState, e: Enemy, base: number, dx: number, dy: number, knock: number): void {
   const [dmg, crit] = world.rollDamage(base * hullScale(world) * (e.boss ? ULT_BOSS_DAMAGE : 1), p.pid);
   world.damageEnemy(e, dmg, crit, dx, dy, knock, false, p.pid);
 }
@@ -90,6 +90,7 @@ export function startUlt(world: World, p: PlayerState): void {
   world.hitstop = Math.max(world.hitstop, world.coop ? 0.05 : 0.1);
   relicUltStart(world, p);
   world.events.push({ t: 'ult', id, x: p.x, y: p.y, pid: p.pid });
+  if (world.coop) world.tag.fired(world, p);
 }
 
 /** Runs a pilot's active ultimate for one tick (after enemies moved and the grid was rebuilt). */

@@ -87,6 +87,7 @@ import { STORM, stormScore } from './content/storm';
 import { SHAVE, SHIP_ULT, ULT_CHARGE } from './content/ults';
 import { MAX_WEAPONS } from './content/weapons';
 import type { TrialDef } from './content/trials';
+import { TagTeam } from './tagteam';
 import { RAM_SPEED, chargeForKill, chargeUlt, startUlt, ultNeed, ultReady, updateUlts } from './ultimates';
 import { updateWeapons } from './weapons';
 
@@ -257,6 +258,7 @@ export class World {
   readonly routes: Routes;
   /** Old ice drifting by, for dashing into (its own seeded stream). */
   readonly comets: Comets;
+  readonly tag = new TagTeam();
   /** What the sector's own sky brings (its own seeded stream). */
   readonly weather: Weather;
   /** House rules asked about on every tick or kill. */
@@ -418,6 +420,7 @@ export class World {
       ultT: 0,
       ultTick: 0,
       ultPhase: 0,
+      ultAt: -99,
       dotX: 0,
       dotY: 0,
       slipT: 0,
@@ -451,6 +454,7 @@ export class World {
         evolutions: 0,
         maxWeapons: 0,
         ults: 0,
+        tags: 0,
       },
     };
   }
@@ -714,6 +718,7 @@ export class World {
     updateArsenal(this, dt);
     updateRelics(this, dt);
     this.comets.update(this, dt);
+    if (this.coop) this.tag.update(this, dt);
     this.weather.update(this, dt);
     if (this.mates.length > 0) updateMates(this, dt);
     if (this.freezeT <= 0) {

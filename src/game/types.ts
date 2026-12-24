@@ -546,6 +546,8 @@ export interface Player {
   /** Countdown to the ultimate's next pulse, and its scratch value (e.g. spiral angle). */
   ultTick: number;
   ultPhase: number;
+  /** World time of the last one fired: a squadmate who follows quickly makes it a tag team. */
+  ultAt: number;
   /** The Red Dot's place in the world while it dances. */
   dotX: number;
   dotY: number;
@@ -586,6 +588,8 @@ export interface PlayerRunStats {
   evolutions: number;
   maxWeapons: number;
   ults: number;
+  /** Tag teams they were part of. */
+  tags: number;
 }
 
 export interface PlayerConfig {
@@ -711,6 +715,9 @@ export type GameEvent =
   | { t: 'charged'; x: number; y: number; pid: number }
   /** The ultimate meter just filled. */
   | { t: 'ultready'; pid: number }
+  | { t: 'tagteam'; pids: number[] }
+  /** `r` is 0 when the rope tore because a captain went down. */
+  | { t: 'tagend'; x: number; y: number; r: number; kills: number }
   | { t: 'ult'; id: UltId; x: number; y: number; pid: number }
   | { t: 'ultend'; id: UltId; x: number; y: number; pid: number }
   | { t: 'hurt'; dmg: number; x: number; y: number; pid: number }

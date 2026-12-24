@@ -6,7 +6,7 @@ import { SHIPS, livesLeft } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import type { GameEvent } from '../game/types';
-import { PAW_BLAST } from '../game/ultimates';
+import { PAW_BLAST, ultReady } from '../game/ultimates';
 import type { World } from '../game/world';
 import { Background, hexAlpha } from './background';
 import { AFFIXES } from '../game/content/affixes';
@@ -38,6 +38,7 @@ import { PAL, gemTier } from './palette';
 import { FusionFx } from './fusionfx';
 import { DarkFx } from './dark';
 import { PawFx } from './pawfx';
+import { TagFx } from './tagfx';
 import { Particles } from './particles';
 import { PostFx, flashBudget, lowHpPressure, type FxQuality } from './postfx';
 import { SpriteCache, makeGlowDot, type SpriteShape } from './sprites';
@@ -121,6 +122,7 @@ export class Renderer {
   private readonly arsenal = new ArsenalFx();
   private readonly fusions = new FusionFx();
   private readonly comets = new CometFx();
+  private readonly tags = new TagFx();
   private readonly weather = new WeatherFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
   readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, chase: null };
@@ -137,6 +139,8 @@ export class Renderer {
   private blasts: Blast[] = [];
   private readonly paws = new PawFx();
   private readonly dark = new DarkFx();
+  /** How often this run has explained tag teams. */
+  private tagHints = 0;
   private flash = { color: '#ffffff', a: 0 };
   /** Close shaves in a row, per pilot, and when the row ends (sim time). */
   private shaves = Array.from({ length: MAX_PLAYERS }, () => ({ n: 0, until: 0, text: null as FloatText | null }));
@@ -357,6 +361,8 @@ export class Renderer {
     this.blasts = [];
     this.paws.clear();
     this.dark.clear();
+    this.tags.clear();
+    this.tagHints = 0;
     this.fusions.clear();
     this.flash.a = 0;
     for (const s of this.shaves) { s.n = s.until = 0; s.text = null; }
@@ -569,6 +575,11 @@ export class Renderer {
           break;
         case 'ultready':
           P.ring(at(ev.pid).x, at(ev.pid).y, 24, ULT_COLOR, 24);
+          if (coop && this.tagHints < 3 && world.players.some((q) => q.pid !== ev.pid && world.isUp(q) && ultReady(q))) {
+            this.tagHints++;
+            this.callouts.add('TWO ULTIMATES READY', ULT_COLOR, 0.8, 'Fire them together for a tag team', 2.4);
+            break;
+          }
           this.callouts.add('ULTIMATE READY', ULT_COLOR, 0.7, `${coop ? `P${ev.pid + 1} · ` : ''}${this.arena.ultKeys[ev.pid] ?? 'Q'} · ${ULTS[at(ev.pid).ult].name}`, 1.5);
           break;
         case 'ult':
@@ -579,6 +590,19 @@ export class Renderer {
           this.shake.add(0.45);
           P.ring(ev.x, ev.y, 34, ULT_COLOR, 60);
           this.callouts.add(ULTS[ev.id].name.toUpperCase(), ULT_COLOR, 1.15, coop ? `P${ev.pid + 1}` : '', 1.5);
+          break;
+        case 'tagteam':
+          this.callouts.add(['TAG TEAM', 'TRIPLE TEAM', 'ALL HANDS'][ev.pids.length - 2]!, ULT_COLOR, 1.3, `${ev.pids.map((i) => `P${i + 1}`).join(' + ')} · swing the rope through them`, 2);
+          this.shake.add(0.4);
+          for (const i of ev.pids) P.ring(at(i).x, at(i).y, 40, PLAYER_COLORS[i]!, 50);
+          break;
+        case 'tagend':
+          if (ev.r <= 0) break;
+          this.wave(ev.x, ev.y, ev.r * 2.4, 50, 1, 0.3, 80, true);
+          this.shake.add(0.7);
+          this.blasts.push({ x: ev.x, y: ev.y, r: ev.r, life: 0.5, max: 0.5, color: ULT_COLOR });
+          P.burst(ev.x, ev.y, ULT_COLOR, 70, 560, 0.8, 3);
+          if (ev.kills >= 5) this.callouts.add(`${ev.kills} ROPED IN`, ULT_COLOR, 0.9, '', 1.5);
           break;
         case 'ultend':
           if (ev.id === 'hug') {
@@ -1065,6 +1089,8 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(pilot.x, pilot.y, pilot.stats.magnet, 0, TAU); ctx.stroke();
       ctx.globalAlpha = 1;
     }
+
+    this.tags.draw(ctx, world, this.time, dt, this.settings.flashes);
 
     // ── Enemy plasma LAST in the world: threats are never hidden by anything ──
     fx.drawBullets(ctx, world, this.bulletDot);

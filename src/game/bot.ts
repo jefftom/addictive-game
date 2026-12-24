@@ -260,7 +260,9 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
   const dash = (threat > 0 && rng.chance(0.25 + 0.6 * opts.skill)) || ram || bowl;
   // Ultimates: a sharp bot waits for a crowd or trouble; a clumsy one often sits on it.
   const ult = ultReady(p) && (crowd >= 18 || p.hp < p.stats.maxHp * 0.35) && rng.chance(0.02 + 0.1 * opts.skill);
-  return { mx, my, dash, ult };
+  // A squadmate just fired: joining in makes it a tag team.
+  const join = !ult && world.coop && ultReady(p) && world.tag.calling(world, pid) !== null && rng.chance(0.01 + 0.06 * opts.skill);
+  return { mx, my, dash, ult: ult || join };
 }
 
 /** Picks an offer: prefers fusions and evolutions, then upgrades to owned weapons, otherwise random. */
