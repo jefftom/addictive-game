@@ -5,17 +5,20 @@ import { ENEMIES } from '../game/content/enemies';
 import { MAX_RELICS, PASSIVES, RARITY_COLOR, RELICS } from '../game/content/passives';
 import { activeResonances, wouldResonate } from '../game/content/resonances';
 import { SHIPS, SHIP_IDS } from '../game/content/ships';
-import { SHIP_ULT, ULTS } from '../game/content/ults';
+import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import { WORKSHOP } from '../game/content/workshop';
-import type { PassiveId, RelicId, ShipId, WeaponId } from '../game/types';
+import type { PassiveId, RelicId, ShipId, UltId, WeaponId } from '../game/types';
 import { offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
 import { currentStreak, dailyBonus, playedDailyToday, type DailyInfo } from '../meta/daily';
+import { GUIDE, guideFound } from '../meta/guide';
 import { missionDef, missionReward, missionText } from '../meta/missions';
 import { affordableUpgrades, coopBest, isShipUnlocked, nextCost, nextWorkshopGoal, workshopLevel, type RunSummary } from '../meta/progression';
-import { HARD_MODE_RANK, TRAILS, rankXpNeeded } from '../meta/rank';
+import { fittedUlt, paintOf, wornPaint } from '../meta/mastery';
+import type { PaintId } from '../meta/paint';
+import { TRAILS, rankXpNeeded } from '../meta/rank';
 import type { ChatterMode, SaveData, Settings, TrailId } from '../meta/save';
 import { decodeTransmission, SIGNAL_LETTERS, SIGNAL_MESSAGE } from '../meta/transmission';
 import { VesselArt, vesselIcon } from '../render/vessels';
@@ -26,10 +29,11 @@ import { castRole, signatureLine } from './cast';
 import { OpeningCrawl } from './crawl';
 import { $, el, esc, focusables, moveFocus, pips } from './dom';
 import { evolutionPath } from './evolution';
+import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
 
-export type ScreenId = 'title' | 'hangar' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'hud';
+export type ScreenId = 'title' | 'hangar' | 'storm' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'hud';
 
 /** Mouse/touch actions on a lobby slot card. */
 export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'leave';
@@ -43,6 +47,9 @@ export interface LobbyView {
   allowCtrl: boolean;
   /** `?bots`: show "Add bot". */
   bots: boolean;
+  /** Storm Level the squad will fly at, and the ultimate fitted to a ship. */
+  storm: number;
+  ult(ship: ShipId): UltId;
 }
 
 /** Co-op extras for the level-up screen: whose pick it is and how they control it. */
@@ -94,7 +101,7 @@ export interface ResultsStory {
   retreat?: boolean;
 }
 
-type LogTab = 'entries' | 'cast' | 'fleet';
+type LogTab = 'entries' | 'guide' | 'cast' | 'fleet';
 
 /** Desktop (Electron) build extras; the web build passes null and shows neither. */
 export interface DesktopUi {
@@ -123,6 +130,10 @@ export interface UiCallbacks {
   cashOut(): void;
   buy(id: string): boolean;
   selectShip(id: ShipId): void;
+  /** Storm Level for the next runs. */
+  setStorm(level: number): void;
+  fitUlt(ship: ShipId, ult: UltId): void;
+  setPaint(ship: ShipId, paint: PaintId): void;
   settingsChanged(s: Settings): void;
   resetSave(): void;
   toTitle(): void;
@@ -180,7 +191,7 @@ export class UI {
     this.vessels.setResolution(4);
     this.cb = cb;
     this.desktop = desktop;
-    const ids: ScreenId[] = ['title', 'hangar', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results'];
+    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results'];
     for (const id of ids) {
       const s = el(`<section class="screen" id="screen-${id}" hidden></section>`);
       this.screens.set(id, s);
@@ -226,7 +237,7 @@ export class UI {
     if (id !== 'pause') this.pauseGrace = 0;
     this.pauseBtn.hidden = id !== 'hud';
     this.tutorialEl.style.visibility = id === 'hud' ? 'visible' : 'hidden';
-    this.topbar.hidden = !(id === 'title' || id === 'hangar' || id === 'workshop' || id === 'records' || id === 'log');
+    this.topbar.hidden = !(id === 'title' || id === 'hangar' || id === 'storm' || id === 'workshop' || id === 'records' || id === 'log');
   }
 
   private screen(id: ScreenId): HTMLElement {
@@ -348,7 +359,7 @@ export class UI {
       if (id === 'pause') this.cb.resume();
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
-      else if (id === 'hangar' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
+      else if (id === 'hangar' || id === 'storm' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
       return;
     }
     if (id === 'title' && (e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) {
@@ -416,7 +427,7 @@ export class UI {
       if (id === 'pause') this.cb.resume();
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
-      else if (id === 'hangar' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
+      else if (id === 'hangar' || id === 'storm' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
     }
   }
 
@@ -483,7 +494,7 @@ export class UI {
       <div class="title-left">
         <h1 class="logo"><span>ALLIED BEACON FLEET</span>SHARD<br/>STORM</h1>
         <p class="tagline">Captain one small starship against the Shardstorm, a crystal armada led by an overlord who writes poetry. Your guns fire on their own: steer, dash through the swarm, chain the combo and hold the line for 10:00.</p>
-        <button class="btn btn-primary" data-act="play">Play <span class="key">${touch ? 'TAP' : 'ENTER'}</span></button>
+        <button class="btn btn-primary" data-act="play"><span>Play${save.storm.level > 0 ? `<small>Storm Level ${save.storm.level}</small>` : ''}</span> <span class="key">${touch ? 'TAP' : 'ENTER'}</span></button>
         <div class="menu-grid">
           <button class="btn btn-gold wide" data-act="daily">
             <span>Daily Run</span>
@@ -498,8 +509,9 @@ export class UI {
           <button class="btn" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : `◈ ${formatNumber(save.cores)}`}</span></button>
           <button class="btn" data-act="log"><span>Ship's Log</span><span class="meta">${unread > 0 ? `<span class="badge badge-ice">${unread} NEW</span>` : `${logCount}/${STORY.logbook.length}`}</span></button>
           <button class="btn" data-act="records"><span>Records</span><span class="meta">${Object.keys(save.achievements).length}/${ACHIEVEMENTS.length}</span></button>
-          <button class="btn${this.desktop ? '' : ' wide'}" data-act="settings"><span>Settings</span><span class="meta"></span></button>
-          ${this.desktop ? '<button class="btn" data-act="quit"><span>Quit to desktop</span><span class="meta"></span></button>' : ''}
+          <button class="btn" data-act="storm"><span>Storm Level</span><span class="meta">${stormMeta(save)}</span></button>
+          <button class="btn" data-act="settings"><span>Settings</span><span class="meta"></span></button>
+          ${this.desktop ? '<button class="btn wide" data-act="quit"><span>Quit to desktop</span><span class="meta"></span></button>' : ''}
         </div>
         <p class="hint">${touch ? 'Drag to move · tap DASH or a second finger to dash · tap the gold ring for your ultimate' : 'WASD / arrows to move · SPACE to dash · Q for your ultimate · ESC to pause'}</p>
       </div>
@@ -519,6 +531,7 @@ export class UI {
     this.bind(s, '[data-act="daily"]', () => this.cb.play(true));
     this.bind(s, '[data-act="coop"]', () => this.cb.openCoop());
     this.bind(s, '[data-act="hangar"]', () => this.showHangar(save));
+    this.bind(s, '[data-act="storm"]', () => this.showStorm(save));
     this.bind(s, '[data-act="workshop"]', () => this.showWorkshop(save));
     this.bind(s, '[data-act="records"]', () => this.showRecords(save));
     this.bind(s, '[data-act="log"]', () => this.showLog(save));
@@ -528,6 +541,29 @@ export class UI {
     this.renderTopbar(save);
     this.show('title');
     this.focusFirst('title', '[data-act="play"]');
+  }
+
+  // ───────────────────────── Storm Levels ─────────────────────────
+
+  showStorm(save: SaveData, redraw = false): void {
+    const s = this.screen('storm');
+    s.className = 'screen scrim-heavy';
+    s.innerHTML = `<div class="sub">
+      <div class="sub-head"><div><div class="eyebrow">Choose your weather</div><h2>Storm Level</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">ESC</span></button></div>
+      ${stormHtml(save)}
+    </div>`;
+    this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
+    this.bind(s, '[data-act="launch"]', () => this.cb.play(false));
+    this.bind(s, '[data-storm]', (b) => {
+      this.cb.setStorm(Number(b.dataset.storm));
+      const top = s.scrollTop;
+      this.showStorm(save, true);
+      s.scrollTop = top;
+    });
+    this.renderTopbar(save);
+    this.show('storm');
+    this.focusFirst('storm', `[data-storm="${save.storm.level}"]`);
+    if (!redraw) s.querySelector(`[data-storm="${save.storm.level}"]`)?.scrollIntoView({ block: 'nearest' });
   }
 
   // ───────────────────────── Hangar ─────────────────────────
@@ -547,7 +583,7 @@ export class UI {
       const ach = def.unlockAchievement ? achievementDef(def.unlockAchievement) : null;
       const prog = ach?.progress?.(save);
       const w = WEAPONS[def.weapon];
-      const ult = ULTS[SHIP_ULT[id]];
+      const ult = ULTS[fittedUlt(save, id)];
       const v = STORY.vessels[id];
       const cap = characterById(STORY.pilots[id]);
       return `<div class="panel card ship-card${save.ship === id ? ' selected' : ''}${unlocked ? '' : ' locked'}" data-ship="${id}" style="--sc:${def.color}">
@@ -563,19 +599,31 @@ export class UI {
             ? `<button class="btn btn-sm" data-select="${id}" ${save.ship === id ? 'disabled' : ''}>${save.ship === id ? 'Selected' : 'Select'}</button>`
             : `<div class="dim">🔒 ${esc(def.unlockText)}${prog ? ` <span class="num">(${prog[0]}/${prog[1]})</span>` : ''}</div>`
         }
+        ${unlocked ? masteryHtml(save, id) : ''}
       </div>`;
     }).join('');
     s.innerHTML = `<div class="sub">
       <div class="sub-head"><div><div class="eyebrow">Allied Beacon Fleet · Choose your ship</div><h2>Hangar</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">ESC</span></button></div>
       ${launch ? '<button class="btn btn-primary" data-act="launch">Launch solo · Normal run</button>' : ''}
       <div class="grid-cards">${cards}</div>
+      <p class="hint">${esc(lendHint)}</p>
     </div>`;
     s.querySelectorAll<HTMLElement>('[data-art]').forEach((n) => {
       const id = n.dataset.art as ShipId;
-      n.appendChild(this.shipArt(id, isShipUnlocked(save, id) ? SHIPS[id].color : '#4a4a66', !isShipUnlocked(save, id)));
+      n.appendChild(this.shipArt(id, isShipUnlocked(save, id) ? paintOf(id, wornPaint(save, id)).color : '#4a4a66', !isShipUnlocked(save, id)));
     });
     this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
     this.bind(s, '[data-act="launch"]', () => this.cb.play(false));
+    // Swapping keeps the page where it is and the focus on the button just used.
+    const swap = (b: HTMLElement, sel: string, apply: () => void) => {
+      const top = s.scrollTop;
+      apply();
+      this.showHangar(save, launch);
+      s.scrollTop = top;
+      this.focusFirst('hangar', `[data-ship="${b.dataset.ship}"] ${sel}`);
+    };
+    this.bind(s, '[data-ult]', (b) => swap(b, `[data-ult="${b.dataset.ult}"]`, () => this.cb.fitUlt(b.dataset.ship as ShipId, b.dataset.ult as UltId)));
+    this.bind(s, '[data-paint]', (b) => swap(b, `[data-paint="${b.dataset.paint}"]`, () => this.cb.setPaint(b.dataset.ship as ShipId, b.dataset.paint as PaintId)));
     this.bind(s, '[data-select]', (b) => {
       this.cb.selectShip(b.dataset.select as ShipId);
       this.showHangar(save, launch);
@@ -625,7 +673,7 @@ export class UI {
             <div class="slot-name"><h3>${esc(def.name)}</h3><span>${esc(vessel?.shipName ?? def.trait)}</span></div>
             <button class="slot-arrow" data-lobby="right" aria-label="Next ship" ${canCycle ? '' : 'disabled'}>▶</button>
           </div>
-          <div class="slot-desc">${esc(def.trait)} <span class="dim">Starts with <b style="color:${w.color}">${esc(w.name)}</b>. Ultimate: <b class="ult-ink">${esc(ULTS[SHIP_ULT[slot.ship]].name)}</b>.</span></div>
+          <div class="slot-desc">${esc(def.trait)} <span class="dim">Starts with <b style="color:${w.color}">${esc(w.name)}</b>. Ultimate: <b class="ult-ink">${esc(ULTS[view.ult(slot.ship)].name)}</b>.</span></div>
           ${
             slot.ready
               ? `<button class="btn btn-sm slot-ready is-ready" data-lobby="ready"><span>Ready ✓</span>${lab ? `<span class="key">${esc(lab.back)}<span class="k-word"> cancel</span></span>` : ''}</button>`
@@ -636,7 +684,7 @@ export class UI {
       })
       .join('');
     s.innerHTML = `<div class="sub lobby-wrap">
-      <div class="sub-head"><div><div class="eyebrow">Local co-op · one screen · 2–4 captains</div><h2>Assemble the Squadron</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">${view.pads.length > 0 ? 'ESC · Ⓑ' : 'ESC'}</span></button></div>
+      <div class="sub-head"><div><div class="eyebrow">Local co-op · one screen · 2–4 captains${view.storm > 0 ? ` · Storm Level ${view.storm}` : ''}</div><h2>Assemble the Squadron</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">${view.pads.length > 0 ? 'ESC · Ⓑ' : 'ESC'}</span></button></div>
       <div class="lobby">${cards}</div>
       <div class="lobby-foot">
         <div class="lobby-status" id="lobby-status"></div>
@@ -828,7 +876,6 @@ export class UI {
         ${toggle('damageNumbers', 'Damage numbers', 'Show numbers when enemies are hit', st.damageNumbers)}
         ${toggle('breakReminder', 'Break reminder', 'A gentle nudge after an hour of play', st.breakReminder)}
         ${toggle('showFps', 'Show FPS', 'Performance overlay', st.showFps)}
-        ${toggle('hardMode', 'Nightmare mode', save.rank >= HARD_MODE_RANK ? 'Tougher, faster enemies; ×1.5 score' : `Unlocks at rank ${HARD_MODE_RANK}`, st.hardMode, save.rank < HARD_MODE_RANK)}
         <div class="setting"><label for="set-trail">Ship trail<small>Unlock more by ranking up</small></label><select id="set-trail">${trails}</select></div>
         ${
           from === 'title'
@@ -848,7 +895,6 @@ export class UI {
       damageNumbers: ($(s, '#set-damageNumbers') as HTMLInputElement).checked,
       breakReminder: ($(s, '#set-breakReminder') as HTMLInputElement).checked,
       showFps: ($(s, '#set-showFps') as HTMLInputElement).checked,
-      hardMode: ($(s, '#set-hardMode') as HTMLInputElement).checked,
       trail: ($(s, '#set-trail') as HTMLSelectElement).value as TrailId,
       chatter: ($(s, '#set-chatter') as HTMLSelectElement).value as ChatterMode,
     });
@@ -1231,7 +1277,10 @@ export class UI {
         return `<div class="mission"><span class="m-text">${esc(missionText(m))}</span><span class="m-reward">+${missionReward(m.tier)} ◈</span><div class="meter"><i style="width:${(k * 100).toFixed(1)}%"></i></div></div>`;
       })
       .join('');
+    const level = sum.storm.level;
+    const weather = level > 0 ? ` · Storm Level ${level}` : '';
     const unlocks = [
+      ...goalUnlocks(sum),
       ...story.newLog.map(
         (e) =>
           `<div class="unlock log-unlock"><b>NEW LOG ENTRY</b><span>${esc(e.title)}</span><button class="btn btn-sm" data-log="${esc(e.id)}">Read</button></div>`,
@@ -1246,7 +1295,7 @@ export class UI {
       <div class="results-head">
         ${coop ? '' : '<div class="res-ship" aria-hidden="true"></div>'}
         <div>
-          <div class="eyebrow">${head} · ${formatTime(r.time)}${coop ? ` · Co-op · ${r.players} captains` : ''}${r.daily ? ' · Daily Run' : ''}${r.hard ? ' · Nightmare' : ''}</div>
+          <div class="eyebrow">${head} · ${formatTime(r.time)}${coop ? ` · Co-op · ${r.players} captains` : ''}${r.daily ? ' · Daily Run' : ''}${weather}</div>
           <div class="big-score" id="res-score">0</div>
           <div class="dim">${
             coop
@@ -1262,7 +1311,7 @@ export class UI {
       </div>
       ${review?.cause ? `<p class="res-cause">${esc(review.cause)}</p>` : ''}
       <div class="result-actions">
-        <button class="btn btn-primary" data-act="again"><span>Play again<small>${mode}${r.hard ? ' · Nightmare' : ''}</small></span><span class="key">${touch ? 'TAP' : coop ? 'ENTER · E · Ⓐ' : 'ENTER'}</span></button>
+        <button class="btn btn-primary" data-act="again"><span>Play again<small>${mode}${weather}</small></span><span class="key">${touch ? 'TAP' : coop ? 'ENTER · E · Ⓐ' : 'ENTER'}</span></button>
         ${!coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
         <button class="btn btn-gold" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : goal ? `${formatNumber(goal.missing)} ◈ to go` : ''}</span></button>
         <button class="btn" data-act="menu">Return to title</button>
@@ -1288,6 +1337,7 @@ export class UI {
             <div class="rank-row"><span class="eyebrow">Rank ${save.rank}</span><span class="dim num">+${formatNumber(sum.rankXpGained)} XP</span></div>
             <div class="meter" style="--c: var(--violet);margin-top:6px"><i id="res-rank" style="width:${sum.rankUps.length ? 0 : ((sum.rankXpBefore / need) * 100).toFixed(1)}%"></i></div>
           </div>
+          ${sum.mastery.map(masteryGainHtml).join('')}
         </div>
         <div class="panel">
           <h3 style="margin-bottom:8px">Cores earned</h3>
@@ -1300,7 +1350,7 @@ export class UI {
       <div class="panel"><div class="rank-row"><h3>Missions</h3></div>${missions}</div>
     </div>`;
 
-    s.querySelector('.res-ship')?.appendChild(this.shipArt(r.ship, SHIPS[r.ship].color));
+    s.querySelector('.res-ship')?.appendChild(this.shipArt(r.ship, paintOf(r.ship, wornPaint(save, r.ship)).color));
     s.querySelectorAll<HTMLElement>('[data-pilot-ship]').forEach(n => {
       const i = Number(n.dataset.pilotShip), pilot = r.team?.[i];
       if (pilot) n.appendChild(vesselIcon(this.vessels, pilot.ship, pilotColor(i), 56));
@@ -1315,6 +1365,12 @@ export class UI {
     this.bind(s, '[data-act="workshop"]', () => this.showWorkshop(save));
     this.bind(s, '[data-act="change-ship"]', () => { if (!this.inGrace()) this.showHangar(save, true); });
     this.bind(s, '[data-act="transmission"]', () => { if (!this.inGrace()) this.showTransmission(save); });
+    this.bind(s, '[data-act="storm"]', () => {
+      if (this.inGrace()) return;
+      this.cb.setStorm(sum.storm.opened ?? save.storm.level);
+      this.showStorm(save);
+    });
+    this.bind(s, '[data-act="guide"]', () => this.showLog(save, { tab: 'guide' }));
     this.bind(s, '[data-act="menu"]', () => this.cb.toTitle());
     this.bind(s, '[data-log]', (b) => this.showLog(save, { entry: b.dataset.log }));
     this.renderTopbar(save);
@@ -1469,6 +1525,7 @@ export class UI {
 
     const tabs: [LogTab, string, string][] = [
       ['entries', 'Entries', `${unlockedCount}/${rows.length}`],
+      ['guide', 'Field Guide', `${guideFound(save)}/${GUIDE.length}`],
       ['cast', 'Crew & cast', String(STORY.characters.length)],
       ['fleet', 'Vessels', String(SHIP_IDS.length)],
     ];
@@ -1483,6 +1540,7 @@ export class UI {
 
     let body = '';
     if (this.logTab === 'entries') body = this.logEntriesHtml(rows, reading);
+    else if (this.logTab === 'guide') body = guideHtml(save);
     else if (this.logTab === 'cast') body = this.castHtml();
     else body = this.fleetHtml(save);
 

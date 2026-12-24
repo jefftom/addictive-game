@@ -108,8 +108,44 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
 | **Rank**          | every run's score + time         | new weapons/relics into the pool, cores    |
 | **Missions** (3)  | specific goals, tiered           | cores; replaced with harder ones           |
 | **Achievements**  | milestones                       | unlock new ships                           |
+| **Storm Levels**  | winning at the highest open one  | the next level, score and cores, ship marks |
+| **Ship mastery**  | rank XP, per ship flown          | cores, a lendable ultimate, two paints     |
+| **Field Guide**   | meeting, beating, carrying       | cores at each quarter of its entries       |
 | **Daily Run**     | one seeded run per day           | streak bonus cores, daily best             |
 | **Personal best** | score / time / combo             | "NEW BEST" fanfare, ghost bar in the HUD   |
+
+### Storm Levels, mastery and the Field Guide
+
+**Storm Levels** (`src/game/content/storm.ts`) are the answer to "I won, now what?". The first
+win (or rank 7) opens level 1; winning at the highest open level opens the next, up to 10. Each
+level keeps every rule below it and adds 4.5% to enemy hulls and damage:
+
+| Level | Rule |
+|---|---|
+| 1 Stiff Breeze | Enemies fly 10% faster |
+| 2 Full House | 25% more enemies |
+| 3 Promotions | Elites arrive half again as often |
+| 4 Bodyguards | Capital ships bring two elites along |
+| 5 Short Rations | Hearts repair half as much |
+| 6 Nightmare | The old Nightmare switch: tougher, faster, denser |
+| 7 Overqualified | Every elite has one more twist |
+| 8 Rude Interruptions | Surges close in every 30 s instead of 45 s |
+| 9 Early Arrival | The spawn clock gets a minute ahead over the first 5:00 |
+| 10 Double Billing | Keeper and understudy hold the last gate together |
+
+A level pays +15% score and +8% cores per rung, plus a one-time prize for its first win. The
+ladder screen marks which ships have won each rung. The Daily Run always flies at level 0, so
+everyone gets the same storm. Saves with Nightmare switched on, or its achievement, start with
+level 6 open. The level is a choice, never a gate: nothing else in the game asks for one.
+
+**Ship mastery** (`src/meta/mastery.ts`): a ship earns the same XP the run gives your rank.
+Level 2 pays cores, level 3 lets any ship fit its ultimate, level 4 opens a racing paint and
+level 5 the white one. Paints are solo-only (co-op hulls keep their P1–P4 colours) and always
+cool, because warm hulls belong to the Lattice.
+
+**Field Guide** (Ship's Log): one entry per enemy, captain, twist, signal, weapon, evolution,
+relic and resonance. Entries stay "?" with a hint on how to find them; pay-outs come at 25, 50,
+75 and 100%.
 
 ### 3.5 Co-op (local, 2–4 captains)
 
@@ -134,6 +170,8 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
 | **Nested progress** | combo → level → boss → mission → rank → ship | There's always a goal seconds, minutes and runs away |
 | **Mastery curve** | perfect dash, combo upkeep, build synergies | Skill growth is the long-lasting hook |
 | **Progressive reveal** | weapons and relics unlock by rank | New content keeps arriving after the first few hours |
+| **Chosen difficulty** | Storm Levels 0–10, marked per ship | A win raises the question "could I do that one higher?", and the player answers it |
+| **Collection** | Field Guide entries with hints | Known gaps are more inviting than unknown ones |
 | **Daily ritual + streak** | seeded daily run, flame streak counter | A reason to come back tomorrow |
 | **Loss → progress** | every run pays cores and rank XP | Losing still moves you forward, so it doesn't sting |
 | **Sensory reward** | rising-pitch pickup chimes, hit-stop, shake, slow-mo | Moment-to-moment satisfaction |
@@ -356,7 +394,17 @@ The main quantitative bands pass. Held-out rate bands pass with the specified 5-
 
 See [task 4 verification](verification/04-verify-and-ship.md) for all layers, the final co-op recheck, heap growth, host load, and known readability findings.
 
+**Storm Levels**, veteran bot (rank 10, Workshop at 3/3/3/2/3), 12–24 runs per level, so treat them
+as a shape and not as exact figures: level 0 wins 83%, 3 wins 67%, 6 wins 50%, 8 wins 33%,
+9 wins 42%, 10 wins 8%.
+
 ### Lessons from tuning
+
+- **Rules alone made a flat ladder.** With only the named rules the bot still won 60% at level
+  10, because strong builds absorb any single twist. A steady hull and damage step under the
+  rules gave it a slope. At 6% per level the top was over by 3:00, hence 4.5%.
+- **A head start belongs late.** Level 9 first moved the spawn clock from second one and most
+  runs died to the first captain. Building it up over five minutes lifted wins from 0 to 42%.
 
 - **The cap binds in large squads.** More spawn budget does little once the live-enemy cap is full. Ordinary HP and boss HP are the useful difficulty controls; fight duration guards against a spongy Warden. Small multiplier changes can change targeting, drops and upgrades, so compare matched seeds and confirm on a second seed block. Bots revive more reliably than many human squads; real 3–4-player playtesting remains required.
 - **Cheap enemies starved expensive ones.** The first director spent its budget

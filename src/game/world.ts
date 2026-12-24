@@ -51,13 +51,14 @@ import type {
   Pickup,
   PickupKind,
   Player,
+  PlayerConfig,
   PlayerRunStats,
   Projectile,
   RelicId,
   Ring,
   RunConfig,
   Sentry,
-  ShipId,
+  SignalId,
   Spark,
   Stats,
   Strike,
@@ -65,6 +66,7 @@ import type {
   WeaponId,
   WeaponInstance,
 } from './types';
+import { STORM, stormScore } from './content/storm';
 import { SHIP_ULT, ULT_CHARGE } from './content/ults';
 import { RAM_SPEED, chargeForKill, chargeUlt, startUlt, ultReady, updateUlts } from './ultimates';
 import { updateWeapons } from './weapons';
@@ -96,6 +98,12 @@ export interface RunStats {
   /** Mid-run signals answered, and couriers among them. */
   signals: number;
   couriers: number;
+  /** Most picks out of a single cache. */
+  bestHaul: number;
+  /** For the Field Guide: destroyed by kind, elite twists beaten, signals answered. */
+  felled: Partial<Record<EnemyKind, number>>;
+  twists: AffixId[];
+  answered: SignalId[];
 }
 
 export interface Build {
@@ -241,6 +249,10 @@ export class World {
     ults: 0,
     signals: 0,
     couriers: 0,
+    bestHaul: 1,
+    felled: {},
+    twists: [],
+    answered: [],
   };
   private noHitT = 0;
   private nextId = 1;
@@ -270,7 +282,7 @@ export class World {
     this.signals = new Signals(root.fork(5));
     const n = cfg.players.length;
     this.coop = n > 1;
-    this.players = cfg.players.map((pc, pid) => this.makePlayer(pid, pc.ship, n));
+    this.players = cfg.players.map((pc, pid) => this.makePlayer(pid, pc, n));
     for (const p of this.players) {
       this.addWeapon(SHIPS[p.ship].weapon, p.pid);
       this.refreshStats(p.pid);
@@ -280,10 +292,11 @@ export class World {
     }
   }
 
-  private makePlayer(pid: number, ship: ShipId, n: number): PlayerState {
+  private makePlayer(pid: number, { ship, ult }: PlayerConfig, n: number): PlayerState {
     return {
       pid,
       ship,
+      ult: ult ?? SHIP_ULT[ship],
       x: n > 1 ? (pid - (n - 1) / 2) * SPAWN_SPACING : 0,
       y: 0,
       vx: 0,
@@ -534,7 +547,7 @@ export class World {
 
   moveSpeed(p: PlayerState = this.players[0]!): number {
     let s = p.stats.speed;
-    if (p.ultT > 0 && SHIP_ULT[p.ship] === 'ram') s *= RAM_SPEED;
+    if (p.ultT > 0 && p.ult === 'ram') s *= RAM_SPEED;
     if (this.combo >= 40 && this.hasRelic('fever', p.pid)) s *= 1.15;
     if (this.cfg.daily === 'hyper') s *= 1.1;
     if (p.slipT > 0) s *= GATES.boost;
@@ -542,7 +555,7 @@ export class World {
   }
 
   scoreMult(): number {
-    return this.cfg.hardMode ? 1.5 : 1;
+    return Math.max(stormScore(this.cfg.storm), this.cfg.hardMode ? 1.5 : 1);
   }
 
   // ───────────────────────────── main update ─────────────────────────────
@@ -1171,6 +1184,7 @@ export class World {
     const def = ENEMIES[e.kind];
     const killer = this.players[owner]!;
     this.runStats.kills++;
+    this.runStats.felled[e.kind] = (this.runStats.felled[e.kind] ?? 0) + 1;
     killer.run.kills++;
     if (viaDash) {
       this.runStats.dashKills++;
@@ -1202,6 +1216,7 @@ export class World {
       this.events.push({ t: 'bossdead', x: e.x, y: e.y, name: def.name });
     } else if (e.elite) {
       this.runStats.elites++;
+      for (const id of e.affixes) if (!this.runStats.twists.includes(id)) this.runStats.twists.push(id);
       this.dropPickup('cache', e.x, e.y, 1);
       const cores = this.hasRelic('bounty', owner) ? 6 : 3;
       this.dropPickup('core', e.x, e.y, cores);
@@ -1870,7 +1885,7 @@ export class World {
         this.addXp(pk.value, pid);
         break;
       case 'heart':
-        this.heal(pk.value, pid);
+        this.heal(pk.value * (this.cfg.storm >= STORM.rations ? STORM.hearts : 1), pid);
         break;
       case 'magnet':
         this.magnetizeAll();
@@ -1885,6 +1900,7 @@ export class World {
       case 'cache':
         p.cacheHaul = rollCache(this, p);
         p.pendingCaches += p.cacheHaul;
+        this.runStats.bestHaul = Math.max(this.runStats.bestHaul, p.cacheHaul);
         if (p.cacheHaul > 1) this.events.push({ t: 'jackpot', n: p.cacheHaul, x: p.x, y: p.y, pid });
         break;
     }

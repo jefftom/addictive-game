@@ -31,12 +31,12 @@ import { ALIEN_ART, FLEET_GLOW, FLEET_RIM, SHIP_ART, VesselArt, fragmentsOf, mix
 
 export const DOWNED_ACCENT = '#8890b0';
 
-export function pilotColors(world: World, pid: number, soloTrail: string): { accent: string; trail: string } {
+export function pilotColors(world: World, pid: number, soloTrail: string, soloPaint: string | null = null): { accent: string; trail: string } {
   if (world.coop) {
     const accent = PLAYER_COLORS[pid % PLAYER_COLORS.length]!;
     return { accent, trail: accent };
   }
-  return { accent: SHIPS[world.players[pid]!.ship].color, trail: soloTrail };
+  return { accent: soloPaint ?? SHIPS[world.players[pid]!.ship].color, trail: soloTrail };
 }
 
 /** Telegraph leads mirror enemyai.ts; negative out-of-range timers stay bounded. */
@@ -350,12 +350,14 @@ export class EntityFx {
 
   /** Sprites still to pre-bake (spread over frames so first sightings never hitch). */
   private warm: (() => void)[] = [];
+  /** Hull colour chosen in the Hangar (solo only; squads wear their pilot colours). */
+  paint: string | null = null;
   private roster: { ship: ShipId; accent: string; trail: string; coop: boolean }[] = [];
   private giants = false;
 
   /** Prioritize the current squad, and remember it across resolution/glow changes. */
   warmPilots(world: World, soloTrail = '#7ff9ff'): void {
-    this.roster = world.players.map(p => ({ ship: p.ship, ...pilotColors(world, p.pid, soloTrail), coop: world.coop }));
+    this.roster = world.players.map(p => ({ ship: p.ship, ...pilotColors(world, p.pid, soloTrail, this.paint), coop: world.coop }));
     this.giants = world.cfg.daily === 'giants';
     this.queueWarm();
   }
@@ -1633,7 +1635,7 @@ export class EntityFx {
       }
       const crowded = near >= (this.readability ? 8 : LOCATOR_CROWD);
       st.locator += ((crowded ? 1 : 0) - st.locator) * damp(crowded ? 6 : 2, Math.max(rdt, 1e-4));
-      const colors = pilotColors(world, p.pid, trailColor);
+      const colors = pilotColors(world, p.pid, trailColor, this.paint);
       this.pilotView.k = v.k * ps;
       this.pilotView.ox = v.ox + p.x * v.k * (1 - ps);
       this.pilotView.oy = v.oy + p.y * v.k * (1 - ps);

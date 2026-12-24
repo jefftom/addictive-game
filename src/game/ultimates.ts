@@ -1,6 +1,6 @@
 import { cos, hypot, sin } from '../core/dmath';
 import { TAU, clamp } from '../core/math';
-import { SHIP_ULT, ULTS, ULT_BOSS_DAMAGE, ULT_CHARGE, ULT_COOP_NEED } from './content/ults';
+import { ULTS, ULT_BOSS_DAMAGE, ULT_CHARGE, ULT_COOP_NEED } from './content/ults';
 import { relicUltEnd, relicUltStart } from './relics';
 import type { Enemy } from './types';
 import type { PlayerState, World } from './world';
@@ -66,7 +66,7 @@ function inReach(world: World, x: number, y: number, radius: number): Enemy[] {
 }
 
 export function startUlt(world: World, p: PlayerState): void {
-  const id = SHIP_ULT[p.ship];
+  const id = p.ult;
   p.ultCharge = 0;
   p.ultT = ULTS[id].duration;
   p.ultTick = 0;
@@ -91,7 +91,7 @@ export function updateUlts(world: World, dt: number): void {
     }
     p.ultT -= dt;
     p.ultTick -= dt;
-    switch (SHIP_ULT[p.ship]) {
+    switch (p.ult) {
       case 'finale':
         finale(world, p);
         break;
@@ -109,7 +109,7 @@ export function updateUlts(world: World, dt: number): void {
     }
     if (p.ultT <= 0) {
       relicUltEnd(world, p);
-      world.events.push({ t: 'ultend', id: SHIP_ULT[p.ship], x: p.x, y: p.y, pid: p.pid });
+      world.events.push({ t: 'ultend', id: p.ult, x: p.x, y: p.y, pid: p.pid });
     }
   }
 }

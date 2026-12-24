@@ -2,12 +2,15 @@ import { formatNumber, formatTime } from '../core/math';
 import { Rng, dateKey } from '../core/rng';
 import { BOSS_SCHEDULE, ENEMIES } from '../game/content/enemies';
 import { SHIPS, SHIP_IDS } from '../game/content/ships';
+import { MAX_STORM, stormCores, stormPrize } from '../game/content/storm';
 import { WORKSHOP, workshopCost, type WorkshopDef } from '../game/content/workshop';
 import type { ShipId } from '../game/types';
 import { checkAchievements, type AchievementDef } from './achievements';
 import { recordDaily, dailyBonus } from './daily';
+import { applyGuide, type GuideEntry } from './guide';
 import { applyRunToMissions, missionDef, missionReward, missionText, refillMissions } from './missions';
-import { rankCoreBonus, rankReward, rankXpForRun, rankXpNeeded } from './rank';
+import { MASTERY_XP, MAX_MASTERY, masteryCores, masteryFraction, masteryLevel, masteryReward } from './mastery';
+import { STORM_RANK, rankCoreBonus, rankReward, rankXpForRun, rankXpNeeded } from './rank';
 import { isCoopResult, pilotCount, type RunResult } from './result';
 import type { MissionState, SaveData } from './save';
 
@@ -36,6 +39,19 @@ export interface RunSummary {
   prevBest: { score: number; time: number; combo: number };
   nearMiss: string | null;
   daily: { streak: number; first: boolean; best: boolean; bonus: number } | null;
+  /** Storm Level flown, whether this was its first win, and the level that win opened. */
+  storm: { level: number; first: boolean; opened: number | null };
+  /** One entry per ship flown. */
+  mastery: MasteryGain[];
+  /** Field Guide entries met for the first time. */
+  discoveries: GuideEntry[];
+}
+
+export interface MasteryGain {
+  ship: ShipId;
+  before: number;
+  after: number;
+  levelUps: { level: number; reward: string }[];
 }
 
 /** Core reward for score and survival time (before collected cores, missions, etc.). */
@@ -89,6 +105,9 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
   st.gems += r.gems;
   st.perfects += coop ? (r.perfectsTeam ?? r.perfects) : r.perfects;
   st.evolutions += r.evolutions;
+  st.ults += r.ults ?? 0;
+  st.signals += r.signals ?? 0;
+  st.couriers += r.couriers ?? 0;
   if (r.victory) st.victories++;
   const newBest = coop
     ? { score: r.score > prevBest.score && save.coop.runs > 0, time: r.time > st.bestTime && st.runs > 1, combo: false }
@@ -117,6 +136,11 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
   const rewards: RewardLine[] = [];
   rewards.push({ label: 'Score & survival', amount: baseCores(rewardScore, r.time, r.coreGain) });
   if (r.coresCollected > 0) rewards.push({ label: 'Cores collected', amount: Math.round(r.coresCollected * r.coreGain) });
+  const flown = r.storm ?? 0;
+  if (flown > 0) rewards.push({ label: `Storm Level ${flown}`, amount: Math.round(rewards.reduce((a, b) => a + b.amount, 0) * stormCores(flown)) });
+  const ships = coop && r.team ? [...new Set(r.team.map((t) => t.ship))] : [r.ship];
+  const storm = recordStorm(save, r, ships);
+  if (storm.first) rewards.push({ label: `First win on Storm Level ${flown}`, amount: stormPrize(flown) });
 
   let daily: RunSummary['daily'] = null;
   if (r.daily && !coop) {
@@ -142,6 +166,18 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
     rankUps.push({ rank: save.rank, reward: rankReward(save.rank) });
     rewards.push({ label: `Rank ${save.rank} bonus`, amount: rankCoreBonus(save.rank) });
   }
+
+  // The ladder also opens at a rank, for pilots who have not won yet.
+  if (save.storm.unlocked === 0 && save.rank >= STORM_RANK) storm.opened = save.storm.unlocked = 1;
+
+  // Ship mastery: every ship flown learns what the rank earned.
+  const mastery = ships.map((ship) => gainMastery(save, ship, gained));
+  for (const m of mastery) {
+    for (const u of m.levelUps) if (masteryCores(u.level) > 0) rewards.push({ label: `${SHIPS[m.ship].name}, mastery ${u.level}`, amount: masteryCores(u.level) });
+  }
+
+  const guide = applyGuide(save, r.finds);
+  if (guide.cores > 0) rewards.push({ label: 'Field Guide pay-out', amount: guide.cores });
 
   const totalCores = rewards.reduce((a, b) => a + b.amount, 0);
   save.cores += totalCores;
@@ -170,7 +206,32 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
     prevBest,
     nearMiss: nearMiss(save, r, prevBest),
     daily,
+    storm,
+    mastery,
+    discoveries: guide.fresh,
   };
+}
+
+/** Books a win on the ladder: the ship's best, and the next level if this was the highest one open. */
+function recordStorm(save: SaveData, r: RunResult, ships: ShipId[]): RunSummary['storm'] {
+  const level = r.storm ?? 0;
+  const out: RunSummary['storm'] = { level, first: false, opened: null };
+  if (!r.victory) return out;
+  const s = save.storm;
+  out.first = level > 0 && !Object.values(s.won).some((n) => n >= level);
+  // The Daily Run has its own modifier, so it opens the ladder but climbs no further.
+  for (const ship of ships) s.won[ship] = Math.max(s.won[ship] ?? 0, level);
+  if (level >= s.unlocked && s.unlocked < MAX_STORM) out.opened = s.unlocked = level + 1;
+  return out;
+}
+
+function gainMastery(save: SaveData, ship: ShipId, xp: number): MasteryGain {
+  const before = save.mastery[ship] ?? 0;
+  const after = before + xp;
+  save.mastery[ship] = after;
+  const levelUps: MasteryGain['levelUps'] = [];
+  for (let level = masteryLevel(before) + 1; level <= masteryLevel(after); level++) levelUps.push({ level, reward: masteryReward(ship, level) });
+  return { ship, before, after, levelUps };
 }
 
 /** One motivating line about how close the player came to something. */
@@ -195,6 +256,11 @@ export function nearMiss(save: SaveData, r: RunResult, prevBest: { score: number
     }
   }
   if (best) return best.text;
+  const xp = save.mastery[r.ship] ?? 0;
+  const level = masteryLevel(xp);
+  if (!isCoopResult(r) && level < MAX_MASTERY && masteryFraction(xp) >= 0.7) {
+    return `${formatNumber(MASTERY_XP[level]! - xp)} XP from mastery ${level + 1} with the ${SHIPS[r.ship].name}.`;
+  }
   if (prevBest.time > 0 && r.time < prevBest.time && r.time >= prevBest.time - 20) {
     return `${Math.ceil(prevBest.time - r.time)} seconds short of your longest run (${formatTime(prevBest.time)}).`;
   }

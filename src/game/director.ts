@@ -3,6 +3,7 @@ import { TAU, clamp } from '../core/math';
 import { rollAffixes } from './affixes';
 import { coopScaling, type CoopScaling } from './content/coop';
 import { BOSS_SCHEDULE, ENEMIES, SPAWNABLE, VICTORY_TIME } from './content/enemies';
+import { STORM, stormToughness } from './content/storm';
 import { Rng } from '../core/rng';
 import type { EnemyKind, RunConfig } from './types';
 import { primeUnderstudy } from './understudies';
@@ -44,12 +45,24 @@ export class Director {
     this.cfg = cfg;
     this.stoodIn = castUnderstudies(cfg);
     this.scale = coopScaling(cfg.players.length);
-    this.eliteT = 45 * this.scale.eliteEvery;
+    this.eliteT = 45 * this.eliteGap();
+  }
+
+  /** Storm Level 9: how far the clock the spawner believes in has run ahead of the run's. */
+  private head(t: number): number {
+    return this.cfg.storm >= STORM.early ? STORM.headStart * clamp(t / STORM.headBy, 0, 1) : 0;
+  }
+
+  /** Multiplier on the time between elites. */
+  private eliteGap(): number {
+    return this.scale.eliteEvery * (this.cfg.storm >= STORM.promotions ? STORM.eliteEvery : 1);
   }
 
   /** Threat points per second. */
   rate(t: number): number {
+    t += this.head(t);
     let r = 1.2 + 0.03 * t + 0.45 * pow(t / 60, 2);
+    if (this.cfg.storm >= STORM.crowd) r *= STORM.rate;
     if (this.cfg.daily === 'swarm') r *= 1.6;
     if (this.cfg.daily === 'giants') r *= 0.5;
     if (this.cfg.hardMode) r *= 1.15;
@@ -57,22 +70,23 @@ export class Director {
   }
 
   hpMult(t: number): number {
-    let m = 1 + t / 75 + pow(t / 180, 2.5);
+    const age = t + this.head(t);
+    let m = 1 + age / 75 + pow(age / 180, 2.5);
     // Overtime has to end: hulls double every 100 s, faster than any build can grow.
     if (t > VICTORY_TIME) m *= pow(2, (t - VICTORY_TIME) / 100);
-    return m * this.scale.hp;
+    return m * this.scale.hp * stormToughness(this.cfg.storm);
   }
 
   speedMult(t: number): number {
-    return 1 + Math.min(0.25, t / 1200);
+    return (1 + Math.min(0.25, (t + this.head(t)) / 1200)) * (this.cfg.storm >= STORM.breeze ? STORM.speed : 1);
   }
 
   dmgMult(t: number): number {
-    return 1 + t / 300 + Math.max(0, t - VICTORY_TIME) / 120;
+    return (1 + (t + this.head(t)) / 300 + Math.max(0, t - VICTORY_TIME) / 120) * stormToughness(this.cfg.storm);
   }
 
   bossHpMult(): number {
-    return (1 + this.overtimeCycle * 0.8) * this.scale.bossHp;
+    return (1 + this.overtimeCycle * 0.8) * this.scale.bossHp * stormToughness(this.cfg.storm);
   }
 
   nextBossInfo(t: number): { name: string; at: number } | null {
@@ -121,8 +135,13 @@ export class Director {
     // Bosses.
     const scheduled = BOSS_SCHEDULE[this.bossIdx];
     if (scheduled && t >= scheduled.at) {
-      const { kind, title } = this.bossAt(this.bossIdx++);
+      const slot = this.bossIdx++;
+      const { kind, title } = this.bossAt(slot);
       this.spawnBoss(world, kind, title);
+      if (this.cfg.storm >= STORM.double && slot === BOSS_SCHEDULE.length - 1) {
+        const partner = this.stoodIn[slot] ? scheduled : scheduled.understudy;
+        this.spawnBoss(world, partner.kind, partner.title);
+      }
     } else if (!scheduled && t >= this.nextOvertimeBoss) {
       const entry = this.overtimeBoss(this.overtimeCycle++);
       this.nextOvertimeBoss += OVERTIME_BOSS_INTERVAL;
@@ -161,9 +180,9 @@ export class Director {
     // Surges: a ring of enemies closing in from every side.
     this.surgeT -= dt;
     if (this.surgeT <= 0) {
-      this.surgeT = 45;
+      this.surgeT = this.cfg.storm >= STORM.surges ? STORM.surgeEvery : 45;
       // Draw from the seeded stream unconditionally so the sequence never depends on play.
-      const kind: EnemyKind = t > 150 && rng.chance(0.5) ? 'swarmling' : 'drifter';
+      const kind: EnemyKind = t + this.head(t) > 150 && rng.chance(0.5) ? 'swarmling' : 'drifter';
       const offset = rng.next() * TAU;
       if (!world.boss) {
         const n = Math.round((12 + t / 10) * (this.cfg.daily === 'giants' ? 0.5 : 1) * this.scale.surge);
@@ -184,12 +203,18 @@ export class Director {
     // Elites.
     this.eliteT -= dt;
     if (this.eliteT <= 0) {
-      this.eliteT = (this.cfg.daily === 'bounty' ? 25 : 50) * this.scale.eliteEvery;
-      const options = SPAWNABLE.filter((k) => k !== 'swarmling' && k !== 'tether' && ENEMIES[k].unlockAt <= t);
-      const kind = options.length > 0 ? rng.pick(options) : 'drifter';
+      this.eliteT = (this.cfg.daily === 'bounty' ? 25 : 50) * this.eliteGap();
       const pt = world.spawnPoint(80);
-      world.spawnEnemy(kind, pt.x, pt.y, true, rollAffixes(rng, this.eliteCount++, t, this.cfg.hardMode));
+      this.spawnElite(world, pt.x, pt.y);
     }
+  }
+
+  private spawnElite(world: World, x: number, y: number): void {
+    const rng = world.spawnRng;
+    const t = world.time;
+    const options = SPAWNABLE.filter((k) => k !== 'swarmling' && k !== 'tether' && ENEMIES[k].unlockAt <= t + this.head(t));
+    const kind = options.length > 0 ? rng.pick(options) : 'drifter';
+    world.spawnEnemy(kind, x, y, true, rollAffixes(rng, this.eliteCount++, t, this.cfg.hardMode, this.cfg.storm >= STORM.twists));
   }
 
   private chooseKind(t: number, rng: Rng): EnemyKind | null {
@@ -202,6 +227,7 @@ export class Director {
 
   private weightFor(kind: EnemyKind, t: number): number {
     const def = ENEMIES[kind];
+    t += this.head(t);
     if (t < def.unlockAt) return 0;
     // Ramp new enemy types in over 30 seconds.
     const ramp = clamp((t - def.unlockAt) / 30, 0.25, 1);
@@ -225,6 +251,12 @@ export class Director {
       e.summonT = 5;
       e.stateT = 2;
       primeUnderstudy(e, atan2(cy - e.y, cx - e.x));
+      if (this.cfg.storm >= STORM.guards) {
+        for (let i = 0; i < STORM.escort; i++) {
+          const b = a + (i === 0 ? 0.35 : -0.35);
+          this.spawnElite(world, cx + cos(b) * d, cy + sin(b) * d);
+        }
+      }
     }
     world.events.push({ t: 'boss', name: ENEMIES[kind].name, title });
   }

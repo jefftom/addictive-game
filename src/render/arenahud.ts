@@ -1,9 +1,10 @@
 import { TAU, clamp } from '../core/math';
 import { PLAYER_COLORS } from '../game/content/coop';
+import { BOSS_KINDS, ENEMIES } from '../game/content/enemies';
 import { SIGNALS } from '../game/content/signals';
-import { SHIP_ULT, ULTS } from '../game/content/ults';
+import { ULTS } from '../game/content/ults';
 import type { PlayerState, World } from '../game/world';
-import type { Signal } from '../game/types';
+import type { Enemy, Signal } from '../game/types';
 import { coopPanelLayout, type HudState } from './hud';
 import { edgeIndicator } from './pilots';
 import { FONT_BODY, FONT_DISPLAY, FONT_MONO, PAL } from './palette';
@@ -20,7 +21,7 @@ export interface ArenaHudState {
 
 /** 0..1: charge while filling, time left while running. */
 export function ultGauge(p: PlayerState): number {
-  return clamp(p.ultT > 0 ? p.ultT / ULTS[SHIP_ULT[p.ship]].duration : p.ultCharge, 0, 1);
+  return clamp(p.ultT > 0 ? p.ultT / ULTS[p.ult].duration : p.ultCharge, 0, 1);
 }
 
 function signalCount(s: Signal): { k: number; text: string } {
@@ -37,6 +38,29 @@ function signalCount(s: Signal): { k: number; text: string } {
   }
 }
 
+/** Storm Level 10 sends two captains at once: the second one's hull goes under the classic boss bar. */
+function secondCaptain(world: World): Enemy | null {
+  if (!world.boss || world.boss.dead) return null;
+  return world.enemies.find((e) => !e.dead && e !== world.boss && BOSS_KINDS.has(e.kind)) ?? null;
+}
+
+function secondBossBar(ctx: CanvasRenderingContext2D, e: Enemy, w: number, h: number, ui: number, st: HudState): void {
+  const portrait = !!st.stickRadius && w < h;
+  const bw = Math.min(460 * ui, portrait ? w - 232 * ui : w * 0.5);
+  // Portrait phones keep the score right below, so the bar tucks in tight and goes without a name.
+  const cx = portrait ? (w + 200 * ui) / 2 : w / 2;
+  const x = cx - bw / 2, y = (portrait ? 83 : 97) * ui, bh = (portrait ? 5 : 7) * ui;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `800 ${11 * ui}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = '#ffb27a';
+  if (!portrait) ctx.fillText(ENEMIES[e.kind].name.toUpperCase(), cx, y - 4 * ui, bw);
+  ctx.fillStyle = 'rgba(255,140,66,0.18)';
+  ctx.fillRect(x, y, bw, bh);
+  ctx.fillStyle = '#ff8c42';
+  ctx.fillRect(x, y, bw * clamp(e.hp / e.maxHp, 0, 1), bh);
+}
+
 /** The running signal: a strip under the timer, and an arrow at the screen edge when its target is out of view. */
 function signalStrip(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState): void {
   const s = world.signals.active;
@@ -47,7 +71,7 @@ function signalStrip(ctx: CanvasRenderingContext2D, world: World, w: number, h: 
   const bw = Math.min((portrait ? 250 : 300) * ui, w * 0.5);
   // Portrait phones: under the build rows on the left, clear of the combo and the comms panel.
   const cx = portrait ? 16 * ui + bw / 2 : w / 2;
-  const y = (portrait ? 146 : world.boss ? 96 : 72) * ui - (1 - slide) * 14 * ui;
+  const y = (portrait ? 146 : world.boss ? (secondCaptain(world) ? 112 : 96) : 72) * ui - (1 - slide) * 14 * ui;
   const { k, text } = signalCount(s);
   const left = Math.max(0, s.limit - s.t);
   ctx.globalAlpha = slide;
@@ -127,7 +151,7 @@ function gauge(ctx: CanvasRenderingContext2D, p: PlayerState, x: number, y: numb
   ctx.textBaseline = 'middle';
   ctx.font = `800 ${r * 0.95}px ${FONT_BODY}`;
   ctx.fillStyle = lit ? '#ffffff' : 'rgba(255,224,138,0.6)';
-  ctx.fillText(ULTS[SHIP_ULT[p.ship]].icon, x, y + r * 0.06);
+  ctx.fillText(ULTS[p.ult].icon, x, y + r * 0.06);
 }
 
 /**
@@ -139,6 +163,8 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
   const flashes = st.flashes !== false;
+  const second = secondCaptain(world);
+  if (second) secondBossBar(ctx, second, w, h, ui, st);
   signalStrip(ctx, world, w, h, ui, st);
   ctx.globalAlpha = 1;
   if (world.coop) {

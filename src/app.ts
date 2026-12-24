@@ -5,7 +5,7 @@ import { clamp } from './core/math';
 import { Rng, randomSeed } from './core/rng';
 import { botInput, botPick, botResolvePending } from './game/bot';
 import { MAX_PLAYERS } from './game/content/coop';
-import { SHIP_ULT, ULTS } from './game/content/ults';
+import { ULTS } from './game/content/ults';
 import { makeRunConfig } from './game/runconfig';
 import type { ControlInput, GameEvent, Player } from './game/types';
 import { applyOffer, generateOffers, offerRarity, type Offer } from './game/upgrades';
@@ -15,7 +15,8 @@ import { checkAchievements } from './meta/achievements';
 import { dailyInfo } from './meta/daily';
 import { missionReward, missionText, missionsSatisfiedLive, refillMissions } from './meta/missions';
 import { applyRun, buyUpgrade, coopBest, isShipUnlocked, unlockedShips } from './meta/progression';
-import { HARD_MODE_RANK, TRAILS } from './meta/rank';
+import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
+import { TRAILS } from './meta/rank';
 import { resultFromWorld } from './meta/result';
 import { clearSave, defaultSave, loadSave, writeSave, type SaveData, type Settings } from './meta/save';
 import { PlatformLink, type PresenceSnapshot } from './platform/link';
@@ -87,7 +88,8 @@ export class App {
   private dailyDate = '';
   /**
    * Debug/testing: `?autoplay` lets the bot play; `?warp=N` fast-forwards N seconds of a run;
-   * `?coop=N` starts an N-pilot run at once (kbA, kbB, then bots); `?bots` adds "Add bot" to the lobby.
+   * `?coop=N` starts an N-pilot run at once (kbA, kbB, then bots); `?bots` adds "Add bot" to the lobby;
+   * `?storm=N` flies at that Storm Level whatever the save has open.
    */
   private readonly debug = readDebugParams();
   private botRng = new Rng(1234);
@@ -156,6 +158,18 @@ export class App {
       buy: (id) => this.buy(id),
       selectShip: (id) => {
         this.save.ship = id;
+        writeSave(this.save);
+      },
+      setStorm: (level) => {
+        this.save.storm.level = Math.max(0, Math.min(this.save.storm.unlocked, level));
+        writeSave(this.save);
+      },
+      fitUlt: (ship, ult) => {
+        this.save.loadout.ult[ship] = ult;
+        writeSave(this.save);
+      },
+      setPaint: (ship, paint) => {
+        this.save.loadout.paint[ship] = paint;
         writeSave(this.save);
       },
       settingsChanged: (s) => {
@@ -337,6 +351,7 @@ export class App {
     const { halfW, halfH } = { halfW: this.renderer.cssW / 2 / this.renderer.scale, halfH: this.renderer.cssH / 2 / this.renderer.scale };
     w.viewHalfW = halfW;
     w.viewHalfH = halfH;
+    this.renderer.setPaint(null);
     this.renderer.reset(w);
     return w;
   }
@@ -351,18 +366,18 @@ export class App {
   private startRun(daily: boolean, roster?: RosterEntry[]): void {
     this.audio.unlock();
     const info = dailyInfo();
-    const hard = this.save.settings.hardMode && this.save.rank >= HARD_MODE_RANK;
     const squad = roster && roster.length > 1 ? roster.slice(0, MAX_PLAYERS) : null;
     if (squad) daily = false;
     const debugSeed = daily ? null : this.debug.seed;
     const cfg = makeRunConfig({
       seed: daily ? info.seed : debugSeed ?? randomSeed(),
       ship: squad ? squad[0]!.ship : this.save.ship,
-      players: squad ? squad.map((r) => ({ ship: r.ship })) : undefined,
+      players: squad ? squad.map((r) => ({ ship: r.ship, ult: fittedUlt(this.save, r.ship) })) : undefined,
+      ult: fittedUlt(this.save, this.save.ship),
       workshop: this.save.workshop,
       rank: this.save.rank,
       daily: daily ? info.modifier.id : null,
-      hardMode: hard,
+      storm: this.debug.storm ?? this.save.storm.level,
     });
     this.dailyRun = daily;
     this.dailyDate = info.date;
@@ -379,6 +394,7 @@ export class App {
     this.world = new World(cfg, { bestScore: best });
     this.renderer.hud.bestScore = best;
     this.onResize();
+    this.renderer.setPaint(paintOf(cfg.ship, wornPaint(this.save, cfg.ship)).color);
     this.renderer.reset(this.world);
     this.acc = 0;
     this.victoryShown = false;
@@ -670,7 +686,7 @@ export class App {
 
   private renderLobby(): void {
     if (!this.lobby) return;
-    this.ui.showLobby({ lobby: this.lobby, pads: this.input.connectedPads(), allowCtrl: this.input.allowCtrlDash, bots: this.debug.bots });
+    this.ui.showLobby({ lobby: this.lobby, pads: this.input.connectedPads(), allowCtrl: this.input.allowCtrlDash, bots: this.debug.bots, storm: this.save.storm.level, ult: (ship) => fittedUlt(this.save, ship) });
   }
 
   private lobbyMouse(slot: number, action: LobbyMouseAction): void {
@@ -1023,7 +1039,7 @@ export class App {
     if (this.tutorialStage === 3 && p && ultReady(p)) {
       this.tutorialStage = 4;
       this.tutorialT = 0;
-      const ult = ULTS[SHIP_ULT[p.ship]];
+      const ult = ULTS[p.ult];
       this.ui.tutorial(this.isTouch() ? 'TAP THE GOLD RING' : `PRESS ${this.renderer.arena.ultKeys[0] ?? 'Q'} FOR YOUR ULTIMATE`, `${ult.name}: ${ult.text}`);
       return;
     }
@@ -1057,7 +1073,7 @@ export class App {
   }
 }
 
-function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bots: boolean; noFx: boolean; seed: number | null; fxq: 0 | 1 | 2 | 3 | 'auto' } {
+function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bots: boolean; noFx: boolean; seed: number | null; fxq: 0 | 1 | 2 | 3 | 'auto'; storm: number | null } {
   try {
     const q = new URLSearchParams(window.location.search);
     const seed = q.has('seed') && /^\d+$/.test(q.get('seed')!) ? Number(q.get('seed')) : NaN;
@@ -1069,8 +1085,9 @@ function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bot
       bots: q.has('bots'),
       noFx: q.get('fx') === '0',
       fxq: /^[0-3]$/.test(q.get('fxq') ?? '') ? Number(q.get('fxq')) as 0 | 1 | 2 | 3 : 'auto',
+      storm: /^\d+$/.test(q.get('storm') ?? '') ? Number(q.get('storm')) : null,
     };
   } catch {
-    return { autoplay: false, warp: 0, coop: 0, bots: false, noFx: false, seed: null, fxq: 'auto' };
+    return { autoplay: false, warp: 0, coop: 0, bots: false, noFx: false, seed: null, fxq: 'auto', storm: null };
   }
 }

@@ -1,6 +1,11 @@
+import { BOSS_KINDS } from '../game/content/enemies';
 import { SHIPS } from '../game/content/ships';
-import type { ShipId } from '../game/types';
+import { MAX_STORM, STORM } from '../game/content/storm';
+import { ULTS } from '../game/content/ults';
+import type { ShipId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
+import { PAINT_IDS, type PaintId } from './paint';
+import { STORM_RANK } from './rank';
 import { defaultTransmission, normalizeTransmission, type TransmissionState } from './transmission';
 
 export type TrailId = 'default' | 'ember' | 'aurora' | 'prism';
@@ -22,7 +27,6 @@ export interface Settings {
   showFps: boolean;
   breakReminder: boolean;
   trail: TrailId;
-  hardMode: boolean;
   /** Crew chatter (story comms) filter. */
   chatter: ChatterMode;
 }
@@ -53,6 +57,9 @@ export interface LifetimeStats {
   victories: number;
   coresEarned: number;
   upgradesBought: number;
+  ults: number;
+  signals: number;
+  couriers: number;
 }
 
 export interface RunRecord {
@@ -140,6 +147,28 @@ export function normalizeStoryState(raw: unknown): StoryState {
   };
 }
 
+/** The difficulty ladder (src/game/content/storm.ts). */
+export interface StormState {
+  /** Highest level that may be chosen (0 = the ladder is still locked). */
+  unlocked: number;
+  /** Level the next solo or co-op run flies at. */
+  level: number;
+  /** Highest level won per ship; absent = that ship has not won yet. */
+  won: Partial<Record<ShipId, number>>;
+}
+
+/** Hangar choices that mastery opens up. */
+export interface Loadout {
+  ult: Partial<Record<ShipId, UltId>>;
+  paint: Partial<Record<ShipId, PaintId>>;
+}
+
+/** Field Guide: how often each entry was met, and how many pay-outs were made. */
+export interface GuideState {
+  seen: Record<string, number>;
+  paid: number;
+}
+
 export interface SaveData {
   version: number;
   cores: number;
@@ -162,6 +191,11 @@ export interface SaveData {
   transmission?: TransmissionState;
   /** Local co-op records (added in save v2). */
   coop: CoopStats;
+  /** Long-term goals; additive to v2 saves. */
+  storm: StormState;
+  mastery: Partial<Record<ShipId, number>>;
+  loadout: Loadout;
+  guide: GuideState;
 }
 
 export const SAVE_KEY = 'shardstorm.save';
@@ -181,7 +215,6 @@ export function defaultSettings(): Settings {
     showFps: false,
     breakReminder: true,
     trail: 'default',
-    hardMode: false,
     chatter: 'all',
   };
 }
@@ -215,6 +248,9 @@ export function defaultSave(): SaveData {
       victories: 0,
       coresEarned: 0,
       upgradesBought: 0,
+      ults: 0,
+      signals: 0,
+      couriers: 0,
     },
     daily: { last: null, streak: 0, best: {} },
     settings: defaultSettings(),
@@ -222,7 +258,52 @@ export function defaultSave(): SaveData {
     history: [],
     coop: defaultCoopStats(),
     transmission: defaultTransmission(),
+    storm: { unlocked: 0, level: 0, won: {} },
+    mastery: {},
+    loadout: { ult: {}, paint: {} },
+    guide: { seen: {}, paid: 0 },
   };
+}
+
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+
+function perShip<T>(raw: unknown, read: (v: unknown) => T | undefined): Partial<Record<ShipId, T>> {
+  const out: Partial<Record<ShipId, T>> = {};
+  for (const [id, v] of Object.entries(obj(raw))) {
+    const value = id in SHIPS ? read(v) : undefined;
+    if (value !== undefined) out[id as ShipId] = value;
+  }
+  return out;
+}
+
+const level = (v: unknown): number => Math.min(MAX_STORM, count(v));
+
+/** Saves from before the ladder keep what they had earned: a win opens it, and Nightmare pilots keep Nightmare. */
+function normalizeStorm(raw: unknown, save: SaveData): StormState {
+  const r = obj(raw);
+  if (raw) {
+    const unlocked = level(r.unlocked);
+    return { unlocked, level: Math.min(unlocked, level(r.level)), won: perShip(r.won, (v) => (typeof v === 'number' ? level(v) : undefined)) };
+  }
+  const nightmare = (save.settings as unknown as Record<string, unknown>)['hardMode'] === true;
+  if (nightmare || save.achievements['nightmare']) return { unlocked: STORM.nightmare, level: nightmare ? STORM.nightmare : 0, won: {} };
+  return { unlocked: save.stats.victories > 0 || save.rank >= STORM_RANK ? 1 : 0, level: 0, won: {} };
+}
+
+function normalizeLoadout(raw: unknown): Loadout {
+  const r = obj(raw);
+  return {
+    ult: perShip(r.ult, (v) => (typeof v === 'string' && v in ULTS ? (v as UltId) : undefined)),
+    paint: perShip(r.paint, (v) => (PAINT_IDS.includes(v as PaintId) ? (v as PaintId) : undefined)),
+  };
+}
+
+function normalizeGuide(raw: unknown, save: SaveData): GuideState {
+  const seen: Record<string, number> = {};
+  for (const [k, v] of Object.entries(obj(obj(raw).seen))) if (count(v) > 0) seen[k] = count(v);
+  // Captains beaten before the guide existed.
+  if (!raw) for (const id of BOSS_KINDS) if (save.achievements[id]) seen[`captain:${id}`] = 1;
+  return { seen, paid: Math.min(4, count(obj(raw).paid)) };
 }
 
 /**
@@ -259,6 +340,12 @@ export function migrate(raw: unknown): SaveData {
   out.story = normalizeStoryState(r.story);
   out.coop = normalizeCoopStats(r.coop);
   out.transmission = normalizeTransmission(r.transmission);
+  out.storm = normalizeStorm(r.storm, out);
+  out.mastery = perShip(r.mastery, (v) => count(v) || undefined);
+  out.loadout = normalizeLoadout(r.loadout);
+  out.guide = normalizeGuide(r.guide, out);
+  // The old Nightmare switch became a rung of the ladder.
+  delete (out.settings as unknown as Record<string, unknown>)['hardMode'];
   return out;
 }
 

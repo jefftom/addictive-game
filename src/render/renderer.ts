@@ -2,7 +2,7 @@ import { TAU, clamp, formatNumber, lerp } from '../core/math';
 import { dashLayout, TOUCH_RADIUS, ultLayout } from '../core/touch';
 import { COMBO_TIERS } from '../game/combo';
 import { MAX_PLAYERS, PLAYER_COLORS, PLAYER_MARKS, ZOOM_MAX } from '../game/content/coop';
-import { SHIP_ULT, ULTS } from '../game/content/ults';
+import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import type { GameEvent } from '../game/types';
 import type { World } from '../game/world';
@@ -229,6 +229,11 @@ export class Renderer {
 
   get viewZoom(): number { return this.camZoom; }
 
+  /** Solo hull colour from the Hangar; null = the ship's own. Call before `reset`. */
+  setPaint(color: string | null): void {
+    this.fx.paint = color;
+  }
+
   setPostFx(on: boolean): void {
     if (on && !this.fxWanted) this.postfx?.reenable();
     this.fxWanted = on;
@@ -420,7 +425,7 @@ export class Renderer {
           break;
         case 'ultready':
           P.ring(at(ev.pid).x, at(ev.pid).y, 24, ULT_COLOR, 24);
-          this.callouts.add('ULTIMATE READY', ULT_COLOR, 0.7, `${coop ? `P${ev.pid + 1} · ` : ''}${this.arena.ultKeys[ev.pid] ?? 'Q'} · ${ULTS[SHIP_ULT[at(ev.pid).ship]].name}`, 1.5);
+          this.callouts.add('ULTIMATE READY', ULT_COLOR, 0.7, `${coop ? `P${ev.pid + 1} · ` : ''}${this.arena.ultKeys[ev.pid] ?? 'Q'} · ${ULTS[at(ev.pid).ult].name}`, 1.5);
           break;
         case 'ult':
           this.wave(ev.x, ev.y, 620, 34, 0.9, 0.3, 60, true);
@@ -625,6 +630,7 @@ export class Renderer {
     this.callouts.update(rdt);
     this.sectorCard.update(opts.modal ? 0 : rdt);
     this.arcs.update(dt);
+    this.lattice.update(dt);
     this.shake.update(rdt, this.settings.shake);
     this.flash.a = Math.max(0, this.flash.a - rdt * 2.2);
     this.hud.xpFlash = Math.max(0, this.hud.xpFlash - rdt * 3);

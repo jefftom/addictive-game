@@ -166,7 +166,77 @@
       "id": "nightmare",
       "apiName": "ACH_NIGHTMARE",
       "displayName": "Nightmare Walker",
-      "description": "Survive 5:00 on Nightmare",
+      "description": "Survive 5:00 on Storm Level 6 or higher",
+      "hidden": false
+    },
+    {
+      "id": "storm1",
+      "apiName": "ACH_STORM1",
+      "displayName": "Second Helping",
+      "description": "Win on Storm Level 1",
+      "hidden": false
+    },
+    {
+      "id": "storm5",
+      "apiName": "ACH_STORM5",
+      "displayName": "Weatherproof",
+      "description": "Win on Storm Level 5",
+      "hidden": false
+    },
+    {
+      "id": "storm10",
+      "apiName": "ACH_STORM10",
+      "displayName": "Eye to Eye",
+      "description": "Win on Storm Level 10",
+      "hidden": false
+    },
+    {
+      "id": "ace",
+      "apiName": "ACH_ACE",
+      "displayName": "Flying Ace",
+      "description": "Reach mastery 5 with any ship",
+      "hidden": false
+    },
+    {
+      "id": "fullcast",
+      "apiName": "ACH_FULLCAST",
+      "displayName": "Curtain Call",
+      "description": "Defeat all six capital ships",
+      "hidden": false
+    },
+    {
+      "id": "curator",
+      "apiName": "ACH_CURATOR",
+      "displayName": "Curator",
+      "description": "Complete the Field Guide",
+      "hidden": false
+    },
+    {
+      "id": "encore",
+      "apiName": "ACH_ENCORE",
+      "displayName": "Encore",
+      "description": "Fire 100 ultimates in total",
+      "hidden": false
+    },
+    {
+      "id": "repo",
+      "apiName": "ACH_REPO",
+      "displayName": "Repossessed",
+      "description": "Catch 10 Loot Couriers",
+      "hidden": false
+    },
+    {
+      "id": "harmony",
+      "apiName": "ACH_HARMONY",
+      "displayName": "In Harmony",
+      "description": "Set off 3 resonances in one run",
+      "hidden": false
+    },
+    {
+      "id": "jackpot",
+      "apiName": "ACH_JACKPOT",
+      "displayName": "Three of a Kind",
+      "description": "Open a cache with three picks inside",
       "hidden": false
     },
     {

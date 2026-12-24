@@ -384,6 +384,8 @@ export interface Player {
   perfectThisDash: boolean;
   shieldT: number;
   shieldReady: boolean;
+  /** The ultimate this pilot flies with (their ship's own, or a borrowed one). */
+  ult: UltId;
   /** Ultimate meter, 0..1 (1 = ready). */
   ultCharge: number;
   /** Seconds left on the running ultimate (0 = none). */
@@ -426,6 +428,8 @@ export interface PlayerRunStats {
 
 export interface PlayerConfig {
   ship: ShipId;
+  /** A borrowed ultimate (ship mastery); absent = the ship's own. */
+  ult?: UltId;
 }
 
 export interface ControlInput {
@@ -453,6 +457,8 @@ export interface RunConfig {
   weaponPool: WeaponId[];
   relicsEnabled: boolean;
   hardMode: boolean;
+  /** Storm Level 0..10 (content/storm.ts). */
+  storm: number;
   /** Alternate capital ships can hold a gate. */
   understudies: boolean;
 }

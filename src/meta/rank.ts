@@ -28,7 +28,7 @@ export function rankReward(rank: number): string {
     case 6:
       return 'Sentry Buoys joins the upgrade pool, +1 reroll in every run';
     case 7:
-      return 'Nightmare mode unlocked (settings)';
+      return 'Storm Levels open, even without a win';
     case 8:
       return 'Plasma Wake joins the upgrade pool, Ember trail unlocked';
     case 9:
@@ -49,4 +49,5 @@ export const TRAILS: Record<TrailId, { name: string; color: string; rank: number
   prism: { name: 'Prism', color: '#ff4fd2', rank: 12 },
 };
 
-export const HARD_MODE_RANK = 7;
+/** The Storm Level ladder opens with the first win, or at this rank. */
+export const STORM_RANK = 7;

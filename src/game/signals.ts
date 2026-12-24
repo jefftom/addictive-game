@@ -241,6 +241,7 @@ export class Signals {
     this.nextT = world.time + SIGNAL_GAP;
     if (ok) {
       world.runStats.signals++;
+      if (!world.runStats.answered.includes(s.id)) world.runStats.answered.push(s.id);
       this.reward(world, s);
       world.addScore(Math.round(400 * (1 + world.time / 60) * world.scoreMult()));
     }

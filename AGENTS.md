@@ -30,7 +30,8 @@ npm run steam:achievements # regenerate steam/achievements.json after changing a
 Debug URL params: `?autoplay` (bot drives the title demo / runs), `?warp=N` (fast-forward N sim seconds),
 `?coop=N` (start N-pilot co-op; add autoplay to drive every pilot), `?bots` (lobby bot slots),
 `?seed=N` (repeatable unsigned 32-bit run and bot seeds; ignored by Daily), `?fx=0` (plain 2D), `?fxq=N`
-(pin post-processing quality 0–3; absent uses the auto ladder). `window.shardstorm` is the `App`
+(pin post-processing quality 0–3; absent uses the auto ladder), `?storm=N` (fly at that Storm Level whatever
+the save has open). `window.shardstorm` is the `App`
 (`app.world`, `app.renderer`, `app.ui`).
 
 ## Architecture

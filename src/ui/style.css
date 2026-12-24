@@ -1102,6 +1102,7 @@ select {
 .result-actions .btn-primary {
   flex: 1 1 260px;
 }
+.title-left .btn-primary small,
 .result-actions small { display: block; font: 500 12px var(--font-mono); letter-spacing: 0; margin-top: 5px; }
 .res-review p { margin: 8px 0 0; line-height: 1.6; overflow-wrap: anywhere; }
 .res-goal { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -3146,5 +3147,311 @@ button.crawl-skip:focus-visible {
   }
   .crawl-col {
     transition: none;
+  }
+}
+
+/* ───────── Storm Levels ───────── */
+
+.storm-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 14px;
+  align-items: start;
+}
+
+.storm-now {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 12px;
+  border-color: var(--ice);
+}
+
+.storm-now b {
+  font: 800 24px/1.1 var(--font-display);
+  color: var(--ice);
+}
+
+.storm-now ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--dim);
+}
+
+.storm-now .btn-primary {
+  min-height: 52px;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+}
+
+.storm-pay {
+  display: flex;
+  gap: 18px;
+  font-weight: 600;
+}
+
+.storm-ladder {
+  display: grid;
+  gap: 6px;
+}
+
+.storm-row {
+  appearance: none;
+  border: 0;
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 14px;
+  background: rgba(11, 9, 32, 0.72);
+  box-shadow: inset 0 0 0 1px var(--line);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  transition: background 0.15s;
+}
+
+.storm-row:hover:not(:disabled),
+.storm-row:focus-visible {
+  outline: none;
+  background: rgba(127, 249, 255, 0.08);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.storm-row.sel,
+.storm-row.sel:hover:not(:disabled) {
+  background: rgba(127, 249, 255, 0.13);
+  box-shadow: inset 0 0 0 1px var(--ice), inset 4px 0 0 var(--ice);
+}
+
+.storm-row.sel:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ice), inset 5px 0 0 var(--ice);
+}
+
+.storm-row.locked {
+  cursor: default;
+  color: var(--faint);
+}
+
+.storm-num {
+  font: 800 22px/1 var(--font-display);
+  color: var(--ice);
+  text-align: center;
+}
+
+.locked .storm-num {
+  color: var(--faint);
+}
+
+.storm-main {
+  display: grid;
+  gap: 3px;
+}
+
+.storm-main b {
+  font: 700 15px/1.2 var(--font-display);
+  letter-spacing: 0.03em;
+}
+
+.storm-main span {
+  font-size: 13.5px;
+  line-height: 1.25;
+  color: var(--dim);
+}
+
+.storm-side {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+
+.storm-prize {
+  font: 600 11px/1 var(--font-mono);
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.storm-prize.won {
+  color: var(--dim);
+}
+
+.storm-ships {
+  display: flex;
+  gap: 4px;
+}
+
+.storm-ships i {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.storm-ships i.on {
+  background: var(--sc);
+  box-shadow: 0 0 6px var(--sc);
+}
+
+.storm-unlock {
+  background: var(--ice-dim);
+  border-left-color: var(--ice);
+}
+
+.unlock .btn {
+  margin-left: auto;
+}
+
+/* ───────── Field Guide ───────── */
+
+.guide-head {
+  display: grid;
+  gap: 10px;
+}
+
+.guide-group {
+  display: grid;
+  gap: 10px;
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 8px;
+}
+
+.guide-card {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(11, 9, 32, 0.72);
+  box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 0 var(--gc, var(--line));
+}
+
+.guide-card:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: -2px;
+}
+
+.guide-icon {
+  font: 700 20px/34px var(--font-body);
+  text-align: center;
+  color: var(--gc);
+}
+
+.guide-card b {
+  font: 700 14px/1.2 var(--font-display);
+}
+
+.guide-card p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--dim);
+}
+
+.guide-n {
+  float: right;
+  font: 600 11px/1.5 var(--font-mono);
+  color: var(--gc);
+}
+
+.guide-card.unknown b,
+.guide-card.unknown .guide-icon {
+  color: var(--faint);
+}
+
+/* ───────── Ship mastery ───────── */
+
+.mastery .rank-row {
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.mastery {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.mastery .meter {
+  --c: var(--sc);
+}
+
+.mastery-next {
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.swap-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.swap {
+  appearance: none;
+  border: 0;
+  width: 40px;
+  height: 40px;
+  font: 700 17px/1 var(--font-body);
+  color: var(--dim);
+  background: rgba(127, 249, 255, 0.05);
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+
+.swap:hover {
+  color: var(--text);
+}
+
+.swap.on {
+  color: var(--gold);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+
+.swap:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 2px;
+}
+
+.swap.paint {
+  background: radial-gradient(circle, var(--pc) 0 34%, transparent 38%);
+}
+
+@media (max-width: 860px) {
+  .storm-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .storm-now {
+    position: static;
+    order: -1;
+  }
+
+  .storm-now ul {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .storm-row {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .storm-prize {
+    white-space: normal;
+    text-align: right;
+    max-width: 74px;
+    line-height: 1.25;
   }
 }

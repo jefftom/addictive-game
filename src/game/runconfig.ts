@@ -1,14 +1,19 @@
 import { WEAPONS, WEAPON_IDS } from './content/weapons';
 import { MAX_PLAYERS } from './content/coop';
-import type { DailyModifierId, PlayerConfig, RunConfig, ShipId, WeaponId } from './types';
+import { MAX_STORM, STORM } from './content/storm';
+import type { DailyModifierId, PlayerConfig, RunConfig, ShipId, UltId, WeaponId } from './types';
 
 export interface RunConfigInput {
   seed: number;
   ship?: ShipId;
+  /** Solo: a borrowed ultimate. */
+  ult?: UltId;
   workshop?: Record<string, number>;
   rank?: number;
   daily?: DailyModifierId | null;
   hardMode?: boolean;
+  /** Storm Level; the Daily Run ignores it. */
+  storm?: number;
   /** Co-op roster (1..4 pilots). Absent = solo with `ship`. */
   players?: PlayerConfig[];
 }
@@ -23,19 +28,22 @@ export function weaponPoolForRank(rank: number): WeaponId[] {
 export function makeRunConfig(input: RunConfigInput): RunConfig {
   const rank = input.rank ?? 1;
   const players: PlayerConfig[] = input.players?.length
-    ? input.players.slice(0, MAX_PLAYERS).map((p) => ({ ship: p.ship }))
-    : [{ ship: input.ship ?? 'spark' }];
+    ? input.players.slice(0, MAX_PLAYERS).map((p) => ({ ship: p.ship, ...(p.ult ? { ult: p.ult } : {}) }))
+    : [{ ship: input.ship ?? 'spark', ...(input.ult ? { ult: input.ult } : {}) }];
+  // The Daily Run is solo-only.
+  const daily = players.length > 1 ? null : (input.daily ?? null);
+  const storm = daily ? 0 : Math.max(0, Math.min(MAX_STORM, Math.floor(input.storm ?? 0)));
   return {
     seed: input.seed >>> 0,
     ship: players[0]!.ship,
     players,
     workshop: input.workshop ?? {},
     rank,
-    // The Daily Run is solo-only.
-    daily: players.length > 1 ? null : (input.daily ?? null),
+    daily,
     weaponPool: weaponPoolForRank(rank),
     relicsEnabled: rank >= 3,
-    hardMode: input.hardMode ?? false,
+    hardMode: (input.hardMode ?? false) || storm >= STORM.nightmare,
+    storm,
     understudies: rank >= UNDERSTUDY_RANK,
   };
 }

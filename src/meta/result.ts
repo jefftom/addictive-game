@@ -1,5 +1,7 @@
+import { activeResonances } from '../game/content/resonances';
 import type { EnemyKind, ShipId } from '../game/types';
 import type { World } from '../game/world';
+import { guideFinds } from './guide';
 
 /** One pilot's line on the co-op results screen. */
 export interface PilotResult {
@@ -39,6 +41,18 @@ export interface RunResult {
   dailyDate?: string;
   /** The capital ship that would have come next; absent when none was left (or in old results). */
   nextBoss?: { name: string; at: number };
+  /** Storm Level the run was flown at. */
+  storm?: number;
+  /** Ultimates fired, signals answered, couriers caught, best cache haul (team values). */
+  ults?: number;
+  signals?: number;
+  couriers?: number;
+  bestHaul?: number;
+  /** Most relics and resonances held by one pilot. */
+  relics?: number;
+  resonances?: number;
+  /** Field Guide entries met, by key. */
+  finds?: Record<string, number>;
   /** P1's ship. */
   ship: ShipId;
   hard: boolean;
@@ -81,6 +95,14 @@ export function resultFromWorld(world: World): RunResult {
     maxWeapons: s.maxWeapons,
     victory: world.victory,
     daily: world.cfg.daily !== null,
+    storm: world.cfg.storm,
+    ults: s.ults,
+    signals: s.signals,
+    couriers: s.couriers,
+    bestHaul: s.bestHaul,
+    relics: Math.max(...ps.map((p) => p.build.relics.length)),
+    resonances: Math.max(...ps.map((p) => activeResonances(p.build.relics).length)),
+    finds: guideFinds(world),
     ship: world.cfg.ship,
     hard: world.cfg.hardMode,
     coreGain,

@@ -73,8 +73,15 @@ class MemStore implements Storage {
 describe('save', () => {
   it('preserves the played pre-wave3 save and adds graphics and transmission defaults without changing the key or version', () => {
     const old = JSON.parse(readFileSync(new URL('./fixtures/save-pre-wave3.json', import.meta.url), 'utf8'));
-    expect(migrate(old)).toEqual({ ...old, settings: { ...old.settings, postfx: true, gridMotion: old.settings.shake },
-      transmission: { unlocked: false, letters: '', hinted: false, solved: false, revealed: false } });
+    const { hardMode, ...settings } = old.settings;
+    const captains = ['warden', 'hydra', 'voidheart'].filter((id) => old.achievements[id]);
+    expect(hardMode).toBe(false);
+    expect(migrate(old)).toEqual({ ...old, settings: { ...settings, postfx: true, gridMotion: old.settings.shake },
+      transmission: { unlocked: false, letters: '', hinted: false, solved: false, revealed: false },
+      stats: { ...old.stats, ults: 0, signals: 0, couriers: 0 },
+      storm: { unlocked: old.stats.victories > 0 || old.rank >= 7 ? 1 : 0, level: 0, won: {} },
+      mastery: {}, loadout: { ult: {}, paint: {} },
+      guide: { seen: Object.fromEntries(captains.map((id) => [`captain:${id}`, 1])), paid: 0 } });
     const store = new MemStore();
     store.setItem('shardstorm.save', JSON.stringify(old));
     expect(loadSave(store)).toEqual(migrate(old));

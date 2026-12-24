@@ -8,12 +8,16 @@ import type { World } from './world';
 /**
  * Rolls the affixes of the run's `index`-th elite. Always draws the same number
  * of values, so the seeded sequence never depends on when an elite spawns.
+ * `extra` (Storm Level 7) adds one more twist to each.
  */
-export function rollAffixes(rng: Rng, index: number, time: number, hard: boolean): AffixId[] {
+export function rollAffixes(rng: Rng, index: number, time: number, hard: boolean, extra = false): AffixId[] {
   const a = Math.floor(rng.next() * AFFIX_IDS.length);
   const b = (a + 1 + Math.floor(rng.next() * (AFFIX_IDS.length - 1))) % AFFIX_IDS.length;
   if (index === 0 && !hard) return [];
-  return time >= DOUBLE_AFFIX_AT ? [AFFIX_IDS[a]!, AFFIX_IDS[b]!] : [AFFIX_IDS[a]!];
+  const n = (time >= DOUBLE_AFFIX_AT ? 2 : 1) + (extra ? 1 : 0);
+  const out = [AFFIX_IDS[a]!, AFFIX_IDS[b]!].slice(0, n);
+  if (n > 2) out.push(AFFIX_IDS.find((id) => !out.includes(id))!);
+  return out;
 }
 
 /** Applies affixes to a freshly spawned elite. */

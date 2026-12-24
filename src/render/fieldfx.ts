@@ -1,7 +1,7 @@
 import { TAU, clamp } from '../core/math';
 import { AFFIXES, COMMANDER, HOARDER } from '../game/content/affixes';
 import { GATES, SIGNALS } from '../game/content/signals';
-import { SHIP_ULT, ULTS } from '../game/content/ults';
+import { ULTS } from '../game/content/ults';
 import type { Enemy, Hazard, Signal } from '../game/types';
 import { HUG_RADIUS, ultReady } from '../game/ultimates';
 import type { PlayerState, World } from '../game/world';
@@ -48,7 +48,7 @@ export class FieldFx {
     }
     for (const p of world.players) {
       if (p.ultT <= 0 || !p.alive) continue;
-      const id = SHIP_ULT[p.ship];
+      const id = p.ult;
       const total = ULTS[id].duration;
       if (id === 'hug') {
         const R = HUG_RADIUS * Math.sqrt(p.stats.area);
@@ -114,14 +114,14 @@ export class FieldFx {
     for (const p of world.players) {
       if (!world.isUp(p)) continue;
       if (p.slipT > 0) this.slipWake(ctx, p, time);
-      if (p.ultT > 0 && SHIP_ULT[p.ship] === 'ram') this.ramShell(ctx, p, time, flashes);
+      if (p.ultT > 0 && p.ult === 'ram') this.ramShell(ctx, p, time, flashes);
       else if (ultReady(p)) this.readyHalo(ctx, p, time, flashes);
       if (p.ultT > 0) {
         ctx.globalAlpha = 0.75;
         ctx.strokeStyle = ULT_COLOR;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 34, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(p.ultT / ULTS[SHIP_ULT[p.ship]].duration, 0, 1));
+        ctx.arc(p.x, p.y, 34, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(p.ultT / ULTS[p.ult].duration, 0, 1));
         ctx.stroke();
       }
     }

@@ -1,3 +1,7 @@
+import { BOSS_KINDS } from '../game/content/enemies';
+import { SHIP_IDS } from '../game/content/ships';
+import { GUIDE, guideFound } from './guide';
+import { MAX_MASTERY, shipMastery } from './mastery';
 import type { RunResult } from './result';
 import type { SaveData } from './save';
 
@@ -12,6 +16,11 @@ export interface AchievementDef {
 }
 
 const has = (run: RunResult | null, f: (r: RunResult) => boolean) => (run ? f(run) : false);
+
+/** Highest Storm Level won with any ship. */
+const bestStorm = (s: SaveData): number => Math.max(0, ...Object.values(s.storm.won));
+const topMastery = (s: SaveData): number => Math.max(1, ...SHIP_IDS.map((id) => shipMastery(s, id)));
+const captains = (s: SaveData): number => [...BOSS_KINDS].filter((k) => s.guide.seen[`captain:${k}`]).length;
 
 export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'first_run', name: 'Into the Storm', text: 'Finish your first run', check: (s) => s.stats.runs >= 1 },
@@ -47,7 +56,17 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'score100k', name: 'Six Figures', text: 'Score 100,000 in one run', check: (s) => s.stats.bestScore >= 100000 },
   { id: 'level30', name: 'Ascendant', text: 'Reach level 30 in a run', check: (s) => s.stats.bestLevel >= 30 },
   { id: 'rank10', name: 'Veteran', text: 'Reach rank 10', check: (s) => s.rank >= 10, progress: (s) => [Math.min(10, s.rank), 10] },
-  { id: 'nightmare', name: 'Nightmare Walker', text: 'Survive 5:00 on Nightmare', check: (_s, r) => has(r, (x) => x.hard && x.time >= 300) },
+  { id: 'nightmare', name: 'Nightmare Walker', text: 'Survive 5:00 on Storm Level 6 or higher', check: (_s, r) => has(r, (x) => x.hard && x.time >= 300) },
+  { id: 'storm1', name: 'Second Helping', text: 'Win on Storm Level 1', check: (s) => bestStorm(s) >= 1 },
+  { id: 'storm5', name: 'Weatherproof', text: 'Win on Storm Level 5', check: (s) => bestStorm(s) >= 5, progress: (s) => [Math.min(5, bestStorm(s)), 5] },
+  { id: 'storm10', name: 'Eye to Eye', text: 'Win on Storm Level 10', check: (s) => bestStorm(s) >= 10, progress: (s) => [bestStorm(s), 10] },
+  { id: 'ace', name: 'Flying Ace', text: 'Reach mastery 5 with any ship', check: (s) => topMastery(s) >= MAX_MASTERY, progress: (s) => [topMastery(s), MAX_MASTERY] },
+  { id: 'fullcast', name: 'Curtain Call', text: 'Defeat all six capital ships', check: (s) => captains(s) >= BOSS_KINDS.size, progress: (s) => [captains(s), BOSS_KINDS.size] },
+  { id: 'curator', name: 'Curator', text: 'Complete the Field Guide', check: (s) => guideFound(s) >= GUIDE.length, progress: (s) => [guideFound(s), GUIDE.length] },
+  { id: 'encore', name: 'Encore', text: 'Fire 100 ultimates in total', check: (s) => s.stats.ults >= 100, progress: (s) => [Math.min(100, s.stats.ults), 100] },
+  { id: 'repo', name: 'Repossessed', text: 'Catch 10 Loot Couriers', check: (s) => s.stats.couriers >= 10, progress: (s) => [Math.min(10, s.stats.couriers), 10] },
+  { id: 'harmony', name: 'In Harmony', text: 'Set off 3 resonances in one run', check: (_s, r) => has(r, (x) => (x.resonances ?? 0) >= 3) },
+  { id: 'jackpot', name: 'Three of a Kind', text: 'Open a cache with three picks inside', check: (_s, r) => has(r, (x) => (x.bestHaul ?? 1) >= 3) },
   // Co-op (ids match the Steam names ACH_SQUAD / ACH_MEDIC in src/platform/achievements.ts).
   { id: 'squad', name: 'Squad Goals', text: 'Win a co-op run', check: (s) => s.coop.victories >= 1 },
   {
