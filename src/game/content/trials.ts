@@ -68,7 +68,7 @@ export const TRIALS: Record<TrialId, TrialDef> = {
     needs: 5, age: 60, sector: 2, seed: 1606, ship: 'vanguard', weapons: [],
   },
   duel: {
-    id: 'duel', name: 'Express Lane', icon: '♜', color: '#ff6b8a', goal: 'fastest', unit: 'seconds', limit: 90, medals: [48, 38, 31],
+    id: 'duel', name: 'Express Lane', icon: '♜', color: '#ff6b8a', goal: 'fastest', unit: 'seconds', limit: 90, medals: [46, 36, 28],
     text: 'Bring down the Warden', tip: 'Stay close and between the shots. Distance only costs you damage.',
     needs: 8, age: 180, sector: 0, seed: 1607, ship: 'spark', weapons: [['pulse', 4], ['seeker', 3], ['disc', 2]], passives: { power: 1 },
     tune: (s) => { s.maxHp = 70; },

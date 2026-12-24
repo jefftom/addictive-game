@@ -175,7 +175,7 @@ export interface Enemy {
 
 /** A telegraphed blast: hurts pilots and aliens alike when the fuse runs out. */
 export interface Hazard {
-  kind: 'volatile' | 'meteor' | 'popper' | 'egg' | 'beat';
+  kind: 'volatile' | 'meteor' | 'popper' | 'egg' | 'beat' | 'inhale';
   x: number;
   y: number;
   r: number;
@@ -550,4 +550,6 @@ export type GameEvent =
   /** A Parasol fell and its dome with it. */
   | { t: 'domebreak'; x: number; y: number; r: number }
   /** The Metronome struck (`accent` = marked ground instead of a wall of notes). */
-  | { t: 'beat'; x: number; y: number; accent: boolean };
+  | { t: 'beat'; x: number; y: number; accent: boolean }
+  /** The Void Heart starts to breathe in. */
+  | { t: 'inhale'; x: number; y: number };

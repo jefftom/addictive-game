@@ -17,6 +17,7 @@ export interface RunReview {
 
 const BLASTS: Record<Hazard['kind'], string> = {
   volatile: 'a Volatile elite going off', meteor: 'a meteor', popper: 'a Fuse Pod', egg: 'one of the Magpie\'s eggs', beat: 'the Metronome\'s downbeat',
+  inhale: 'the Void Heart letting go',
 };
 
 /** Snapshot presentation after rewards settle. Never changes the run or offer RNG. */

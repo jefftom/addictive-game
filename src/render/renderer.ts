@@ -547,6 +547,9 @@ export class Renderer {
           P.ring(ev.x, ev.y, ev.r, ENEMIES.parasol.color, 26);
           this.wave(ev.x, ev.y, ev.r * 1.6, 10, 0.4, 0.1, 22);
           break;
+        case 'inhale':
+          this.wave(ev.x, ev.y, 620, -22, 0.9, 0.2, 60);
+          break;
         case 'beat':
           this.wave(ev.x, ev.y, ev.accent ? 520 : 300, ev.accent ? 16 : 7, 0.5, 0.1, 26);
           if (ev.accent) this.shake.add(0.12);

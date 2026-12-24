@@ -1843,9 +1843,9 @@ select {
   display: block;
   font: 500 13px var(--font-body);
   letter-spacing: 0.02em;
-  color: var(--dim);
+  color: #ccd0ee;
   margin-top: 4px;
-  text-shadow: none;
+  text-shadow: 0 1px 3px #05040f, 0 0 8px #05040f;
 }
 
 #pause-btn {
@@ -2189,6 +2189,19 @@ body.comms-on #tutorial {
 
   body.comms-on #tutorial {
     bottom: max(110px, calc(env(safe-area-inset-bottom, 0px) + 110px));
+  }
+}
+
+/* Phones held upright: above the dash and ultimate buttons (comms sit at the top there). */
+@media (orientation: portrait) and (pointer: coarse) {
+  #tutorial,
+  body.comms-on #tutorial {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 262px);
+  }
+
+  body.in-run #toasts,
+  body.in-run.comms-on #toasts {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 252px);
   }
 }
 

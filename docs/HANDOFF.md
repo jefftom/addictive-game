@@ -15,6 +15,8 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Four specialist enemies, three understudy captains, boss armour | `game/specialists.ts`, `game/understudies.ts`, `render/latticefx.ts` |
 | Storm Levels 0–10, ship mastery, Field Guide | `content/storm.ts`, `meta/mastery.ts`, `meta/guide.ts`, `ui/goals.ts` |
 | Eight Trials with medals (thresholds come from bots and need a human playtest) | `content/trials.ts`, `game/trials.ts`, `meta/trials.ts`, `ui/trials.ts` |
+| Captains give chase, edge arrows, second-half moves for the Warden, Hydra and Void Heart | `game/enemyai.ts`, `game/captains.ts`, `render/latticefx.ts`, `render/arenahud.ts` |
+| First-encounter lessons, copyable run card | `meta/lessons.ts`, `meta/runcard.ts` |
 | Readability cap, toasts wait for picks, co-op down/revive sounds | `render/effects.ts`, `render/entityfx.ts`, `ui/ui.ts`, `audio/audio.ts` |
 
 Things to know:

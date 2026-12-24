@@ -1,6 +1,7 @@
 import { TAU, clamp } from '../core/math';
 import type { Beam } from '../game/attacks';
 import { ENEMIES } from '../game/content/enemies';
+import { INHALE, gateBars } from '../game/captains';
 import { NEEDLER, POPPER, domeRadius, specialistBeams } from '../game/specialists';
 import type { Enemy } from '../game/types';
 import { LOOM, MAGPIE, METRONOME, gapDistance, gapWidth, loomBeams } from '../game/understudies';
@@ -51,6 +52,13 @@ export class LatticeFx {
           for (const b of loomBeams(e)) if (!b.live) this.warning(ctx, b, ENEMIES.loom.color, time, false);
           if (e.state === 1) this.sweepHint(ctx, e, time);
           break;
+        case 'warden':
+          // Announced bars never move: solid white from the start.
+          for (const b of gateBars(e)) if (!b.live) this.warning(ctx, b, ENEMIES.warden.color, time, true);
+          break;
+        case 'voidheart':
+          if (e.state === 1) this.breath(ctx, e);
+          break;
         case 'magpie':
           if (e.state === 1) this.flightPath(ctx, e, time);
           break;
@@ -73,6 +81,7 @@ export class LatticeFx {
       if (e.dead || e.spawnT > 0) continue;
       if (e.kind === 'tether') for (const b of specialistBeams(world, e)) this.live(ctx, b, ENEMIES.tether.color, time, flashes);
       else if (e.kind === 'loom') for (const b of loomBeams(e)) this.live(ctx, b, ENEMIES.loom.color, time, flashes);
+      else if (e.kind === 'warden') for (const b of gateBars(e)) this.live(ctx, b, ENEMIES.warden.color, time, flashes);
       else if (e.kind === 'popper' && e.state === 1) this.fuse(ctx, e, time, flashes);
     }
     for (const s of this.shots) {
@@ -163,6 +172,20 @@ export class LatticeFx {
         ctx.lineTo(x - Math.cos(t + 0.7) * 13, y - Math.sin(t + 0.7) * 13);
         ctx.stroke();
       }
+    }
+  }
+
+  /** Rings falling into the Void Heart: which way the pull goes, and how far it reaches. */
+  private breath(ctx: CanvasRenderingContext2D, e: Enemy): void {
+    const k = clamp(1 - e.stateT / INHALE.time, 0, 1);
+    ctx.strokeStyle = ENEMIES.voidheart.color;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 5; i++) {
+      const f = 1 - ((k * 2.4 + i / 5) % 1);
+      ctx.globalAlpha = 0.5 * Math.min(1, (1 - f) * 4) * f;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r + (INHALE.reach - e.r) * f, 0, TAU);
+      ctx.stroke();
     }
   }
 

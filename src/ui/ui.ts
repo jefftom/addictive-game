@@ -246,8 +246,9 @@ export class UI {
     this.current = id;
     if (id !== 'levelup') this.pickDevice = null;
     if (id !== 'pause') this.pauseGrace = 0;
-    if (id === 'levelup') this.holdToasts();
-    else for (const t of this.heldToasts.splice(0)) this.toast(...t);
+    document.body.classList.toggle('in-run', id === 'hud');
+    if (this.toastsWait()) this.holdToasts();
+    else this.releaseToasts();
     this.pauseBtn.hidden = id !== 'hud';
     this.tutorialEl.style.visibility = id === 'hud' ? 'visible' : 'hidden';
     this.topbar.hidden = !(id === 'title' || id === 'hangar' || id === 'storm' || id === 'trials' || id === 'workshop' || id === 'records' || id === 'log');
@@ -477,9 +478,17 @@ export class UI {
     while (this.announcements.children.length > 4) this.announcements.firstElementChild?.remove();
   }
 
-  /** Toasts do not cover the upgrade cards: new ones wait, and unread ones come back after the pick. */
+  /** Toasts cover neither the upgrade cards nor a line of advice: new ones wait, and unread ones come back after. */
   private heldToasts: [text: string, icon: string, gold: boolean][] = [];
   private liveToasts: { el: HTMLElement; at: number; urgent: boolean; args: [string, string, boolean] }[] = [];
+
+  private toastsWait(): boolean {
+    return this.current === 'levelup' || (this.current === 'hud' && !this.tutorialEl.hidden);
+  }
+
+  private releaseToasts(): void {
+    for (const t of this.heldToasts.splice(0)) this.toast(...t);
+  }
 
   private holdToasts(): void {
     const now = performance.now();
@@ -491,9 +500,9 @@ export class UI {
     });
   }
 
-  /** `urgent` toasts show at once, even over the upgrade cards. */
+  /** `urgent` toasts show at once, whatever is open. */
   toast(text: string, icon = '◆', gold = false, urgent = false): void {
-    if (this.current === 'levelup' && !urgent) {
+    if (this.toastsWait() && !urgent) {
       this.heldToasts.push([text, icon, gold]);
       return;
     }
@@ -508,10 +517,12 @@ export class UI {
   tutorial(text: string | null, sub = ''): void {
     if (!text) {
       this.tutorialEl.hidden = true;
+      if (!this.toastsWait()) this.releaseToasts();
       return;
     }
     this.tutorialEl.innerHTML = `${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
     this.tutorialEl.hidden = false;
+    if (this.toastsWait()) this.holdToasts();
   }
 
   private renderTopbar(save: SaveData): void {

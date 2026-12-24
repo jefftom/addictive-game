@@ -20,6 +20,7 @@
  */
 import { TAU, angleDiff, clamp, damp } from '../core/math';
 import { ENEMIES } from '../game/content/enemies';
+import { TRIPLE } from '../game/captains';
 import { LOOM, METRONOME } from '../game/understudies';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { SHIPS } from '../game/content/ships';
@@ -744,7 +745,8 @@ export class EntityFx {
         const hydra = e.kind === 'hydra';
         const color = ENEMIES[e.kind].color;
         const len = hydra ? 640 : 300;
-        const total = hydra ? (e.hp < e.maxHp * 0.5 ? 0.6 : 0.85) : 0.6;
+        // The Hydra's follow-up charges are pointed for a shorter time.
+        const total = !hydra ? 0.6 : e.hp >= e.maxHp * 0.5 ? 0.85 : e.summonT < TRIPLE.charges - 1 ? TRIPLE.again : 0.6;
         const prog = clamp(1 - e.stateT / total, 0, 1);
         const w = hydra ? e.r * 1.4 : 6;
         const ax = e.aimX;

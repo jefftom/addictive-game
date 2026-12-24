@@ -162,7 +162,7 @@ seed, no levels, no loot, no ultimate. Restarting takes one key (R).
 | Don't Let Go | Longest combo, 75 s | 90 / 170 / 250 | 1 medal |
 | Repo Day | Loot Couriers shot down, 75 s | 8 / 14 / 20 | 3 medals |
 | Rock Garden | No guns; meteors do the work, 60 s | 180 / 320 / 460 | 5 medals |
-| Express Lane | Beat the Warden, fastest | 48 / 38 / 31 s | 8 medals |
+| Express Lane | Beat the Warden, fastest | 46 / 36 / 28 s | 8 medals |
 | One Hit Wonder | Kills with a hull of 1, 90 s | 180 / 450 / 800 | 11 medals |
 
 - A gold counts as three medals, so there is always more than one way to the next trial.
@@ -172,6 +172,13 @@ seed, no levels, no loot, no ultimate. Restarting takes one key (R).
 - The result screen always says how far off the next medal was. Leaving through the pause menu books nothing.
 - 20 of the 24 medals open the Laurel trail; nothing that affects a run is behind a medal.
 - The thresholds were set from bot runs, not people: expect to retune them after playtests.
+
+### First encounters
+
+The first run teaches moving, dashing and the ultimate in turn. After that, the first time a save meets an elite,
+a signal, a charging or specialist enemy, or a captain, one line says what to do about it (`src/meta/lessons.ts`).
+One at a time, 6.5 seconds each with a pause between (a captain cuts in), solo only, never while paused. The Field Guide is the
+memory: whatever is in it is not explained again, so a captain that won is explained until it loses.
 
 ### Run card
 
@@ -359,6 +366,17 @@ Capital ships have armour (`BOSS_ARMOUR`): a steady burn lands in full, but once
 the hull goes in a couple of seconds only 15% of the rest gets through. A runaway build still wins
 quickly, in about 20–40 s, and gets to see the fight.
 
+Every captain keeps something back for the second half of its hull, so a fight changes once instead of
+wearing on. The understudies' are in the table; the originals' are in `src/game/captains.ts`:
+
+| Captain | Below half hull |
+|---|---|
+| The Warden | stands still and shuts six gate bars, then six more across the gaps it left. One bar always points at the pilot |
+| The Hydra | charges three times in a row before it stops to spray |
+| Void Heart | stands still and breathes in for 1.7 s, pulling pilots toward a marked blast. The pull is always slower than a ship, and a dash ignores it |
+
+The two that stand still are also the best moments to shoot back.
+
 Telegraph colours: dashed line = still moving, solid white = locked, thick glowing = cuts
 now. The Metronome's gap is the one cool-coloured mark an enemy makes, because it means "stand here".
 
@@ -437,9 +455,9 @@ The main quantitative bands pass. Held-out rate bands pass with the specified 5-
 
 See [task 4 verification](verification/04-verify-and-ship.md) for all layers, the final co-op recheck, heap growth, host load, and known readability findings.
 
-**Storm Levels**, veteran bot (rank 10, Workshop at 3/3/3/2/3), 12–24 runs per level, so treat them
-as a shape and not as exact figures: level 0 wins 83%, 3 wins 67%, 6 wins 50%, 8 wins 33%,
-9 wins 42%, 10 wins 8%.
+**Storm Levels**, veteran bot (rank 10, Workshop at 3/3/3/2/3), 24 runs per level, so treat them
+as a shape and not as exact figures: levels 0 and 3 win 83%, 6 and 8 win 42%, 9 wins 33%,
+10 wins 21%.
 
 ### Lessons from tuning
 

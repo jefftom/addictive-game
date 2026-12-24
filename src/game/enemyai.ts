@@ -1,6 +1,6 @@
 import { atan2, exp, hypot, sin } from '../core/dmath';
-import { TAU } from '../core/math';
-import { burst, summonRing, type Beam } from './attacks';
+import type { Beam } from './attacks';
+import { gateBars, planted, updateHydra, updateVoidHeart, updateWarden } from './captains';
 import { COMMANDER } from './content/affixes';
 import { BOSS_ARMOUR } from './content/enemies';
 import { TARGET_HYSTERESIS } from './content/coop';
@@ -49,7 +49,8 @@ export function targetOf(world: World, e: Enemy): Player {
 /** Every beam this enemy holds or announces. */
 export function beamsOf(world: World, e: Enemy): Beam[] {
   if (e.dead || e.spawnT > 0) return [];
-  return e.kind === 'loom' ? loomBeams(e) : specialistBeams(world, e);
+  if (e.kind === 'loom') return loomBeams(e);
+  return e.kind === 'warden' ? gateBars(e) : specialistBeams(world, e);
 }
 
 export function updateEnemies(world: World, dt: number): void {
@@ -156,8 +157,8 @@ export function updateEnemies(world: World, dt: number): void {
         break;
     }
 
-    // `near` is outside every arm and beam, so an attack is never dragged onto the pilot.
-    if (e.boss && d > CHASE.near && e.spawnT <= 0) {
+    // `near` is outside the Loom's arms and the others stand still for theirs: no attack is dragged onto a pilot.
+    if (e.boss && d > CHASE.near && e.spawnT <= 0 && !planted(e)) {
       const burn = CHASE.speed * Math.min(1, (d - CHASE.near) / (CHASE.far - CHASE.near)) * dt;
       e.x += ux * burn;
       e.y += uy * burn;
@@ -316,91 +317,4 @@ function updateCourier(world: World, e: Enemy, ux: number, uy: number, d: number
   e.y += (my / m) * sp * dt;
   e.angle = atan2(my, mx);
   if (bolting && d > Math.max(world.effHalfW(), world.effHalfH()) + 120) e.dead = true;
-}
-
-function updateWarden(world: World, e: Enemy, ux: number, uy: number, speed: number, dt: number): void {
-  const enraged = e.hp < e.maxHp * 0.5;
-  e.x += ux * speed * dt;
-  e.y += uy * speed * dt;
-  e.angle += dt * (enraged ? 0.9 : 0.5);
-  if (e.spawnT > 0) return;
-  e.fireT -= dt;
-  if (e.fireT <= 0) {
-    e.fireT = enraged ? 2.2 : 3.4;
-    e.state = (e.state + 1) % 2;
-    burst(world, e, enraged ? 22 : 16, 150, e.state * 0.2 + e.angle, 9);
-  }
-  e.summonT -= dt;
-  if (e.summonT <= 0) {
-    e.summonT = 9;
-    summonRing(world, e, 'swarmling', 10, 210);
-  }
-}
-
-function updateHydra(world: World, e: Enemy, ux: number, uy: number, speed: number, dt: number): void {
-  const enraged = e.hp < e.maxHp * 0.5;
-  e.stateT -= dt;
-  e.angle += dt * 2;
-  switch (e.state) {
-    case 0: // chase
-      e.x += ux * speed * dt;
-      e.y += uy * speed * dt;
-      if (e.stateT <= 0 && e.spawnT <= 0) {
-        e.state = 1;
-        e.stateT = enraged ? 0.6 : 0.85;
-      }
-      break;
-    case 1: // telegraph
-      e.aimX = ux;
-      e.aimY = uy;
-      if (e.stateT <= 0) {
-        e.state = 2;
-        e.stateT = 0.65;
-      }
-      break;
-    case 2: // charge
-      e.x += e.aimX * 640 * dt;
-      e.y += e.aimY * 640 * dt;
-      if (e.stateT <= 0) {
-        e.state = 3;
-        e.stateT = 1.4;
-        e.fireT = 0;
-      }
-      break;
-    default: {
-      // spiral volley
-      e.fireT -= dt;
-      if (e.fireT <= 0) {
-        e.fireT = 0.1;
-        const arms = enraged ? 5 : 3;
-        const base = e.stateT * 4;
-        for (let i = 0; i < arms; i++) world.fireBullet(e.x, e.y, base + (i / arms) * TAU, 160, 11, 7);
-      }
-      if (e.stateT <= 0) {
-        e.state = 0;
-        e.stateT = 2.2;
-      }
-      break;
-    }
-  }
-}
-
-function updateVoidHeart(world: World, e: Enemy, ux: number, uy: number, speed: number, dt: number): void {
-  const enraged = e.hp < e.maxHp * 0.5;
-  e.x += ux * speed * dt;
-  e.y += uy * speed * dt;
-  e.angle += dt * 0.6;
-  if (e.spawnT > 0) return;
-  e.fireT -= dt;
-  if (e.fireT <= 0) {
-    e.fireT = 0.15;
-    e.aimX += 0.27;
-    for (let i = 0; i < 3; i++) world.fireBullet(e.x, e.y, e.aimX + (i / 3) * TAU, 150, 12, 7);
-    if (enraged) for (let i = 0; i < 2; i++) world.fireBullet(e.x, e.y, -e.aimX * 1.3 + (i / 2) * TAU, 130, 12, 7);
-  }
-  e.summonT -= dt;
-  if (e.summonT <= 0) {
-    e.summonT = 7;
-    summonRing(world, e, 'dasher', enraged ? 8 : 5, 260);
-  }
 }

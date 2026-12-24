@@ -19,6 +19,7 @@ import { missionReward, missionText, missionsSatisfiedLive, refillMissions } fro
 import { applyRun, buyUpgrade, coopBest, isShipUnlocked, unlockedShips } from './meta/progression';
 import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
 import { TRAILS } from './meta/rank';
+import { LESSON, Lessons } from './meta/lessons';
 import { RunTape, runCard } from './meta/runcard';
 import { applyTrial, trialOpen } from './meta/trials';
 import { resultFromWorld } from './meta/result';
@@ -87,6 +88,9 @@ export class App {
   private missionCheckT = 0;
   private tutorialT = -1;
   private tutorialStage = 0;
+  /** First-encounter advice (solo runs only), and how long the current line has been up (-1 = none). */
+  private lessons: Lessons | null = null;
+  private lessonT = -1;
   private sessionPlay = 0;
   private nextBreak = 3600;
   private fps = 60;
@@ -404,6 +408,8 @@ export class App {
     const best = trial ? 0 : squad ? coopBest(this.save, squad.length) : daily ? this.save.daily.best[info.date] ?? 0 : this.save.stats.bestScore;
     this.world = new World(cfg, { bestScore: best });
     this.tape = new RunTape();
+    this.lessons = trial || squad ? null : new Lessons(this.save);
+    this.lessonT = -1;
     this.renderer.hud.bestScore = best;
     this.renderer.arena.trialBest = trial ? this.save.trials[trial]?.best ?? null : null;
     this.onResize();
@@ -1123,17 +1129,20 @@ export class App {
       }
       return;
     }
-    if (this.tutorialStage === 0) return;
     // The last lesson waits for the first full ultimate meter.
     const p = this.world?.players[0];
     if (this.tutorialStage === 3 && p && ultReady(p)) {
       this.tutorialStage = 4;
       this.tutorialT = 0;
+      this.lessonT = -1;
       const ult = ULTS[p.ult];
       this.ui.tutorial(this.isTouch() ? 'TAP THE GOLD RING' : `PRESS ${this.renderer.arena.ultKeys[0] ?? 'Q'} FOR YOUR ULTIMATE`, `${ult.name}: ${ult.text}`);
       return;
     }
-    if (this.tutorialStage === 3 || this.tutorialStage >= 5) return;
+    if (this.tutorialStage === 0 || this.tutorialStage === 3 || this.tutorialStage >= 5) {
+      this.updateLessons(realDt);
+      return;
+    }
     this.tutorialT += realDt;
     if (this.tutorialStage === 1 && this.tutorialT > 4) this.advanceTutorial();
     else if (this.tutorialStage === 2 && this.tutorialT > 9) {
@@ -1143,6 +1152,22 @@ export class App {
       this.tutorialStage = 5;
       this.ui.tutorial(null);
     }
+  }
+
+  private updateLessons(realDt: number): void {
+    const w = this.world;
+    if (!this.lessons || !w || this.state !== 'playing') return;
+    if (this.lessonT >= 0) {
+      this.lessonT += realDt;
+      if (this.lessonT > LESSON.show) {
+        this.lessonT = -1;
+        this.ui.tutorial(null);
+      }
+    }
+    const lesson = this.lessons.next(w, realDt);
+    if (!lesson) return;
+    this.lessonT = 0;
+    this.ui.tutorial(lesson.title, lesson.text);
   }
 
   private liveMissions(realDt: number): void {

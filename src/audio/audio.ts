@@ -416,6 +416,10 @@ export class AudioEngine {
           this.tone(1320, 0.3, { type: 'sine', vol: 0.1, to: 330 });
           this.noiseBurst(0.18, { type: 'highpass', freq: 3000, vol: 0.09 });
           break;
+        case 'inhale':
+          this.tone(52, 1.7, { type: 'sawtooth', vol: 0.12, to: 210 });
+          this.noiseBurst(1.6, { type: 'bandpass', freq: 500, vol: 0.1 });
+          break;
         case 'beat':
           // Tick, tick, tick, TOCK.
           this.tone(ev.accent ? 740 : 1480, 0.06, { type: 'square', vol: ev.accent ? 0.13 : 0.08 });
