@@ -29,6 +29,8 @@ export interface Settings {
   showFps: boolean;
   breakReminder: boolean;
   trail: TrailId;
+  /** Wear the Overlord's crown, once it is yours. */
+  crown: boolean;
   /** Crew chatter (story comms) filter. */
   chatter: ChatterMode;
 }
@@ -222,6 +224,7 @@ export function defaultSettings(): Settings {
     showFps: false,
     breakReminder: true,
     trail: 'default',
+    crown: true,
     chatter: 'all',
   };
 }

@@ -169,7 +169,7 @@ Art sizes (2024-2025 Steam asset spec; the upload pages reject wrong sizes) **[c
 | Screenshots | 1920 x 1080 (16:9), at least 5 | show co-op, bosses, the four sectors |
 | Trailer | 1920 x 1080 MP4, 5000+ kbps | optional but recommended |
 | Community icon | 184 x 184 | JPG |
-| Achievement icons | 256 x 256 | 2 per achievement (earned + grey): 82 files for 41 achievements |
+| Achievement icons | 256 x 256 | 2 per achievement (earned + grey): 86 files for 43 achievements |
 | App icons | `build/icon.png` 1024 x 1024, `build/icon.ico` (16/32/48/256), `build/icon.icns` | picked up by electron-builder automatically |
 
 ---
@@ -177,7 +177,7 @@ Art sizes (2024-2025 Steam asset spec; the upload pages reject wrong sizes) **[c
 ## 6. Achievements
 
 Steamworks > Stats & Achievements > Achievements. Create one entry per row of
-`steam/achievements.json` (41 entries, including the co-op `ACH_SQUAD` and
+`steam/achievements.json` (43 entries, including the co-op `ACH_SQUAD` and
 `ACH_MEDIC`):
 
 - **API Name**: the `apiName` column, exactly (for example `ACH_FIRST_RUN`). The game unlocks by this name.

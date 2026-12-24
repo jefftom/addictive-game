@@ -15,7 +15,7 @@ export const TRIPLE = { charges: 3, again: 0.45 } as const;
 export const INHALE = { time: 1.7, radius: 235, reach: 640, pull: 95, hurt: 17, rest: 8, first: 2, ring: 26 } as const;
 
 /** Rooted: a captain in the middle of these does not drift, burn or turn. */
-export const planted = (e: Enemy): boolean => (e.kind === 'warden' || e.kind === 'voidheart') && e.state > 0;
+export const planted = (e: Enemy): boolean => (e.kind === 'warden' || e.kind === 'voidheart' || e.kind === 'facetius') && e.state > 0;
 
 export function gateBars(e: Enemy): Beam[] {
   if (e.kind !== 'warden' || e.state === 0) return [];

@@ -84,7 +84,8 @@ export type EnemyKind =
   | 'voidheart'
   | 'loom'
   | 'magpie'
-  | 'metronome';
+  | 'metronome'
+  | 'facetius';
 export type Shape = 'tri' | 'dart' | 'diamond' | 'circle' | 'hex' | 'square' | 'boss_hex' | 'boss_star' | 'boss_core';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
@@ -174,6 +175,25 @@ export interface Enemy {
   heat: number;
   /** Tether Twins: id of the other half (-1 for everyone else). */
   mate: number;
+  /** Overlord Facetius: the poem he is reading, or read last. */
+  poem: Poem | null;
+}
+
+/** A reading by Overlord Facetius (facetius.ts). Everything on screen follows from the clock `t`. */
+export interface Poem {
+  /** Index into VERSES, or LIMERICKS when `angry`. */
+  verse: number;
+  angry: boolean;
+  /** Middle of the stage. */
+  x: number;
+  y: number;
+  t: number;
+  /** Lane A stands `lane` to the left of `x` and lane B as far to the right; negative swaps them. */
+  lane: number;
+  gap: number;
+  /** Lines dashed through, and which. */
+  heckles: number;
+  heckled: number;
 }
 
 /** A telegraphed blast: hurts pilots and aliens alike when the fuse runs out. */
@@ -569,4 +589,9 @@ export type GameEvent =
   | { t: 'routes'; ids: RouteId[] }
   | { t: 'route'; id: RouteId; x: number; y: number; pid: number }
   /** The Void Heart starts to breathe in. */
-  | { t: 'inhale'; x: number; y: number };
+  | { t: 'inhale'; x: number; y: number }
+  /** Overlord Facetius: a reading starts, a line leaves, a pilot dashes through one, nobody stopped him. */
+  | { t: 'verse'; title: string; x: number; y: number }
+  | { t: 'verseline'; letter: string; last: boolean }
+  | { t: 'heckle'; x: number; y: number; pid: number; sulk: boolean }
+  | { t: 'applause'; x: number; y: number };

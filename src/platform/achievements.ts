@@ -29,7 +29,7 @@ export const COOP_ACHIEVEMENTS: ReadonlyArray<{ id: string; name: string; text: 
 ];
 
 /** Spoilers stay hidden on the Steam store page and profile. */
-export const HIDDEN_ACHIEVEMENTS: ReadonlySet<string> = new Set(['voidheart', 'loom', 'magpie', 'metronome']);
+export const HIDDEN_ACHIEVEMENTS: ReadonlySet<string> = new Set(['voidheart', 'loom', 'magpie', 'metronome', 'facetius', 'heckler']);
 
 const ID_RE = /^[a-z0-9_]{1,56}$/;
 

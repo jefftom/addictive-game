@@ -24,6 +24,8 @@ import { World } from '../src/game/world';
  * captain drops below half its hull stayed bit-identical.
  * Re-captured for routes: one run flies through a gate after its last captain. The gates and their rules draw
  * from their own stream, so every run and checkpoint that never touches a gate stayed bit-identical.
+ * Re-captured for Overlord Facetius, who comes at 11:00 of Overtime. Only the one run that lives that long changes,
+ * and only its last line: every other checkpoint stayed bit-identical.
  * Solo play must stay bit-for-bit identical, so these values must never change
  * unless a deliberate gameplay change is made (and then re-captured on purpose,
  * see `capture` below).
@@ -77,7 +79,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 2930, kills: 108, level: 5, x: 10.648563, y: 750.089284, hp: 70, enemies: 23, combo: 108, weapons: 'seeker2 mines1 starfall1', next: 0.7505576279945672 },
       { T: 120, t: 120, score: 36950, kills: 706, level: 12, x: -94.846789, y: 119.583242, hp: 70, enemies: 18, combo: 706, weapons: 'seeker5 mines3 starfall5 arc1', next: 0.34251555404625833 },
-      { T: 'death', t: 874.6667, score: 3914021, kills: 32692, level: 75, x: -219.840649, y: 3266.673262, hp: 0, enemies: 290, combo: 126, weapons: 'seeker5 mines5 starfall* arc*', next: 0.11262825829908252 },
+      { T: 'death', t: 939.7833, score: 5045977, kills: 36460, level: 76, x: -1568.0525, y: 5506.913592, hp: 0, enemies: 238, combo: 502, weapons: 'seeker5 mines5 starfall* arc*', next: 0.412696679122746 },
     ],
   },
   {

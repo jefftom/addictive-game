@@ -41,6 +41,8 @@ export interface RenderSettings {
   damageNumbers: boolean;
   showFps: boolean;
   trail: string;
+  /** Every pilot wears the Overlord's crown. */
+  crown: boolean;
 }
 
 interface Blast {
@@ -120,7 +122,7 @@ export class Renderer {
   beat = 0;
   intensity = 0;
   hud: HudState;
-  settings: RenderSettings = { shake: 1, gridMotion: 1, flashes: true, damageNumbers: true, showFps: false, trail: '#7ff9ff' };
+  settings: RenderSettings = { shake: 1, gridMotion: 1, flashes: true, damageNumbers: true, showFps: false, trail: '#7ff9ff', crown: false };
 
   constructor(canvas: HTMLCanvasElement, fxCanvas: HTMLCanvasElement | null = null) {
     this.canvas = canvas;
@@ -555,6 +557,18 @@ export class Renderer {
           this.wave(ev.x, ev.y, ev.accent ? 520 : 300, ev.accent ? 16 : 7, 0.5, 0.1, 26);
           if (ev.accent) this.shake.add(0.12);
           break;
+        case 'verse':
+          this.callouts.add(ev.title, ENEMIES.facetius.color, 0.7, 'Same letter, same gap', 2);
+          break;
+        case 'heckle':
+          this.texts.add(ev.x, ev.y - 34, ev.sulk ? 'BOO!' : 'HECKLE!', '#7ff9ff', 19, 1, true);
+          P.ring(ev.x, ev.y, 46, '#7ff9ff', 22);
+          this.wave(ev.x, ev.y, 260, 14, 0.4, 0.12, 24);
+          if (ev.sulk) this.callouts.add('HE IS SULKING', '#7ff9ff', 1, 'Hit him while his back is turned', 2);
+          break;
+        case 'applause':
+          this.callouts.add('APPLAUSE', ENEMIES.facetius.color, 0.7, 'His fans are here', 1.3);
+          break;
         case 'rout':
           this.texts.add(ev.x, ev.y - 40, 'ESCORT BROKEN', AFFIXES.commander.color, 17, 1.1, true);
           this.wave(ev.x, ev.y, ev.r * 1.3, 18, 0.6, 0.15, 30);
@@ -857,9 +871,10 @@ export class Renderer {
     // ── Player starships ──
     const pilotScale = Math.sqrt(this.camZoom);
     fx.pilotScale = pilotScale;
+    fx.crown = this.settings.crown;
     fx.drawPlayers(ctx, world, dt, rdt, this.settings.trail);
     world2();
-    this.lattice.drawOver(ctx, world, this.time, this.settings.flashes);
+    this.lattice.drawOver(ctx, world, this.time, this.settings.flashes, view);
     this.field.drawOver(ctx, world, this.time, this.settings.flashes);
     world2();
     // Magnet hints retain their true world radius.

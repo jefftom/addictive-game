@@ -240,6 +240,20 @@
       "hidden": false
     },
     {
+      "id": "facetius",
+      "apiName": "ACH_FACETIUS",
+      "displayName": "Everyone's a Critic",
+      "description": "Defeat Overlord Facetius in Overtime (he leaves you his crown)",
+      "hidden": true
+    },
+    {
+      "id": "heckler",
+      "apiName": "ACH_HECKLER",
+      "displayName": "Tough Crowd",
+      "description": "Make Overlord Facetius sulk twice in one run",
+      "hidden": true
+    },
+    {
       "id": "curator",
       "apiName": "ACH_CURATOR",
       "displayName": "Curator",

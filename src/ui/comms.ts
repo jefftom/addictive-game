@@ -16,7 +16,7 @@ import type { World } from '../game/world';
 import { el, esc } from './dom';
 
 /** Speakers on the Lattice side (hostile styling). */
-const HOSTILE = new Set(['facetius', ...BOSS_IDS]);
+const HOSTILE = new Set<string>(BOSS_IDS);
 
 /** Characters per second of the typewriter reveal (story lines are a touch slower). */
 const TYPE_CPS = [70, 60, 48];

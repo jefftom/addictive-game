@@ -710,6 +710,7 @@ export const ALIEN_ART: Record<EnemyKind, AlienArt> = {
     extent: 1.45,
   },
   metronome: { outline: [-0.66, 0.86, -0.34, -0.9, 0.34, -0.9, 0.66, 0.86], cx: 0, cy: 0.1, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.12 },
+  facetius: { outline: [-0.56, -0.74, 0.56, -0.74, 1, -0.22, 0, 1.02, -1, -0.22], cx: 0, cy: -0.1, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.3 },
   warden: { outline: ngon(6, 1, 0), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.12 },
   hydra: { outline: ngon(12, 0.8, 0, 0.44), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.0 },
   voidheart: { outline: ngon(16, 1, 0, 0.8), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.25, sx: 1 }, extent: 1.12 },
@@ -876,17 +877,20 @@ export type PartId =
   | 'magBody'
   | 'magWing'
   | 'metroCase'
-  | 'metroArm';
+  | 'metroArm'
+  | 'facRuff'
+  | 'facGem'
+  | 'facCrown';
 
 /**
  * Bakes and caches every vessel sprite. Keys include colour, size and variant.
  * Cleared when the resolution changes (zoom / DPR change).
  */
-const KIND_IDX: Record<EnemyKind, number> = { drifter: 0, swarmling: 1, dasher: 2, splitter: 3, splitling: 4, shooter: 5, brute: 6, warden: 7, hydra: 8, voidheart: 9, courier: 10, popper: 11, parasol: 12, needler: 13, tether: 14, loom: 15, magpie: 16, metronome: 17 };
+const KIND_IDX: Record<EnemyKind, number> = { drifter: 0, swarmling: 1, dasher: 2, splitter: 3, splitling: 4, shooter: 5, brute: 6, warden: 7, hydra: 8, voidheart: 9, courier: 10, popper: 11, parasol: 12, needler: 13, tether: 14, loom: 15, magpie: 16, metronome: 17, facetius: 18 };
 const VARIANT_IDX: Record<Variant, number> = { normal: 0, flash: 1, elite: 2, ghost: 3 };
 const PART_IDX: Record<PartId, number> = {
   splitRing: 0, shooterHex: 1, brutePlate: 2, bruteFrontPlate: 3, wardenHull: 4, wardenOuter: 5, wardenInner: 6, hydraBody: 7, hydraHead: 8, hydraSeg: 9, voidHull: 10, voidSpires: 11,
-  loomWheel: 12, loomHub: 13, loomNeedle: 14, magBody: 15, magWing: 16, metroCase: 17, metroArm: 18,
+  loomWheel: 12, loomHub: 13, loomNeedle: 14, magBody: 15, magWing: 16, metroCase: 17, metroArm: 18, facRuff: 19, facGem: 20, facCrown: 21,
 };
 
 export class VesselArt {
@@ -1186,6 +1190,41 @@ export class VesselArt {
           strokeLines(ctx, [[0, 0, 0, -1.42 * r]], WHITE, 0.95, line * 1.1);
           const w: Poly = [-0.17, -1.12, 0.17, -1.12, 0.12, -0.82, -0.12, -0.82].map((v) => v * r);
           paintCrystal(ctx, w, 0, -0.97 * r, mix(color, WHITE, 0.4), o, line);
+        });
+      case 'facRuff':
+        // A theatrical collar: two rows of crystal pleats behind the gem.
+        return this.bake(key, r * 1.42 + pad, (ctx) => {
+          for (const [n, inner, outer, shade] of [[14, 0.7, 1.36, 0.3], [14, 0.6, 1.14, 0]] as const) {
+            for (let i = 0; i < n; i++) {
+              const a = ((i + (shade ? 0.5 : 0)) / n) * TAU;
+              const pleat = rotPoly([inner * r, -0.13 * r, outer * r, 0, inner * r, 0.13 * r], a);
+              paintCrystal(ctx, pleat, Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, mix(color, VOID, shade), { ...o, glow: glow * 0.5 }, line * 0.7);
+            }
+          }
+        });
+      case 'facGem':
+        // One very large brilliant-cut gem. The face is drawn live, over it.
+        return this.bake(key, r * 1.05 + pad, (ctx) => {
+          paintCrystal(ctx, scalePoly(ALIEN_ART.facetius.outline, r), 0, -0.1 * r, color, o, line, 1.5);
+          if (variant === 'flash') return;
+          strokeLines(ctx, [
+            [-r, -0.22 * r, r, -0.22 * r],
+            [-0.56 * r, -0.74 * r, -0.4 * r, -0.22 * r, 0, -0.74 * r, 0.4 * r, -0.22 * r, 0.56 * r, -0.74 * r],
+            [-0.4 * r, -0.22 * r, 0, 1.02 * r, 0.4 * r, -0.22 * r],
+          ], WHITE, 0.32, line * 0.5);
+        });
+      case 'facCrown':
+        // Stands on the origin.
+        return this.bake(key, r * 0.75 + pad, (ctx) => {
+          const c: Poly = [-0.5, 0, -0.62, -0.52, -0.28, -0.24, 0, -0.66, 0.28, -0.24, 0.62, -0.52, 0.5, 0].map((v) => v * r);
+          paintCrystal(ctx, c, 0, -0.16 * r, '#ffc93c', { ...o, glow: glow * 0.8 }, line * 0.9, 1.6);
+          if (variant === 'flash') return;
+          ctx.fillStyle = WHITE;
+          for (const [x, y] of [[-0.62, -0.52], [0, -0.66], [0.62, -0.52]] as const) {
+            ctx.beginPath();
+            ctx.arc(x * r, y * r, 0.055 * r, 0, TAU);
+            ctx.fill();
+          }
         });
       case 'voidSpires':
         return this.bake(key, r * 1.12 + pad, (ctx) => {

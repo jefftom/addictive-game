@@ -425,6 +425,25 @@ export class AudioEngine {
           this.tone(ev.accent ? 740 : 1480, 0.06, { type: 'square', vol: ev.accent ? 0.13 : 0.08 });
           if (ev.accent) this.tone(110, 0.3, { type: 'sine', vol: 0.2, to: 55 });
           break;
+        case 'verse':
+          // A harpsichord flourish nobody asked for.
+          [523, 659, 784, 1047, 988, 784].forEach((n, i) => this.tone(n, 0.22, { type: 'sawtooth', vol: 0.06, delay: i * 0.085 }));
+          break;
+        case 'verseline': {
+          // Each lane has its own note, so the rhyme scheme can be flown by ear.
+          const f = ev.letter === 'A' ? 392 : 587;
+          this.tone(f, 0.34, { type: 'square', vol: 0.09 });
+          this.tone(f / 2, 0.4, { type: 'triangle', vol: 0.15 });
+          if (ev.last) this.tone(f * 2, 0.5, { type: 'triangle', vol: 0.09, delay: 0.1 });
+          break;
+        }
+        case 'heckle':
+          if (ev.sulk) [311, 294, 277, 262].forEach((n, i) => this.tone(n, i === 3 ? 0.7 : 0.26, { type: 'sawtooth', vol: 0.1, delay: i * 0.24, to: i === 3 ? 233 : n }));
+          else this.tone(150, 0.35, { type: 'sawtooth', vol: 0.12, to: 95 });
+          break;
+        case 'applause':
+          for (let i = 0; i < 14; i++) this.noiseBurst(0.05, { type: 'bandpass', freq: 1400 + (i % 4) * 350, q: 1.2, vol: 0.1, delay: i * 0.07 + (i % 3) * 0.018 });
+          break;
         case 'rout':
           [330, 262, 196].forEach((n, i) => this.tone(n, 0.25, { type: 'sawtooth', vol: 0.07, delay: i * 0.09 }));
           break;

@@ -5,6 +5,7 @@ import { BEACON } from './content/signals';
 import { beamsOf } from './enemyai';
 import type { ControlInput } from './types';
 import { ultReady } from './ultimates';
+import { laneX, nextLine, reading } from './facetius';
 import { gapCentre } from './understudies';
 import { generateOffers, type Offer } from './upgrades';
 import type { World } from './world';
@@ -93,6 +94,16 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
       fx += (dx / d) * w;
       fy += (dy / d) * w;
       if (b.live && d < b.w + p.r + 10) threat++;
+    }
+    const poem = reading(e);
+    if (poem) {
+      // Be in the lane the next line breaks in; dash if the words get here first.
+      const next = nextLine(poem, p.y);
+      if (next) {
+        const off = laneX(poem, next.letter) - p.x;
+        fx += 3.2 * opts.skill * Math.max(-1, Math.min(1, off / 45));
+        if (next.in < 0.12 && Math.abs(off) > poem.gap - 10) threat++;
+      }
     }
     if (e.kind === 'metronome' && !e.dead) {
       // Drift round toward the gap in the next bar.

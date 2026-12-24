@@ -8,7 +8,7 @@
  */
 
 const SHIP_IDS = Object.freeze(['spark', 'vanguard', 'tempest', 'bastion', 'phantom']);
-const BOSS_IDS = Object.freeze(['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome']);
+const BOSS_IDS = Object.freeze(['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome', 'facetius']);
 const PRESENCE_MODES = Object.freeze(['menu', 'hangar', 'run', 'boss', 'victory', 'overtime', 'results']);
 /** Steam rich presence tokens per mode (see steam/rich_presence_english.vdf). */
 const PRESENCE_TOKENS = Object.freeze({

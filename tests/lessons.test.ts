@@ -76,7 +76,7 @@ describe('first-encounter lessons', () => {
       w.signals.start(w, id);
       expect(listen(new Lessons(defaultSave()), w, 1)[0]?.key, id).toBe(`signal:${id}`);
     }
-    for (const kind of ['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome'] as const) {
+    for (const kind of ['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome', 'facetius'] as const) {
       const w = world();
       put(w, kind);
       const lesson = listen(new Lessons(defaultSave()), w, 1)[0]!;

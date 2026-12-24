@@ -3,9 +3,11 @@ import type { Beam } from '../game/attacks';
 import { ENEMIES } from '../game/content/enemies';
 import { INHALE, gateBars } from '../game/captains';
 import { NEEDLER, POPPER, domeRadius, specialistBeams } from '../game/specialists';
-import type { Enemy } from '../game/types';
+import { READING, laneX, nextLine, reading, verseLines, verseOf } from '../game/facetius';
+import type { Enemy, Poem } from '../game/types';
 import { LOOM, MAGPIE, METRONOME, gapDistance, gapWidth, loomBeams } from '../game/understudies';
 import type { World } from '../game/world';
+import { FONT_BODY, FONT_DISPLAY } from './palette';
 import { mix, rgba } from './vessels';
 import { seen, type ViewRect } from './view';
 
@@ -65,6 +67,11 @@ export class LatticeFx {
         case 'metronome':
           this.nextBar(ctx, e);
           break;
+        case 'facetius': {
+          const poem = reading(e);
+          if (poem) this.stage(ctx, world, e, poem, time);
+          break;
+        }
         default:
           break;
       }
@@ -73,7 +80,7 @@ export class LatticeFx {
   }
 
   /** Over the enemies: whatever cuts right now. */
-  drawOver(ctx: CanvasRenderingContext2D, world: World, time: number, flashes: boolean): void {
+  drawOver(ctx: CanvasRenderingContext2D, world: World, time: number, flashes: boolean, view: ViewRect): void {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
@@ -83,6 +90,7 @@ export class LatticeFx {
       else if (e.kind === 'loom') for (const b of loomBeams(e)) this.live(ctx, b, ENEMIES.loom.color, time, flashes);
       else if (e.kind === 'warden') for (const b of gateBars(e)) this.live(ctx, b, ENEMIES.warden.color, time, flashes);
       else if (e.kind === 'popper' && e.state === 1) this.fuse(ctx, e, time, flashes);
+      else if (reading(e)) this.verse(ctx, e.poem!, time, view, flashes);
     }
     for (const s of this.shots) {
       const k = s.life / SHOT_LIFE;
@@ -254,6 +262,80 @@ export class LatticeFx {
       ctx.lineTo(e.x + Math.cos(a) * (r0 + 5 + 16 * k * k), e.y + Math.sin(a) * (r0 + 5 + 16 * k * k));
     }
     ctx.stroke();
+  }
+
+  /** Facetius's two lanes, the next line's lane lit, and the rhyme scheme under him with the next letter lit. */
+  private stage(ctx: CanvasRenderingContext2D, world: World, e: Enemy, p: Poem, time: number): void {
+    const { rhyme } = verseOf(p);
+    const y = world.teamCenter().y;
+    const next = nextLine(p, y);
+    const into = clamp(p.t / 0.5, 0, 1);
+    const top = p.y - READING.reach;
+    const tall = READING.reach + READING.below;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const letter of ['A', 'B']) {
+      const lit = next?.letter === letter;
+      const x = laneX(p, letter);
+      ctx.fillStyle = SAFE;
+      ctx.globalAlpha = into * (lit ? 0.1 + 0.03 * Math.sin(time * 6) : 0.022);
+      ctx.fillRect(x - p.gap, top, p.gap * 2, tall);
+      ctx.strokeStyle = SAFE;
+      ctx.lineWidth = lit ? 2.5 : 1.2;
+      ctx.globalAlpha = into * (lit ? 0.6 : 0.16);
+      line(ctx, x - p.gap, top, x - p.gap, top + tall);
+      line(ctx, x + p.gap, top, x + p.gap, top + tall);
+      ctx.font = `800 ${lit ? 76 : 60}px ${FONT_DISPLAY}`;
+      ctx.globalAlpha = into * (lit ? 0.5 : 0.14);
+      ctx.fillText(letter, x, y + 96);
+    }
+    // The scheme: which letter comes when.
+    const at = next?.i ?? rhyme.length;
+    const step = 30;
+    for (let i = 0; i < rhyme.length; i++) {
+      ctx.fillStyle = i === at ? SAFE : '#ffffff';
+      ctx.globalAlpha = into * (i === at ? 1 : i < at ? 0.18 : 0.5);
+      ctx.font = `800 ${i === at ? 30 : 21}px ${FONT_DISPLAY}`;
+      ctx.fillText(rhyme[i]!, e.x + (i - (rhyme.length - 1) / 2) * step, e.y + e.r * 1.75);
+    }
+  }
+
+  /** The words themselves: a glowing rule from edge to edge with one break, and the line of verse sitting on it. */
+  private verse(ctx: CanvasRenderingContext2D, p: Poem, time: number, view: ViewRect, flashes: boolean): void {
+    const { color } = ENEMIES.facetius;
+    const { lines } = verseOf(p);
+    ctx.textBaseline = 'middle';
+    for (const l of verseLines(p)) {
+      const fade = clamp((l.y - p.y + READING.reach) / 40, 0, 1) * clamp((p.y + READING.below - l.y) / 60, 0, 1);
+      const pulse = flashes ? 0.85 + 0.15 * Math.sin(time * 16 + l.i) : 0.9;
+      const x0 = l.x - l.gap;
+      const x1 = l.x + l.gap;
+      const words = lines[l.i]!;
+      ctx.font = `800 34px ${FONT_BODY}`;
+      const room = [x0 - 12 - ctx.measureText(words[0]).width - 14, x1 + 12 + ctx.measureText(words[1]).width + 14];
+      for (const [w, c, a] of [[READING.width * 2, color, 0.3], [5, '#ffd9f7', 0.95]] as const) {
+        ctx.strokeStyle = c;
+        ctx.lineWidth = w;
+        ctx.globalAlpha = a * fade * pulse;
+        // Behind the words only the glow runs on, so they stay readable.
+        const cut0 = w === 5 ? room[0]! : x0 - 8;
+        const cut1 = w === 5 ? room[1]! : x1 + 8;
+        line(ctx, Math.min(view.x, cut0), l.y, cut0, l.y);
+        line(ctx, cut1, l.y, Math.max(view.x + view.w, cut1), l.y);
+      }
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'right';
+      ctx.fillText(words[0], x0 - 12, l.y + 1);
+      ctx.textAlign = 'left';
+      ctx.fillText(words[1], x1 + 12, l.y + 1);
+      // Posts either side of the break.
+      ctx.strokeStyle = SAFE;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.9 * fade;
+      line(ctx, x0, l.y - 15, x0, l.y + 15);
+      line(ctx, x1, l.y - 15, x1, l.y + 15);
+    }
   }
 
   /** A lit Fuse Pod: a spark racing round it, faster and faster. */

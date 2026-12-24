@@ -408,6 +408,7 @@ export class EntityFx {
       ...(['loomWheel', 'loomHub', 'loomNeedle'] as const).map((id) => () => A.part(id, ENEMIES.loom.color, ENEMIES.loom.r)),
       ...(['magBody', 'magWing'] as const).map((id) => () => A.part(id, ENEMIES.magpie.color, ENEMIES.magpie.r)),
       ...(['metroCase', 'metroArm'] as const).map((id) => () => A.part(id, ENEMIES.metronome.color, ENEMIES.metronome.r)),
+      ...(['facRuff', 'facGem', 'facCrown'] as const).map((id) => () => A.part(id, ENEMIES.facetius.color, ENEMIES.facetius.r)),
     );
     this.warm = w.reverse();
     if (this.giants) {
@@ -447,6 +448,8 @@ export class EntityFx {
   // ───────────────────────────── helpers ─────────────────────────────
 
   pilotScale = 1;
+  /** Pilots wear the Overlord's crown. */
+  crown = false;
   private readonly pilotView: FxView = { k: 1, ox: 0, oy: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 };
   private v: FxView = { k: 1, ox: 0, oy: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 };
 
@@ -1161,6 +1164,8 @@ export class EntityFx {
       this.drawMagpie(ctx, e, mul, hit, enraged);
     } else if (e.kind === 'metronome') {
       this.drawMetronome(ctx, e, mul, hit, enraged);
+    } else if (e.kind === 'facetius') {
+      this.drawFacetius(ctx, world, e, mul, hit, enraged);
     } else {
       // Void Heart hive mothership.
       const summon = e.spawnT <= 0 ? chargeLevel(e.summonT, 1.2) : 0;
@@ -1277,6 +1282,77 @@ export class EntityFx {
     this.blit(ctx, this.art.glow(color), e.x, e.y + r * 0.62, 0, (r * (0.22 + 0.22 * kick)) / 8);
     ctx.globalAlpha = 0.5 + 0.5 * kick;
     this.blit(ctx, this.art.glow('#ffffff'), e.x + Math.sin(swing) * r * 0.97, e.y + r * 0.62 - Math.cos(swing) * r * 0.97, 0, (r * (0.08 + 0.1 * kick)) / 8);
+  }
+
+  /** Overlord Facetius: a gem with a ruff, a crown and a great deal of face. Sulking, he shows you his back. */
+  private drawFacetius(ctx: CanvasRenderingContext2D, world: World, e: Enemy, mul: number, hit: number, enraged: boolean): void {
+    const { color } = ENEMIES.facetius;
+    const r = e.r;
+    const t = this.time;
+    const sulk = e.state === 2;
+    const read = e.state === 1;
+    const tilt = sulk ? 0.14 + 0.03 * Math.sin(t * 11) : Math.sin(t * (read ? 2.2 : 1.3)) * (read ? 0.09 : 0.05);
+    const bob = Math.sin(t * 1.7) * r * 0.04;
+    const y = e.y + bob;
+    this.xf(ctx, e.x, y, t * 0.12, mul, mul, hit * 0.05, e.kx, e.ky);
+    this.img(ctx, this.art.part('facRuff', color, r));
+    this.xf(ctx, e.x, y, tilt, mul, mul, hit * 0.06, e.kx, e.ky);
+    this.img(ctx, this.art.part('facGem', color, r));
+    const up = r * (sulk ? 0.7 : 0.8 + 0.03 * Math.sin(t * 2.6));
+    this.xf(ctx, e.x + Math.sin(tilt) * up, y - Math.cos(tilt) * up, tilt + (sulk ? 0.34 : 0), mul, mul);
+    this.img(ctx, this.art.part('facCrown', color, r));
+    if (sulk) return;
+    // Eyes on the nearest pilot, brows and mouth in local units of r.
+    const q = world.players[e.tgt] ?? world.players[0]!;
+    const d = Math.hypot(q.x - e.x, q.y - y) || 1;
+    const lx = ((q.x - e.x) / d) * 0.05;
+    const ly = ((q.y - y) / d) * 0.05;
+    this.world(ctx);
+    ctx.save();
+    ctx.translate(e.x, y);
+    ctx.rotate(tilt);
+    ctx.scale(r * mul, r * mul);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(s * 0.27, -0.12, 0.13, enraged ? 0.1 : 0.15, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#2b0524';
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(s * 0.27 + lx, -0.12 + ly, 0.065, 0, TAU);
+      ctx.fill();
+    }
+    // Brows: arched with self-regard, or down in a rage.
+    ctx.lineWidth = 0.06;
+    ctx.beginPath();
+    for (const s of [-1, 1]) {
+      const lift = read ? 0.05 + 0.04 * Math.sin(t * 9) : 0;
+      ctx.moveTo(s * 0.46, -0.36 - (enraged ? 0.05 : lift));
+      ctx.quadraticCurveTo(s * 0.3, -0.42 - lift, s * 0.13, enraged ? -0.26 : -0.35 - lift);
+    }
+    ctx.stroke();
+    const open = read ? 0.05 + 0.12 * Math.abs(Math.sin(t * 13) * Math.sin(t * 5.3)) : 0;
+    ctx.beginPath();
+    if (open > 0) {
+      ctx.ellipse(0, 0.3, 0.13, open, 0, 0, TAU);
+      ctx.fill();
+    } else {
+      ctx.moveTo(-0.13, 0.29);
+      ctx.quadraticCurveTo(0.02, enraged ? 0.2 : 0.38, 0.16, enraged ? 0.32 : 0.25);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** The Overlord's crown, floating over whoever beat him. */
+  private drawCrown(ctx: CanvasRenderingContext2D, p: Player, up: number): void {
+    const sprite = this.art.part('facCrown', ENEMIES.facetius.color, ENEMIES.facetius.r);
+    this.xf(ctx, p.x, p.y - up - 1.2 * Math.sin(this.time * 2.4 + p.pid), clamp(p.vx / 900, -0.25, 0.25), 0.24, 0.24);
+    this.img(ctx, sprite);
   }
 
   /** Lub-dub pulse in 0..1. */
@@ -1820,6 +1896,10 @@ export class EntityFx {
       ctx.globalAlpha = (Math.abs(st.bank) - 0.15) * 0.5;
       this.blit(ctx, this.art.glow(FLEET_RIM), p.x - s * Math.sign(st.bank) * 7, p.y + c * Math.sign(st.bank) * 7, 0, 1);
       ctx.globalCompositeOperation = prevOp;
+    }
+    if (this.crown && !ghost) {
+      ctx.globalAlpha = hullAlpha;
+      this.drawCrown(ctx, p, art.extent + 4);
     }
     if (p.hurtT > 0 && !ghost) {
       ctx.globalCompositeOperation = 'lighter';

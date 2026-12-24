@@ -165,6 +165,8 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   sig_won: { priority: R, chance: 0.6, cooldown: 20 },
   jackpot: { priority: R, chance: 0.7, cooldown: 30 },
   resonance: { priority: R, chance: 1, cooldown: 10 },
+  route: { priority: R, chance: 1, cooldown: 0 },
+  sulk: { priority: R, chance: 1, cooldown: 6 },
   sig_lost: { priority: C, chance: 0.8, cooldown: 20 },
   boss_half: { priority: R, chance: 1, cooldown: 0 },
   new_best: { priority: R, chance: 1, cooldown: 0 },
@@ -443,6 +445,12 @@ export class StoryDirector {
         break;
       case 'resonance':
         this.bark('resonance', ctx);
+        break;
+      case 'route':
+        this.bark('route', ctx);
+        break;
+      case 'heckle':
+        if (ev.sulk) this.bark('sulk', ctx);
         break;
       case 'pickup':
         if (ev.kind === 'cache') this.bark('cache', ctx);

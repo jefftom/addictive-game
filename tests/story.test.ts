@@ -107,6 +107,8 @@ const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   first_kill: (d) => d.onEvent(kill()),
   levelup: (d) => d.onEvent({ t: 'levelup', level: 2 }),
   evolve: (d) => d.signal({ kind: 'evolve' }),
+  route: (d) => d.onEvent({ t: 'route', id: 'rush', x: 0, y: 0, pid: 0 }),
+  sulk: (d) => d.onEvent({ t: 'heckle', x: 0, y: 0, pid: 0, sulk: true }),
   relic: (d) => d.signal({ kind: 'relic' }),
   cache: (d) => d.onEvent({ t: 'pickup', kind: 'cache', value: 1, pid: 0 }),
   combo_x2: (d) => d.onEvent({ t: 'combo', tier: 1, mult: 2 }),
@@ -212,8 +214,8 @@ describe('story script integrity', () => {
     }
   });
 
-  it('has the expected structure (intro, 4 sectors, 3 keepers and 3 understudies, results lines)', () => {
-    expect(BOSS_IDS).toHaveLength(6);
+  it('has the expected structure (intro, 4 sectors, 3 keepers, 3 understudies and the Overlord, results lines)', () => {
+    expect(BOSS_IDS).toHaveLength(7);
     expect(STORY.intro.paragraphs).toHaveLength(5);
     expect(STORY.sectors).toHaveLength(4);
     for (const s of STORY.sectors) expect(s.arrival.length).toBeGreaterThanOrEqual(3);
@@ -550,7 +552,7 @@ describe('co-op captains', () => {
 
 describe('boss, sector and overtime sequences', () => {
   it.each(BOSS_IDS)('%s: intro, half and defeat play in order, then the next sector', (id) => {
-    const names = { warden: 'The Warden', hydra: 'The Hydra', voidheart: 'Void Heart', loom: 'Madame Loom', magpie: 'The Magpie', metronome: 'The Metronome' } as const;
+    const names = { warden: 'The Warden', hydra: 'The Hydra', voidheart: 'Void Heart', loom: 'Madame Loom', magpie: 'The Magpie', metronome: 'The Metronome', facetius: 'Overlord Facetius' } as const;
     const d = fresh(4, {}, ['vanguard']);
     d.onEvent({ t: 'boss', name: names[id], title: '' });
     const intro = drain(d);

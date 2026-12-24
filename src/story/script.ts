@@ -24,12 +24,12 @@ export type BarkTrigger =
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
-  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance';
+  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'route' | 'sulk';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
-export type BossId = 'warden' | 'hydra' | 'voidheart' | 'loom' | 'magpie' | 'metronome';
+export type BossId = 'warden' | 'hydra' | 'voidheart' | 'loom' | 'magpie' | 'metronome' | 'facetius';
 /** Keepers first, then their understudies, each in gate order. */
-export const BOSS_IDS: readonly BossId[] = ['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome'];
+export const BOSS_IDS: readonly BossId[] = ['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome', 'facetius'];
 export interface LogbookEntry { id: string; title: string; unlock: { kind: 'runs' | 'boss' | 'rank' | 'victory' | 'combo' | 'time' | 'ship' | 'coop'; value: number | string }; text: string }
 export interface StoryScript {
   fleetName: string;
@@ -420,6 +420,28 @@ export const STORY: StoryScript = {
         { speaker: V, text: 'TICK, TOCK, THE LIGHT GOES DARK. IT DOES NOT RHYME. IT IS JAZZ.' },
       ],
     },
+    facetius: {
+      intro: [
+        { speaker: 'facetius', text: 'STOP THE WAR! IT IS FINISHED! FOUR HUNDRED VERSES! ABOUT YOU! SIT DOWN!' },
+        { speaker: SCI, text: 'He is reading aloud, Captain. Lines that rhyme break in the same place.' },
+        { speaker: P, text: 'Then hold on, crew. We are going to fly... between the lines.' },
+      ],
+      half: [
+        { speaker: 'facetius', text: 'YOU ARE NOT EVEN TAKING NOTES! FINE! LIMERICKS! YOU DID THIS!' },
+        { speaker: AI, text: 'Five lines, two rhymes, no mercy! This is a-verse-ary level poetry!' },
+        { speaker: ENG, text: 'Go right through the words, Captain! He hates being interrupted!' },
+      ],
+      defeat: [
+        { speaker: 'facetius', text: 'FINE. IT DOES NOT RHYME. NOTHING RHYMES WITH SHARD. I LOOKED EVERYWHERE.' },
+        { speaker: SCI, text: 'Guard. Starred. Avant-garde. I wrote them down for you. Some time ago.' },
+        { speaker: 'facetius', text: 'AVANT-GARDE. OH. OH, THAT IS GOOD. MAY I KEEP THE STICKY NOTE?' },
+        { speaker: COM, text: 'Captain, he sent us his crown! There is a thank-you card! It rhymes!' },
+      ],
+      victoryTaunt: [
+        { speaker: 'facetius', text: 'THEY STAYED UNTIL THE END! THEIR END, I MEAN. IT STILL COUNTS!' },
+        { speaker: 'facetius', text: 'A STANDING OVATION! OR AN EXPLOSION. I SHALL PUT DOWN OVATION.' },
+      ],
+    },
   },
 
   barks: {
@@ -635,6 +657,20 @@ export const STORY: StoryScript = {
       { speaker: SCI, text: 'Mission complete. Continuing anyway. Irregular. I love it.' },
       { speaker: V, text: 'TEN MINUTES? FINE. OVERTIME! MANDATORY! UNPAID!' },
       { speaker: P, text: 'The battle is won, crew... but the speech... continues.' },
+    ],
+    route: [
+      { speaker: AI, text: 'Course laid in! I picked it for the scenery! And the danger!' },
+      { speaker: SCI, text: 'New heading. The brochure lists one benefit and one problem.' },
+      { speaker: ENG, text: 'Jump gate! Hold on to your tea! ...That was my tea.' },
+      { speaker: COM, text: 'The gate says "no returns"! It says it very politely!' },
+      { speaker: V, text: 'THAT GATE IS FOR RESIDENTS. DO YOU HAVE A PERMIT? DO THEY?' },
+    ],
+    sulk: [
+      { speaker: V, text: 'I AM NOT SULKING. I AM COMPOSING. WITH MY BACK TO YOU.' },
+      { speaker: V, text: 'MOTHER! THEY ARE TALKING DURING THE READING!' },
+      { speaker: AI, text: 'He turned round! That is the softest side of the gem! Shoot it!' },
+      { speaker: SCI, text: 'He has lost his place. He is looking for it. Now, Captain.' },
+      { speaker: ENG, text: 'Everyone is a critic! Some of us have cannons!' },
     ],
     coop_start: [
       { speaker: COM, text: 'Fleet channel open! Several captains on the line! Hi, all!' },
@@ -872,6 +908,12 @@ export const STORY: StoryScript = {
       title: 'And, Rest',
       unlock: { kind: 'boss', value: 'metronome' },
       text: "The Metronome conducts the storm. Every surge, every swarm, every wave that ever closed in on us was on its count, and it was furious about our timing the whole way through. W.I.N.K. has gone back through the logs and found something odd. In the last minute of the fight we were on the beat. All of us, guns included. Nobody planned it. The captain says that is what a crew is. Gauge says it is a coincidence of roughly one in nine million, and then, quietly, she asked for a copy.",
+    },
+    {
+      id: 'four-hundred-verses',
+      title: 'Four Hundred Verses',
+      unlock: { kind: 'boss', value: 'facetius' },
+      text: "He read all four hundred verses in the end, on an open channel, to two fleets that had stopped shooting by page nine. Lt. Gauge sent him her sticky note. It holds three rhymes for 'shard', and he used every one of them. There is now a poetry night every Thursday, with a ceasefire until ten. The Warden checks tickets. His mother sits in the front row and records the whole thing. We wear the crown on Fridays. Some of the poems, and we have agreed never to tell him this, are good.",
     },
     {
       id: 'overlord-notebook',

@@ -76,7 +76,7 @@ describe('save', () => {
     const { hardMode, ...settings } = old.settings;
     const captains = ['warden', 'hydra', 'voidheart'].filter((id) => old.achievements[id]);
     expect(hardMode).toBe(false);
-    expect(migrate(old)).toEqual({ ...old, settings: { ...settings, postfx: true, gridMotion: old.settings.shake },
+    expect(migrate(old)).toEqual({ ...old, settings: { ...settings, postfx: true, crown: true, gridMotion: old.settings.shake },
       transmission: { unlocked: false, letters: '', hinted: false, solved: false, revealed: false },
       stats: { ...old.stats, ults: 0, signals: 0, couriers: 0 },
       storm: { unlocked: old.stats.victories > 0 || old.rank >= 7 ? 1 : 0, level: 0, won: {} },

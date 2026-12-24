@@ -1,6 +1,7 @@
 import { formatTime } from '../core/math';
 import { AFFIXES, AFFIX_IDS } from '../game/content/affixes';
 import { BOSS_KINDS, BOSS_SCHEDULE, ENEMIES } from '../game/content/enemies';
+import { OVERLORD_AT } from '../game/facetius';
 import { PASSIVES, RELICS, RELIC_IDS } from '../game/content/passives';
 import { RESONANCES, RESONANCE_IDS } from '../game/content/resonances';
 import { ROUTES, ROUTE_IDS } from '../game/content/routes';
@@ -45,6 +46,7 @@ const NOTES: Record<EnemyKind, string> = {
   loom: 'Swings her needles round like clock hands. Walk with the turn, never against it.',
   magpie: 'Steals loose shards and lays eggs that explode. Break it open: it pays interest.',
   metronome: 'One gap in every bar. Stand in the lit lane. On the fourth beat, stand nowhere.',
+  facetius: 'Reads his poetry at you. Lines that rhyme break in the same place. Interrupt him twice and he sulks.',
 };
 
 const SHAPES: Record<string, string> = { tri: '▲', dart: '➤', diamond: '◆', circle: '●', hex: '⬢', square: '■' };
@@ -56,6 +58,7 @@ function enemyHint(kind: EnemyKind): string {
 }
 
 function captainHint(kind: EnemyKind): string {
+  if (kind === 'facetius') return `Stay for Overtime. At ${formatTime(OVERLORD_AT)} he will have finished`;
   const slot = BOSS_SCHEDULE.find((b) => b.kind === kind || b.understudy.kind === kind)!;
   const at = `Holds the gate at ${formatTime(slot.at)}`;
   return slot.kind === kind ? at : `${at} on some runs, from rank ${UNDERSTUDY_RANK}`;

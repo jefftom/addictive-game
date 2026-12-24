@@ -357,6 +357,7 @@ export class App {
       damageNumbers: s.damageNumbers,
       showFps: s.showFps,
       trail: TRAILS[s.trail]?.color ?? TRAILS.default.color,
+      crown: s.crown && !!this.save.achievements.facetius,
     };
     this.renderer.particles.density = s.flashes ? 1 : 0.6;
     this.renderer.setPostFx(s.postfx && !this.debug.noFx);
@@ -677,6 +678,7 @@ export class App {
       if (this.dailyRun) result.dailyDate = this.dailyDate;
     }
     const summary = applyRun(this.save, result, this.metaRng);
+    this.applySettings(this.save.settings);
     earnTransmission(this.save, result, w.gameOver || result.victory);
     const marks = this.tape.marks(result.time, w.gameOver && !result.victory);
     const story = this.resultsStory(w, result.victory, !w.gameOver && !result.victory);
@@ -710,8 +712,9 @@ export class App {
     const ship = w.players[0]?.ship ?? this.save.ship;
     const out: ResultsStory = { newLog: checkLogbook(this.save, { coopRun: w.coop }) };
     // A won run (cashed out, or lost later in Overtime) never gets the "you lost" lines,
-    // and neither does a run the player quit from the pause menu.
-    if (victory) return out;
+    // and neither does a run the player quit from the pause menu. The Overlord only comes after a victory,
+    // and has views on how it ended.
+    if (victory && this.killedBy !== 'facetius') return out;
     if (retreat) {
       out.retreat = true;
     } else if (this.killedBy) {
@@ -1060,6 +1063,8 @@ export class App {
 
     // Feedback.
     if (this.coop) this.announceCoop(w.events);
+    // The Overlord leaves his crown to whoever beat him, there and then.
+    if (w.events.some((ev) => ev.t === 'kill' && ev.kind === 'facetius')) this.renderer.settings.crown = this.save.settings.crown;
     this.renderer.consume(w.events, w);
     this.audio.consume(w.events);
     if (!w.trial) this.storyLink.frame(w, w.events);

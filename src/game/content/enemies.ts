@@ -97,6 +97,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     kind: 'metronome', name: 'The Metronome', shape: 'boss_core', color: '#e04dff',
     r: 58, hp: 21000, speed: 36, damage: 30, xp: 600, score: 20000, mass: 60, cost: 0, unlockAt: 9999, weight: 0,
   },
+  // Overtime only: he comes to read you the poem he left to write (facetius.ts).
+  facetius: {
+    kind: 'facetius', name: 'Overlord Facetius', shape: 'boss_core', color: '#ff2bd6',
+    r: 56, hp: 60000, speed: 95, damage: 30, xp: 900, score: 60000, mass: 80, cost: 0, unlockAt: 9999, weight: 0,
+  },
 };
 
 /**
@@ -106,7 +111,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
  */
 export const BOSS_ARMOUR = { room: 0.1, cool: 0.045, leak: 0.15 } as const;
 
-export const BOSS_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome']);
+export const BOSS_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome', 'facetius']);
 
 export const SPAWNABLE: EnemyKind[] = ['drifter', 'swarmling', 'dasher', 'splitter', 'shooter', 'brute', 'popper', 'parasol', 'needler', 'tether'];
 
@@ -123,5 +128,8 @@ export const BOSS_SCHEDULE: BossSlot[] = [
   { at: 360, kind: 'hydra', title: 'It Hunts in Spirals', understudy: { kind: 'magpie', title: 'Finders, Keepers' } },
   { at: 540, kind: 'voidheart', title: 'The Storm Has a Heart', understudy: { kind: 'metronome', title: 'It Never Misses a Beat' } },
 ];
+
+/** The six captains who hold the gates. The Overlord holds nothing but the floor. */
+export const GATEKEEPERS: readonly EnemyKind[] = BOSS_SCHEDULE.flatMap((b) => [b.kind, b.understudy.kind]);
 
 export const VICTORY_TIME = 600;

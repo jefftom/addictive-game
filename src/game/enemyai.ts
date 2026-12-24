@@ -7,6 +7,7 @@ import { TARGET_HYSTERESIS } from './content/coop';
 import { COURIER } from './content/signals';
 import { specialistBeams, updateNeedler, updateParasol, updatePopper, updateTether } from './specialists';
 import type { Enemy, Player } from './types';
+import { READING, reading, updateFacetius } from './facetius';
 import { loomBeams, updateLoom, updateMagpie, updateMetronome } from './understudies';
 import type { World } from './world';
 
@@ -63,13 +64,14 @@ export function updateEnemies(world: World, dt: number): void {
   const cx = center.x;
   const cy = center.y;
   world.parasols = world.enemies.filter((e) => !e.dead && e.kind === 'parasol');
+  const hushed = world.enemies.some((e) => reading(e));
   const commanders = world.enemies.filter((e) => !e.dead && e.affixes.includes('commander'));
 
   for (const e of world.enemies) {
     if (e.dead) continue;
     if (e.spawnT > 0) e.spawnT -= dt;
     if (e.flash > 0) e.flash -= dt;
-    if (e.heat > 0) e.heat = Math.max(0, e.heat - e.maxHp * BOSS_ARMOUR.cool * dt);
+    if (e.heat > 0) e.heat = Math.max(0, e.heat - e.maxHp * (e.kind === 'facetius' ? READING.cool : BOSS_ARMOUR.cool) * dt);
 
     let p = targetOf(world, e);
     let dx = p.x - e.x;
@@ -98,6 +100,7 @@ export function updateEnemies(world: World, dt: number): void {
     const uy = dy / d;
     let speed = e.speed * slow * (e.spawnT > 0 ? 0.3 : 1);
     if (commanders.length > 0 && inCommand(commanders, e)) speed *= COMMANDER.speed;
+    if (hushed && !e.boss) speed *= READING.hush;
 
     switch (e.kind) {
       case 'swarmling': {
@@ -139,6 +142,9 @@ export function updateEnemies(world: World, dt: number): void {
         break;
       case 'metronome':
         updateMetronome(world, e, ux, uy, speed, dt);
+        break;
+      case 'facetius':
+        updateFacetius(world, e, ux, uy, d, speed, dt);
         break;
       case 'warden':
         updateWarden(world, e, ux, uy, speed, dt);

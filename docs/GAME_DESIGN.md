@@ -100,7 +100,7 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
   "WARNING" intro and their own attack patterns.
 - **Routes:** each captain beaten opens two gates. Fly through one to choose the rules until the next
   captain falls, or fly on and change nothing. See §5.8.
-- **10:00 = Victory**, then optional **Overtime**: endless scaling for score.
+- **10:00 = Victory**, then optional **Overtime**: endless scaling for score, with a finale at 11:00 (§5.10).
 
 ### 3.4 Meta loop (runs → days)
 
@@ -483,6 +483,26 @@ bay, and applies to every pilot in normal and co-op runs. The Daily Run and Tria
 Percentages apply after the whole build. Bots flew each one: a strong one on Storm Level 6 wins 25–55% of its
 runs whichever it carries (36% without, 16–36 runs each), and a rank 5 pilot on a normal run 8–17 of 20 (11 without).
 Loaded Dice looks better in that table than it is, because the bot never misses a reroll.
+
+### 5.10 Overlord Facetius
+
+A minute into Overtime (11:00) the overlord arrives in person, once, having finished the poem he left to write
+(`src/game/facetius.ts`, words in `content/verses.ts`). The first ordinary rematch waits until 13:00.
+
+- **A reading.** Two lanes light up, A and B, and he stands between them. Every line of verse sweeps down over the
+  whole width with one break in it. **Lines that rhyme break in the same lane**, so the rhyme scheme printed under
+  him (ABAB, AABB, ABBA) is the flight plan. The next lane is lit, and each lane has its own note, so it can be flown by
+  eye, by ear or by reading ahead. The stage follows the squad up and down: lines cannot be outrun and always
+  land on the beat. Breaks are wider for bigger squads.
+- **Heckling.** A dash through the words is a perfect dash and interrupts him. Two in one reading end it: he
+  turns his back and **sulks** for 4.5 s, with no armour and taking 50% more. Hearing him out ends in applause, and
+  the audience joins in.
+- **Below half hull** he reads limericks: five lines, faster.
+- Other aliens move at under half speed during a reading, and fewer arrive while he is on stage.
+- **Rewards.** 100 cores, a log entry, two achievements, and his crown, which every pilot then wears (it can be taken off in Settings).
+
+60,000 hull before run scaling. Of the bots who reached him, 8 of 12 rank 5 pilots, 11 of 13 strong ones and 3 of 5 pairs beat
+him, usually in 40–60 seconds.
 
 ---
 

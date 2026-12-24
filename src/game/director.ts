@@ -6,10 +6,13 @@ import { BOSS_SCHEDULE, ENEMIES, SPAWNABLE, VICTORY_TIME } from './content/enemi
 import { TRIALS } from './content/trials';
 import { STORM, stormToughness } from './content/storm';
 import { Rng } from '../core/rng';
+import { OVERLORD_AT } from './facetius';
 import type { EnemyKind, RunConfig } from './types';
 import { primeUnderstudy } from './understudies';
 import type { World } from './world';
 
+/** The first rematch leaves the Overlord his evening. */
+const OVERTIME_BOSS_FIRST = 180;
 const OVERTIME_BOSS_INTERVAL = 120;
 /** Bosses are cast from their own stream, so who holds a gate never shifts the spawn timeline. */
 const CASTING_SALT = 0x5eedb055;
@@ -36,7 +39,8 @@ export class Director {
   private eliteCount = 0;
   private bossIdx = 0;
   private overtimeCycle = 0;
-  private nextOvertimeBoss = VICTORY_TIME + OVERTIME_BOSS_INTERVAL;
+  private nextOvertimeBoss = VICTORY_TIME + OVERTIME_BOSS_FIRST;
+  private overlordCame = false;
   private readonly cfg: RunConfig;
   private readonly stoodIn: readonly boolean[];
   /** Co-op difficulty row (all 1 in solo). */
@@ -95,6 +99,7 @@ export class Director {
     const next = BOSS_SCHEDULE[this.bossIdx];
     if (next) return { name: ENEMIES[this.bossAt(this.bossIdx).kind].name, at: next.at };
     if (t >= VICTORY_TIME) {
+      if (!this.overlordCame) return { name: ENEMIES.facetius.name, at: OVERLORD_AT };
       const { kind } = this.overtimeBoss(this.overtimeCycle);
       return { name: ENEMIES[kind].name, at: this.nextOvertimeBoss };
     }
@@ -144,6 +149,9 @@ export class Director {
         const partner = this.stoodIn[slot] ? scheduled : scheduled.understudy;
         this.spawnBoss(world, partner.kind, partner.title);
       }
+    } else if (!this.overlordCame && t >= OVERLORD_AT) {
+      this.overlordCame = true;
+      this.spawnBoss(world, 'facetius', 'He Finished the Poem');
     } else if (!scheduled && t >= this.nextOvertimeBoss) {
       const entry = this.overtimeBoss(this.overtimeCycle++);
       this.nextOvertimeBoss += OVERTIME_BOSS_INTERVAL;
@@ -151,7 +159,7 @@ export class Director {
     }
 
     // Continuous budget.
-    const bossFactor = world.boss ? 0.4 : 1;
+    const bossFactor = !world.boss ? 1 : world.boss.kind === 'facetius' ? 0.25 : 0.4;
     this.budget = Math.min(60 * this.scale.spawn, this.budget + this.rate(t) * world.routes.mods.rate * bossFactor * dt);
     if (this.pendingKind === null) this.pendingKind = this.chooseKind(t, rng);
     let guard = 0;

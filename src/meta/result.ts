@@ -49,6 +49,8 @@ export interface RunResult {
   ults?: number;
   signals?: number;
   couriers?: number;
+  /** Readings broken up. */
+  sulks?: number;
   bestHaul?: number;
   /** Most relics and resonances held by one pilot. */
   relics?: number;
@@ -102,6 +104,7 @@ export function resultFromWorld(world: World): RunResult {
     ults: s.ults,
     signals: s.signals,
     couriers: s.couriers,
+    sulks: s.sulks,
     bestHaul: s.bestHaul,
     relics: Math.max(...ps.map((p) => p.build.relics.length)),
     resonances: Math.max(...ps.map((p) => activeResonances(p.build.relics).length)),

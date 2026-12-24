@@ -18,6 +18,7 @@ const FOES: Partial<Record<EnemyKind, { title: string; text: string }>> = {
   magpie: { title: 'CROSS BEHIND IT, NOT AHEAD', text: 'It lays eggs along its line and they blow up. Your stolen shards come back with interest.' },
   voidheart: { title: 'CIRCLE WITH THE SPIRAL', text: 'Keep moving round it the way the shots turn. Dash when an arm catches you.' },
   metronome: { title: 'FIND THE GAP', text: 'Every ring has one open lane. On the heavy beat, leave the marked ground.' },
+  facetius: { title: 'FLY WHERE IT RHYMES', text: 'Lines with the same letter break in the same place. Dash through two and he sulks.' },
   needler: { title: 'THE LINE IS ITS AIM', text: 'It follows you, then stops and turns white. That is when to step off it.' },
   parasol: { title: 'THE DOME STOPS YOUR SHOTS', text: 'Dash through what hides under it, or bring down the Parasol first.' },
   tether: { title: 'MIND THE GAP BETWEEN THEM', text: 'The beam cuts when it glows. Break one twin and it is gone.' },
@@ -33,7 +34,7 @@ const HALF: Partial<Record<EnemyKind, { title: string; text: string }>> = {
 };
 
 const FOE_KINDS = Object.keys(FOES) as EnemyKind[];
-const CAPTAINS = FOE_KINDS.slice(0, 6);
+const CAPTAINS = FOE_KINDS.slice(0, 7);
 /** Seconds a lesson stays up, and quiet time after it. */
 export const LESSON = { show: 6.5, gap: 7 } as const;
 

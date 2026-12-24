@@ -30,6 +30,7 @@ import { SHIPS } from './content/ships';
 import { Director } from './director';
 import { updateEnemies, separateEnemies, driftFrozen } from './enemyai';
 import { PARASOL, sheltered, specialistDeath } from './specialists';
+import { READING } from './facetius';
 import { MAGPIE } from './understudies';
 import { affixDeath, applyAffixes, soakWard, updateHoarders } from './affixes';
 import { GATES } from './content/signals';
@@ -103,6 +104,8 @@ export interface RunStats {
   /** Mid-run signals answered, and couriers among them. */
   signals: number;
   couriers: number;
+  /** Readings broken up. */
+  sulks: number;
   /** Most picks out of a single cache. */
   bestHaul: number;
   /** For the Field Guide: destroyed by kind, elite twists beaten, signals answered. */
@@ -263,6 +266,7 @@ export class World {
     ults: 0,
     signals: 0,
     couriers: 0,
+    sulks: 0,
     bestHaul: 1,
     felled: {},
     twists: [],
@@ -1155,6 +1159,7 @@ export class World {
       hoard: 0,
       heat: 0,
       mate: -1,
+      poem: null,
     };
     this.enemies.push(e);
     if (isBoss) {
@@ -1193,6 +1198,7 @@ export class World {
     // Domes stop shots, not ships: a dash goes straight through.
     const covered = !viaDash && this.parasols.length > 0 && sheltered(this, e);
     if (covered) dmg *= PARASOL.through;
+    if (e.kind === 'facetius' && e.state === 2) dmg *= READING.sulkDamage;
     if (e.boss) {
       const room = Math.max(0, e.maxHp * BOSS_ARMOUR.room - e.heat);
       if (dmg > room) dmg = room + (dmg - room) * BOSS_ARMOUR.leak;
@@ -1255,7 +1261,7 @@ export class World {
       if (this.boss === e) this.boss = this.enemies.find((x) => x.boss && !x.dead) ?? null;
       if (!this.boss) this.routes.captainDown();
       for (let i = 0; i < 10; i++) this.dropXp(e.x + this.rng.range(-60, 60), e.y + this.rng.range(-60, 60), e.xp / 10);
-      const cores = this.hasRelic('bounty', owner) ? 50 : 25;
+      const cores = (this.hasRelic('bounty', owner) ? 50 : 25) * (e.kind === 'facetius' ? 4 : 1);
       for (let i = 0; i < 5; i++) this.dropPickup('core', e.x, e.y, cores / 5);
       // Bosses are team milestones: one cache and one heart per pilot.
       for (let i = 0; i < this.players.length; i++) {

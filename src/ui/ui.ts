@@ -996,6 +996,7 @@ export class UI {
         ${toggle('breakReminder', 'Break reminder', 'A gentle nudge after an hour of play', st.breakReminder)}
         ${toggle('showFps', 'Show FPS', 'Performance overlay', st.showFps)}
         <div class="setting"><label for="set-trail">Ship trail<small>Unlock more with ranks and Trials medals</small></label><select id="set-trail">${trails}</select></div>
+        ${save.achievements.facetius ? toggle('crown', 'The crown', 'He would like you to wear it', st.crown) : ''}
         ${
           from === 'title'
             ? `<div class="setting"><label>Reset progress<small>Erases cores, upgrades, ranks and records</small></label><div class="confirm-row" id="reset-row"><button class="btn btn-sm btn-rose" data-act="reset">Reset…</button></div></div>`
@@ -1015,6 +1016,7 @@ export class UI {
       breakReminder: ($(s, '#set-breakReminder') as HTMLInputElement).checked,
       showFps: ($(s, '#set-showFps') as HTMLInputElement).checked,
       trail: ($(s, '#set-trail') as HTMLSelectElement).value as TrailId,
+      crown: s.querySelector<HTMLInputElement>('#set-crown')?.checked ?? st.crown,
       chatter: ($(s, '#set-chatter') as HTMLSelectElement).value as ChatterMode,
     });
     // The fullscreen toggle is window state kept by the desktop shell, not part of the save.
@@ -1297,8 +1299,8 @@ export class UI {
     this.coopMenus = world.coop;
     const v = STORY.victory;
     const score = world.coop
-      ? `Your squad of ${world.players.length} held the line with <b class="num">${formatNumber(world.score)}</b> points. Fly on together into <b>Overtime</b> for more score, or cash out now.`
-      : `You held the line with <b class="num">${formatNumber(world.score)}</b> points. Keep going into <b>Overtime</b> for more score, or cash out now.`;
+      ? `Your squad of ${world.players.length} held the line with <b class="num">${formatNumber(world.score)}</b> points. Fly on together into <b>Overtime</b>, where Overlord Facetius is about to finish his poem, or cash out now.`
+      : `You held the line with <b class="num">${formatNumber(world.score)}</b> points. Keep going into <b>Overtime</b>, where Overlord Facetius is about to finish his poem, or cash out now.`;
     s.innerHTML = `<div class="panel modal-box victory-box">
       <div><div class="eyebrow">Victory · 10:00 survived${world.coop ? ' · squad victory' : ''}</div><h2 class="victory-title">${esc(v.title)}</h2></div>
       <div class="victory-text">${v.paragraphs.map((p, i) => `<p style="animation-delay:${(0.25 + i * 0.35).toFixed(2)}s">${esc(p)}</p>`).join('')}</div>
@@ -1792,7 +1794,7 @@ export class UI {
       return `<section class="cast-group"><div class="eyebrow">${esc(title)}</div><div class="grid-cards">${cards}</div></section>`;
     };
     const captains = SHIP_IDS.map((s) => STORY.pilots[s]);
-    const lattice: string[] = [STORY.villainId, ...BOSS_IDS];
+    const lattice: string[] = ['facetius', ...BOSS_IDS.filter((id) => id !== 'facetius')];
     const crew = STORY.characters.map((c) => c.id).filter((id) => !captains.includes(id) && !lattice.includes(id));
     return `<div class="cast">
       ${group('Bridge crew', crew)}

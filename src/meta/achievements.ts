@@ -1,4 +1,4 @@
-import { BOSS_KINDS } from '../game/content/enemies';
+import { GATEKEEPERS } from '../game/content/enemies';
 import { MODULE_IDS } from '../game/content/modules';
 import { ROUTE_IDS } from '../game/content/routes';
 import { SHIP_IDS } from '../game/content/ships';
@@ -25,7 +25,7 @@ const bestStorm = (s: SaveData): number => Math.max(0, ...Object.values(s.storm.
 const topMastery = (s: SaveData): number => Math.max(1, ...SHIP_IDS.map((id) => shipMastery(s, id)));
 const golds = (s: SaveData): number => TRIAL_IDS.filter((id) => s.trials[id]?.medal === 3).length;
 const routes = (s: SaveData): number => ROUTE_IDS.filter((id) => s.guide.seen[`route:${id}`]).length;
-const captains = (s: SaveData): number => [...BOSS_KINDS].filter((k) => s.guide.seen[`captain:${k}`]).length;
+const captains = (s: SaveData): number => GATEKEEPERS.filter((k) => s.guide.seen[`captain:${k}`]).length;
 
 export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'first_run', name: 'Into the Storm', text: 'Finish your first run', check: (s) => s.stats.runs >= 1 },
@@ -71,7 +71,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'storm5', name: 'Weatherproof', text: 'Win on Storm Level 5', check: (s) => bestStorm(s) >= 5, progress: (s) => [Math.min(5, bestStorm(s)), 5] },
   { id: 'storm10', name: 'Eye to Eye', text: 'Win on Storm Level 10', check: (s) => bestStorm(s) >= 10, progress: (s) => [bestStorm(s), 10] },
   { id: 'ace', name: 'Flying Ace', text: 'Reach mastery 5 with any ship', check: (s) => topMastery(s) >= MAX_MASTERY, progress: (s) => [topMastery(s), MAX_MASTERY] },
-  { id: 'fullcast', name: 'Curtain Call', text: 'Defeat all six capital ships', check: (s) => captains(s) >= BOSS_KINDS.size, progress: (s) => [captains(s), BOSS_KINDS.size] },
+  { id: 'fullcast', name: 'Curtain Call', text: 'Defeat all six capital ships', check: (s) => captains(s) >= GATEKEEPERS.length, progress: (s) => [captains(s), GATEKEEPERS.length] },
+  { id: 'facetius', name: "Everyone's a Critic", text: 'Defeat Overlord Facetius in Overtime (he leaves you his crown)', check: (_s, r) => has(r, (x) => x.bossesKilled.includes('facetius')) },
+  { id: 'heckler', name: 'Tough Crowd', text: 'Make Overlord Facetius sulk twice in one run', check: (_s, r) => has(r, (x) => (x.sulks ?? 0) >= 2) },
   { id: 'curator', name: 'Curator', text: 'Complete the Field Guide', check: (s) => guideFound(s) >= GUIDE.length, progress: (s) => [guideFound(s), GUIDE.length] },
   { id: 'encore', name: 'Encore', text: 'Fire 100 ultimates in total', check: (s) => s.stats.ults >= 100, progress: (s) => [Math.min(100, s.stats.ults), 100] },
   { id: 'repo', name: 'Repossessed', text: 'Catch 10 Loot Couriers', check: (s) => s.stats.couriers >= 10, progress: (s) => [Math.min(10, s.stats.couriers), 10] },
