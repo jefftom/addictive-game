@@ -118,6 +118,7 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
 | **Ship mastery**  | rank XP, per ship flown          | cores, a lendable ultimate, two paints     |
 | **Field Guide**   | meeting, beating, carrying       | cores at each quarter of its entries       |
 | **Daily Run**     | one seeded run per day           | streak bonus cores, daily best             |
+| **House Rules**   | any mix of sixteen silly twists  | cores by the minute, a best score per mix  |
 | **Trials**        | nine one-minute challenges       | cores once per medal, the Laurel trail     |
 | **Fleet Board**   | score, in any run but a Trial    | cores once per place, someone to beat next |
 | **Personal best** | score / time / combo             | "NEW BEST" fanfare, ghost bar, pace line   |
@@ -249,6 +250,35 @@ bare code. Pasting the whole message into the box on the Trials screen works eve
 - Codes count along the content tables, so new ships, ultimates, modules and wingmates go at the end of their
   lists, and a new Workshop part needs a new letter after `SHD-`. `tests/dare.test.ts` pins both. A deliberate
   gameplay change alters the storm a little for dares already sent; they can still be flown.
+
+### House Rules
+
+Sixteen twists, any number at once, solo or with a squad (`game/content/rules.ts`). The Daily Run draws one
+of the same sixteen each day; on the House Rules screen the player picks, or **Surprise me** deals two to four.
+
+| Rule | What it does |
+| --- | --- |
+| Swarm Day, Glass World, Hyperdrive, Bounty Hunt, Gold Rush, Blitz, Land of Giants | the Daily's first seven: numbers turned up or down |
+| Popcorn | a destroyed alien bursts and hurts its neighbours, so a tight swarm goes off in a chain; 35% more aliens |
+| Comet Season | up to five stray comets at once, from the first seconds |
+| Storm Front | gas, sinkholes and lightning from the first minute, in any sector, with short gaps |
+| Black Ice | ships barely grip: letting go is not stopping; 15% fewer aliens |
+| Main Event | ultimates charge three times as fast |
+| Tidy Fleet | shards and pickups come from seven times as far |
+| Full Arsenal | four weapons from the start (drawn from their own stream), 30% more aliens |
+| Lights Out | headlights only. Eyes glow in the dark; captains, elites, pickups, comets and blasts light up what is near them |
+| Double Booking | both keepers of each gate come at once, with half a hull each |
+
+- **Nothing at stake.** A run pays 15 cores a minute for at most ten minutes, whatever the mix does to the score.
+  Records, missions, rank, mastery, unlocks, the Field Guide, the crew's memory and the Fleet Board stay as they
+  are, so nobody has to fly a mix to get ahead and no mix can be farmed. It keeps a best score per mix and squad
+  size (the last 40 mixes), and the run card names the rules.
+- Flown at Storm Level 0, with the Workshop, modules, wingmates and helping hands as usual. No dare comes out of it.
+- **Lights Out never hides a threat it does not announce**: enemy shots, beams, warnings and ground that hurts are
+  drawn above the dark, and every alien's eyes are. With reduced flashing, blasts do not light anything up.
+- Measured with a rank 5 bot and an empty Workshop (24 runs each for the two hardest, 12 for the rest): a run without rules reaches
+  10:00 8 times in 12; Black Ice 9 in 24 and Double Booking 10 in 24 are the hard ones, Gold Rush (12 in 12) the
+  easy one. Random mixes of two to five all reached 10:00 in at least one run of four.
 
 ### 3.5 Co-op (local, 2–4 captains)
 

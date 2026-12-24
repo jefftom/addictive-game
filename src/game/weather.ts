@@ -1,10 +1,13 @@
 import { atan2, cos, hypot, sin } from '../core/dmath';
 import { TAU } from '../core/math';
 import type { Rng } from '../core/rng';
+import { RULE } from './content/rules';
 import { GAS, HOLE, LULL, SKY, THUNDER } from './content/weather';
 import type { Enemy, Front, WeatherId } from './types';
 import { hullScale, inReach } from './ultimates';
 import type { PlayerState, World } from './world';
+
+const FRONTS: readonly WeatherId[] = ['gas', 'sinkhole', 'thunder'];
 
 /**
  * Local weather: past the first gate each sector's sky has something a pilot can turn on the swarm. Gas clouds
@@ -19,7 +22,8 @@ export class Weather {
   private nextT = 0;
   private seq = 0;
 
-  constructor(private readonly rng: Rng) {}
+  /** `front`: the house rule that brings all of it everywhere. */
+  constructor(private readonly rng: Rng, private readonly front = false) {}
 
   update(world: World, dt: number): void {
     // A Trial flies under a clear sky.
@@ -34,8 +38,8 @@ export class Weather {
   }
 
   private schedule(world: World): void {
-    const id = SKY[world.sector] ?? null;
-    if (!id) return;
+    const own = SKY[world.sector] ?? null;
+    if (!own && !this.front) return;
     if (world.boss) {
       this.nextT = world.time + LULL.captain;
       // A captain needs no help from the floor.
@@ -44,8 +48,9 @@ export class Weather {
     }
     if (world.routes.gates.length > 0) this.nextT = Math.max(this.nextT, world.time + LULL.gates);
     if (world.time < this.nextT) return;
+    const id = this.front ? this.rng.pick(FRONTS) : own!;
     const [lo, hi] = id === 'gas' ? GAS.gap : id === 'sinkhole' ? HOLE.gap : THUNDER.gap;
-    this.nextT = world.time + this.rng.range(lo, hi);
+    this.nextT = world.time + this.rng.range(lo, hi) * (this.front ? RULE.front.gap : 1);
     if (id === 'gas' && this.list.filter((f) => f.id === 'gas').length >= GAS.most) return;
     this.enter(world, id);
   }

@@ -304,6 +304,8 @@ test('the crew brings up the last run, and the Ship\'s Log keeps what was said',
   // The results screen ignores presses for a moment, so a held dash can't skip it.
   await page.waitForTimeout(1000);
   await page.locator('#screen-results [data-act="again"]').click();
+  // An idle ship levels up after some eight seconds, about when the second line ends, and the upgrade screen would hold the results back.
+  await page.evaluate(() => { (window as unknown as { shardstorm: { world: { addXp(n: number): void } } }).shardstorm.world.addXp = () => {}; });
   const text = page.locator('#comms .comms-text');
   await expect(text).toHaveText(MOMENTS.left[0]!.text);
   await expect(text).toHaveText(MOMENTS.left[1]!.text, { timeout: 12_000 });

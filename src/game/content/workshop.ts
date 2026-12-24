@@ -1,5 +1,5 @@
 import { pow } from '../../core/dmath';
-import type { DailyModifierId, Stats } from '../types';
+import type { Stats } from '../types';
 
 export interface WorkshopDef {
   id: string;
@@ -66,19 +66,3 @@ export const WORKSHOP: WorkshopDef[] = [
 export function workshopCost(def: WorkshopDef, level: number): number {
   return Math.round(def.baseCost * pow(def.growth, level));
 }
-
-export interface DailyModifierDef {
-  id: DailyModifierId;
-  name: string;
-  text: string;
-}
-
-export const DAILY_MODIFIERS: DailyModifierDef[] = [
-  { id: 'swarm', name: 'Swarm Day', text: '+60% enemies, +30% XP' },
-  { id: 'glass', name: 'Glass World', text: 'You and every enemy have half HP' },
-  { id: 'hyper', name: 'Hyperdrive', text: 'Everything moves 20% faster' },
-  { id: 'bounty', name: 'Bounty Hunt', text: 'Elites every 25 s' },
-  { id: 'rich', name: 'Gold Rush', text: 'Shards worth double, enemies +30% HP' },
-  { id: 'blitz', name: 'Blitz', text: 'Dash recharges 60% faster' },
-  { id: 'giants', name: 'Land of Giants', text: 'Half as many enemies, but bigger and tougher' },
-];

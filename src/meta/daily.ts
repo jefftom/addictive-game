@@ -1,16 +1,16 @@
 import { dateKey, daysBetween, hashString } from '../core/rng';
-import { DAILY_MODIFIERS, type DailyModifierDef } from '../game/content/workshop';
+import { RULES, RULE_IDS, type RuleDef } from '../game/content/rules';
 import type { SaveData } from './save';
 
 export interface DailyInfo {
   date: string;
   seed: number;
-  modifier: DailyModifierDef;
+  modifier: RuleDef;
 }
 
 export function dailyInfo(date: string = dateKey()): DailyInfo {
   const seed = hashString(`shardstorm-daily-${date}`);
-  const modifier = DAILY_MODIFIERS[seed % DAILY_MODIFIERS.length]!;
+  const modifier = RULES[RULE_IDS[seed % RULE_IDS.length]!];
   return { date, seed, modifier };
 }
 

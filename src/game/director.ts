@@ -3,6 +3,7 @@ import { TAU, clamp } from '../core/math';
 import { rollAffixes } from './affixes';
 import { coopScaling, type CoopScaling } from './content/coop';
 import { BOSS_SCHEDULE, ENEMIES, SPAWNABLE, VICTORY_TIME } from './content/enemies';
+import { RULE } from './content/rules';
 import { TRIALS } from './content/trials';
 import { STORM, stormToughness } from './content/storm';
 import { Rng } from '../core/rng';
@@ -71,8 +72,12 @@ export class Director {
     t += this.head(t);
     let r = 1.2 + 0.03 * t + 0.45 * pow(t / 60, 2);
     if (this.cfg.storm >= STORM.crowd) r *= STORM.rate;
-    if (this.cfg.daily === 'swarm') r *= 1.6;
-    if (this.cfg.daily === 'giants') r *= 0.5;
+    const { rules } = this.cfg;
+    if (rules.includes('swarm')) r *= 1.6;
+    if (rules.includes('giants')) r *= 0.5;
+    if (rules.includes('popcorn')) r *= RULE.popcorn.rate;
+    if (rules.includes('arsenal')) r *= RULE.arsenal.rate;
+    if (rules.includes('ice')) r *= RULE.ice.rate;
     if (this.cfg.hardMode) r *= 1.15;
     return r * this.scale.spawn;
   }
@@ -148,7 +153,7 @@ export class Director {
       const slot = this.bossIdx++;
       const { kind, title } = this.bossAt(slot);
       this.spawnBoss(world, kind, title);
-      if (this.cfg.storm >= STORM.double && slot === BOSS_SCHEDULE.length - 1) {
+      if (this.cfg.rules.includes('double') || (this.cfg.storm >= STORM.double && slot === BOSS_SCHEDULE.length - 1)) {
         const partner = this.stoodIn[slot] ? scheduled : scheduled.understudy;
         this.spawnBoss(world, partner.kind, partner.title);
       }
@@ -159,6 +164,10 @@ export class Director {
       const entry = this.overtimeBoss(this.overtimeCycle++);
       this.nextOvertimeBoss += OVERTIME_BOSS_INTERVAL;
       this.spawnBoss(world, entry.kind, 'Overtime');
+      if (this.cfg.rules.includes('double')) {
+        const s = BOSS_SCHEDULE.find((b) => b.kind === entry.kind || b.understudy.kind === entry.kind)!;
+        this.spawnBoss(world, s.kind === entry.kind ? s.understudy.kind : s.kind, 'Overtime');
+      }
     }
 
     // Continuous budget.
@@ -198,7 +207,7 @@ export class Director {
       const kind: EnemyKind = t + this.head(t) > 150 && rng.chance(0.5) ? 'swarmling' : 'drifter';
       const offset = rng.next() * TAU;
       if (!world.boss) {
-        const n = Math.round((12 + t / 10) * (this.cfg.daily === 'giants' ? 0.5 : 1) * this.scale.surge);
+        const n = Math.round((12 + t / 10) * (this.cfg.rules.includes('giants') ? 0.5 : 1) * this.scale.surge);
         const radius = Math.max(world.effHalfW(), world.effHalfH()) * 0.95 + 40;
         const c = world.teamCenter();
         const cx = c.x;
@@ -216,7 +225,7 @@ export class Director {
     // Elites.
     this.eliteT -= dt * world.routes.mods.elites;
     if (this.eliteT <= 0) {
-      this.eliteT = (this.cfg.daily === 'bounty' ? 25 : 50) * this.eliteGap();
+      this.eliteT = (this.cfg.rules.includes('bounty') ? 25 : 50) * this.eliteGap();
       const pt = world.spawnPoint(80);
       this.spawnElite(world, pt.x, pt.y);
     }
@@ -248,7 +257,7 @@ export class Director {
     if (kind === 'drifter') w *= clamp(1.2 - t / 400, 0.35, 1);
     // Gunships make room for the specialists: late waves ask new questions, not just for more bullets.
     if (kind === 'shooter') w *= clamp(1.3 - t / 500, 0.45, 1);
-    if (this.cfg.daily === 'swarm' && kind === 'swarmling') w *= 2;
+    if (kind === 'swarmling' && this.cfg.rules.includes('swarm')) w *= 2;
     return w;
   }
 

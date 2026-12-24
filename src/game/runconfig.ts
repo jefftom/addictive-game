@@ -1,9 +1,10 @@
 import { WEAPONS, WEAPON_IDS } from './content/weapons';
 import { MAX_PLAYERS, toAssist } from './content/coop';
 import { MODULE_BAYS } from './content/modules';
+import { RULE_IDS } from './content/rules';
 import { MAX_STORM, STORM } from './content/storm';
 import { TRIALS } from './content/trials';
-import type { Assist, DailyModifierId, MateConfig, ModuleId, PlayerConfig, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
+import type { Assist, MateConfig, ModuleId, PlayerConfig, RuleId, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
 
 export interface RunConfigInput {
   seed: number;
@@ -19,9 +20,11 @@ export interface RunConfigInput {
   mate?: MateConfig | null;
   rescue?: MateConfig | null;
   rank?: number;
-  daily?: DailyModifierId | null;
+  daily?: RuleId | null;
+  /** House rules; the Daily Run has its own. */
+  house?: readonly RuleId[];
   hardMode?: boolean;
-  /** Storm Level; the Daily Run ignores it. */
+  /** Storm Level; the Daily Run and house rules ignore it. */
   storm?: number;
   /** Co-op roster (1..4 pilots). Absent = solo with `ship`. */
   players?: PlayerConfig[];
@@ -40,7 +43,8 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
   // The Daily Run is solo-only.
   const daily = pilots.length > 1 ? null : (input.daily ?? null);
   const players: PlayerConfig[] = pilots.map((p) => ({ ship: p.ship, ...(p.ult ? { ult: p.ult } : {}), ...(!daily && toAssist(p.assist) ? { assist: p.assist } : {}) }));
-  const storm = daily ? 0 : Math.max(0, Math.min(MAX_STORM, Math.floor(input.storm ?? 0)));
+  const rules = daily ? [daily] : RULE_IDS.filter((id) => input.house?.includes(id));
+  const storm = rules.length > 0 ? 0 : Math.max(0, Math.min(MAX_STORM, Math.floor(input.storm ?? 0)));
   return {
     seed: input.seed >>> 0,
     ship: players[0]!.ship,
@@ -49,13 +53,14 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
     modules: daily ? [] : (input.modules ?? []).slice(0, MODULE_BAYS),
     rank,
     daily,
+    rules,
     weaponPool: weaponPoolForRank(rank),
     relicsEnabled: rank >= 3,
     hardMode: (input.hardMode ?? false) || storm >= STORM.nightmare,
     storm,
     understudies: rank >= UNDERSTUDY_RANK,
     mate: daily ? null : (input.mate ?? null),
-    rescue: daily ? null : (input.rescue ?? null),
+    rescue: rules.length > 0 ? null : (input.rescue ?? null),
     routes: !daily,
     trial: null,
   };

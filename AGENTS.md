@@ -31,7 +31,7 @@ Debug URL params: `?autoplay` (bot drives the title demo / runs), `?warp=N` (fas
 `?coop=N` (start N-pilot co-op; add autoplay to drive every pilot), `?bots` (lobby bot slots),
 `?seed=N` (repeatable unsigned 32-bit run and bot seeds; ignored by Daily), `?fx=0` (plain 2D), `?fxq=N`
 (pin post-processing quality 0–3; absent uses the auto ladder), `?storm=N` (fly at that Storm Level whatever
-the save has open), `?trial=id` (start that Trial at once). `window.shardstorm` is the `App`
+the save has open), `?trial=id` (start that Trial at once), `?house=ids` (comma-separated House Rules). `window.shardstorm` is the `App`
 (`app.world`, `app.renderer`, `app.ui`).
 
 ## Architecture

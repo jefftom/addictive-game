@@ -609,7 +609,10 @@ export interface ControlInput {
   ult?: boolean;
 }
 
-export type DailyModifierId = 'swarm' | 'glass' | 'hyper' | 'bounty' | 'rich' | 'blitz' | 'giants';
+/** A twist on the rules (content/rules.ts): the Daily Run has one, a run under house rules any number. */
+export type RuleId =
+  | 'swarm' | 'glass' | 'hyper' | 'bounty' | 'rich' | 'blitz' | 'giants'
+  | 'popcorn' | 'comets' | 'front' | 'ice' | 'headline' | 'tidy' | 'arsenal' | 'dark' | 'double';
 
 /** A wingmate in flight. */
 export interface Mate extends MateConfig {
@@ -639,7 +642,9 @@ export interface RunConfig {
   /** Fitted to every ship in the run. */
   modules: readonly ModuleId[];
   rank: number;
-  daily: DailyModifierId | null;
+  daily: RuleId | null;
+  /** Every twist in force: the Daily's one, or the house rules. */
+  rules: readonly RuleId[];
   /** Unlocked content pools; computed from rank. */
   weaponPool: WeaponId[];
   relicsEnabled: boolean;

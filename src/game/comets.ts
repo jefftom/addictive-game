@@ -2,6 +2,7 @@ import { atan2, cos, hypot, sin } from '../core/dmath';
 import { TAU, clamp } from '../core/math';
 import type { Rng } from '../core/rng';
 import { COMET } from './content/comets';
+import { RULE } from './content/rules';
 import type { Comet, Enemy } from './types';
 import { hullScale, inReach } from './ultimates';
 import type { PlayerState, World } from './world';
@@ -17,11 +18,14 @@ const AIM_CAPTAIN = 0.92;
  */
 export class Comets {
   readonly list: Comet[] = [];
-  private nextT: number = COMET.from;
+  private nextT: number;
   private seq = 0;
   private captain = false;
 
-  constructor(private readonly rng: Rng) {}
+  /** `season`: the house rule that brings them all the time. */
+  constructor(private readonly rng: Rng, private readonly season = false) {
+    this.nextT = season ? RULE.comets.from : COMET.from;
+  }
 
   update(world: World, dt: number): void {
     // A Trial sends its own, if it has any.
@@ -41,8 +45,8 @@ export class Comets {
     }
     if (world.time < this.nextT) return;
     const [lo, hi] = this.captain ? COMET.captainGap : COMET.gap;
-    this.nextT = world.time + this.rng.range(lo, hi);
-    if (this.list.length < COMET.most) this.enter(world);
+    this.nextT = world.time + this.rng.range(lo, hi) * (this.season ? RULE.comets.gap : 1);
+    if (this.list.length < (this.season ? RULE.comets.most : COMET.most)) this.enter(world);
   }
 
   /** From just out of sight, ahead of wherever the squad is going, on a course past its nose. */

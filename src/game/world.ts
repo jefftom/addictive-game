@@ -29,6 +29,7 @@ import { BOSS_ARMOUR, BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from '.
 import { Comets } from './comets';
 import { MODULES } from './content/modules';
 import { REFIT } from './content/refits';
+import { RULE } from './content/rules';
 import { SHIPS } from './content/ships';
 import { Director } from './director';
 import { updateEnemies, separateEnemies, driftFrozen } from './enemyai';
@@ -258,6 +259,9 @@ export class World {
   readonly comets: Comets;
   /** What the sector's own sky brings (its own seeded stream). */
   readonly weather: Weather;
+  /** House rules asked about on every tick or kill. */
+  private readonly icy: boolean;
+  private readonly popping: boolean;
   /** Weapons a ship has room for. */
   readonly mounts: number;
   /** Set in a trial: it replaces the director, signals, levels and drops. */
@@ -332,16 +336,20 @@ export class World {
     this.director = new Director(cfg);
     this.signals = new Signals(root.fork(5));
     this.routes = new Routes(root.fork(6), cfg.routes, cfg.modules);
-    this.comets = new Comets(root.fork(7));
-    this.weather = new Weather(root.fork(8));
+    this.comets = new Comets(root.fork(7), cfg.rules.includes('comets'));
+    this.weather = new Weather(root.fork(8), cfg.rules.includes('front'));
+    this.icy = cfg.rules.includes('ice');
+    this.popping = cfg.rules.includes('popcorn');
     this.mounts = Math.min(MAX_WEAPONS, ...cfg.modules.map((id) => MODULES[id].mounts ?? MAX_WEAPONS));
     this.trial = cfg.trial ? new Trial(cfg.trial) : null;
     const n = cfg.players.length;
+    const guns = cfg.rules.includes('arsenal') ? root.fork(9) : null;
     this.coop = n > 1;
     this.players = cfg.players.map((pc, pid) => this.makePlayer(pid, pc, n));
     for (const p of this.players) {
       if (this.trial) this.fitTrial(p, this.trial.def);
       else this.addWeapon(SHIPS[p.ship].weapon, p.pid);
+      if (guns) this.arm(p, guns);
       this.refreshStats(p.pid);
       p.hp = p.stats.maxHp;
       p.dashCharges = p.stats.dashCharges;
@@ -360,6 +368,14 @@ export class World {
   addMate(mate: MateConfig, x: number, y: number, pid: number): void {
     this.mates.push(makeMate(this, mate.id, mate.stars, x, y, pid));
     this.events.push({ t: 'mate', id: mate.id, x, y, pid });
+  }
+
+  /** House rule: more guns from the first second, never the same one twice. */
+  private arm(p: PlayerState, rng: Rng): void {
+    const pool = this.cfg.weaponPool.filter((id) => id !== SHIPS[p.ship].weapon);
+    while (pool.length > 0 && p.build.weapons.length < Math.min(RULE.arsenal.guns, this.mounts)) {
+      this.addWeapon(pool.splice(rng.int(0, pool.length - 1), 1)[0]!, p.pid);
+    }
   }
 
   private fitTrial(p: PlayerState, def: TrialDef): void {
@@ -637,7 +653,7 @@ export class World {
     let s = p.stats.speed;
     if (p.ultT > 0 && p.ult === 'ram') s *= RAM_SPEED;
     if (this.combo >= 40 && this.hasRelic('fever', p.pid)) s *= 1.15;
-    if (this.cfg.daily === 'hyper') s *= 1.1;
+    if (this.cfg.rules.includes('hyper')) s *= 1.1;
     if (p.slipT > 0) s *= GATES.boost;
     return s * this.routes.mods.fly;
   }
@@ -798,15 +814,16 @@ export class World {
       p.dashT -= dt;
       if (p.dashT <= 0) {
         p.invuln = Math.max(p.invuln, 0.12);
-        p.vx *= 0.25;
-        p.vy *= 0.25;
+        const glide = this.icy ? RULE.ice.glide : 0.25;
+        p.vx *= glide;
+        p.vy *= glide;
         if (SHIPS[p.ship].dashNova) {
           this.addRing(p.x, p.y, 150 * st.area, 0.3, 26 * st.dashDamage, 320, false, '#6fd2ff', 0, p.pid);
         }
       }
     } else {
       const speed = this.moveSpeed(p);
-      const k = damp(16, dt);
+      const k = damp(this.icy ? RULE.ice.grip : 16, dt);
       p.vx += (input.mx * speed - p.vx) * k;
       p.vy += (input.my * speed - p.vy) * k;
     }
@@ -1153,7 +1170,7 @@ export class World {
     if (!isBoss && this.enemies.length >= this.maxEnemies) return null;
     const d = this.director;
     const t = this.time;
-    const daily = this.cfg.daily;
+    const { rules } = this.cfg;
     let hp = def.hp * (isBoss ? d.bossHpMult() : d.hpMult(t));
     let r = def.r;
     let speed = def.speed * (isBoss ? 1 : d.speedMult(t));
@@ -1170,18 +1187,19 @@ export class World {
       hp *= this.routes.mods.hull;
       speed *= this.routes.mods.pace;
     }
-    if (daily === 'glass') hp *= 0.5;
-    if (daily === 'rich') {
+    if (rules.includes('glass')) hp *= 0.5;
+    if (isBoss && kind !== 'facetius' && rules.includes('double')) hp *= RULE.double.hull;
+    if (rules.includes('rich')) {
       hp *= 1.3;
       xp *= 2;
     }
-    if (daily === 'giants' && !isBoss) {
+    if (!isBoss && rules.includes('giants')) {
       hp *= 2.5;
       r *= 1.4;
       xp *= 2;
       score *= 2;
     }
-    if (daily === 'hyper') speed *= 1.2;
+    if (rules.includes('hyper')) speed *= 1.2;
     if (this.cfg.hardMode) {
       hp *= 1.4;
       speed *= 1.12;
@@ -1379,6 +1397,10 @@ export class World {
       }
     }
 
+    if (this.popping && !e.boss && this.sparks.length < RULE.popcorn.most) {
+      const { delay, radius, damage, color } = RULE.popcorn;
+      this.sparks.push({ x: e.x, y: e.y, t: delay, r: radius + e.r, damage: e.maxHp * damage, color, owner });
+    }
     specialistDeath(this, e, owner);
     relicKill(this, killer, e, crit, executed);
     if (e.boss || e.elite) relicBigKill(this);
@@ -1506,7 +1528,7 @@ export class World {
   fireBullet(x: number, y: number, angle: number, speed: number, damage: number, r = 6): void {
     let sp = speed * this.routes.mods.shots;
     if (this.teamHasRelic('chrono')) sp *= 0.8;
-    if (this.cfg.daily === 'hyper') sp *= 1.2;
+    if (this.cfg.rules.includes('hyper')) sp *= 1.2;
     this.bullets.push({
       x,
       y,

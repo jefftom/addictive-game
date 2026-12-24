@@ -381,7 +381,7 @@ export class EntityFx {
   /** Prioritize the current squad, and remember it across resolution/glow changes. */
   warmPilots(world: World, soloTrail = '#7ff9ff'): void {
     this.roster = world.players.map(p => ({ ship: p.ship, ...pilotColors(world, p.pid, soloTrail, this.paint), coop: world.coop }));
-    this.giants = world.cfg.daily === 'giants';
+    this.giants = world.cfg.rules.includes('giants');
     this.queueWarm();
   }
 

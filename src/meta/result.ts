@@ -3,7 +3,7 @@ import { FUSIONS } from '../game/content/fusions';
 import { activeResonances } from '../game/content/resonances';
 import { nearestFusion } from '../game/fusions';
 import { ENEMIES } from '../game/content/enemies';
-import type { EnemyKind, ShipId } from '../game/types';
+import type { EnemyKind, RuleId, ShipId } from '../game/types';
 import type { World } from '../game/world';
 import { guideFinds } from './guide';
 import { mateLines, type MateRunLine } from './mates';
@@ -50,6 +50,8 @@ export interface RunResult {
   facing?: { name: string; left: number };
   /** Solo: a fusion this build was one or two upgrades away from. */
   unfused?: { name: string; steps: number };
+  /** Flown under these house rules. */
+  house?: RuleId[];
   /** Somebody aboard had a helping hand. */
   assisted?: boolean;
   /** Storm Level the run was flown at. */
@@ -127,6 +129,7 @@ export function resultFromWorld(world: World): RunResult {
     victory: world.victory,
     daily: world.cfg.daily !== null,
     storm: world.cfg.storm,
+    ...(!world.cfg.daily && world.cfg.rules.length > 0 ? { house: [...world.cfg.rules] } : {}),
     assisted: world.cfg.players.some((p) => !!p.assist),
     modules: world.cfg.modules.length,
     mates: mateLines(world),

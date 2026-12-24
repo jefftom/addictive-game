@@ -1,6 +1,7 @@
 import { pow } from '../core/dmath';
 import { MODULES } from './content/modules';
 import { PASSIVES, RELICS, TUNES } from './content/passives';
+import { RULE } from './content/rules';
 import { SHIPS } from './content/ships';
 import { TRIALS } from './content/trials';
 import { WORKSHOP } from './content/workshop';
@@ -68,18 +69,12 @@ export function computeStats(
     TRIALS[cfg.trial].tune?.(s);
   }
 
-  switch (cfg.daily) {
-    case 'glass':
-      s.maxHp *= 0.5;
-      break;
-    case 'blitz':
-      s.dashCooldown *= 0.4;
-      break;
-    case 'swarm':
-      s.xpGain *= 1.3;
-      break;
-    default:
-      break;
+  for (const id of cfg.rules) {
+    if (id === 'glass') s.maxHp *= 0.5;
+    else if (id === 'blitz') s.dashCooldown *= 0.4;
+    else if (id === 'swarm') s.xpGain *= 1.3;
+    else if (id === 'headline') s.ultGain *= RULE.headline.charge;
+    else if (id === 'tidy') s.magnet *= RULE.tidy.reach;
   }
 
   // One Hit Wonder flies a hull of 1; no build in a normal run may go that low.

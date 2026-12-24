@@ -1,3 +1,4 @@
+import { RULES } from '../game/content/rules';
 import { SHIPS } from '../game/content/ships';
 import { VICTORY_TIME } from '../game/content/enemies';
 import type { World } from '../game/world';
@@ -48,6 +49,7 @@ export function runCard(r: RunResult, marks: readonly MinuteMark[]): string {
   ].filter(Boolean);
   return [
     `SHARDSTORM · ${mode}`,
+    ...(r.house ? [`House rules: ${r.house.map((id) => RULES[id].name).join(' + ')}`] : []),
     markStrip(marks),
     `${r.victory ? '🏆 ' : ''}${formatTime(r.time)} · ${formatNumber(r.score)} pts · ${formatNumber(r.maxCombo)} combo`,
     ...(flown.length ? [flown.join(' · ')] : []),

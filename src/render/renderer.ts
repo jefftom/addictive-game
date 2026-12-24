@@ -36,6 +36,7 @@ import { DARE_COLOR, rivalColor, type Rival } from '../meta/board';
 import { coopHudBand, drawHud, type HudState } from './hud';
 import { PAL, gemTier } from './palette';
 import { FusionFx } from './fusionfx';
+import { DarkFx } from './dark';
 import { PawFx } from './pawfx';
 import { Particles } from './particles';
 import { PostFx, flashBudget, lowHpPressure, type FxQuality } from './postfx';
@@ -135,6 +136,7 @@ export class Renderer {
   readonly bg = new Background((e) => this.onGalaxyEvent(e));
   private blasts: Blast[] = [];
   private readonly paws = new PawFx();
+  private readonly dark = new DarkFx();
   private flash = { color: '#ffffff', a: 0 };
   /** Close shaves in a row, per pilot, and when the row ends (sim time). */
   private shaves = Array.from({ length: MAX_PLAYERS }, () => ({ n: 0, until: 0, text: null as FloatText | null }));
@@ -354,6 +356,7 @@ export class Renderer {
     this.fx.warmPilots(world, this.settings.trail);
     this.blasts = [];
     this.paws.clear();
+    this.dark.clear();
     this.fusions.clear();
     this.flash.a = 0;
     for (const s of this.shaves) { s.n = s.until = 0; s.text = null; }
@@ -968,17 +971,19 @@ export class Renderer {
     world2();
 
     const view = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+    // Lights Out: warnings and ground that hurts wait until the dark is drawn.
+    const dark = world.cfg.rules.includes('dark');
     this.arsenal.drawGround(ctx, world, this.time, view);
-    this.field.drawGround(ctx, world, this.time, view, this.settings.flashes);
+    if (!dark) this.field.drawGround(ctx, world, this.time, view, this.settings.flashes);
     this.weather.drawGround(ctx, world, this.time, view);
     this.paws.drawGround(ctx, world);
     this.fusions.drawGround(ctx, world, this.time, view, this.settings.flashes);
-    this.lattice.drawGround(ctx, world, this.time, view);
+    if (!dark) this.lattice.drawGround(ctx, world, this.time, view);
     this.mates.drawGround(ctx, world, this.time, view, this.settings.flashes);
     world2();
 
     // ── Telegraphs (ground layer) ──
-    fx.drawTelegraphs(ctx, world);
+    if (!dark) fx.drawTelegraphs(ctx, world);
 
     // ── Cooled shard debris: dim outlines, normal blending, BELOW the enemies ──
     fx.drawDebris(ctx);
@@ -994,6 +999,15 @@ export class Renderer {
       ctx.beginPath();
       ctx.arc(e.x, e.y, e.r * 1.6, -Math.PI / 2, -Math.PI / 2 + TAU * (e.hp / e.maxHp));
       ctx.stroke();
+    }
+
+    if (dark) {
+      this.dark.draw(ctx, world, this.time, rdt, view, this.settings.flashes ? this.blasts : []);
+      world2();
+      fx.drawTelegraphs(ctx, world);
+      this.field.drawGround(ctx, world, this.time, view, this.settings.flashes);
+      this.lattice.drawGround(ctx, world, this.time, view);
+      world2();
     }
 
     // ── Additive layer: beams, projectiles, bullets, blades, particles ──

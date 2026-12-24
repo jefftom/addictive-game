@@ -3786,6 +3786,63 @@ button.crawl-skip:focus-visible {
   letter-spacing: 0.12em;
 }
 
+.rule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 8px;
+}
+
+.rule-card {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 72px;
+  padding: 10px 12px;
+  background: rgba(11, 9, 32, 0.76);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.rule-card .trial-icon {
+  width: 40px;
+  height: 40px;
+  font-size: 21px;
+}
+
+.rule-card .trial-main b { font-size: 16px; }
+.rule-card .trial-main span { font-size: 13.5px; line-height: 1.25; }
+
+.rule-card:hover,
+.rule-card:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--oc) 70%, transparent);
+}
+
+.rule-card.on {
+  background: color-mix(in srgb, var(--oc) 17%, rgba(11, 9, 32, 0.9));
+  box-shadow: inset 0 0 0 2px var(--oc);
+}
+
+.rule-card.on .trial-icon { background: var(--oc); color: #0b0920; }
+.rule-card.on:focus-visible { box-shadow: inset 0 0 0 2px var(--oc), 0 0 0 2px #fff; }
+
+.rule-card.dealt { animation: rule-dealt 0.34s calc(var(--i) * 0.16s) backwards cubic-bezier(0.2, 1.5, 0.5, 1); }
+
+@keyframes rule-dealt {
+  from { transform: scale(0.86); background: rgba(11, 9, 32, 0.76); }
+}
+
+.house-now b { font-size: 21px; }
+.house-mix { margin: 0; font-weight: 600; }
+.house-best ol { margin: 4px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.house-best b { font: inherit; font-weight: 700; color: var(--text); }
+
 .storm-pay {
   display: flex;
   gap: 18px;
@@ -4162,6 +4219,23 @@ button.crawl-skip:focus-visible {
     position: static;
     order: -1;
   }
+
+  /* The launch buttons stay in reach while the thumb goes down the list. */
+  .house-now {
+    order: 1;
+    position: sticky;
+    top: auto;
+    bottom: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+    background: rgba(11, 9, 32, 0.96);
+  }
+
+  .house-now .rank-row,
+  .house-now .house-best { display: none; }
+
+  .house-now .house-mix { grid-column: 1 / -1; font-size: 14px; }
 
   .storm-now ul {
     display: none;

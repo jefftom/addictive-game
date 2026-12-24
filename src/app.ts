@@ -12,7 +12,7 @@ import { RunLog } from './game/replay';
 import { makeTrialConfig, makeRunConfig } from './game/runconfig';
 import { TRIALS, TRIAL_IDS } from './game/content/trials';
 import type { Trial } from './game/trials';
-import type { ControlInput, GameEvent, ModuleId, Player, TrialId } from './game/types';
+import type { ControlInput, GameEvent, ModuleId, Player, RuleId, TrialId } from './game/types';
 import { applyOffer, canJettison, generateOffers, jettison, offerColor, offerRarity, offerText, offerTitle, type Offer } from './game/upgrades';
 import { ultReady } from './game/ultimates';
 import { World, type PickRequest } from './game/world';
@@ -26,6 +26,7 @@ import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
 import { TRAILS } from './meta/rank';
 import { LESSON, Lessons } from './meta/lessons';
 import { Chase, RIVALS, type PaceLine } from './meta/board';
+import { applyHouse, houseBest, surprise, tidyRules, toggleRule } from './meta/house';
 import { applyDare, dareConfig, dareFrom, dareLink, dareRival, dareText, keepDare } from './meta/dare';
 import { decodeDare, encodeDare, type Dare } from './meta/darecode';
 import { MomentTape } from './meta/moments';
@@ -47,6 +48,7 @@ import { StoryRunLink } from './story/runlink';
 import { MATE_STORY } from './story/mates';
 import type { BossId } from './story/script';
 import { CommsPanel, chatterAllows, gameplayUnder } from './ui/comms';
+import { ruleNames } from './ui/house';
 import { CoopLobby, type RosterDevice, type RosterEntry } from './ui/lobby';
 import { reviewRun } from './ui/runreview';
 import { earnTransmission } from './meta/transmission';
@@ -128,6 +130,8 @@ export class App {
   private squadTape = new SquadTape();
   /** The climb up the Fleet Board; none in a Trial. */
   private chase: Chase | null = null;
+  /** The next launch is under the house rules that are on. */
+  private house = false;
   private dailyRun = false;
   /** The dare being flown. */
   private dare: Dare | null = null;
@@ -187,10 +191,27 @@ export class App {
 
     this.ui = new UI(uiRoot, {
       play: (daily) => {
-        if (this.state === 'title' || this.state === 'results') this.startRun(daily);
+        if (this.state !== 'title' && this.state !== 'results') return;
+        this.house = false;
+        this.startRun(daily);
       },
       again: () => this.again(),
-      openCoop: () => this.openCoop(),
+      openCoop: () => {
+        this.house = false;
+        this.openCoop();
+      },
+      setHouse: (change) => {
+        if (change === 'surprise') surprise(this.save, this.metaRng);
+        else if (change) toggleRule(this.save, change);
+        else this.save.house.on = [];
+        writeSave(this.save);
+      },
+      flyHouse: (coop) => {
+        if (this.state !== 'title' && this.state !== 'results') return;
+        this.house = true;
+        if (coop) this.openCoop();
+        else this.startRun(false);
+      },
       lobbyMouse: (slot, action) => this.lobbyMouse(slot, action),
       addBot: () => {
         if (this.lobby?.join('bot')) this.renderLobby();
@@ -455,9 +476,11 @@ export class App {
       rescue: strandedMate(this.save, seed),
       rank: this.save.rank,
       daily: daily ? info.modifier.id : null,
+      house: this.debug.house ?? (this.house && !daily ? this.save.house.on : []),
       storm: this.debug.storm ?? this.save.storm.level,
     });
     this.dailyRun = daily;
+    const house = daily ? [] : cfg.rules;
     this.dare = this.ui.dare = dare;
     this.dailyDate = info.date;
     this.coop = squad ? { roster: squad } : null;
@@ -469,7 +492,7 @@ export class App {
     this.ui.runGoal = null;
     this.botRngs = cfg.players.map((_, pid) => new Rng(debugSeed === null ? randomSeed() : cfg.seed ^ 0xabcdef ^ Math.imul(pid + 1, 0x9e3779b1)));
     if (debugSeed !== null) this.botRng = new Rng(cfg.seed ^ 0xabcdef);
-    const best = trial || dare ? 0 : squad ? coopBest(this.save, squad.length) : daily ? this.save.daily.best[info.date] ?? 0 : this.save.stats.bestScore;
+    const best = trial || dare ? 0 : house.length > 0 ? houseBest(this.save, house, cfg.players.length)?.score ?? 0 : squad ? coopBest(this.save, squad.length) : daily ? this.save.daily.best[info.date] ?? 0 : this.save.stats.bestScore;
     const opts = { bestScore: best };
     this.world = new World(cfg, opts);
     this.log = new RunLog(cfg, opts);
@@ -479,9 +502,9 @@ export class App {
     this.tape = new RunTape();
     this.squadTape = new SquadTape();
     // The Daily's best was flown under other rules than the best run on file.
-    this.chase = trial ? null : dare ? new Chase(dare.line, [dareRival(dare)]) : new Chase(daily ? null : this.save.pace[String(cfg.players.length)] ?? null);
+    this.chase = trial || house.length > 0 ? null : dare ? new Chase(dare.line, [dareRival(dare)]) : new Chase(daily ? null : this.save.pace[String(cfg.players.length)] ?? null);
     this.renderer.arena.chase = this.chase?.hud ?? null;
-    this.lessons = trial || squad ? null : new Lessons(this.save);
+    this.lessons = trial || squad || house.length > 0 ? null : new Lessons(this.save);
     this.lessonT = -1;
     this.renderer.hud.bestScore = best;
     this.renderer.arena.trialBest = trial ? this.save.trials[trial]?.best ?? null : null;
@@ -509,8 +532,8 @@ export class App {
       const { ship, mate, storm } = this.world.cfg;
       this.storyLink.startRun(this.world, {
         daily,
-        // A borrowed ship has no history with this crew.
-        memory: dare ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, hour: now.getHours(), today: dateKey(now) }),
+        // A borrowed ship has no history with this crew, and a run for fun does not use one up.
+        memory: dare || house.length > 0 ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, hour: now.getHours(), today: dateKey(now) }),
       });
     }
     if (trial) {
@@ -530,6 +553,7 @@ export class App {
       this.tutorialStage = 0;
       this.ui.tutorial(null);
     }
+    if (house.length > 0) this.ui.toast(`House rules: ${ruleNames(house)}`, '⚄', true);
     if (daily) this.ui.toast(`Daily Run: ${info.modifier.name}, ${info.modifier.text}`, '☀', true);
     if (this.debug.warp > 0) {
       const w = this.world;
@@ -836,13 +860,13 @@ export class App {
     // A squad that never got going has nothing to hand out prizes for.
     if (this.coop && w.time >= 30) result.awards = squadAwards(w.players.map((p) => ({ ...p.run, ...this.squadTape.facts(p.pid) })));
     if (this.chase) result.pace = this.chase.tape.at;
-    const summary = applyRun(this.save, result, this.metaRng);
+    const summary = result.house ? applyHouse(this.save, result) : applyRun(this.save, result, this.metaRng);
     this.applySettings(this.save.settings);
-    earnTransmission(this.save, result, w.gameOver || result.victory);
+    if (!result.house) earnTransmission(this.save, result, w.gameOver || result.victory);
     const marks = this.tape.marks(result.time, w.gameOver && !result.victory);
     const left = !w.gameOver && !result.victory;
     const story = this.resultsStory(w, result.victory, left);
-    rememberRun(this.save, w, left);
+    if (!result.house) rememberRun(this.save, w, left);
     writeSave(this.save);
     this.link.unlocked(summary.achievements);
     this.link.runEnded();
@@ -934,6 +958,7 @@ export class App {
     this.storyLink.endRun();
     this.comms.clear();
     this.state = 'title';
+    this.house = false;
     this.world = this.log = null;
     this.dropReel();
     this.coop = null;
@@ -969,7 +994,7 @@ export class App {
 
   private renderLobby(): void {
     if (!this.lobby) return;
-    this.ui.showLobby({ lobby: this.lobby, pads: this.input.connectedPads(), allowCtrl: this.input.allowCtrlDash, bots: this.debug.bots, storm: this.save.storm.level, ult: (ship) => fittedUlt(this.save, ship) });
+    this.ui.showLobby({ lobby: this.lobby, pads: this.input.connectedPads(), allowCtrl: this.input.allowCtrlDash, bots: this.debug.bots, storm: this.save.storm.level, house: this.house ? this.save.house.on : [], ult: (ship) => fittedUlt(this.save, ship) });
   }
 
   private lobbyMouse(slot: number, action: LobbyMouseAction): void {
@@ -1369,7 +1394,7 @@ export class App {
     if (!w.trial) this.storyLink.frame(w, w.events);
     this.tape.frame(w);
     this.moments.frame(w, log.ticks);
-    for (const id of this.paws.frame(w, simDt)) if (this.foundPaw(id)) this.story.signal({ kind: 'paw' });
+    for (const id of this.paws.frame(w, simDt)) if (!forFun(w) && this.foundPaw(id)) this.story.signal({ kind: 'paw' });
     if (this.coop) this.squadTape.frame(w, simDt);
     this.climb(w, simDt);
     w.events.length = 0;
@@ -1495,7 +1520,7 @@ export class App {
 
   private liveMissions(realDt: number): void {
     const w = this.world;
-    if (!w || w.trial || this.dare) return;
+    if (!w || w.trial || this.dare || forFun(w)) return;
     this.missionCheckT -= realDt;
     if (this.missionCheckT > 0) return;
     this.missionCheckT = 0.5;
@@ -1511,7 +1536,10 @@ export class App {
   }
 }
 
-function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bots: boolean; trial: TrialId | null; noFx: boolean; seed: number | null; fxq: 0 | 1 | 2 | 3 | 'auto'; storm: number | null } {
+/** Under house rules a run counts for nothing but itself. */
+const forFun = (w: World): boolean => w.cfg.rules.length > 0 && !w.cfg.daily;
+
+function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bots: boolean; trial: TrialId | null; noFx: boolean; seed: number | null; fxq: 0 | 1 | 2 | 3 | 'auto'; storm: number | null; house: RuleId[] | null } {
   try {
     const q = new URLSearchParams(window.location.search);
     const seed = q.has('seed') && /^\d+$/.test(q.get('seed')!) ? Number(q.get('seed')) : NaN;
@@ -1525,8 +1553,9 @@ function readDebugParams(): { autoplay: boolean; warp: number; coop: number; bot
       noFx: q.get('fx') === '0',
       fxq: /^[0-3]$/.test(q.get('fxq') ?? '') ? Number(q.get('fxq')) as 0 | 1 | 2 | 3 : 'auto',
       storm: /^\d+$/.test(q.get('storm') ?? '') ? Number(q.get('storm')) : null,
+      house: q.has('house') ? tidyRules(q.get('house')!.split(',')) : null,
     };
   } catch {
-    return { autoplay: false, warp: 0, coop: 0, bots: false, trial: null, noFx: false, seed: null, fxq: 'auto', storm: null };
+    return { autoplay: false, warp: 0, coop: 0, bots: false, trial: null, noFx: false, seed: null, fxq: 'auto', storm: null, house: null };
   }
 }

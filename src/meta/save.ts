@@ -8,6 +8,7 @@ import type { Assist, EnemyKind, ShipId, TrialId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
 import { normalizeBoard, normalizePace, type BoardState, type PaceLine } from './board';
 import { normalizeDares, type DareRecord } from './darecode';
+import { normalizeHouse, type HouseState } from './house';
 import { normalizeMates, type MateState } from './mates';
 import { normalizeModules, type ModuleState } from './modules';
 import { PAINT_IDS, type PaintId } from './paint';
@@ -244,6 +245,8 @@ export interface SaveData {
   pace: Record<string, PaceLine>;
   /** Dares from friends, latest first. */
   dares: DareRecord[];
+  /** House rules: the mix that is on, and the best runs under each. */
+  house: HouseState;
   /** Paw prints found, in that order (./paws). */
   paws: string[];
 }
@@ -321,6 +324,7 @@ export function defaultSave(): SaveData {
     board: { best: 0, paid: 0 },
     pace: {},
     dares: [],
+    house: { on: [], best: {} },
     paws: [],
   };
 }
@@ -423,6 +427,7 @@ export function migrate(raw: unknown): SaveData {
   out.board = normalizeBoard(r.board, out);
   out.pace = normalizePace(r.pace);
   out.dares = normalizeDares(r.dares);
+  out.house = normalizeHouse(r.house);
   out.paws = Array.isArray(r.paws) ? [...new Set(r.paws.filter((p): p is string => typeof p === 'string' && p.length < 24))].slice(0, 32) : [];
   // The old Nightmare switch became a rung of the ladder.
   delete (out.settings as unknown as Record<string, unknown>)['hardMode'];

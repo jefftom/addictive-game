@@ -10,7 +10,7 @@ import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import { WORKSHOP } from '../game/content/workshop';
-import type { Assist, MateId, ModuleId, PassiveId, RelicId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
+import type { Assist, MateId, ModuleId, PassiveId, RelicId, RuleId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
 import { canJettison, offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
@@ -47,12 +47,13 @@ import type { Reel } from '../meta/reel';
 import { heardCount, heardHtml } from './heard';
 import { pawSvg, pawsHtml } from './paws';
 import { evolutionPath, fusionPartners, fusionPaths } from './evolution';
+import { houseHtml, houseMeta, ruleNames } from './house';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
 import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
 
-export type ScreenId = 'title' | 'hangar' | 'storm' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'hud';
+export type ScreenId = 'title' | 'hangar' | 'storm' | 'house' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'hud';
 
 /** Mouse/touch actions on a lobby slot card. */
 export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'help' | 'leave';
@@ -66,8 +67,9 @@ export interface LobbyView {
   allowCtrl: boolean;
   /** `?bots`: show "Add bot". */
   bots: boolean;
-  /** Storm Level the squad will fly at, and the ultimate fitted to a ship. */
+  /** Storm Level the squad will fly at, the house rules in force, and the ultimate fitted to a ship. */
   storm: number;
+  house: readonly RuleId[];
   ult(ship: ShipId): UltId;
 }
 
@@ -144,6 +146,10 @@ export interface UiCallbacks {
   resume(): void;
   /** Ends the run (a trial goes back to the list instead). */
   quitRun(): void;
+  /** A rule was switched, the dice were asked (`surprise`), or everything goes off (null). */
+  setHouse(change: RuleId | 'surprise' | null): void;
+  /** Launches under the house rules that are on. */
+  flyHouse(coop: boolean): void;
   openTrials(): void;
   startTrial(id: TrialId): void;
   /** A dare was pasted or picked from the list. */
@@ -193,6 +199,7 @@ export class UI {
   private cb: UiCallbacks;
   current: ScreenId = 'title';
   private settingsReturn: ScreenId = 'title';
+  private coopAvailable = false;
   private offers: Offer[] = [];
   private vessels = new VesselArt();
   private pauseBtn: HTMLButtonElement;
@@ -228,7 +235,7 @@ export class UI {
     this.vessels.setResolution(4);
     this.cb = cb;
     this.desktop = desktop;
-    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel'];
+    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel'];
     for (const id of ids) {
       const s = el(`<section class="screen" id="screen-${id}" hidden></section>`);
       this.screens.set(id, s);
@@ -277,7 +284,7 @@ export class UI {
     else this.releaseToasts();
     this.pauseBtn.hidden = id !== 'hud';
     this.tutorialEl.style.visibility = id === 'hud' ? 'visible' : 'hidden';
-    this.topbar.hidden = !(id === 'title' || id === 'hangar' || id === 'storm' || id === 'trials' || id === 'workshop' || id === 'records' || id === 'log');
+    this.topbar.hidden = !(id === 'title' || id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'workshop' || id === 'records' || id === 'log');
   }
 
   private screen(id: ScreenId): HTMLElement {
@@ -424,7 +431,7 @@ export class UI {
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
       else if (id === 'trialend') this.cb.openTrials();
-      else if (id === 'hangar' || id === 'storm' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
+      else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
       return;
     }
     if (id === 'title' && (e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) {
@@ -503,7 +510,7 @@ export class UI {
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
       else if (id === 'trialend') this.cb.openTrials();
-      else if (id === 'hangar' || id === 'storm' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
+      else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log') this.cb.toTitle();
     }
   }
 
@@ -575,6 +582,7 @@ export class UI {
   /** `coopAvailable`: show the Co-op button (keyboard/mouse or a gamepad; hidden on touch-only devices). */
   showTitle(save: SaveData, daily: DailyInfo, touch: boolean, coopAvailable = false): void {
     const s = this.screen('title');
+    this.coopAvailable = coopAvailable;
     const streak = currentStreak(save);
     const played = playedDailyToday(save);
     const need = rankXpNeeded(save.rank);
@@ -618,8 +626,9 @@ export class UI {
           <button class="btn" data-act="records"><span>Records</span><span class="meta">${Object.keys(save.achievements).length}/${ACHIEVEMENTS.length}</span></button>
           <button class="btn" data-act="storm"><span>Storm Level</span><span class="meta">${stormMeta(save)}</span></button>
           <button class="btn" data-act="trials"><span>Trials</span><span class="meta">${trialsMeta(save)}</span></button>
-          <button class="btn${this.desktop ? '' : ' wide'}" data-act="settings"><span>Settings</span><span class="meta"></span></button>
-          ${this.desktop ? '<button class="btn" data-act="quit"><span>Quit to desktop</span><span class="meta"></span></button>' : ''}
+          <button class="btn" data-act="house"><span>House Rules</span><span class="meta">${houseMeta(save)}</span></button>
+          <button class="btn" data-act="settings"><span>Settings</span><span class="meta"></span></button>
+          ${this.desktop ? '<button class="btn wide" data-act="quit"><span>Quit to desktop</span><span class="meta"></span></button>' : ''}
         </div>
         <p class="hint">${touch ? 'Drag to move · tap DASH or a second finger to dash · tap the gold ring for your ultimate' : 'WASD / arrows · SPACE to dash · Q for your ultimate'}</p>
       </div>
@@ -642,6 +651,7 @@ export class UI {
     this.bind(s, '[data-act="hangar"]', () => this.showHangar(save));
     this.bind(s, '[data-act="storm"]', () => this.showStorm(save));
     this.bind(s, '[data-act="trials"]', () => this.showTrials(save));
+    this.bind(s, '[data-act="house"]', () => this.showHouse(save));
     this.bind(s, '[data-act="workshop"]', () => this.showWorkshop(save));
     this.bind(s, '[data-act="records"]', () => this.showRecords(save));
     this.bind(s, '[data-act="log"]', () => this.showLog(save));
@@ -736,6 +746,33 @@ export class UI {
     this.show('storm');
     this.focusFirst('storm', `[data-storm="${save.storm.level}"]`);
     if (!redraw) s.querySelector(`[data-storm="${save.storm.level}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ───────────────────────── House rules ─────────────────────────
+
+  /** `focus`: what to come back to after a change; `dealt`: the mix was just drawn. */
+  showHouse(save: SaveData, focus = '[data-act="surprise"]', dealt = false): void {
+    const s = this.screen('house');
+    const top = this.current === 'house' ? s.scrollTop : 0;
+    s.className = 'screen scrim-heavy';
+    s.innerHTML = `<div class="sub">
+      <div class="sub-head"><div><div class="eyebrow">Just for fun</div><h2>House Rules</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">ESC</span></button></div>
+      ${houseHtml(save, this.coopAvailable, dealt)}
+    </div>`;
+    const change = (what: RuleId | 'surprise' | null, back: string) => {
+      this.cb.setHouse(what);
+      this.showHouse(save, back, what === 'surprise');
+    };
+    this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
+    this.bind(s, '[data-act="surprise"]', () => change('surprise', '[data-act="surprise"]'));
+    this.bind(s, '[data-act="clear"]', () => change(null, '[data-act="surprise"]'));
+    this.bind(s, '[data-act="fly"]', () => this.cb.flyHouse(false));
+    this.bind(s, '[data-act="fly-coop"]', () => this.cb.flyHouse(true));
+    this.bind(s, '[data-rule]', (b) => change(b.dataset.rule as RuleId, `[data-rule="${b.dataset.rule}"]`));
+    this.renderTopbar(save);
+    this.show('house');
+    s.scrollTop = top;
+    this.focusFirst('house', focus);
   }
 
   // ───────────────────────── Hangar ─────────────────────────
@@ -867,7 +904,7 @@ export class UI {
       })
       .join('');
     s.innerHTML = `<div class="sub lobby-wrap">
-      <div class="sub-head"><div><div class="eyebrow">Local co-op · one screen · 2–4 captains${view.storm > 0 ? ` · Storm Level ${view.storm}` : ''}</div><h2>Assemble the Squadron</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">${view.pads.length > 0 ? 'ESC · Ⓑ' : 'ESC'}</span></button></div>
+      <div class="sub-head"><div><div class="eyebrow">Local co-op · one screen · 2–4 captains${view.house.length > 0 ? ` · House rules: ${esc(ruleNames(view.house))}` : view.storm > 0 ? ` · Storm Level ${view.storm}` : ''}</div><h2>Assemble the Squadron</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">${view.pads.length > 0 ? 'ESC · Ⓑ' : 'ESC'}</span></button></div>
       <div class="lobby">${cards}</div>
       <div class="lobby-foot">
         <div class="lobby-status" id="lobby-status"></div>
@@ -1508,7 +1545,8 @@ export class UI {
     const s = this.screen('results');
     s.className = 'screen scrim-heavy';
     const coop = (r.players ?? 1) > 1 && !!r.team;
-    const mode = coop ? `Co-op · ${r.players} pilots` : r.daily ? 'Daily Run' : 'Solo · Normal run';
+    const house = r.house ? ruleNames(r.house) : '';
+    const mode = house ? `${coop ? `Co-op · ${r.players} pilots` : 'Solo'} · Same house rules` : coop ? `Co-op · ${r.players} pilots` : r.daily ? 'Daily Run' : 'Solo · Normal run';
     this.coopMenus = coop;
     const killedBoss = r.bossesKilled.map((k) => ENEMIES[k].name).join(', ');
     const head = r.victory ? (coop ? 'Squad victory' : 'Victory') : story.retreat ? 'Retreated' : coop ? 'Squad down' : 'Ship lost';
@@ -1544,10 +1582,14 @@ export class UI {
       <div class="results-head">
         ${coop ? '' : '<div class="res-ship" aria-hidden="true"></div>'}
         <div>
-          <div class="eyebrow">${head} · ${formatTime(r.time)}${coop ? ` · Co-op · ${r.players} captains` : ''}${r.daily ? ' · Daily Run' : ''}${weather}${r.assisted ? ' · With a helping hand' : ''}</div>
+          <div class="eyebrow">${head} · ${formatTime(r.time)}${coop ? ` · Co-op · ${r.players} captains` : ''}${r.daily ? ' · Daily Run' : ''}${weather}${house ? ` · ${esc(house)}` : ''}${r.assisted ? ' · With a helping hand' : ''}</div>
           <div class="big-score" id="res-score">0</div>
           <div class="dim">${
-            coop
+            house
+              ? sum.prevBest.score > 0
+                ? `Best with this mix ${formatNumber(Math.max(sum.prevBest.score, r.score))}`
+                : 'The first run with this mix'
+              : coop
               ? sum.prevBest.score > 0
                 ? `Team score · squad best (${r.players} captains) ${formatNumber(Math.max(sum.prevBest.score, r.score))}`
                 : `Team score · first ${r.players}-captain squad record`
@@ -1563,19 +1605,19 @@ export class UI {
       ${offersHelp(sum, save) && !story.retreat ? `<div class="res-help"><button class="btn btn-sm" data-act="assist">${HELP_OFFER}</button></div>` : ''}
       <div class="result-actions">
         <button class="btn btn-primary" data-act="again"><span>Play again<small>${mode}${weather}</small></span><span class="key">${touch ? 'TAP' : coop ? 'ENTER · E · Ⓐ' : 'ENTER'}</span></button>
-        ${!coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
+        ${house ? '<button class="btn" data-act="house">Change the rules</button>' : !coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
         <button class="btn btn-gold" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : goal ? `${formatNumber(goal.missing)} ◈ to go` : ''}</span></button>
         <button class="btn" data-act="menu">Return to title</button>
       </div>
       ${card?.moments.length ? reelBoxHtml(card.moments) : ''}
       ${sum.mates.some((m) => m.first) ? mateResultHtml(sum.mates, save) : ''}
-      ${coop ? '' : boardResultHtml(sum.board, false)}
+      ${coop || house ? '' : boardResultHtml(sum.board, false)}
       ${review && !coop ? `<div class="panel res-review"><h3>Final build</h3><p>${review.weapons.map(esc).join(' · ')}</p>${review.equipment.length ? `<p class="dim">${review.equipment.map(esc).join(' · ')}</p>` : ''}${review.routes.length ? `<p class="dim">Route: ${review.routes.map(esc).join(' → ')}</p>` : ''}${review.modules.length ? `<p class="dim">Modules: ${review.modules.map(esc).join(' + ')}</p>` : ''}${review.goal ? `<div class="res-goal"><h3>${esc(review.goal.title)}</h3><p>${esc(review.goal.detail)}</p></div>` : ''}</div>` : ''}
       ${sum.mates.some((m) => m.first) ? '' : mateResultHtml(sum.mates, save)}
       ${!coop && !r.daily && save.transmission?.unlocked ? '<div class="panel signal-invite"><span>A transmission is available. Decode it now or come back from the title screen.</span><button class="btn" data-act="transmission">Transmission · Optional</button></div>' : ''}
       ${story.taunt ? `<div class="res-taunt" style="--cc:${story.taunt.speaker.color}">${portrait(story.taunt.speaker, 'md')}<div><div class="res-taunt-name">${esc(story.taunt.speaker.name)}</div><q>${esc(story.taunt.text)}</q></div></div>` : ''}
       ${!story.taunt && story.quip ? `<div class="res-quip" style="--cc:${story.quip.speaker.color}">${portrait(story.quip.speaker, 'sm')}<div><span class="res-quip-name">${esc(story.quip.speaker.name)}</span><q>${esc(story.quip.text)}</q></div></div>` : ''}
-      ${coop ? this.coopTable(r) + boardResultHtml(sum.board, true) : ''}
+      ${coop ? this.coopTable(r) + (house ? '' : boardResultHtml(sum.board, true)) : ''}
       <div class="results-grid">
         <div class="panel">
           <div class="kpis">
@@ -1588,7 +1630,7 @@ export class UI {
           </div>
           ${killedBoss ? `<p class="dim" style="margin:12px 0 0">Defeated: ${esc(killedBoss)}</p>` : ''}
           ${card ? `<div class="run-card"><div class="run-strip" role="img" aria-label="${esc(marksLabel(card.marks))}">${card.marks.map((m) => `<i class="${m}"></i>`).join('')}</div><button class="btn btn-sm" data-act="copy-card">Copy run card</button>${card.dare ? '<button class="btn btn-sm btn-gold" data-act="dare">Dare a friend</button>' : ''}</div>` : ''}
-          <div style="margin-top:16px">
+          <div style="margin-top:16px" ${house ? 'hidden' : ''}>
             <div class="rank-row"><span class="eyebrow">Rank ${save.rank}</span><span class="dim num">+${formatNumber(sum.rankXpGained)} XP</span></div>
             <div class="meter" style="--c: var(--violet);margin-top:6px"><i id="res-rank" style="width:${sum.rankUps.length ? 0 : ((sum.rankXpBefore / need) * 100).toFixed(1)}%"></i></div>
           </div>
@@ -1602,7 +1644,7 @@ export class UI {
         </div>
       </div>
       ${unlocks ? `<div style="display:grid;gap:8px">${unlocks}</div>` : ''}
-      <div class="panel"><div class="rank-row"><h3>Missions</h3></div>${missions}</div>
+      ${house ? '' : `<div class="panel"><div class="rank-row"><h3>Missions</h3></div>${missions}</div>`}
     </div>`;
 
     paintMates(s, save);
@@ -1616,6 +1658,7 @@ export class UI {
     this.bind(s, '[data-act="again"]', () => {
       if (this.inGrace()) return;
       if (coop) this.cb.again();
+      else if (house) this.cb.flyHouse(false);
       else this.cb.play(r.daily);
     });
     this.bind(s, '[data-act="assist"]', (b) => {
@@ -1626,6 +1669,7 @@ export class UI {
     });
     this.bind(s, '[data-act="workshop"]', () => this.showWorkshop(save));
     this.bind(s, '[data-act="mates"]', () => { if (!this.inGrace()) this.showHangar(save, !coop); });
+    this.bind(s, '[data-act="house"]', () => { if (!this.inGrace()) this.showHouse(save); });
     this.bind(s, '[data-act="change-ship"]', () => { if (!this.inGrace()) this.showHangar(save, true); });
     this.bind(s, '[data-act="transmission"]', () => { if (!this.inGrace()) this.showTransmission(save); });
     this.bind(s, '[data-act="storm"]', () => {

@@ -55,7 +55,7 @@ export function reviewRun(w: World, save: SaveData, pinned: WeaponId | null): Ru
     const p = evolutionPath(b, pinned);
     out.goal = { title: `Next run: ${p.evolvedName}`,
       detail: `Finished at weapon ${p.level}/${p.maxLevel}; ${p.partner} ${p.partnerOwned ? 'owned' : 'missing'}. Start fresh: reach weapon level ${p.maxLevel} and pick ${p.partner}${p.state === 'blocked' ? ' before passive slots fill' : ''}. Evolution offers are random.` };
-  } else {
+  } else if (w.cfg.rules.length === 0 || w.cfg.daily) {
     const m = save.missions.find(m => !m.done && m.progress < m.target && missionDef(m.def) && (m.def !== 'daily' || w.cfg.daily !== null));
     if (m) {
       const def = missionDef(m.def)!;
