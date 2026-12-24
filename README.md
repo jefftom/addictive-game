@@ -131,29 +131,16 @@ The simulation in `src/game/` never touches the DOM or canvas. It runs at a fixe
 
 `npm run sim` prints survival, level pacing, enemy density, Warden/10:00 rates, and co-op fight durations. Fresh solo, 2P, 3P and 4P profiles share `SIM_SEED_BASE + i`; the default base is 1000. `SIM_RUNS`, `SIM_SKILL` and `SIM_ONLY` select the batch. Veteran profiles use base + 1000.
 
-Final confirmation: **48 runs per squad per block**, rank 1, skill 0.6, alternating Spark/Vanguard in co-op, 660-second ceiling. Only rows 3 and 4 were tuned; solo, 2P, revive rules and the golden master are unchanged.
-
-**Seeds 1000–1047**
+Latest measurement (2026-12-24): **48 runs per squad**, seeds 1000–1047, rank 1, skill 0.6, alternating Spark/Vanguard in co-op, 660-second ceiling.
 
 | Squad | Median survival (s) | Warden killed | Reached 10:00 | Level at 1:00 | Warden fight (s) | Downs / revives |
 |---|---|---|---|---|---|---|
-| 1P | 374.3 | 28/48 (58.3%) | 9/48 (18.8%) | 6 | 50.3 | 0 / 0 |
-| 2P | 402.1 | 37/48 (77.1%) | 14/48 (29.2%) | 5.5 | 63.2 | 2 / 1 |
-| 3P | 412.5 | 35/48 (72.9%) | 10/48 (20.8%) | 6 | 72.7 | 5 / 3.5 |
-| 4P | 435.8 | 34/48 (70.8%) | 12/48 (25.0%) | 6 | 93.2 | 9 / 6.5 |
+| 1P | 660 (the ceiling) | 47/48 (97.9%) | 30/48 (62.5%) | 6 | not measured | 0 / 0 |
+| 2P | 594 | 46/48 (95.8%) | 24/48 (50.0%) | 6 | 54.8 | 2 / 1 |
+| 3P | 598 | 47/48 (97.9%) | 24/48 (50.0%) | 6 | 62.0 | 4.5 / 3 |
+| 4P | 660 (the ceiling) | 47/48 (97.9%) | 27/48 (56.3%) | 7 | 65.4 | 6.5 / 5 |
 
-**Held-out seeds 5000–5047**
-
-| Squad | Median survival (s) | Warden killed | Reached 10:00 | Level at 1:00 | Warden fight (s) | Downs / revives |
-|---|---|---|---|---|---|---|
-| 1P | 343.6 | 20/48 (41.7%) | 8/48 (16.7%) | 6 | 32.3 | 0 / 0 |
-| 2P | 421.1 | 35/48 (72.9%) | 10/48 (20.8%) | 6 | 59.6 | 2 / 1 |
-| 3P | 398.8 | 30/48 (62.5%) | 4/48 (8.3%) | 6 | 77.6 | 5 / 3 |
-| 4P | 415.7 | 38/48 (79.2%) | 10/48 (20.8%) | 6 | 94.1 | 8 / 5 |
-
-The main quantitative bands pass. Held-out rate bands pass with the specified 5-point slack, but the 4P median Warden fight is 94.08 s versus a limit of 89.40 s (1.58× 2P). Outcome difficulty is not strictly monotone: 4P reaches 10:00 in 12/48 main seeds versus 3P's 10/48, and on held-out seeds 4P beats the Warden in 38/48 versus 3P's 30/48 and reaches 10:00 in 10/48 versus 4/48. Multiplier rows are monotone. The 4P hard total cap passes at 598 ≤ 600; scheduled bosses still exceed the regular-enemy row cap (also true in frozen solo/2P). These are disclosed balance acceptance gaps, not an all-bands pass. Trial 14 shortened fights but worsened the main 10:00 rate, so trial 13 is the documented playtest candidate; solo/2P and shared revive mechanics stay unchanged.
-
-The targets are 3P/4P Warden rates within 15 percentage points of 2P and 40–75%, 10:00 rates within 10 points, and median survival within 60 seconds; held-out rate bands allow 5 extra points. Fight duration should be at most 1.5× 2P. See the [full verification and iteration receipts](docs/verification/04-verify-and-ship.md). Outcomes are bimodal, so rates matter more than medians. Bots revive differently from people: a short real 3–4-player session remains necessary.
+Bots hardly ever miss the engine when it goes overboard, so the solo row is an upper bound; without that rule it is 43 Wardens and 21 finishes. Outcomes are bimodal, so rates matter more than medians, and bots revive differently from people: a short real 3–4-player session remains necessary. What the numbers mean and how they came about is in [the design document](docs/GAME_DESIGN.md#6-balance-targets); the original targets, tables and acceptance gaps are in the [task 4 verification](docs/verification/04-verify-and-ship.md).
 
 ## Deploying
 

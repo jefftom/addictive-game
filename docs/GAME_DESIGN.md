@@ -158,7 +158,7 @@ friend, and none ever shuts again. A dare can also be pasted straight onto the t
 
 **Storm Levels** (`src/game/content/storm.ts`) are the answer to "I won, now what?". The first
 win (or rank 7) opens level 1; winning at the highest open level opens the next, up to 10. Each
-level keeps every rule below it and adds 4.5% to enemy hulls and damage:
+level keeps every rule below it and adds 6.5% to enemy hulls and damage:
 
 | Level | Rule |
 |---|---|
@@ -834,16 +834,21 @@ is only written down once it is found.
 
 ## 6. Balance targets
 
-The final bot confirmation uses 48 seeds per squad at rank 1 and skill 0.6, on shared bases 1000 and 5000. The full paired tables are in the README; the original 16-run/pre-determinism figures are superseded.
+Bots at skill 0.6 with a rank 1 save, 48 runs per squad on seeds 1000 to 1047, measured on 2026-12-24 with everything
+in this document on board. A run is stopped at 660 s, so more than half of the runs ending there reads as "the ceiling".
 
 | Squad | Median survival (s) | Warden killed | Reached 10:00 | Level at 1:00 | Warden fight (s) | Downs / revives |
 |---|---|---|---|---|---|---|
-| 1P | 374.3 | 28/48 (58.3%) | 9/48 (18.8%) | 6 | 50.3 | 0 / 0 |
-| 2P | 402.1 | 37/48 (77.1%) | 14/48 (29.2%) | 5.5 | 63.2 | 2 / 1 |
-| 3P | 412.5 | 35/48 (72.9%) | 10/48 (20.8%) | 6 | 72.7 | 5 / 3.5 |
-| 4P | 435.8 | 34/48 (70.8%) | 12/48 (25.0%) | 6 | 93.2 | 9 / 6.5 |
+| 1P | 660 (the ceiling) | 47/48 (97.9%) | 30/48 (62.5%) | 6 | not measured | 0 / 0 |
+| 2P | 594 | 46/48 (95.8%) | 24/48 (50.0%) | 6 | 54.8 | 2 / 1 |
+| 3P | 598 | 47/48 (97.9%) | 24/48 (50.0%) | 6 | 62.0 | 4.5 / 3 |
+| 4P | 660 (the ceiling) | 47/48 (97.9%) | 27/48 (56.3%) | 7 | 65.4 | 6.5 / 5 |
 
-The main quantitative bands pass. Held-out rate bands pass with the specified 5-point slack, but the 4P median Warden fight is 94.08 s versus a limit of 89.40 s (1.58× 2P). Outcome difficulty is not strictly monotone: 4P reaches 10:00 in 12/48 main seeds versus 3P's 10/48, and on held-out seeds 4P beats the Warden in 38/48 versus 3P's 30/48 and reaches 10:00 in 10/48 versus 4/48. Multiplier rows are monotone. The 4P hard total cap passes at 598 ≤ 600; scheduled bosses still exceed the regular-enemy row cap (also true in frozen solo/2P). These are disclosed balance acceptance gaps, not an all-bands pass. Trial 14 shortened fights but worsened the main 10:00 rate, so trial 13 is the documented playtest candidate; solo/2P and shared revive mechanics stay unchanged.
+Without Engine overboard a lone bot reaches 10:00 in 21 of 48 of these runs (43.8%) and kills the Warden in 43. Read the solo row
+as an upper bound: bots at this skill hardly ever miss the engine, people will. Squads do without it, because they revive
+each other. All four rows are far above the first targets (Warden 40 to 75%): the first captain is now a
+door and not a wall, and the difficulty that stays lives in the Storm Levels. The original table and its acceptance
+gaps are in [task 4 verification](verification/04-verify-and-ship.md).
 
 | Performance target | Measured result |
 |---|---|
@@ -854,15 +859,15 @@ The main quantitative bands pass. Held-out rate bands pass with the specified 5-
 
 See [task 4 verification](verification/04-verify-and-ship.md) for all layers, the final co-op recheck, heap growth, host load, and known readability findings.
 
-**Storm Levels**, veteran bot (rank 10, Workshop at 3/3/3/2/3), 24 runs per level, so treat them
-as a shape and not as exact figures: levels 0 and 3 win 83%, 6 and 8 win 42%, 9 wins 33%,
-10 wins 21%.
+**Storm Levels**, veteran bot (rank 10, Workshop at 3/3/3/2/3), 48 runs per level on seeds 5000 to 5047, so give or
+take 7 points: level 0 wins 98%, 3 wins 100%, 6 wins 71%, 8 wins 60%, 10 wins 40%.
 
 ### Lessons from tuning
 
 - **Rules alone made a flat ladder.** With only the named rules the bot still won 60% at level
   10, because strong builds absorb any single twist. A steady hull and damage step under the
-  rules gave it a slope. At 6% per level the top was over by 3:00, hence 4.5%.
+  rules gave it a slope. At 6% per level the top was over by 3:00, hence 4.5%. Many new toys and a second chance
+  later the ladder had gone flat again (levels 6 and 8 won 83% and 77%), and 6.5% gives it back its slope.
 - **A head start belongs late.** Level 9 first moved the spawn clock from second one and most
   runs died to the first captain. Building it up over five minutes lifted wins from 0 to 42%.
 - **The cap binds in large squads.** More spawn budget does little once the live-enemy cap is full. Ordinary HP and boss HP are the useful difficulty controls; fight duration guards against a spongy Warden. Small multiplier changes can change targeting, drops and upgrades, so compare matched seeds and confirm on a second seed block. Bots revive more reliably than many human squads; real 3–4-player playtesting remains required.

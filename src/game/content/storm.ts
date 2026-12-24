@@ -35,7 +35,7 @@ export const STORM = {
 } as const;
 
 /** On top of its rule, every level toughens enemies (hull and damage) by this share. */
-export const STORM_STEP = 0.045;
+export const STORM_STEP = 0.065;
 export const stormToughness = (level: number): number => 1 + STORM_STEP * level;
 
 /** Score multiplier of a storm level. */
