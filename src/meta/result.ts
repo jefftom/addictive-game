@@ -51,6 +51,8 @@ export interface RunResult {
   mates?: MateRunLine[];
   /** Ultimates fired, signals answered, couriers caught, best cache haul (team values). */
   ults?: number;
+  /** Enemy shots that only just missed (team value). */
+  shaves?: number;
   signals?: number;
   couriers?: number;
   /** Readings broken up. */
@@ -111,6 +113,7 @@ export function resultFromWorld(world: World): RunResult {
     modules: world.cfg.modules.length,
     mates: mateLines(world),
     ults: s.ults,
+    shaves: ps.reduce((n, p) => n + p.run.shaves, 0),
     signals: s.signals,
     couriers: s.couriers,
     sulks: s.sulks,

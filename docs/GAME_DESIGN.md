@@ -67,6 +67,10 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
   triggers a brief slow-motion, refunds half the dash cooldown and adds +3
   combo. This is the core skill expression and the most satisfying moment in
   the game.
+- **Close shave:** an enemy shot that slips past within a hair of the hull, *without* a dash, fills 1.5% of the
+  ultimate meter (a squad shares that out) and gives the combo half a second back. It pays on the way out, so a shot
+  that hits never counts. Near misses in a row climb a scale and count up over the ship. Dashing is the safe answer to
+  a volley, weaving is the greedy one.
 
 - **Ultimate** (Q / middle-click / Y / the gold ring on touch): each ship has one
   big button. Kills fill its meter (elites, bosses, perfect dashes and taking a hit
@@ -235,7 +239,7 @@ bare code. Pasting the whole message into the box on the Trials screen works eve
 - **Level-ups.** XP and level are shared. A team level-up opens a round where every captain picks once, P1→P4, on a screen headed by whose turn it is (number, colour, ship, round chips, that device's key hints); caches go to whoever collected them and are picked first. Only the picker's device steers; mouse clicks are always accepted.
 - **Downs.** A captain at 0 HP is downed; a teammate flying over them for ~2.5 s revives them. The run ends when everyone is down.
 - **Difficulty.** Each squad size has a row in `COOP_SCALING`: spawn budget, ordinary and boss HP, XP requirements, elite interval, surge/opening size and regular-enemy cap. Solo and 2P retain their established rows; task 4 tunes only 3P/4P. Spawn multipliers stay fixed, so score-normalized rewards do not change. The 4P regular cap reserves space for scheduled bosses within the 600-total performance limit.
-- **Awards.** The results screen gives every captain one award with a number and a remark from the cast (`src/meta/awards.ts`): Guardian Angel, Battering Ram, Scenic Route and eleven more. Each goes to the pilot it says the most about compared with the rest of the squad, so nobody sweeps the board and nobody leaves empty-handed. They also go on the copied run card.
+- **Awards.** The results screen gives every captain one award with a number and a remark from the cast (`src/meta/awards.ts`): Guardian Angel, Battering Ram, Scenic Route and twelve more. Each goes to the pilot it says the most about compared with the rest of the squad, so nobody sweeps the board and nobody leaves empty-handed. They also go on the copied run card.
 - **Meta.** One shared save. Lifetime totals, best time/level, victories, missions and ship unlocks count team values; the solo best score and best combo do not move, and the squad's score goes to a separate co-op best per pilot count. Cores and rank XP use score ÷ the co-op spawn multiplier. The score and Daily missions ignore co-op, perfect-dash goals use the best single captain, and the Daily Run is solo-only. Achievements: *Squad Goals* (win a co-op run) and *No Pilot Left Behind* (10 revives).
 
 ---

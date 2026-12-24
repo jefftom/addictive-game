@@ -28,6 +28,7 @@ export const MISSIONS: MissionDef[] = [
   { id: 'level', scope: 'run', targets: [8, 14, 20, 28, 36], text: (n) => `Reach level ${n}`, metric: (r) => r.level },
   { id: 'score', scope: 'run', targets: [5000, 20000, 60000, 150000, 400000], text: (n) => `Score ${formatNumber(n)} in one run`, metric: (r) => r.score, coop: false },
   { id: 'perfect_run', scope: 'run', targets: [3, 8, 15, 25, 40], text: (n) => `Pull off ${n} perfect dashes in one run`, metric: (r) => r.perfects },
+  { id: 'shaves_total', scope: 'total', targets: [15, 50, 120, 300], text: (n) => `Let ${n} shots miss you by a whisker, no dashing`, metric: (r) => r.shaves ?? 0 },
   { id: 'nohit', scope: 'run', targets: [30, 60, 120, 180], text: (n) => `Go ${formatTime(n)} without taking damage`, metric: (r) => Math.floor(r.longestNoHit) },
   { id: 'boss', scope: 'run', targets: [1, 2, 3], text: (n) => `Defeat ${n} ${plural(n, 'boss', 'bosses')} in one run`, metric: (r) => r.bossesKilled.length },
   { id: 'evolve', scope: 'run', targets: [1, 2, 3], text: (n) => `Evolve ${n} ${plural(n, 'weapon', 'weapons')} in one run`, metric: (r) => r.evolutions },

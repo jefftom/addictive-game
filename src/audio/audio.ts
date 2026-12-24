@@ -6,11 +6,15 @@ const PICKUP_SCALE = [880, 1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 263
 
 type Wave = OscillatorType;
 
+/** Semitones of a major pentatonic scale. */
+const SHAVE_SCALE = [0, 2, 4, 7, 9] as const;
+
 /**
  * Procedural sound effects: every sound is synthesised with WebAudio, so
  * there are no audio assets to load. Rate limiting keeps big fights from
  * turning into noise.
  */
+
 export class AudioEngine {
   ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -75,6 +79,10 @@ export class AudioEngine {
   resume(): void {
     if (this.ctx?.state === 'suspended') void this.ctx.resume();
   }
+
+  private shaveN = 0;
+  private shavePid = -1;
+  private shaveAt = -9;
 
   private ok(key: string, gap: number): boolean {
     if (!this.ctx) return false;
@@ -334,6 +342,15 @@ export class AudioEngine {
           this.tone(1976, 0.6, { type: 'sine', vol: 0.12, delay: 0.03 });
           this.tone(2637, 0.4, { type: 'triangle', vol: 0.06, delay: 0.06 });
           break;
+        case 'shave': {
+          // A row of near misses climbs the scale.
+          const now = this.ctx.currentTime;
+          this.shaveN = ev.pid === this.shavePid && now - this.shaveAt < 1.6 ? Math.min(12, this.shaveN + 1) : 0;
+          this.shavePid = ev.pid;
+          this.shaveAt = now;
+          if (this.ok('shave', 0.03)) this.tone(740 * 2 ** (SHAVE_SCALE[this.shaveN % 5]! / 12 + Math.floor(this.shaveN / 5)), 0.09, { type: 'triangle', vol: 0.09 });
+          break;
+        }
         case 'ultready':
           [784, 1175, 1568].forEach((n, i) => this.tone(n, 0.35, { type: 'triangle', vol: 0.1, delay: i * 0.07 }));
           break;

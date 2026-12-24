@@ -44,6 +44,12 @@ export const SHIP_ULT: Record<ShipId, UltId> = {
 /** Charge points: what fills the meter. */
 export const ULT_CHARGE = { kill: 1, elite: 14, boss: 45, perfect: 4, hurt: 10 } as const;
 
+/**
+ * A shot that passes the hull within `reach` units is a close shave: it fills `charge` of the ultimate meter
+ * (a share, so it is worth the same in minute one and minute ten; a squad splits it) and gives the combo `combo` seconds back.
+ */
+export const SHAVE = { reach: 26, charge: 0.015, combo: 0.5 } as const;
+
 /** Charge requirement per pilot by squad size (kills are shared out between more pilots). */
 export const ULT_COOP_NEED = [1, 0.74, 0.6, 0.52] as const;
 

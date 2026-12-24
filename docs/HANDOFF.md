@@ -21,6 +21,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Overlord Facetius: the finale at 11:00, and his crown | `game/facetius.ts`, `content/verses.ts`, `render/latticefx.ts`, `render/entityfx.ts` |
 | Fleet Board (crew high scores to overtake) and the pace line against your best run | `meta/board.ts`, `ui/board.ts`, `render/arenahud.ts` |
 | Refits (two new behaviours for every maxed weapon) and sized tuning cards | `content/refits.ts`, `game/refits.ts`, `upgrades.ts` |
+| Close shaves: near misses charge the ultimate and hold the combo | `SHAVE` in `game/content/ults.ts`, `closeShave` in `game/world.ts` |
 | Dares: a run as a message, flown by a friend in the same ship and storm | `meta/dare.ts`, `meta/darecode.ts`, `ui/dares.ts` |
 | Co-op awards: one per captain on the results screen | `meta/awards.ts`, `ui/awards.ts` |
 | The crew and the captains remember past runs; three running stories; Ship's Log → Overheard | `story/scenes.ts`, `story/memory.ts`, `ui/heard.ts` |

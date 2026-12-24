@@ -116,7 +116,7 @@ describe('the wingmates', () => {
     const w = world(mate('nana'));
     const p = w.players[0]!;
     step(w, MATE.nana.every[0] + 0.1);
-    const shot = () => w.bullets.push({ x: 120, y: 0, vx: -300, vy: 0, r: 5, damage: 10, life: 3, grazed: false, dead: false });
+    const shot = () => w.bullets.push({ x: 120, y: 0, vx: -300, vy: 0, r: 5, damage: 10, life: 3, grazed: false, shaved: false, dead: false });
     shot();
     step(w, 1);
     expect(p.hp).toBe(p.stats.maxHp);

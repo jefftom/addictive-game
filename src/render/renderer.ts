@@ -59,6 +59,8 @@ interface Blast {
 
 const FX_GLOW = 0.15;
 const FX_PUNCH = 0.6;
+/** Seconds between two near misses that still count as a row. */
+const SHAVE_ROW = 1.6;
 
 const TARGET_AREA_DESKTOP = 1366 * 768;
 const TARGET_AREA_MOBILE = 470 * 980;
@@ -121,6 +123,8 @@ export class Renderer {
   readonly bg = new Background((e) => this.onGalaxyEvent(e));
   private blasts: Blast[] = [];
   private flash = { color: '#ffffff', a: 0 };
+  /** Close shaves in a row, per pilot, and when the row ends (sim time). */
+  private shaves = Array.from({ length: MAX_PLAYERS }, () => ({ n: 0, until: 0 }));
   private bulletDot: HTMLCanvasElement;
   private time = 0;
   beat = 0;
@@ -326,6 +330,7 @@ export class Renderer {
     this.fx.warmPilots(world, this.settings.trail);
     this.blasts = [];
     this.flash.a = 0;
+    for (const s of this.shaves) s.n = s.until = 0;
     this.shake.trauma = 0;
     const c = world.teamCenter();
     this.camX = c.x; this.camY = c.y;
@@ -442,6 +447,16 @@ export class Renderer {
           // The perfect-dash ring is drawn by EntityFx (thin, no filled disc over the ship).
           this.shake.add(0.12);
           break;
+        case 'shave': {
+          const p = at(ev.pid);
+          const s = this.shaves[ev.pid]!;
+          s.n = world.time < s.until ? s.n + 1 : 1;
+          s.until = world.time + SHAVE_ROW;
+          P.burst(ev.x, ev.y, ULT_COLOR, 4, 120, 0.3, 1.8);
+          this.texts.add(p.x, p.y - 22, s.n > 1 ? `CLOSE ×${s.n}` : 'CLOSE', ULT_COLOR, Math.min(18, 11 + s.n), 0.6, true);
+          if (s.n === 5 || s.n % 10 === 0) this.callouts.add(s.n >= 10 ? `CLOSE SHAVE ×${s.n}` : 'CLOSE SHAVE', ULT_COLOR, 0.7, 'Near misses charge your ultimate and hold your combo', 1.4);
+          break;
+        }
         case 'ultready':
           P.ring(at(ev.pid).x, at(ev.pid).y, 24, ULT_COLOR, 24);
           this.callouts.add('ULTIMATE READY', ULT_COLOR, 0.7, `${coop ? `P${ev.pid + 1} · ` : ''}${this.arena.ultKeys[ev.pid] ?? 'Q'} · ${ULTS[at(ev.pid).ult].name}`, 1.5);

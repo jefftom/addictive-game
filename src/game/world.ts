@@ -76,10 +76,10 @@ import type {
   WeaponInstance,
 } from './types';
 import { STORM, stormScore } from './content/storm';
-import { SHIP_ULT, ULT_CHARGE } from './content/ults';
+import { SHAVE, SHIP_ULT, ULT_CHARGE } from './content/ults';
 import { MAX_WEAPONS } from './content/weapons';
 import type { TrialDef } from './content/trials';
-import { RAM_SPEED, chargeForKill, chargeUlt, startUlt, ultReady, updateUlts } from './ultimates';
+import { RAM_SPEED, chargeForKill, chargeUlt, startUlt, ultNeed, ultReady, updateUlts } from './ultimates';
 import { updateWeapons } from './weapons';
 
 export const DASH_TIME = 0.17;
@@ -396,6 +396,7 @@ export class World {
         hitsTaken: 0,
         damageTaken: 0,
         gems: 0,
+        shaves: 0,
         downs: 0,
         revivesGiven: 0,
         evolutions: 0,
@@ -813,6 +814,15 @@ export class World {
     if (this.coop) this.slowmo(0.6, 0.15);
     else this.slowmo(0.35, 0.22);
     this.events.push({ t: 'perfect', x: p.x, y: p.y, pid: p.pid });
+  }
+
+  /** A near miss without a dash: a little of the ultimate, and a little time for the combo. */
+  private closeShave(p: PlayerState, b: Bullet): void {
+    b.shaved = true;
+    p.run.shaves++;
+    chargeUlt(this, p, (SHAVE.charge * ultNeed(this)) / this.players.length);
+    if (this.combo > 0) this.comboTimer = Math.min(this.comboWindow(), this.comboTimer + SHAVE.combo);
+    this.events.push({ t: 'shave', x: b.x, y: b.y, pid: p.pid });
   }
 
   /** Converts a non-positive recharge timer into charges, carrying any remainder. */
@@ -1465,6 +1475,7 @@ export class World {
       damage: damage * this.director.dmgMult(this.time) * (this.cfg.hardMode ? 1.25 : 1),
       life: 6,
       grazed: false,
+      shaved: false,
       dead: false,
     });
   }
@@ -1797,7 +1808,12 @@ export class World {
         const dx = b.x - p.x;
         const dy = b.y - p.y;
         const rr = b.r + p.r * (p.dashT > 0 ? 1.4 : 0.75);
-        if (dx * dx + dy * dy > rr * rr) continue;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > rr * rr) {
+          // Paid on the way out, once it can no longer hit.
+          if (!b.shaved && d2 < (rr + SHAVE.reach) * (rr + SHAVE.reach) && dx * b.vx + dy * b.vy > 0 && p.dashT <= 0 && p.invuln <= 0) this.closeShave(p, b);
+          continue;
+        }
         if (p.dashT > 0) {
           if (!b.grazed) {
             b.grazed = true;

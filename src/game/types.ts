@@ -364,7 +364,9 @@ export interface Bullet {
   r: number;
   damage: number;
   life: number;
+  /** Dashed through, and slipped past without a dash: each pays once. */
   grazed: boolean;
+  shaved: boolean;
   dead: boolean;
 }
 
@@ -500,6 +502,8 @@ export interface PlayerRunStats {
   hitsTaken: number;
   damageTaken: number;
   gems: number;
+  /** Enemy shots that only just missed. */
+  shaves: number;
   downs: number;
   revivesGiven: number;
   evolutions: number;
@@ -596,6 +600,8 @@ export type GameEvent =
   | { t: 'dash'; x: number; y: number; dx: number; dy: number; pid: number }
   | { t: 'dashready'; pid: number }
   | { t: 'perfect'; x: number; y: number; pid: number }
+  /** An enemy shot (at x, y) only just missed. */
+  | { t: 'shave'; x: number; y: number; pid: number }
   /** The ultimate meter just filled. */
   | { t: 'ultready'; pid: number }
   | { t: 'ult'; id: UltId; x: number; y: number; pid: number }

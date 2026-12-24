@@ -80,7 +80,7 @@ const MAX_CALLOUTS = 3;
 /** 2 = act on it now, 1 = news about the run, 0 = applause. */
 function calloutRank(text: string): number {
   if (/WARNING|BOSS|SURVIVED|LAST CAPTAIN|DOWN$|BACK IN THE FIGHT|SECOND WIND/.test(text)) return 2;
-  return /^(PERFECT|SHIELD|MAGNET|BOMB|SIGNAL LOST|×\d+)$|ELITE$/.test(text) ? 0 : 1;
+  return /^(PERFECT|CLOSE SHAVE( ×\d+)?|SHIELD|MAGNET|BOMB|SIGNAL LOST|×\d+)$|ELITE$/.test(text) ? 0 : 1;
 }
 
 /** Big screen-space announcements: combo tiers, PERFECT, LEVEL UP, warnings. */
