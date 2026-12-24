@@ -163,7 +163,7 @@ describe('what a dare says', () => {
     const text = dareText(DARE, '🟦⭐', null);
     expect(text).toMatch(/^SHARDSTORM · I dare you to beat 123,456\n🟦⭐\n07:42 in the /);
     expect(text).toContain('Storm Level 4');
-    expect(text).toContain('Trials, then paste');
+    expect(text).toContain('paste this whole message on the title screen');
     expect(dareText(DARE, '', 'https://x/', true)).toMatch(/Dare beaten! Now beat 123,456[\s\S]*https:\/\/x\/$/);
   });
 

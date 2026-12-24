@@ -18,6 +18,7 @@ import { boardPlace } from '../meta/board';
 import { currentStreak, dailyBonus, playedDailyToday, type DailyInfo } from '../meta/daily';
 import type { DareSummary } from '../meta/dare';
 import { decodeDare, type Dare, type DareRecord } from '../meta/darecode';
+import { doorNews, doorOpen, type DoorId } from '../meta/doors';
 import { GUIDE, guideFound } from '../meta/guide';
 import { missionDef, missionReward, missionText } from '../meta/missions';
 import { PAWS, pawsFound } from '../meta/paws';
@@ -243,6 +244,12 @@ export class UI {
     this.vessels.setResolution(4);
     this.cb = cb;
     this.desktop = desktop;
+    // A dare can be pasted straight onto the title screen, wherever the Trials have got to.
+    document.addEventListener('paste', (e) => {
+      if (this.current !== 'title' || e.target instanceof HTMLInputElement) return;
+      const dare = decodeDare(e.clipboardData?.getData('text') ?? '');
+      if (dare) this.cb.openDare(dare);
+    });
     const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel'];
     for (const id of ids) {
       const s = el(`<section class="screen" id="screen-${id}" hidden></section>`);
@@ -611,6 +618,8 @@ export class UI {
         </div>`;
       })
       .join('');
+    const door = (id: DoorId, name: string, meta: string, cls = ''): string =>
+      doorOpen(save, id) ? `<button class="btn ${cls}" data-act="${id}"><span>${name}</span><span class="meta">${meta}</span></button>` : '';
 
     s.className = 'screen scrim';
     s.innerHTML = `
@@ -619,29 +628,26 @@ export class UI {
         <p class="tagline">One small starship against a crystal armada, led by an overlord who writes poetry. Your guns fire on their own: steer, dash, chain the combo and hold the line for 10:00.</p>
         <button class="btn btn-primary" data-act="play"><span>Play${save.storm.level > 0 ? `<small>Storm Level ${save.storm.level}</small>` : ''}</span> <span class="key">${touch ? 'TAP' : 'ENTER'}</span></button>
         <div class="menu-grid">
-          ${save.stats.runs > 0 ? `<button class="btn btn-break wide" data-act="break"><span>Coffee Break</span><span class="meta">${breakMeta(save)}</span></button>` : ''}
-          <button class="btn btn-gold wide" data-act="daily">
-            <span>Daily Run</span>
-            <span class="meta">${esc(daily.modifier.name)} · ${played ? `best ${formatNumber(save.daily.best[daily.date] ?? 0)}` : `+${dailyBonus(streak + 1)} ◈`}${streak > 0 ? ` · <span class="streak">🔥 ${streak}</span>` : ''}</span>
-          </button>
+          ${door('break', 'Coffee Break', breakMeta(save), 'btn-break wide')}
+          ${door('daily', 'Daily Run', `${esc(daily.modifier.name)} · ${played ? `best ${formatNumber(save.daily.best[daily.date] ?? 0)}` : `+${dailyBonus(streak + 1)} ◈`}${streak > 0 ? ` · <span class="streak">🔥 ${streak}</span>` : ''}`, 'btn-gold wide')}
           ${
             coopAvailable
               ? `<button class="btn btn-coop wide" data-act="coop"><span class="label">Co-op<span class="marks" aria-hidden="true">▲●■◆</span></span><span class="meta">${save.coop.runs > 0 ? `${formatNumber(save.coop.runs)} squad ${save.coop.runs === 1 ? 'run' : 'runs'}` : '2–4 captains · one screen'}</span></button>`
               : ''
           }
-          <button class="btn" data-act="hangar"><span>Hangar</span><span class="meta">${esc(ship.name)}</span></button>
-          <button class="btn" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : `◈ ${formatNumber(save.cores)}`}</span></button>
+          ${door('hangar', 'Hangar', esc(ship.name))}
+          ${door('workshop', 'Workshop', affordable > 0 ? `<span class="badge">${affordable} READY</span>` : `◈ ${formatNumber(save.cores)}`)}
           <button class="btn" data-act="log"><span>Ship's Log</span><span class="meta">${unread > 0 ? `<span class="badge badge-ice">${unread} NEW</span>` : `${logCount}/${STORY.logbook.length}`}</span></button>
-          <button class="btn" data-act="records"><span>Records</span><span class="meta">${Object.keys(save.achievements).length}/${ACHIEVEMENTS.length}</span></button>
-          <button class="btn" data-act="storm"><span>Storm Level</span><span class="meta">${stormMeta(save)}</span></button>
-          <button class="btn" data-act="trials"><span>Trials</span><span class="meta">${trialsMeta(save)}</span></button>
-          <button class="btn" data-act="house"><span>House Rules</span><span class="meta">${houseMeta(save)}</span></button>
+          ${door('records', 'Records', `${Object.keys(save.achievements).length}/${ACHIEVEMENTS.length}`)}
+          ${door('storm', 'Storm Level', stormMeta(save))}
+          ${door('trials', 'Trials', trialsMeta(save))}
+          ${door('house', 'House Rules', houseMeta(save))}
           <button class="btn" data-act="settings"><span>Settings</span><span class="meta"></span></button>
           ${this.desktop ? '<button class="btn wide" data-act="quit"><span>Quit to desktop</span><span class="meta"></span></button>' : ''}
         </div>
         <p class="hint">${touch ? 'Drag to move · tap DASH or a second finger to dash · tap the gold ring for your ultimate' : 'WASD / arrows · SPACE to dash · Q for your ultimate'}</p>
       </div>
-      <div class="title-right">
+      <div class="title-right" ${save.stats.runs > 0 ? '' : 'hidden'}>
         ${save.transmission?.unlocked ? `<button class="btn" data-act="transmission">Transmission <span class="meta">${save.transmission.solved || save.transmission.revealed ? 'READ' : 'DECODE · OPTIONAL'}</span></button>` : ''}
         <div class="panel">
           <div class="rank-row"><span class="eyebrow">Rank</span><span class="dim num">${formatNumber(save.rankXp)} / ${formatNumber(need)} XP</span></div>
@@ -1579,7 +1585,9 @@ export class UI {
       .join('');
     const level = sum.storm.level;
     const weather = level > 0 ? ` · Storm Level ${level}` : '';
+    const news = !house || short ? doorNews(save) : null;
     const unlocks = [
+      ...(news ? [`<div class="unlock door-unlock"><b>${esc(news.name)}</b><span>${esc(news.text)}</span></div>`] : []),
       ...goalUnlocks(sum),
       ...story.newLog.map(
         (e) =>

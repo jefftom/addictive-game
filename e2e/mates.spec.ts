@@ -16,7 +16,7 @@ const saved = (page: Page): Promise<{ mates: { aboard: string | null; flown: Rec
 test('a stranded kitten is dug out of a pod, stays aboard and can be left at home', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await skipIntro(page);
+  await skipIntro(page, 1);
   await page.goto('/?seed=77');
   await page.locator('#screen-title [data-act="hangar"]').click();
   const bench = page.locator('#screen-hangar .mates');

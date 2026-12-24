@@ -22,6 +22,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Fleet Board (crew high scores to overtake) and the pace line against your best run | `meta/board.ts`, `ui/board.ts`, `render/arenahud.ts` |
 | Refits (two new behaviours for every maxed weapon) and sized tuning cards | `content/refits.ts`, `game/refits.ts`, `upgrades.ts` |
 | Coffee Break: the whole storm in four minutes, on the storm's own clock (`world.age`) | `coffee` in `content/rules.ts`, `cardStep` in `upgrades.ts`, `isBreak` in `meta/house.ts` |
+| The title screen opens up over the first four runs | `meta/doors.ts` |
 | House Rules: seventeen twists in any mix, and the Daily's twist | `content/rules.ts`, `meta/house.ts`, `ui/house.ts`, `render/dark.ts` (Lights Out) |
 | Tag team: two ultimates fired together tie a rope between the ships | `TAG` in `content/ults.ts`, `game/tagteam.ts`, `render/tagfx.ts` |
 | Helping hand: softer hits per captain, solo setting and co-op lobby | `ASSIST` in `content/coop.ts`, `PlayerConfig.assist`, `ui/lobby.ts` |

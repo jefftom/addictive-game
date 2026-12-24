@@ -11,8 +11,8 @@ const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIte
 /** Seed 4275878552, the Already Gone, Storm Level 4, 123,456 points in 7:42. */
 const CODE = 'SHD-A2K_ty6mCOsAAAAEQRgCUBzgAAAeJALyFK01T9SVTV1Z9x3vheP5npGubhwnMdZ4Pq_T_o';
 
-async function open(page: Page, query = ''): Promise<void> {
-  await skipIntro(page);
+async function open(page: Page, query = '', runs = 0): Promise<void> {
+  await skipIntro(page, runs);
   await page.addInitScript(() => {
     // The message is read back from here: the test browsers do not all have a clipboard or a share sheet.
     Object.defineProperty(navigator, 'share', { value: undefined });
@@ -66,7 +66,7 @@ test('a dare opens from its link, is flown in the same storm, beaten and sent ba
 });
 
 test('a run can be sent as a dare, and the whole message pasted back in', async ({ page }) => {
-  await open(page, '?seed=99');
+  await open(page, '?seed=99', 2);
   await page.locator('#screen-title [data-act="play"]').click();
   await expect.poll(() => on(page, (a) => a.state)).toBe('playing');
   await on(page, (a) => { a.world!.players[0]!.invuln = 1e9; a.world!.time = 95; a.world!.score = 4321; });

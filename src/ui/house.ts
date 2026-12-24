@@ -2,7 +2,7 @@
 import { formatNumber, formatTime } from '../core/math';
 import { RULES, RULE_IDS } from '../game/content/rules';
 import type { RuleId } from '../game/types';
-import { HOUSE_CORES, houseBest, isBreak } from '../meta/house';
+import { HOUSE_CORES, houseBest, isBreak, mixesFlown } from '../meta/house';
 import type { SaveData } from '../meta/save';
 import { esc } from './dom';
 
@@ -10,7 +10,7 @@ export const ruleNames = (ids: readonly RuleId[]): string => ids.map((id) => RUL
 
 /** The title-screen button's right-hand side. */
 export function houseMeta(save: SaveData): string {
-  if (Object.keys(save.house.best).length === 0) return '<span class="badge badge-ice">NEW</span>';
+  if (mixesFlown(save) === 0) return '<span class="badge badge-ice">NEW</span>';
   const n = save.house.on.length;
   return n > 0 ? `${n} ${n === 1 ? 'rule' : 'rules'} on` : 'Pick a mix';
 }

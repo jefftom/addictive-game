@@ -36,6 +36,9 @@ export const houseKey = (rules: readonly RuleId[], pilots: number): string => `$
 
 export const houseBest = (save: SaveData, rules: readonly RuleId[], pilots: number): HouseRecord | null => save.house.best[houseKey(rules, pilots)] ?? null;
 
+/** Mixes with a record. A plain Coffee Break keeps its best here too, but has a door of its own. */
+export const mixesFlown = (save: SaveData): number => Object.keys(save.house.best).filter((mix) => !mix.endsWith(':coffee')).length;
+
 export function toggleRule(save: SaveData, id: RuleId): void {
   const { on } = save.house;
   save.house.on = tidyRules(on.includes(id) ? on.filter((x) => x !== id) : [...on, id]);

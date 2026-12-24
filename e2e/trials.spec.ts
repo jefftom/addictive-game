@@ -6,10 +6,7 @@ const on = <T>(page: Page, f: (a: App) => T): Promise<T> => page.evaluate(`(${f.
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('shardstorm.save')!));
 
 async function open(page: Page): Promise<void> {
-  await skipIntro(page);
-  await page.addInitScript(() => {
-    if (!localStorage.getItem('shardstorm.save')) localStorage.setItem('shardstorm.save', JSON.stringify({ version: 2, tutorialDone: true, story: { introSeen: true } }));
-  });
+  await skipIntro(page, 2);
   await page.goto('/');
   await page.locator('#screen-title [data-act="trials"]').click();
   await expect(page.locator('#screen-trials')).toBeVisible();
@@ -32,7 +29,7 @@ test('a trial is flown, wins its medals, opens the next one and restarts at a pr
   await expect(end).toContainText("Don't Let Go");
   const save = await saved(page);
   expect(save.trials.contact.medal).toBe(2);
-  expect([save.cores, save.stats.runs, save.history.length]).toEqual([75, 0, 0]);
+  expect([save.cores, save.stats.runs, save.history.length]).toEqual([75, 2, 0]);
   await page.waitForTimeout(600);
   if (isMobile) await end.locator('[data-act="retry"]').tap();
   else await page.keyboard.press('r');

@@ -10,6 +10,7 @@ const VETERAN = {
   rank: 9,
   tutorialDone: true,
   story: { introSeen: true },
+  stats: { runs: 30, victories: 3 },
   storm: { unlocked: 3, level: 0, won: { spark: 2 } },
   mastery: { spark: 40000, vanguard: 9000 },
   guide: { seen: { 'enemy:drifter': 12 }, paid: 0 },
@@ -18,7 +19,7 @@ const VETERAN = {
 async function open(page: Page, save: object | null): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await skipIntro(page);
+  await skipIntro(page, 3);
   if (save) await page.addInitScript((s) => { if (!localStorage.getItem('goals')) { localStorage.setItem('goals', '1'); localStorage.setItem('shardstorm.save', JSON.stringify(s)); } }, save);
   await page.goto('/');
   await expect(page.locator('#screen-title')).toBeVisible();

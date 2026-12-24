@@ -121,6 +121,7 @@ test('pause, resume and ending a run show the results screen', async ({ page }) 
 
 test('menus open and close', async ({ page }) => {
   const errors = trackErrors(page);
+  await page.addInitScript(() => localStorage.setItem('shardstorm.save', JSON.stringify({ story: { introSeen: true }, stats: { runs: 1 } })));
   await page.goto('/');
   for (const screen of ['hangar', 'workshop', 'records', 'settings']) {
     await page.locator(`#screen-title [data-act="${screen}"]`).click();

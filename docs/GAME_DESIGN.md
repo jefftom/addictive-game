@@ -124,6 +124,14 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
 | **Fleet Board**   | score, in any run but a Trial    | cores once per place, someone to beat next |
 | **Personal best** | score / time / combo             | "NEW BEST" fanfare, ghost bar, pace line   |
 
+### The title screen opens up
+
+A first visit asks one question: Play, Co-op, Ship's Log and Settings, and nothing about ranks or missions yet. The
+first runs then bring the rest (`src/meta/doors.ts`): Coffee Break, the Daily Run, Hangar, Workshop and Records after one,
+Trials after two, the Storm Levels (still locked, as something to aim for) after three, House Rules after four. The
+results screen says what is new. A door opens early for whoever already has something behind it, such as a dare from a
+friend, and none ever shuts again. A dare can also be pasted straight onto the title screen.
+
 ### Storm Levels, mastery and the Field Guide
 
 **Storm Levels** (`src/game/content/storm.ts`) are the answer to "I won, now what?". The first

@@ -106,6 +106,6 @@ export function dareText(d: Dare, strip: string, link: string | null, answer = f
     `SHARDSTORM · ${answer ? 'Dare beaten! Now beat' : 'I dare you to beat'} ${formatNumber(d.line.score)}`,
     ...(strip ? [strip] : []),
     `${formatTime(d.line.time)} in the ${SHIPS[d.ship].name}${d.storm > 0 ? `, Storm Level ${d.storm}` : ''}. Same ship, same parts, same storm for you.`,
-    link ?? `In the game: Trials, then paste this whole message.\n${code}`,
+    link ?? `In the game: paste this whole message on the title screen, or under Trials.\n${code}`,
   ].join('\n');
 }
