@@ -1,6 +1,9 @@
 import type { GameEvent, UltId } from '../game/types';
 import { STRIKE } from '../game/content/comets';
+import { comboTier } from '../game/combo';
+import type { World } from '../game/world';
 import { Music } from './music';
+import { SECTOR_SONGS, type SongId } from './score';
 
 /** Pentatonic scale (A minor pentatonic, two octaves) for the pickup streak. */
 const PICKUP_SCALE = [880, 1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637, 3136, 3520];
@@ -277,6 +280,13 @@ export class AudioEngine {
     this.tone(1318, 0.9, { type: 'triangle', vol: 0.12, delay: 0.38 });
   }
 
+  /** Tells the band what the run is like. `intensity` is 0..1, how hectic it is. */
+  follow(w: World, intensity: number): void {
+    const b = w.boss && !w.boss.dead ? w.boss : null;
+    const song: SongId = b ? (b.kind === 'facetius' ? 'poem' : b.kind === 'metronome' ? 'waltz' : 'gate') : SECTOR_SONGS[w.sector] ?? 'throne';
+    this.music?.follow({ song, tier: comboTier(w.combo), hurt: !!b && b.hp < b.maxHp / 2 }, intensity);
+  }
+
   /** Turns simulation events into sound. */
   consume(events: readonly GameEvent[]): void {
     if (!this.ctx) return;
@@ -309,6 +319,7 @@ export class AudioEngine {
             this.tone(196, 0.4, { type: 'square', vol: 0.08, to: 98 });
             this.tone(1568, 0.3, { type: 'triangle', vol: 0.1, delay: 0.05 });
           } else if (this.killsThisFrame <= 3 && this.ok('kill', 0.028)) {
+            this.music?.pluck();
             const p = 0.85 + Math.random() * 0.3;
             this.tone(320 * p, 0.09, { type: 'sine', vol: 0.12, to: 70 });
             this.noiseBurst(0.06, { freq: 2400, to: 400, vol: 0.06 });
@@ -434,6 +445,7 @@ export class AudioEngine {
           [784, 1175, 1568].forEach((n, i) => this.tone(n, 0.35, { type: 'triangle', vol: 0.1, delay: i * 0.07 }));
           break;
         case 'ult':
+          this.music?.drop();
           this.ult(ev.id);
           break;
         case 'ultend':
@@ -456,19 +468,20 @@ export class AudioEngine {
           this.noiseBurst(0.2, { type: 'highpass', freq: 2000, vol: 0.12 });
           break;
         case 'combo': {
-          const base = 330 * Math.pow(1.122, ev.tier * 2);
-          this.tone(base, 0.3, { type: 'sawtooth', vol: 0.05 });
-          this.tone(base * 1.25, 0.3, { type: 'sawtooth', vol: 0.05, delay: 0.03 });
-          this.tone(base * 1.5, 0.45, { type: 'triangle', vol: 0.1, delay: 0.06 });
+          // Three steps of the pickup scale, one higher for every tier.
+          for (let i = 0; i < 3; i++) {
+            this.tone(PICKUP_SCALE[Math.min(PICKUP_SCALE.length - 1, ev.tier + i * 2)]! / 2, 0.3 + i * 0.07, { type: i < 2 ? 'sawtooth' : 'triangle', vol: i < 2 ? 0.05 : 0.1, delay: i * 0.03 });
+          }
           this.noiseBurst(0.25, { type: 'bandpass', freq: 800, to: 4000, q: 2, vol: 0.1 });
           break;
         }
         case 'combobreak':
+          if (ev.combo >= 40) this.music?.fall();
           if (ev.combo >= 10) this.tone(440, 0.3, { type: 'triangle', vol: 0.07, to: 220 });
           break;
         case 'milestone':
           this.tone(220, 0.6, { type: 'sawtooth', vol: 0.08, to: 880 });
-          [880, 1108, 1318].forEach((n, i) => this.tone(n, 0.3, { type: 'triangle', vol: 0.1, delay: 0.2 + i * 0.06 }));
+          [880, 1046, 1318].forEach((n, i) => this.tone(n, 0.3, { type: 'triangle', vol: 0.1, delay: 0.2 + i * 0.06 }));
           break;
         case 'boss':
           for (let i = 0; i < 3; i++) {
@@ -533,6 +546,7 @@ export class AudioEngine {
           break;
         case 'beat':
           // Tick, tick, tick, TOCK.
+          this.music?.sync();
           this.tone(ev.accent ? 740 : 1480, 0.06, { type: 'square', vol: ev.accent ? 0.13 : 0.08 });
           if (ev.accent) this.tone(110, 0.3, { type: 'sine', vol: 0.2, to: 55 });
           break;

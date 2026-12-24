@@ -794,8 +794,20 @@ toward 10:00).
 | Death | 1 s slow-mo, ship shatters | descending tone |
 | New best | gold stamp, confetti | fanfare |
 
-Music is procedural (WebAudio): a bass + arpeggio + drums loop whose layers
-fade in with intensity (enemy count, combo), shifting key for boss fights.
+**Music** is procedural (WebAudio) and answers the run. `src/audio/score.ts` writes it as plain data that tests can
+read, `src/audio/music.ts` plays it.
+
+- Every sector has a song of its own, from 118 to 128 beats a minute. Captains get darker chords, the Metronome a waltz
+  whose bar is exactly its own beat, and the Overlord a harpsichord.
+- **The combo hires the band.** Bass, pad and drums start alone. The full run of the arpeggio joins at ×2, open hats at
+  ×3, the tune at ×4, the tune all the way through at ×5, chords off the beat at ×6 and a second voice at ×8. Losing a
+  combo of 40 or more dims everything for a moment.
+- With the tune playing, every sixteen bars end in a build-up without bass or kick, and land together. An ultimate
+  is a drop: a breath of silence, then the song from the top.
+- A kill plays the next note of the current chord, on the next sixteenth, so a good streak climbs. Outside a captain's
+  fight everything is in A minor, and so are the pickup, combo and level-up jingles.
+- While the player picks a card or pauses, the band goes on under water.
+
 Reduced flashing also freezes decorative galaxy motion and limits the warp
 punch to 0.09 alpha. Screen shake 0 disables warp shake. Warp and card clocks
 freeze under pause, level-up and victory dialogs, but continue through hitstop.

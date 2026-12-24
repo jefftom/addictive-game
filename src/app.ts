@@ -498,7 +498,6 @@ export class App {
     this.input.gameActive = true;
     this.ui.showHud();
     this.audio.music?.start('game');
-    this.audio.music?.setIntensity(0);
     this.comms.clear();
     this.comms.setRun(
       this.world.players.map((p) => p.ship),
@@ -1179,6 +1178,8 @@ export class App {
     this.renderer.hud.fps = this.fps;
     this.renderer.arena.ultKeys = this.ultKeys();
     this.renderer.beat = this.audio.music?.beatPulse() ?? 0;
+    // Whenever the run waits for the player, so does the band.
+    this.audio.music?.muffle(this.state === 'levelup' || this.state === 'paused' || this.state === 'dying' || this.state === 'victory');
 
     try {
       if (this.link.presenceDue(realDt)) this.link.setPresence(this.presenceSnapshot());
@@ -1237,8 +1238,6 @@ export class App {
       this.recorder = new ClipRecorder(type, width >= height, this.audio.tap());
     }
     this.audio.music?.start('game');
-    this.audio.music?.setBoss(false);
-    this.audio.music?.setIntensity(0.7);
     this.cutReel(0);
   }
 
@@ -1286,6 +1285,7 @@ export class App {
     const dt = s.frame(realDt);
     this.renderer.intensity = clamp(w.enemies.length / 220 + w.combo / 250 + (w.boss ? 0.3 : 0), 0, 1);
     this.renderer.consume(w.events, w);
+    this.audio.follow(w, this.renderer.intensity);
     this.audio.consume(w.events);
     w.events.length = 0;
     this.renderer.draw(w, dt, { attract: true, realDt });
@@ -1382,8 +1382,7 @@ export class App {
     this.renderer.callouts.floor = this.comms.dockedBottom * this.renderer.dpr;
     const intensity = clamp(w.enemies.length / 220 + w.combo / 250 + (w.boss ? 0.3 : 0), 0, 1);
     this.renderer.intensity = intensity;
-    this.audio.music?.setIntensity(intensity);
-    this.audio.music?.setBoss(!!w.boss);
+    this.audio.follow(w, intensity);
 
     this.renderer.draw(w, simDt, {
       attract: false, realDt,

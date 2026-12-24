@@ -1,181 +1,291 @@
 /**
- * A tiny procedural synthwave sequencer. Layers (pad, bass, arp, drums)
- * fade in with game intensity; boss fights switch to a darker progression.
+ * The band: plays what score.ts writes, on synthesised instruments, and listens to the run. The combo decides who has
+ * joined in, a captain or a new sector changes the song, an ultimate is a drop, and a broken combo goes under water.
  * Scheduling uses the standard look-ahead pattern for sample-accurate timing.
  */
+import { METRONOME } from '../game/understudies';
+import { SECTION, SONGS, chordAt, compose, ladder, type Note, type Scene } from './score';
 
-const A = 55; // A1
-const semis = (n: number) => A * Math.pow(2, n / 12);
-
-// Chord roots (semitones above A1) and minor/major quality.
-const PROG_NORMAL: { root: number; minor: boolean }[] = [
-  { root: 0, minor: true }, // Am
-  { root: 8, minor: false }, // F
-  { root: 3, minor: false }, // C
-  { root: 10, minor: false }, // G
-];
-const PROG_BOSS: { root: number; minor: boolean }[] = [
-  { root: 0, minor: true }, // Am
-  { root: 1, minor: false }, // Bb
-  { root: 0, minor: true }, // Am
-  { root: 7, minor: false }, // E
-];
-const PROG_MENU: { root: number; minor: boolean }[] = [
-  { root: 0, minor: true },
-  { root: 5, minor: true }, // Dm
-  { root: 8, minor: false },
-  { root: 7, minor: false },
-];
-
-const ARP = [0, 2, 1, 2, 0, 2, 1, 3];
-const BASS = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0.6, 1];
-
+const hz = (semi: number): number => 55 * Math.pow(2, semi / 12);
+const AHEAD = 0.12;
+const OPEN = 18000;
 export type MusicMode = 'menu' | 'game';
 
+interface Buses {
+  pad: GainNode;
+  bass: GainNode;
+  arp: GainNode;
+  stab: GainNode;
+  lead: GainNode;
+  drums: GainNode;
+}
+
 export class Music {
-  private readonly ctx: AudioContext;
+  private readonly ctx: BaseAudioContext;
   private readonly noise: AudioBuffer;
-  private layers: { pad: GainNode; bass: GainNode; arp: GainNode; drums: GainNode };
-  private arpFilter: BiquadFilterNode;
+  private readonly bus: Buses;
+  private readonly arpFilter: BiquadFilterNode;
+  /** Everything passes this: closed while cards are picked or the game is paused. */
+  private readonly mood: BiquadFilterNode;
+  private readonly duck: GainNode;
+  /** Dips on every kick, which is what makes it bounce. */
+  private readonly pump: GainNode;
+  private readonly echo: DelayNode;
   private timer: number | null = null;
   private nextTime = 0;
+  private bar = 0;
   private step = 0;
-  private bpm = 118;
-  private mode: MusicMode = 'menu';
-  private boss = false;
+  private scene: Scene = { song: 'menu', tier: 0, hurt: false };
+  /** The scene asked for; a new song waits for the next beat. */
+  private wanted: Scene = this.scene;
+  private restart = false;
   private intensity = 0;
-  private startTime = 0;
+  private muffled = false;
+  private beats: number[] = [];
+  private pluckAt = 0;
+  private pluckN = 0;
+  /** Seconds in a bar of the waltz: the Metronome sets its own pace. */
+  private waltzBar: number = METRONOME.tempo;
   playing = false;
 
-  constructor(ctx: AudioContext, out: GainNode, noise: AudioBuffer) {
+  constructor(ctx: BaseAudioContext, out: AudioNode, noise: AudioBuffer) {
     this.ctx = ctx;
     this.noise = noise;
-    const mk = () => {
+    const gain = (to: AudioNode, v = 0): GainNode => {
       const g = ctx.createGain();
-      g.gain.value = 0;
-      g.connect(out);
+      g.gain.value = v;
+      g.connect(to);
       return g;
     };
-    this.layers = { pad: mk(), bass: mk(), arp: mk(), drums: mk() };
+    this.mood = ctx.createBiquadFilter();
+    this.mood.type = 'lowpass';
+    this.mood.frequency.value = OPEN;
+    this.mood.Q.value = 0.5;
+    this.mood.connect(out);
+    this.duck = gain(this.mood, 1);
+    this.pump = gain(this.duck, 1);
+    this.bus = { pad: gain(this.pump), bass: gain(this.pump), arp: gain(this.pump), stab: gain(this.pump), lead: gain(this.duck), drums: gain(this.duck) };
     this.arpFilter = ctx.createBiquadFilter();
     this.arpFilter.type = 'lowpass';
     this.arpFilter.frequency.value = 1200;
     this.arpFilter.Q.value = 6;
-    this.arpFilter.connect(this.layers.arp);
+    this.arpFilter.connect(this.bus.arp);
+    // Three sixteenths later, once more and quieter.
+    this.echo = ctx.createDelay(1);
+    const back = gain(this.echo, 0.32);
+    this.echo.connect(back);
+    this.echo.connect(gain(this.duck, 0.3));
+    this.bus.lead.connect(this.echo);
+    this.bus.arp.connect(this.echo);
   }
 
   start(mode: MusicMode): void {
-    this.mode = mode;
-    this.boss = false;
-    this.bpm = mode === 'menu' ? 96 : 118;
+    this.wanted = { song: mode === 'menu' ? 'menu' : 'whorl', tier: 0, hurt: false };
+    this.muffle(false);
     if (!this.playing) {
       this.playing = true;
+      this.scene = this.wanted;
+      this.bar = this.step = 0;
       this.nextTime = this.ctx.currentTime + 0.06;
-      this.startTime = this.nextTime;
-      this.step = 0;
-      this.timer = window.setInterval(() => this.schedule(), 25);
+      this.timer = window.setInterval(() => this.fill(this.ctx.currentTime + AHEAD), 25);
     }
-    this.applyMix();
+    this.mix();
   }
 
   stop(): void {
     this.playing = false;
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
-    const t = this.ctx.currentTime;
-    for (const g of Object.values(this.layers)) g.gain.setTargetAtTime(0, t, 0.3);
+    for (const g of Object.values(this.bus) as GainNode[]) g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3);
   }
 
-  setBoss(on: boolean): void {
-    if (this.boss === on) return;
-    this.boss = on;
-    this.bpm = on ? 128 : this.mode === 'menu' ? 96 : 118;
-    this.applyMix();
+  /** What the run is like right now. `intensity` is 0..1, how hectic it is. */
+  follow(scene: Scene, intensity: number): void {
+    const near = Math.abs(intensity - this.intensity) < 0.03;
+    const w = this.wanted;
+    if (near && w.song === scene.song && w.tier === scene.tier && w.hurt === scene.hurt) return;
+    if (!near) this.intensity = Math.max(0, Math.min(1, intensity));
+    this.wanted = { ...scene };
+    // Players join and leave at once; only the song itself waits for the beat.
+    if (scene.song === this.scene.song) this.scene = this.wanted;
+    this.mix();
   }
 
-  /** 0..1, how hectic the game currently is. */
-  setIntensity(v: number): void {
-    const next = Math.max(0, Math.min(1, v));
-    if (Math.abs(next - this.intensity) < 0.03) return;
-    this.intensity = next;
-    this.applyMix();
+  /** Under water: the game is waiting for the player. */
+  muffle(on: boolean): void {
+    if (this.muffled === on) return;
+    this.muffled = on;
+    this.glide(this.mood.frequency, [[on ? 420 : OPEN, 0, on ? 0.07 : 0.16]]);
+  }
+
+  /** A long combo has gone: the lights dim for a moment. */
+  fall(): void {
+    if (!this.playing || this.muffled) return;
+    this.glide(this.mood.frequency, [[260, 0, 0.05], [OPEN, 0.5, 0.3]]);
+  }
+
+  /** An ultimate: a breath of silence, and the song starts again from the top on the next beat, unless it only just did. */
+  drop(): void {
+    if (!this.playing) return;
+    this.restart = this.bar >= SECTION / 4;
+    this.glide(this.duck.gain, [[0.15, 0, 0.02], [1, 0.26, 0.04]]);
+  }
+
+  /** A kill, as a note of the chord being played, on the next sixteenth. Kills in a row climb. */
+  pluck(): void {
+    if (!this.playing || this.scene.song === 'menu') return;
+    const six = this.sixteenth();
+    let t = this.nextTime;
+    while (t - six > this.ctx.currentTime + 0.004) t -= six;
+    if (t < this.pluckAt + six * 0.5) return;
+    const notes = ladder(chordAt(SONGS[this.scene.song], this.bar));
+    // Up the ladder, then round and round its top.
+    this.pluckN = t - this.pluckAt > six * 3 ? 0 : this.pluckN + 1;
+    const i = this.pluckN < notes.length ? this.pluckN : notes.length - 4 + (this.pluckN % 4);
+    this.pluckAt = t;
+    this.voice(this.bus.lead, 'triangle', hz(notes[i]!), t, 0.16, 0.13, 0.002);
+  }
+
+  /** The Metronome struck: its bar begins here. */
+  sync(): void {
+    if (this.scene.song !== 'waltz') return;
+    const len = this.scene.hurt ? METRONOME.tempoMad : METRONOME.tempo;
+    this.waltzBar = len;
+    // Where the bar nearest to now begins, going by what is scheduled.
+    const start = this.nextTime - this.step * this.sixteenth();
+    const off = ((((this.ctx.currentTime - start) % len) + len * 1.5) % len) - len / 2;
+    // Whole steps by jumping in the bar, the rest by holding the next note back or bringing it forward.
+    const six = len / 12;
+    const jump = Math.round(off / six);
+    this.step = (this.step - jump + 12) % 12;
+    this.nextTime += off - jump * six;
   }
 
   /** Phase within the current beat (1 at the beat, decaying to 0). */
   beatPulse(): number {
     if (!this.playing) return 0;
-    const spb = 60 / this.bpm;
-    const t = this.ctx.currentTime - this.startTime;
-    const phase = (t / spb) % 1;
-    return Math.pow(1 - phase, 4);
+    const now = this.ctx.currentTime;
+    while (this.beats.length > 1 && this.beats[1]! <= now) this.beats.shift();
+    const last = this.beats[0];
+    if (last === undefined || last > now) return 0;
+    return Math.pow(1 - Math.min(1, (now - last) / (this.sixteenth() * 4)), 4);
   }
 
-  private applyMix(): void {
+  private sixteenth(): number {
+    return this.scene.song === 'waltz' ? this.waltzBar / 12 : 15 / (SONGS[this.scene.song].bpm + (this.scene.hurt ? 6 : 0));
+  }
+
+  /** Moves a parameter from wherever it is through [value, seconds from now, time constant]. */
+  private glide(p: AudioParam, to: readonly (readonly [number, number, number])[]): void {
     const t = this.ctx.currentTime;
+    const v = p.value;
+    p.cancelScheduledValues(t);
+    p.setValueAtTime(v, t);
+    for (const [value, at, tau] of to) p.setTargetAtTime(value, t + at, tau);
+  }
+
+  private mix(): void {
+    const t = this.ctx.currentTime;
+    const { song, tier, hurt } = this.wanted;
     const i = this.intensity;
-    const menu = this.mode === 'menu';
-    const set = (g: GainNode, v: number) => g.gain.setTargetAtTime(v, t, 0.6);
-    set(this.layers.pad, menu ? 0.5 : 0.25 * (1 - i * 0.5));
-    set(this.layers.bass, menu ? 0.18 : 0.42 + i * 0.15);
-    set(this.layers.arp, menu ? 0.22 : 0.16 + i * 0.22);
-    set(this.layers.drums, menu ? 0 : this.boss ? 0.6 : 0.25 + i * 0.4);
-    this.arpFilter.frequency.setTargetAtTime(menu ? 900 : 1100 + i * 3200 + (this.boss ? 1500 : 0), t, 0.5);
+    const heat = tier / 7;
+    const menu = song === 'menu';
+    const captain = song === 'gate' || song === 'waltz' || song === 'poem';
+    const set = (g: GainNode, v: number): void => void g.gain.setTargetAtTime(v, t, 0.25);
+    set(this.bus.pad, menu ? 0.5 : 0.3 - heat * 0.1);
+    set(this.bus.bass, menu ? 0.18 : 0.44 + i * 0.12);
+    set(this.bus.arp, menu ? 0.22 : 0.17 + heat * 0.14);
+    set(this.bus.stab, 0.2 + heat * 0.12);
+    set(this.bus.lead, menu ? 0 : 0.3);
+    set(this.bus.drums, menu ? 0 : 0.34 + i * 0.16 + (captain ? 0.08 : heat * 0.08));
+    this.arpFilter.frequency.setTargetAtTime(menu ? 900 : 1100 + heat * 2600 + i * 900 + (hurt ? 1200 : 0), t, 0.4);
   }
 
-  private schedule(): void {
-    const sixteenth = 60 / this.bpm / 4;
-    while (this.nextTime < this.ctx.currentTime + 0.12) {
-      this.playStep(this.step, this.nextTime, sixteenth);
-      this.nextTime += sixteenth;
-      this.step = (this.step + 1) % 64;
-    }
-  }
-
-  private playStep(step: number, t: number, len: number): void {
-    const prog = this.boss ? PROG_BOSS : this.mode === 'menu' ? PROG_MENU : PROG_NORMAL;
-    const chord = prog[Math.floor(step / 16) % prog.length]!;
-    const s16 = step % 16;
-    const third = chord.minor ? 3 : 4;
-    const tones = [0, third, 7, 12];
-
-    // Pad: one long chord per bar.
-    if (s16 === 0) {
-      for (const n of [0, third, 7]) {
-        this.voice(this.layers.pad, 'sawtooth', semis(chord.root + n + 24), t, len * 16, 0.05, 0.4, 7);
-        this.voice(this.layers.pad, 'sawtooth', semis(chord.root + n + 24), t, len * 16, 0.05, 0.4, -7);
+  /** Schedules everything that starts before `until`. */
+  fill(until: number): void {
+    // After a long freeze, carry on from now instead of playing the missed part at once.
+    if (this.nextTime < this.ctx.currentTime - 0.2) this.nextTime = this.ctx.currentTime + 0.03;
+    while (this.nextTime < until) {
+      const song = this.wanted.song !== this.scene.song;
+      if (this.step % 4 === 0 && (song || this.restart)) {
+        const opening = this.scene.song === 'menu';
+        this.scene = this.wanted;
+        this.restart = false;
+        this.bar = this.step = 0;
+        if (!opening && this.scene.song !== 'menu') this.play({ part: 'crash', semi: 0, len: 12, vel: 1 }, this.nextTime);
+      }
+      const six = this.sixteenth();
+      this.echo.delayTime.setValueAtTime(six * 3, this.nextTime);
+      if (this.step % 4 === 0) {
+        this.beats.push(this.nextTime);
+        if (this.beats.length > 8) this.beats.shift();
+      }
+      for (const n of compose(this.scene, this.bar, this.step)) this.play(n, this.nextTime);
+      this.nextTime += six;
+      if (++this.step >= SONGS[this.scene.song].bar) {
+        this.step = 0;
+        // Long enough for every loop inside it to come out even.
+        this.bar = (this.bar + 1) % (SECTION * 4);
       }
     }
-    // Bass: driving 16ths with root/octave movement.
-    const bassVel = BASS[s16]!;
-    if (bassVel > 0 && (this.mode !== 'menu' || s16 % 4 === 0)) {
-      const oct = s16 % 8 === 6 ? 12 : 0;
-      this.voice(this.layers.bass, 'sawtooth', semis(chord.root + oct + 12), t, len * 0.9, 0.18 * bassVel, 0.003, 0, 600);
-    }
-    // Arp: chord tones two octaves up.
-    if (this.mode !== 'menu' || s16 % 2 === 0) {
-      const idx = ARP[s16 % ARP.length]!;
-      const n = tones[idx]! + (step % 32 >= 16 && idx === 3 ? 12 : 0);
-      this.voice(this.arpFilter, 'square', semis(chord.root + n + 36), t, len * 0.8, 0.08, 0.002);
-    }
-    // Drums.
-    if (this.mode !== 'menu') {
-      if (s16 % 4 === 0) this.kick(t);
-      if (s16 % 8 === 4) this.snare(t);
-      if (s16 % 2 === 1 || this.boss) this.hat(t, s16 % 4 === 2 ? 0.06 : 0.035);
+  }
+
+  private play(n: Note, t: number): void {
+    const six = this.sixteenth();
+    const dur = n.len * six;
+    const f = hz(n.semi);
+    const { bus } = this;
+    switch (n.part) {
+      case 'pad':
+        this.voice(bus.pad, 'sawtooth', f, t, dur, 0.05 * n.vel, 0.4, 7);
+        this.voice(bus.pad, 'sawtooth', f, t, dur, 0.05 * n.vel, 0.4, -7);
+        break;
+      case 'bass':
+        this.voice(bus.bass, 'sawtooth', f, t, dur, 0.18 * n.vel, 0.003, 0, 600);
+        break;
+      case 'arp':
+        this.voice(this.arpFilter, 'square', f, t, dur, 0.08 * n.vel, 0.002);
+        break;
+      case 'harp':
+        // Plucked: a hard start and a long, thin ring.
+        this.voice(bus.arp, 'sawtooth', f, t, 0.3, 0.09 * n.vel, 0.002, 0, 3200);
+        this.voice(bus.arp, 'square', f * 2, t, 0.12, 0.025 * n.vel, 0.002);
+        break;
+      case 'lead':
+        this.voice(bus.lead, 'sawtooth', f, t, dur * 0.95, 0.12 * n.vel, 0.012, 8, 1700);
+        this.voice(bus.lead, 'sawtooth', f, t, dur * 0.95, 0.12 * n.vel, 0.012, -8, 1700);
+        break;
+      case 'stab':
+        this.voice(bus.stab, 'sawtooth', f, t, dur, 0.09 * n.vel, 0.003, 11, 1900);
+        this.voice(bus.stab, 'sawtooth', f, t, dur, 0.09 * n.vel, 0.003, -11, 1900);
+        break;
+      case 'kick':
+        this.kick(t);
+        this.pump.gain.setTargetAtTime(0.4, t, 0.008);
+        this.pump.gain.setTargetAtTime(1, t + 0.05, 0.08);
+        break;
+      case 'snare':
+        this.burst(t, 'bandpass', 1800, 0.8, 0.28 * n.vel, 0.16);
+        break;
+      case 'hat':
+        this.burst(t, 'highpass', 7000, 1, 0.05 * n.vel, 0.04);
+        break;
+      case 'open':
+        this.burst(t, 'highpass', 6200, 1, 0.065, 0.13);
+        break;
+      case 'tom':
+        this.thump(t, f * 1.6, f * 0.8, 0.3 * n.vel, 0.2);
+        break;
+      case 'crash':
+        this.burst(t, 'highpass', 4200, 0.7, 0.13 * n.vel, 1.3);
+        break;
+      case 'riser':
+        this.burst(t, 'bandpass', 400, 2, 0.12 * n.vel, dur, 6500);
+        break;
     }
   }
 
-  private voice(
-    dest: AudioNode,
-    type: OscillatorType,
-    freq: number,
-    t: number,
-    dur: number,
-    vol: number,
-    attack: number,
-    detune = 0,
-    cutoff = 0,
-  ): void {
+  private voice(dest: AudioNode, type: OscillatorType, freq: number, t: number, dur: number, vol: number, attack: number, detune = 0, cutoff = 0): void {
     const osc = this.ctx.createOscillator();
     osc.type = type;
     osc.frequency.value = freq;
@@ -200,48 +310,42 @@ export class Music {
   }
 
   private kick(t: number): void {
+    this.thump(t, 150, 42, 0.55, 0.3);
+  }
+
+  private thump(t: number, from: number, to: number, vol: number, dur: number): void {
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc.frequency.setValueAtTime(150, t);
-    osc.frequency.exponentialRampToValueAtTime(42, t + 0.12);
-    g.gain.setValueAtTime(0.55, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-    osc.connect(g);
-    g.connect(this.layers.drums);
-    osc.start(t);
-    osc.stop(t + 0.32);
-  }
-
-  private snare(t: number): void {
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noise;
-    const f = this.ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = 1800;
-    f.Q.value = 0.8;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.28, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-    src.connect(f);
-    f.connect(g);
-    g.connect(this.layers.drums);
-    src.start(t, Math.random() * 0.5);
-    src.stop(t + 0.18);
-  }
-
-  private hat(t: number, vol: number): void {
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noise;
-    const f = this.ctx.createBiquadFilter();
-    f.type = 'highpass';
-    f.frequency.value = 7000;
-    const g = this.ctx.createGain();
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + dur * 0.4);
     g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g);
+    g.connect(this.bus.drums);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  /** Filtered noise. With `to` it swells and sweeps up there instead of dying away. */
+  private burst(t: number, type: BiquadFilterType, freq: number, q: number, vol: number, dur: number, to = 0): void {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const f = this.ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.setValueAtTime(freq, t);
+    f.Q.value = q;
+    const g = this.ctx.createGain();
+    if (to) {
+      f.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.97);
+    } else g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f);
     f.connect(g);
-    g.connect(this.layers.drums);
+    g.connect(this.bus.drums);
     src.start(t, Math.random() * 0.5);
-    src.stop(t + 0.06);
+    src.stop(t + dur + 0.02);
   }
 }
