@@ -1,7 +1,7 @@
 import { pow } from '../core/dmath';
 import { MAX_PASSIVE_LEVEL, MAX_PASSIVES, MAX_RELICS, PASSIVES, PASSIVE_IDS, RARITY_WEIGHT, RELICS, RELIC_IDS, TUNES, TUNE_IDS } from './content/passives';
 import { REFITS, REFIT_IDS } from './content/refits';
-import { RULE } from './content/rules';
+import { cardStepOf } from './content/rules';
 import { FUSIONS, FUSION_COLOR } from './content/fusions';
 import { MAX_WEAPON_LEVEL, WEAPONS } from './content/weapons';
 import { availableFusions, fuse, mountsUsed } from './fusions';
@@ -216,8 +216,7 @@ function tuneSize(world: World, pid: number): TuneSize {
   return roll < TUNE_LUCK.quad * luck ? 4 : roll < (TUNE_LUCK.quad + TUNE_LUCK.double) * luck ? 2 : 1;
 }
 
-/** What one card is worth: two levels on a Coffee Break. */
-const cardStep = (world: World): number => (world.cfg.rules.includes('coffee') ? RULE.coffee.step : 1);
+const cardStep = (world: World): number => cardStepOf(world.cfg);
 
 const tuneWorth = (o: Extract<Offer, { kind: 'tune' }>): number => o.size * (o.times ?? 1);
 
@@ -324,7 +323,7 @@ export function offerText(o: Offer): string {
     case 'fuse':
       return `${FUSIONS[o.id].text}. Both weapons keep firing and share one mount, so there is room for a new one.`;
     case 'passive':
-      return o.from !== undefined && o.level - o.from > 1 ? `${PASSIVES[o.id].text}. Twice` : PASSIVES[o.id].text;
+      return PASSIVES[o.id].text + (['', '', '. Twice', '. Three times'][o.level - (o.from ?? o.level)] ?? '');
     case 'relic':
       return RELICS[o.id].text;
     case 'refit':

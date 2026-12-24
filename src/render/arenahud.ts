@@ -7,6 +7,7 @@ import { GATEWAY, ROUTES } from '../game/content/routes';
 import { SHIPS, livesLeft } from '../game/content/ships';
 import { SIGNALS } from '../game/content/signals';
 import { MEDAL_NAMES } from '../game/content/trials';
+import type { GhostGap } from '../meta/ghosts';
 import { ULTS } from '../game/content/ults';
 import { FRAMES } from '../game/trials';
 import type { PlayerState, World } from '../game/world';
@@ -27,6 +28,8 @@ export interface ArenaHudState {
   ultKeys: string[];
   /** The save's best in the trial being flown. */
   trialBest: number | null;
+  /** The race with the ghost of that attempt, where one flies. */
+  race: { readonly gap: GhostGap | null } | null;
   /** The climb up the Fleet Board and the race with the best run; null where neither applies. */
   chase: ChaseHud | null;
 }
@@ -283,7 +286,7 @@ function chaseLines(ctx: CanvasRenderingContext2D, chase: ChaseHud, w: number, h
 }
 
 /** A trial's own top line: clock, count, the next medal, and a track with all three. */
-function trialPanel(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState, best: number | null): void {
+function trialPanel(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState, best: number | null, gap: GhostGap | null): void {
   const trial = world.trial!;
   const { def, value } = trial;
   const portrait = !!st.stickRadius && w < h;
@@ -303,7 +306,16 @@ function trialPanel(ctx: CanvasRenderingContext2D, world: World, w: number, h: n
   ctx.textAlign = 'center';
   ctx.font = `700 ${28 * ui}px ${FONT_MONO}`;
   ctx.fillStyle = have > 0 ? MEDALS[have]! : PAL.text;
-  ctx.fillText(def.goal === 'most' ? String(value) : value.toFixed(1), cx, 12 * ui);
+  const count = def.goal === 'most' ? String(value) : value.toFixed(1);
+  ctx.fillText(count, cx, 12 * ui);
+  if (gap && gap.by !== 0) {
+    // Ahead of the ghost or behind it, right beside the number it is about.
+    const at = cx + ctx.measureText(count).width / 2 + 8 * ui;
+    ctx.font = `700 ${13 * ui}px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = gap.by < 0 ? '#ff9fb5' : PAL.xp;
+    ctx.fillText(`${gap.by < 0 ? '▼' : '▲'}${gap.seconds ? `${Math.abs(gap.by).toFixed(1)}s` : Math.abs(gap.by)}`, at, 21 * ui);
+  }
 
   ctx.font = `700 ${(portrait ? 11 : 13) * ui}px ${FONT_MONO}`;
   const row = (portrait ? 58 : 20) * ui;
@@ -431,7 +443,7 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
   }
   ctx.globalAlpha = 1;
   if (arena.chase) chaseLines(ctx, arena.chase, w, h, ui, st);
-  if (world.trial) trialPanel(ctx, world, w, h, ui, st, arena.trialBest);
+  if (world.trial) trialPanel(ctx, world, w, h, ui, st, arena.trialBest, arena.race?.gap ?? null);
   else if (world.coop) {
     const panels = coopPanelLayout(world.players.length, w, h, ui);
     for (const p of world.players) {

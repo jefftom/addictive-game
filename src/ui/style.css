@@ -1247,6 +1247,60 @@ select {
   max-width: 1180px;
 }
 
+.lobby-length {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.lobby-length .key {
+  font: 600 11px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--dim);
+}
+
+.lobby-length button {
+  --c: var(--ice);
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 14px;
+  white-space: nowrap;
+  align-items: center;
+  font: 600 14px/1 var(--font-body);
+  color: var(--dim);
+  background: color-mix(in srgb, var(--c) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 25%, transparent);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+
+.lobby-length .len-short {
+  --c: #e8b98a;
+}
+
+.lobby-length button span {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.lobby-length button:hover {
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+}
+
+.lobby-length button[aria-pressed='true'] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--c) 24%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--c);
+}
+
+.lobby-length button[aria-pressed='true'] span {
+  color: var(--c);
+}
+
 .lobby {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -3091,6 +3145,23 @@ button.crawl-skip:focus-visible {
 
   .join-list .key {
     min-width: 0;
+  }
+
+  .lobby-length {
+    order: 3;
+    width: 100%;
+    margin: 0;
+  }
+
+  .lobby-length .key {
+    display: none;
+  }
+
+  .lobby-length button {
+    flex: 1;
+    justify-content: space-between;
+    padding: 0 10px;
+    font-size: 13px;
   }
 
   .lobby-foot {

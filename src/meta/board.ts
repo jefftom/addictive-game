@@ -97,12 +97,17 @@ export interface PaceLine {
 export const PACE_STEP = 10;
 export const PACE_MAX = 180;
 
+export function normalizePaceLine(raw: unknown): PaceLine | null {
+  const l = raw as Partial<PaceLine> | null | undefined;
+  const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  return l && Array.isArray(l.at) && l.at.length <= PACE_MAX && l.at.every(ok) && ok(l.time) && ok(l.score) ? { at: l.at, time: l.time, score: l.score } : null;
+}
+
 export function normalizePace(raw: unknown): Record<string, PaceLine> {
   const out: Record<string, PaceLine> = {};
   for (const key of ['1', '2', '3', '4']) {
-    const l = (raw as Record<string, Partial<PaceLine>> | undefined)?.[key];
-    const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-    if (l && Array.isArray(l.at) && l.at.length <= PACE_MAX && l.at.every(ok) && ok(l.time) && ok(l.score)) out[key] = { at: l.at, time: l.time, score: l.score };
+    const line = normalizePaceLine((raw as Record<string, unknown> | undefined)?.[key]);
+    if (line) out[key] = line;
   }
   return out;
 }

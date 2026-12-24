@@ -178,3 +178,45 @@ test('Coffee Break waits until a run has been flown', async ({ page }) => {
   await expect(page.locator('#screen-title [data-act="play"]')).toBeVisible();
   await expect(page.locator('#screen-title [data-act="break"]')).toHaveCount(0);
 });
+
+test('Coffee Break for a squad: switched on in the lobby, and the lobby is one press from the results', async ({ page, isMobile }) => {
+  test.skip(!!isMobile, 'co-op needs keyboards or gamepads');
+  await open(page);
+  await page.locator('#screen-title [data-act="coop"]').click();
+  const lobby = page.locator('#screen-lobby');
+  await expect(lobby.locator('[data-short="false"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(lobby.locator('.slot-card:not(.empty)')).toHaveCount(2);
+  await expect(lobby.locator('.lobby-length .key')).toHaveText('R · DEL');
+  await page.keyboard.press('KeyR');
+  await expect(lobby.locator('[data-short="true"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Delete');
+  await expect(lobby.locator('[data-short="true"]')).toHaveAttribute('aria-pressed', 'false');
+  await lobby.locator('[data-short="true"]').click();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(lobby).toBeHidden({ timeout: 6000 });
+  expect(await rules(page)).toEqual(['coffee']);
+  await expect(page.locator('.toast').filter({ hasText: 'counts three times' })).toBeVisible();
+  await page.evaluate(() => {
+    const { world } = (window as unknown as Probe).shardstorm;
+    world.addXp = () => {};
+    for (const p of world.players) p.stats.maxHp = p.hp = 1e6;
+    world.time = 239.8;
+  });
+  const won = page.locator('#screen-victory');
+  await expect(won).toContainText('04:00 survived');
+  await page.waitForTimeout(1200);
+  await won.locator('[data-act="cashout"]').click();
+  const s = page.locator('#screen-results');
+  await expect(s.locator('[data-act="again"]')).toContainText('Another four minutes');
+  await page.waitForTimeout(1200);
+  await s.locator('[data-act="lobby"]').click();
+  await expect(lobby.locator('.slot-card:not(.empty)')).toHaveCount(2);
+  await expect(lobby.locator('[data-short="true"]')).toHaveAttribute('aria-pressed', 'true');
+  // The title starts afresh.
+  await lobby.locator('[data-act="back"]').click();
+  await page.locator('#screen-title [data-act="coop"]').click();
+  await expect(lobby.locator('[data-short="false"]')).toHaveAttribute('aria-pressed', 'true');
+});

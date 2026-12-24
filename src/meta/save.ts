@@ -8,6 +8,7 @@ import type { Assist, EnemyKind, ShipId, TrialId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
 import { normalizeBoard, normalizePace, type BoardState, type PaceLine } from './board';
 import { normalizeDares, type DareRecord } from './darecode';
+import { normalizeGhosts, type GhostState } from './ghosts';
 import { normalizeHouse, type HouseState } from './house';
 import { normalizeMates, type MateState } from './mates';
 import { normalizeModules, type ModuleState } from './modules';
@@ -35,6 +36,8 @@ export interface Settings {
   damageNumbers: boolean;
   showFps: boolean;
   breakReminder: boolean;
+  /** Race the best attempt so far, in Trials and the Daily. */
+  ghost: boolean;
   trail: TrailId;
   /** Wear the Overlord's crown, once it is yours. */
   crown: boolean;
@@ -249,6 +252,8 @@ export interface SaveData {
   house: HouseState;
   /** Paw prints found, in that order (./paws). */
   paws: string[];
+  /** The best attempt at each trial and at today's Daily, to race against. */
+  ghosts: GhostState;
 }
 
 export const SAVE_KEY = 'shardstorm.save';
@@ -268,6 +273,7 @@ export function defaultSettings(): Settings {
     damageNumbers: true,
     showFps: false,
     breakReminder: true,
+    ghost: true,
     trail: 'default',
     crown: true,
     chatter: 'all',
@@ -326,6 +332,7 @@ export function defaultSave(): SaveData {
     dares: [],
     house: { on: [], best: {} },
     paws: [],
+    ghosts: { trials: {}, daily: null, met: { ship: false, gap: false } },
   };
 }
 
@@ -428,6 +435,7 @@ export function migrate(raw: unknown): SaveData {
   out.pace = normalizePace(r.pace);
   out.dares = normalizeDares(r.dares);
   out.house = normalizeHouse(r.house);
+  out.ghosts = normalizeGhosts(r.ghosts);
   out.paws = Array.isArray(r.paws) ? [...new Set(r.paws.filter((p): p is string => typeof p === 'string' && p.length < 24))].slice(0, 32) : [];
   // The old Nightmare switch became a rung of the ladder.
   delete (out.settings as unknown as Record<string, unknown>)['hardMode'];

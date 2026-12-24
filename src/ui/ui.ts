@@ -6,6 +6,7 @@ import { MAX_RELICS, PASSIVES, RARITY_COLOR, RELICS } from '../game/content/pass
 import { activeResonances, wouldResonate } from '../game/content/resonances';
 import { FUSIONS } from '../game/content/fusions';
 import { MAX_REFITS, REFITS } from '../game/content/refits';
+import { RULES } from '../game/content/rules';
 import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
@@ -69,7 +70,7 @@ export interface LobbyView {
   allowCtrl: boolean;
   /** `?bots`: show "Add bot". */
   bots: boolean;
-  /** Storm Level the squad will fly at, the house rules in force, and the ultimate fitted to a ship. */
+  /** Storm Level the squad will fly at, the house rules it came with, and the ultimate fitted to a ship. */
   storm: number;
   house: readonly RuleId[];
   ult(ship: ShipId): UltId;
@@ -144,6 +145,9 @@ export interface UiCallbacks {
   again(): void;
   openCoop(): void;
   lobbyMouse(slot: number, action: LobbyMouseAction): void;
+  lobbyShort(on: boolean): void;
+  /** Results: back to the lobby with everybody who just flew. */
+  regroup(): void;
   addBot(): void;
   /** `slot` = the device that pressed it; omitted for mouse/touch and autoplay (always accepted). */
   pick(index: number, slot?: InputSlot): void;
@@ -543,7 +547,24 @@ export class UI {
 
   /** Toasts cover neither the upgrade cards nor a line of advice: new ones wait, and unread ones come back after. */
   private heldToasts: [text: string, icon: string, gold: boolean][] = [];
+  private toastTimer = 0;
   private liveToasts: { el: HTMLElement; at: number; urgent: boolean; args: [string, string, boolean] }[] = [];
+
+  /** Two at a time while flying: a taller stack reaches the ship on a phone held upright. The older one goes once it could be read. */
+  private roomForToast(): boolean {
+    if (this.current !== 'hud' || this.toasts.children.length < 2) return true;
+    const oldest = this.liveToasts.find((t) => t.el.isConnected);
+    const left = oldest ? oldest.at + TOAST_READ_MS - performance.now() : 0;
+    if (left <= 0) {
+      this.toasts.firstElementChild!.remove();
+      return true;
+    }
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => {
+      if (!this.toastsWait()) this.releaseToasts();
+    }, left);
+    return false;
+  }
 
   private toastsWait(): boolean {
     return this.current === 'levelup' || (this.current === 'hud' && !this.tutorialEl.hidden);
@@ -565,7 +586,7 @@ export class UI {
 
   /** `urgent` toasts show at once, whatever is open. */
   toast(text: string, icon = '◆', gold = false, urgent = false): void {
-    if (this.toastsWait() && !urgent) {
+    if (!urgent && (this.toastsWait() || !this.roomForToast())) {
       this.heldToasts.push([text, icon, gold]);
       return;
     }
@@ -906,7 +927,7 @@ export class UI {
           <div class="slot-art" data-art="${i}"></div>
           <div class="slot-ship">
             <button class="slot-arrow" data-lobby="left" aria-label="Previous ship" ${canCycle ? '' : 'disabled'}>◀</button>
-            <div class="slot-name"><h3>${esc(def.name)}</h3><span>${esc(vessel?.shipName ?? def.trait)}</span></div>
+            <div class="slot-name"><h3>${esc(def.name)}</h3><span>${esc(vessel.className)}</span></div>
             <button class="slot-arrow" data-lobby="right" aria-label="Next ship" ${canCycle ? '' : 'disabled'}>▶</button>
           </div>
           <div class="slot-desc">${esc(def.trait)} <span class="dim">Starts with <b style="color:${w.color}">${esc(w.name)}</b>. Ultimate: <b class="ult-ink">${esc(ULTS[view.ult(slot.ship)].name)}</b>.</span></div>
@@ -920,8 +941,16 @@ export class UI {
         </div>`;
       })
       .join('');
+    const twists = view.house.filter((id) => id !== 'coffee');
+    const weather = twists.length > 0 ? ` · House rules: ${esc(ruleNames(twists))}` : view.storm > 0 && !lobby.short ? ` · Storm Level ${view.storm}` : '';
+    const lengthKeys = [...new Set(lobby.joined().flatMap((j) => (j.device === 'bot' ? [] : [deviceLabels(j.device).length])))].join(' · ');
+    const length = (short: boolean, name: string, meta: string): string =>
+      `<button class="${short ? 'len-short' : ''}" data-short="${short}" aria-pressed="${lobby.short === short}"><b>${name}</b><span>${meta}</span></button>`;
+    const lengths = lobby.offersShort
+      ? `<div class="lobby-length" role="group" aria-label="How long to fly">${lengthKeys ? `<span class="key">${lengthKeys}</span>` : ''}${length(false, 'The whole storm', '10:00')}${length(true, RULES.coffee.name, '4:00')}</div>`
+      : '';
     s.innerHTML = `<div class="sub lobby-wrap">
-      <div class="sub-head"><div><div class="eyebrow">Local co-op · one screen · 2–4 captains${view.house.length > 0 ? ` · House rules: ${esc(ruleNames(view.house))}` : view.storm > 0 ? ` · Storm Level ${view.storm}` : ''}</div><h2>Assemble the Squadron</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">${view.pads.length > 0 ? 'ESC · Ⓑ' : 'ESC'}</span></button></div>
+      <div class="sub-head"><div><div class="eyebrow">Local co-op · one screen · 2–4 captains${weather}</div><h2>Assemble the Squadron</h2></div>${lengths}<button class="btn btn-sm" data-act="back">Back <span class="key">${view.pads.length > 0 ? 'ESC · Ⓑ' : 'ESC'}</span></button></div>
       <div class="lobby">${cards}</div>
       <div class="lobby-foot">
         <div class="lobby-status" id="lobby-status"></div>
@@ -937,6 +966,12 @@ export class UI {
     });
     this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
     this.bind(s, '[data-act="bot"]', () => this.cb.addBot());
+    s.querySelectorAll<HTMLElement>('[data-short]').forEach((b) =>
+      b.addEventListener('click', () => {
+        this.cb.sfx.click();
+        this.cb.lobbyShort(b.dataset.short === 'true');
+      }),
+    );
     s.querySelectorAll<HTMLElement>('[data-lobby]').forEach((b) =>
       b.addEventListener('click', () => {
         const card = b.closest<HTMLElement>('[data-slot]');
@@ -1132,6 +1167,7 @@ export class UI {
         ${toggle('flashes', 'Screen flashes', 'Turn off to reduce flashing effects', st.flashes)}
         ${toggle('postfx', 'Enhanced graphics', 'Bloom and shockwaves (WebGL2). Turn off on slow machines', st.postfx)}
         ${toggle('damageNumbers', 'Damage numbers', 'Show numbers when enemies are hit', st.damageNumbers)}
+        ${toggle('ghost', 'Race your best attempt', 'How far ahead of it you are, in Trials and the Daily Run', st.ghost)}
         ${toggle('breakReminder', 'Break reminder', 'A gentle nudge after an hour of play', st.breakReminder)}
         ${toggle('showFps', 'Show FPS', 'Performance overlay', st.showFps)}
         <div class="setting"><label for="set-assist">Helping hand<small>Hits land softer, from your next solo run. The Daily Run, Trials and dares stay as they are. In co-op, each captain sets their own in the lobby</small></label><select id="set-assist">${ASSIST.map((a, i) => `<option value="${i}" ${st.assist === i ? 'selected' : ''}>${a.name}</option>`).join('')}</select></div>
@@ -1154,6 +1190,7 @@ export class UI {
       flashes: ($(s, '#set-flashes') as HTMLInputElement).checked,
       postfx: ($(s, '#set-postfx') as HTMLInputElement).checked,
       damageNumbers: ($(s, '#set-damageNumbers') as HTMLInputElement).checked,
+      ghost: ($(s, '#set-ghost') as HTMLInputElement).checked,
       breakReminder: ($(s, '#set-breakReminder') as HTMLInputElement).checked,
       showFps: ($(s, '#set-showFps') as HTMLInputElement).checked,
       trail: ($(s, '#set-trail') as HTMLSelectElement).value as TrailId,
@@ -1565,7 +1602,7 @@ export class UI {
     const house = r.house ? ruleNames(r.house) : '';
     // The short storm is a run like any other: it moves the rank, and leads back to the long one.
     const short = isBreak(r.house);
-    const mode = short && !coop ? 'Another four minutes' : house ? `${coop ? `Co-op · ${r.players} pilots` : 'Solo'} · Same house rules` : coop ? `Co-op · ${r.players} pilots` : r.daily ? 'Daily Run' : 'Solo · Normal run';
+    const mode = short ? `${coop ? `Co-op · ${r.players} pilots · ` : ''}Another four minutes` : house ? `${coop ? `Co-op · ${r.players} pilots` : 'Solo'} · Same house rules` : coop ? `Co-op · ${r.players} pilots` : r.daily ? 'Daily Run' : 'Solo · Normal run';
     this.coopMenus = coop;
     const killedBoss = r.bossesKilled.map((k) => ENEMIES[k].name).join(', ');
     const head = r.victory ? (coop ? 'Squad victory' : 'Victory') : story.retreat ? 'Retreated' : coop ? 'Squad down' : 'Ship lost';
@@ -1626,7 +1663,8 @@ export class UI {
       ${offersHelp(sum, save) && !story.retreat ? `<div class="res-help"><button class="btn btn-sm" data-act="assist">${HELP_OFFER}</button></div>` : ''}
       <div class="result-actions">
         <button class="btn btn-primary" data-act="again"><span>Play again<small>${mode}${weather}</small></span><span class="key">${touch ? 'TAP' : coop ? 'ENTER · E · Ⓐ' : 'ENTER'}</span></button>
-        ${house && !(short && !coop) ? '<button class="btn" data-act="house">Change the rules</button>' : !coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
+        ${coop ? '<button class="btn" data-act="lobby">Back to the lobby</button>' : ''}
+        ${house && !short ? '<button class="btn" data-act="house">Change the rules</button>' : !coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
         <button class="btn btn-gold" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : goal ? `${formatNumber(goal.missing)} ◈ to go` : ''}</span></button>
         <button class="btn" data-act="menu">Return to title</button>
       </div>
@@ -1691,6 +1729,7 @@ export class UI {
     });
     this.bind(s, '[data-act="workshop"]', () => this.showWorkshop(save));
     this.bind(s, '[data-act="mates"]', () => { if (!this.inGrace()) this.showHangar(save, !coop); });
+    this.bind(s, '[data-act="lobby"]', () => { if (!this.inGrace()) this.cb.regroup(); });
     this.bind(s, '[data-act="house"]', () => { if (!this.inGrace()) this.showHouse(save); });
     this.bind(s, '[data-act="change-ship"]', () => { if (!this.inGrace()) this.showHangar(save, true); });
     this.bind(s, '[data-act="transmission"]', () => { if (!this.inGrace()) this.showTransmission(save); });

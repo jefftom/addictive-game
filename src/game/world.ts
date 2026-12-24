@@ -342,9 +342,9 @@ export class World {
     this.bestScore = opts.bestScore ?? 0;
     this.scaling = coopScaling(cfg.players.length);
     this.maxEnemies = this.scaling.maxEnemies;
-    this.xpNext = Math.round(xpForLevel(1) * this.scaling.xpReq);
     this.director = new Director(cfg);
     this.pace = paceOf(cfg);
+    this.xpNext = this.xpNeed(1);
     this.brisk = this.pace > 1 ? RULE.coffee.events : 1;
     this.signals = new Signals(root.fork(5));
     this.routes = new Routes(root.fork(6), cfg.routes, cfg.modules);
@@ -2139,9 +2139,13 @@ export class World {
     }
   }
 
+  private xpNeed(level: number): number {
+    return Math.round(xpForLevel(level) * this.scaling.xpReq * (this.pace > 1 && this.cfg.players.length > 1 ? RULE.coffee.squad.xp : 1));
+  }
+
   private levelUp(): void {
     this.level++;
-    this.xpNext = Math.round(xpForLevel(this.level) * this.scaling.xpReq);
+    this.xpNext = this.xpNeed(this.level);
     this.pendingLevelUps++;
     this.events.push({ t: 'levelup', level: this.level });
   }

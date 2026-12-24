@@ -51,7 +51,7 @@ const KB_A: Record<string, Entry> = {
   KeyE: { lobby: 'confirm', pick: 'confirm' },
   KeyQ: { ult: true, lobby: 'back' },
   KeyF: { ult: true },
-  KeyR: { pick: 'reroll' },
+  KeyR: { lobby: 'reroll', pick: 'reroll' },
   KeyX: { pick: 'toss' },
   Digit1: { pick: 'pick0' },
   Digit2: { pick: 'pick1' },
@@ -70,7 +70,7 @@ const KB_B: Record<string, Entry> = {
   Enter: { lobby: 'confirm', pick: 'confirm' },
   NumpadEnter: { lobby: 'confirm', pick: 'confirm' },
   Backspace: { lobby: 'back', pick: 'reroll' },
-  Delete: { pick: 'toss' },
+  Delete: { lobby: 'reroll', pick: 'toss' },
   Numpad1: { pick: 'pick0' },
   Numpad2: { pick: 'pick1' },
   Numpad3: { pick: 'pick2' },
@@ -139,6 +139,8 @@ export interface DeviceLabels {
   /** Lobby ship ◀ ▶ keys, and the helping hand's. */
   cycle: string;
   help: string;
+  /** Lobby: the long storm or the short one. */
+  length: string;
   confirm: string;
   back: string;
   reroll: string;
@@ -150,7 +152,7 @@ export interface DeviceLabels {
 
 export function deviceLabels(slot: InputSlot, allowCtrl = false): DeviceLabels {
   if (slot === 'kbA') {
-    return { name: 'Keyboard · WASD', move: 'WASD', dash: 'SPACE', ult: 'Q', join: 'SPACE', cycle: 'A/D', help: 'W/S', confirm: 'E', back: 'Q', reroll: 'R', toss: 'X', picks: ['1', '2', '3'] };
+    return { name: 'Keyboard · WASD', move: 'WASD', dash: 'SPACE', ult: 'Q', join: 'SPACE', cycle: 'A/D', help: 'W/S', length: 'R', confirm: 'E', back: 'Q', reroll: 'R', toss: 'X', picks: ['1', '2', '3'] };
   }
   if (slot === 'kbB') {
     return {
@@ -161,6 +163,7 @@ export function deviceLabels(slot: InputSlot, allowCtrl = false): DeviceLabels {
       join: 'ENTER',
       cycle: '←/→',
       help: '↑/↓',
+      length: 'DEL',
       confirm: 'ENTER',
       back: 'BKSP',
       reroll: 'BKSP',
@@ -168,5 +171,5 @@ export function deviceLabels(slot: InputSlot, allowCtrl = false): DeviceLabels {
       picks: ['NUM1', 'NUM2', 'NUM3'],
     };
   }
-  return { name: `Controller ${padIndex(slot) + 1}`, move: 'STICK', dash: 'Ⓐ', ult: 'Ⓨ', join: 'Ⓐ', cycle: 'STICK / D-PAD', help: '↑/↓', confirm: 'Ⓐ', back: 'Ⓑ', reroll: 'Ⓧ', toss: 'Ⓨ', picks: null };
+  return { name: `Controller ${padIndex(slot) + 1}`, move: 'STICK', dash: 'Ⓐ', ult: 'Ⓨ', join: 'Ⓐ', cycle: 'STICK / D-PAD', help: '↑/↓', length: 'Ⓧ', confirm: 'Ⓐ', back: 'Ⓑ', reroll: 'Ⓧ', toss: 'Ⓨ', picks: null };
 }

@@ -32,6 +32,8 @@ export const MIN_COOP_PILOTS = 2;
  *   (duplicates are allowed once every unlocked ship is taken).
  * - left / right cycle the unlocked ships while not ready, up / down step the
  *   helping hand; confirm readies; back un-readies, or leaves when not ready.
+ * - Any joined pilot can switch between the long storm and the short one, ready
+ *   or not. A running countdown starts over, so everybody sees it.
  * - With 2+ pilots joined and all ready, a 2 s countdown starts. Any change
  *   cancels it. When it runs out, update() returns 'start' once.
  */
@@ -39,6 +41,8 @@ export class CoopLobby {
   slots: (LobbySlot | null)[] = [null, null, null, null];
   /** Seconds left before launch; -1 = idle. */
   countdown = -1;
+  /** A Coffee Break instead of the whole storm; only where the lobby offers the choice. */
+  short = false;
   private started = false;
   private readonly unlocked: ShipId[];
   private readonly remembered = new Map<RosterDevice, ShipId>();
@@ -48,6 +52,7 @@ export class CoopLobby {
     unlocked: readonly ShipId[],
     private readonly p1Ship: ShipId,
     prev: readonly RosterEntry[] = [],
+    readonly offersShort = false,
   ) {
     this.unlocked = unlocked.length > 0 ? [...unlocked] : [p1Ship];
     for (const r of prev) {
@@ -99,6 +104,8 @@ export class CoopLobby {
       changed = this.cycle(i, a === 'left' ? -1 : 1);
     } else if (a === 'up' || a === 'down') {
       changed = this.help(i, a === 'up' ? 1 : -1);
+    } else if (a === 'reroll') {
+      changed = this.setShort(!this.short);
     }
     if (changed) this.touch();
     return changed;
@@ -143,6 +150,13 @@ export class CoopLobby {
     if (!s || s.ready || s.device === 'bot') return false;
     s.assist = (((s.assist ?? 0) + dir + ASSIST.length) % ASSIST.length) as Assist;
     this.helped.set(s.device, s.assist);
+    this.touch();
+    return true;
+  }
+
+  setShort(on: boolean): boolean {
+    if (this.started || !this.offersShort || on === this.short) return false;
+    this.short = on;
     this.touch();
     return true;
   }

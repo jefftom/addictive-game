@@ -46,6 +46,7 @@ import { PostFx, flashBudget, lowHpPressure, type FxQuality } from './postfx';
 import { SpriteCache, makeGlowDot, type SpriteShape } from './sprites';
 import { GRID_TINTS, WarpGrid, gridSpacingFor } from './warpgrid';
 import { WeatherFx } from './weatherfx';
+import { GHOST_COLOR, GhostFx } from './ghostfx';
 
 /** What to call a wrecking ball at each of its sizes (`BALL.steps`). */
 const GERALD = ['GERALD IS GROWING', 'BIG GERALD', 'HUGE GERALD', 'COLOSSAL GERALD'];
@@ -129,8 +130,10 @@ export class Renderer {
   private readonly tags = new TagFx();
   private readonly balls = new BallFx();
   private readonly weather = new WeatherFx();
+  /** Set by the app after `reset`, for the one world it belongs to. */
+  readonly ghosts = new GhostFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
-  readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, chase: null };
+  readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, race: null, chase: null };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
   onGalaxy: ((e: GalaxyEvent) => void) | null = null;
   readonly grid = new WarpGrid();
@@ -1104,6 +1107,8 @@ export class Renderer {
     const pilotScale = Math.sqrt(this.camZoom);
     fx.pilotScale = pilotScale;
     fx.crown = this.settings.crown;
+    const home = this.ghosts.draw(ctx, fx, world, pilotScale);
+    if (home) this.texts.add(home.x, home.y - 30, home.result === null ? 'YOUR GHOST STOPS HERE' : `YOUR GHOST: ${home.result.toFixed(1)} s`, GHOST_COLOR, 13, 1.6, true);
     this.balls.draw(ctx, world, (q) => pilotColors(world, q.pid, '', fx.paint).accent);
     fx.drawPlayers(ctx, world, dt, rdt, this.settings.trail);
     world2();

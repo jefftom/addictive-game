@@ -19,6 +19,7 @@ import { ultReady } from './game/ultimates';
 import { World, type PickRequest } from './game/world';
 import { checkAchievements } from './meta/achievements';
 import { dailyInfo } from './meta/daily';
+import { doorOpen } from './meta/doors';
 import { isFound, mateAboard, setMate, strandedMate } from './meta/mates';
 import { missionReward, missionText, missionsSatisfiedLive, refillMissions } from './meta/missions';
 import { buyModule, toggleModule } from './meta/modules';
@@ -31,6 +32,7 @@ import { applyHouse, houseBest, isBreak, surprise, tidyRules, toggleRule } from 
 import { applyDare, dareConfig, dareFrom, dareLink, dareRival, dareText, keepDare } from './meta/dare';
 import { decodeDare, encodeDare, type Dare } from './meta/darecode';
 import { MomentTape } from './meta/moments';
+import { GhostRace, GhostTape, dailyPace, ghostFlies, trialGhost } from './meta/ghosts';
 import { PAW, PAWS, PawTracker, findPaw, pawsFound, type PawId } from './meta/paws';
 import { Reel, ReelPlayer } from './meta/reel';
 import { SquadTape, squadAwards } from './meta/awards';
@@ -116,6 +118,9 @@ export class App {
   private nextBreak = 3600;
   private fps = 60;
   private tape = new RunTape();
+  /** A trial's flight, and the race with the best one so far. */
+  private ghostTape: GhostTape | null = null;
+  private race: GhostRace | null = null;
   /** The run being flown, as what was done in it, and its best moments: the highlights are made from both. */
   private log: RunLog | null = null;
   private moments = new MomentTape();
@@ -218,7 +223,11 @@ export class App {
         this.house = ['coffee'];
         this.startRun(false);
       },
+      regroup: () => this.openCoop(this.present()),
       lobbyMouse: (slot, action) => this.lobbyMouse(slot, action),
+      lobbyShort: (on) => {
+        if (this.state === 'lobby' && this.lobby?.setShort(on)) this.renderLobby();
+      },
       addBot: () => {
         if (this.lobby?.join('bot')) this.renderLobby();
       },
@@ -507,16 +516,22 @@ export class App {
     this.dropReel();
     this.tape = new RunTape();
     this.squadTape = new SquadTape();
-    // The Daily's best was flown under other rules than the best run on file.
-    this.chase = trial || house.length > 0 ? null : dare ? new Chase(dare.line, [dareRival(dare)]) : new Chase(daily ? null : this.save.pace[String(cfg.players.length)] ?? null);
+    // The Daily's best was flown under other rules than the best run on file, so it races its own.
+    const raceBest = this.save.settings.ghost;
+    const ghost = trial && raceBest ? trialGhost(this.save, trial) : null;
+    this.ghostTape = trial ? new GhostTape() : null;
+    this.race = ghost && new GhostRace(ghost);
+    this.chase = trial || house.length > 0 ? null : dare ? new Chase(dare.line, [dareRival(dare)]) : new Chase(daily ? (raceBest ? dailyPace(this.save, info.date) : null) : this.save.pace[String(cfg.players.length)] ?? null);
     this.renderer.arena.chase = this.chase?.hud ?? null;
     this.lessons = trial || squad || house.length > 0 ? null : new Lessons(this.save);
     this.lessonT = -1;
     this.renderer.hud.bestScore = best;
+    this.renderer.arena.race = this.race;
     this.renderer.arena.trialBest = trial ? this.save.trials[trial]?.best ?? null : null;
     this.onResize();
     this.renderer.setPaint(dare ? null : paintOf(cfg.ship, wornPaint(this.save, cfg.ship)).color);
     this.renderer.reset(this.world);
+    this.renderer.ghosts.set(trial && ghostFlies(trial) ? ghost : null, this.world);
     this.acc = 0;
     this.victoryShown = false;
     this.announced.clear();
@@ -560,9 +575,14 @@ export class App {
       this.tutorialStage = 0;
       this.ui.tutorial(null);
     }
-    if (isBreak(house)) this.ui.toast(`${RULES.coffee.name}: ${RULES.coffee.text}`, RULES.coffee.icon, true);
+    if (isBreak(house)) this.ui.toast(`${RULES.coffee.name}: ${squad ? 'The whole storm in four minutes. Every upgrade counts three times' : RULES.coffee.text}`, RULES.coffee.icon, true);
     else if (house.length > 0) this.ui.toast(`House rules: ${ruleNames(house)}`, '⚄', true);
     if (daily) this.ui.toast(`Daily Run: ${info.modifier.name}, ${info.modifier.text}`, '☀', true);
+    if (trial && ghost) {
+      const { met } = this.save.ghosts, kind = ghostFlies(trial) ? 'ship' : 'gap';
+      if (!met[kind]) this.ui.toast(kind === 'ship' ? 'The pale ship is you, on your best attempt so far' : '▲ is ahead of your best attempt so far, ▼ is behind it', '◌', true);
+      met[kind] = true;
+    }
     if (this.debug.warp > 0) {
       const w = this.world;
       while (w.time < this.debug.warp && !w.gameOver) {
@@ -574,6 +594,7 @@ export class App {
         }
         this.tape.frame(w);
         this.moments.frame(w, this.log.ticks);
+        this.ghostTape?.frame(w);
         if (w.coop) this.squadTape.frame(w, DT);
         w.events.length = 0;
       }
@@ -653,6 +674,7 @@ export class App {
   /** Books the attempt and offers the next one. Nothing else in the save moves. */
   private endTrial(trial: Trial): void {
     const summary = applyTrial(this.save, trial.def.id, trial.value, trial.done);
+    if (summary.newBest) this.save.ghosts.trials[trial.def.id] = this.ghostTape!.path();
     writeSave(this.save);
     this.link.unlocked(summary.achievements);
     this.state = 'results';
@@ -875,6 +897,7 @@ export class App {
     const left = !w.gameOver && !result.victory;
     const story = this.resultsStory(w, result.victory, left);
     if (!result.house) rememberRun(this.save, w, left);
+    if (summary.daily?.best) this.save.ghosts.daily = { date: this.dailyDate, pace: { at: this.chase!.tape.at, time: Math.round(w.time), score: w.score } };
     writeSave(this.save);
     this.link.unlocked(summary.achievements);
     this.link.runEnded();
@@ -988,7 +1011,9 @@ export class App {
     if (this.state !== 'title' && this.state !== 'results') return;
     this.audio.unlock();
     const remembered = this.save.coop.lastRoster.filter((r): r is RosterEntry => isRosterDevice(r.device));
-    const lobby = new CoopLobby(unlockedShips(this.save), this.save.ship, remembered);
+    const short = this.house.includes('coffee');
+    const lobby = new CoopLobby(unlockedShips(this.save), this.save.ship, remembered, short || doorOpen(this.save, 'break'));
+    lobby.short = short;
     for (const r of prejoin) lobby.join(r.device, r.ship);
     this.lobby = lobby;
     this.world = this.log = null;
@@ -1035,7 +1060,13 @@ export class App {
     if (roster.length < 2) return;
     this.save.coop.lastRoster = roster.filter((r) => r.device !== 'bot').map((r) => ({ device: r.device, ship: r.ship, assist: r.assist }));
     writeSave(this.save);
+    this.house = tidyRules([...this.house.filter((id) => id !== 'coffee'), ...(this.lobby!.short ? ['coffee'] : [])]);
     this.startRun(false, roster);
+  }
+
+  /** The last squad, less whoever unplugged their controller. */
+  private present(): RosterEntry[] {
+    return (this.lastCoopRoster ?? []).filter((r) => !isPadSlot(r.device) || this.input.padConnected(padIndex(r.device)));
   }
 
   /** Results "Play again": the same squad if every controller is still there, else the lobby. */
@@ -1046,7 +1077,7 @@ export class App {
       this.startRun(this.dailyRun);
       return;
     }
-    const present = roster.filter((r) => !isPadSlot(r.device) || this.input.padConnected(padIndex(r.device)));
+    const present = this.present();
     if (present.length === roster.length) this.startRun(false, roster);
     else this.openCoop(present);
   }
@@ -1402,6 +1433,8 @@ export class App {
     if (!w.trial) this.storyLink.frame(w, w.events);
     this.tape.frame(w);
     this.moments.frame(w, log.ticks);
+    this.ghostTape?.frame(w);
+    this.race?.frame(w, simDt);
     for (const id of this.paws.frame(w, simDt)) if (!forFun(w) && this.foundPaw(id)) this.story.signal({ kind: 'paw' });
     if (this.coop) this.squadTape.frame(w, simDt);
     this.climb(w, simDt);

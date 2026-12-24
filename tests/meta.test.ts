@@ -79,7 +79,7 @@ describe('save', () => {
     const { hardMode, ...settings } = old.settings;
     const captains = ['warden', 'hydra', 'voidheart'].filter((id) => old.achievements[id]);
     expect(hardMode).toBe(false);
-    expect(migrate(old)).toEqual({ ...old, settings: { ...settings, postfx: true, crown: true, gridMotion: old.settings.shake, vibration: 1, assist: 0 },
+    expect(migrate(old)).toEqual({ ...old, settings: { ...settings, postfx: true, crown: true, gridMotion: old.settings.shake, vibration: 1, assist: 0, ghost: true },
       transmission: { unlocked: false, letters: '', hinted: false, solved: false, revealed: false },
       story: { ...old.story, told: [], last: null, duels: {} },
       stats: { ...old.stats, ults: 0, signals: 0, couriers: 0 },
@@ -89,7 +89,7 @@ describe('save', () => {
       trials: {},
       modules: { owned: [], fitted: [] },
       mates: { flown: {}, aboard: null },
-      board: { best: 67890, paid: 6 }, pace: {}, dares: [], house: { on: [], best: {} }, paws: [] }); // the four-pilot squad's score
+      board: { best: 67890, paid: 6 }, pace: {}, dares: [], house: { on: [], best: {} }, paws: [], ghosts: { trials: {}, daily: null, met: { ship: false, gap: false } } }); // the four-pilot squad's score
     const store = new MemStore();
     store.setItem('shardstorm.save', JSON.stringify(old));
     expect(loadSave(store)).toEqual(migrate(old));

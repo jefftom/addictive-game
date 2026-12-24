@@ -103,6 +103,21 @@ describe('Coffee Break: every upgrade counts twice', () => {
     expect(w.players[0]!.build.tunes.hull).toBe(4);
   });
 
+  it('a squad stops for fewer cards that count three times', () => {
+    const players = [{ ship: 'spark' }, { ship: 'vanguard' }] as const;
+    const w = brew({ players: [...players] });
+    const long = new World(makeRunConfig({ seed: 5, rank: 5, players: [...players] }));
+    expect(w.xpNext).toBe(Math.round(4 * w.scaling.xpReq * RULE.coffee.squad.xp));
+    expect(w.xpNext).toBeGreaterThan(2 * long.xpNext);
+    const cards = Array.from({ length: 40 }, () => generateOffers(w, 3, false, 1)).flat();
+    const fresh = cards.find((o) => o.kind === 'weapon' && o.isNew)!;
+    expect(fresh).toMatchObject({ level: 3, from: 0 });
+    applyOffer(w, fresh, 1);
+    expect(w.players[1]!.build.weapons[1]!.level).toBe(3);
+    expect(w.players[0]!.build.weapons).toHaveLength(1);
+    expect(offerText(cards.find((o) => o.kind === 'passive')!)).toMatch(/\. Three times$/);
+  });
+
   it('a normal run knows nothing of it', () => {
     const w = new World(makeRunConfig({ seed: 5, rank: 5 }));
     for (const o of Array.from({ length: 40 }, () => generateOffers(w, 3)).flat()) {

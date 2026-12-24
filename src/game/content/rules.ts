@@ -46,9 +46,14 @@ export const RULE = {
   tidy: { reach: 7 },
   arsenal: { guns: 4, rate: 1.3 },
   double: { hull: 0.5 },
-  /** The storm's clock against the pilot's (`pace`), how much faster surges and elites come, and what makes up for it: cards that count `step` times, and captains with less hull. */
-  coffee: { pace: 2.5, events: 1.6, step: 2, captain: 0.6 },
+  /** The storm's clock against the pilot's (`pace`), how much faster surges and elites come, and what makes up for it: cards that count `step` times, and captains with less hull.
+   *  A squad stops for a pick per captain, so its levels take `xp` times as much and its cards count for more. */
+  coffee: { pace: 2.5, events: 1.6, step: 2, captain: 0.6, squad: { step: 3, xp: 2.5 } },
 } as const;
+
+/** What one upgrade card is worth. */
+export const cardStepOf = (cfg: Pick<RunConfig, 'rules' | 'players'>): number =>
+  !cfg.rules.includes('coffee') ? 1 : cfg.players.length > 1 ? RULE.coffee.squad.step : RULE.coffee.step;
 
 /** How many seconds of storm go by in one second of flying. */
 export const paceOf = (cfg: Pick<RunConfig, 'rules'>): number => (cfg.rules.includes('coffee') ? RULE.coffee.pace : 1);

@@ -178,8 +178,8 @@ it, nothing did. Two things now sit under the combo in every run but a Trial:
   calls in to complain, and the results screen pays 20 to 180 cores for it.
 - **The pace line.** "12s AHEAD OF BEST" compares the score with the best run's at the same moment.
   It reads in seconds, because score grows too fast for a difference in points to mean anything. It
-  waits 30 s, goes quiet once the best is beaten, and stays out of the Daily Run, whose best was
-  flown under other rules. Solo and each squad size race their own best.
+  waits 30 s and goes quiet once the best is beaten. Solo and each squad size race their own best, and a
+  second go at today's Daily races the best one of today, flown under the same rules.
 
 The rivals are story characters and the game says so. They are never dressed up as other players:
 no invented names, no "someone just beat you", no score that moves while you are away. The results
@@ -212,6 +212,12 @@ seed, no levels, no loot, no ultimate. Restarting takes one key (R).
 - The result screen always says how far off the next medal was. Leaving through the pause menu books nothing.
 - 20 of the 30 medals open the Laurel trail; nothing that affects a run is behind a medal.
 - The thresholds were set from bot runs, not people: expect to retune them after playtests.
+- **Ghosts** (`src/meta/ghosts.ts`). Every attempt at a trial meets the same storm, so the pilot's best one flies along.
+  How far ahead or behind stands beside the count: "▲12" in kills, or "▼0.8s" as a split at every gate and every percent
+  of the Warden's hull. In Ring Road, Cease Fire and Express Lane it is also a pale ship to see (`render/ghostfx.ts`),
+  which fades when it sits on the pilot's own and says where it stopped. Only there: a course or a circle keeps both
+  flights on one screen, while in the open they part within three seconds and the ship would never be seen. Six samples
+  a second, three bytes each, kept in the save on this device. A setting turns the races off, today's Daily included.
 
 ### First encounters
 
@@ -295,7 +301,7 @@ of them each day, all but Coffee Break; on the House Rules screen the player pic
 
 For when there is no time for a full run: three captains, four sectors and a victory in 4:00, with a button of its
 own on the title screen once somebody has flown a run. It is the seventeenth house rule (`coffee`), so it mixes with the
-others and works for a squad.
+others. A squad switches between the long storm and the short one in the lobby, from any captain's device.
 
 - **One clock for the pilot, one for the storm.** `world.time` stays in seconds; `world.age` is how old the storm is and
   runs 2.5 times as fast (`RULE.coffee.pace`). Everything that asks how far along the run is asks `age`: the
@@ -308,12 +314,16 @@ others and works for a squad.
   Levels and the Fleet Board belong to the long run. Seeing it through earns *Still Warm*.
 - Measured with bots, 20 runs each against the long run: a new player's gets to the end 7 times (8 in the long one), a
   middling one 14 (14), a veteran's 14 (15).
+- **A squad gets fewer, bigger cards.** Everybody picks in turn, so four captains would have stopped 36 times a minute for
+  a pick. A level takes a squad 2.5 times the XP and its cards count three times (`RULE.coffee.squad`). That is 13 picks
+  a minute for two captains and 26 for four, against 12 and 22 in the long run. Reaching the end, 20 bot runs each, short
+  against long: two new captains 9 (8), two middling ones 17 (20), four new ones 16 (12), four middling ones 18 (19).
 
 ### 3.5 Co-op (local, 2–4 captains)
 
 - **Screen.** A squad camera follows the team and zooms out to 1.45× as captains spread. Colour plus vector marks and P1–P4 tags identify each ship. Downed captains have a ghost hull and a dashed revive ring; nearby teammates fill it. The last captain gets a halo and a warning. Leash edges glow and arrows point to offscreen captains. Bottom panels show each captain's HP, dash, shield and build, or revive progress; they dim when a ship is underneath. Shared XP, timer, score and combo stay on top. The solo HUD is unchanged.
 
-- **Flow.** Title → Co-op → lobby: each device presses its join key, picks one of the save's unlocked ships, and readies up; 2 s after 2+ captains are ready the squad launches. Slots stay packed, so the P# and colour shown in the lobby are the ones flown (P1 ▲ cyan, P2 ● lime, P3 ■ azure, P4 ◆ white-violet). Results → Play again relaunches the same squad (or reopens the lobby if a controller is gone).
+- **Flow.** Title → Co-op → lobby: each device presses its join key, picks one of the save's unlocked ships, and readies up; any of them can switch the squad between the whole storm and a Coffee Break (R, Delete, Ⓧ or a click); 2 s after 2+ captains are ready the squad launches. Slots stay packed, so the P# and colour shown in the lobby are the ones flown (P1 ▲ cyan, P2 ● lime, P3 ■ azure, P4 ◆ white-violet). Results → Play again relaunches the same squad (or reopens the lobby if a controller is gone), and Back to the lobby brings everybody there to change ships or the length.
 - **Level-ups.** XP and level are shared. A team level-up opens a round where every captain picks once, P1→P4, on a screen headed by whose turn it is (number, colour, ship, round chips, that device's key hints); caches go to whoever collected them and are picked first. Only the picker's device steers; mouse clicks are always accepted.
 - **Downs.** A captain at 0 HP is downed; a teammate flying over them for ~2.5 s revives them. The run ends when everyone is down.
 - **Difficulty.** Each squad size has a row in `COOP_SCALING`: spawn budget, ordinary and boss HP, XP requirements, elite interval, surge/opening size and regular-enemy cap. Solo and 2P retain their established rows; task 4 tunes only 3P/4P. Spawn multipliers stay fixed, so score-normalized rewards do not change. The 4P regular cap reserves space for scheduled bosses within the 600-total performance limit.
@@ -945,6 +955,7 @@ grey-violet hull without engines, lights, shields or dash afterimages.
 | Dash | Space / LeftShift | RightShift / Numpad0 (RightCtrl in the desktop build only) | A / LB / RB / LT / RT |
 | Lobby join · ready | Space or E | Enter | A |
 | Lobby ship ◀ ▶ · leave | A / D · Q | ← / → · Backspace | d-pad · B |
+| Lobby 10:00 / 4:00 | R | Delete | X |
 | Level-up choose · take · direct · reroll | A / D · E · 1 2 3 · R | ← / → · Enter · Num1–3 · Backspace | d-pad · A · — · X |
 | Pause (anyone) | Esc / P | Esc / P | Start |
 

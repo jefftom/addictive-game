@@ -3,6 +3,7 @@ import { formatNumber } from '../core/math';
 import { MEDAL_NAMES, TRIALS, TRIAL_IDS, type Medal, type TrialDef } from '../game/content/trials';
 import { SHIPS } from '../game/content/ships';
 import type { TrialId } from '../game/types';
+import { ghostFlies } from '../meta/ghosts';
 import { achievementDef } from '../meta/achievements';
 import { isShipUnlocked } from '../meta/progression';
 import { TRAILS } from '../meta/rank';
@@ -103,6 +104,7 @@ export function trialEndHtml(r: TrialSummary, save: SaveData, touch: boolean): s
     <ol class="trial-ladder">${([1, 2, 3] as Medal[]).map((m) => `<li class="${m <= r.medal ? 'on' : ''}" style="--mc:${MEDAL_COLORS[m]}">${medal(m, m <= r.medal ? 'sm' : 'sm off')} ${trialValue(def, def.medals[m - 1]!)}</li>`).join('')}</ol>
     ${news}
     ${keep ? `<p class="dim trial-keep">${esc(keep)}</p>` : ''}
+    ${r.newBest && save.settings.ghost && ghostFlies(r.id) ? '<p class="dim trial-ghost">This attempt flies along as your ghost from now on.</p>' : ''}
     <div class="modal-actions">
       <button class="btn btn-primary" data-act="retry">Fly it again${touch ? '' : ' <span class="key">R</span>'}</button>
       ${following ? `<button class="btn" data-act="next" data-next="${following}">Next: ${esc(TRIALS[following].name)}</button>` : ''}
