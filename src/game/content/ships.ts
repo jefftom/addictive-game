@@ -89,6 +89,8 @@ export const BALL = {
   grow: 1.6, half: 130,
   /** Sizes worth shouting about. */
   steps: [1.3, 1.6, 1.9, 2.2],
+  /** A throw counts for `air` seconds: out and back once. Flatten `full` with one and the dash is given back. */
+  air: 1.2, full: 8,
   /**
    * Its ultimate: a ball `swell` times the size in circles up to `lead` wide, `spin` radians a second and `lash` a
    * hit, then a `slam` over `blast`. Captains take the usual share; the chain winds back in at `winch`.

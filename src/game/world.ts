@@ -124,6 +124,8 @@ export interface RunStats {
   /** Comets thrown, the most hits in a row on one, and the most one destroyed. */
   comets: number;
   bestVolley: number;
+  /** Most aliens flattened by one throw of the wrecking ball. */
+  bestThrow: number;
   bestStrike: number;
   /** Clouds lit, slingshots flown and strikes caught, and the most one cloud destroyed. */
   weather: Record<WeatherId, number>;
@@ -304,6 +306,7 @@ export class World {
     sulks: 0,
     comets: 0,
     bestVolley: 0,
+    bestThrow: 0,
     bestStrike: 0,
     weather: { gas: 0, sinkhole: 0, thunder: 0 },
     bestFlash: 0,
@@ -815,7 +818,7 @@ export class World {
       p.perfectThisDash = false;
       p.dashBuffer = 0;
       this.events.push({ t: 'dash', x: p.x, y: p.y, dx, dy, pid: p.pid });
-      lob(p);
+      lob(this, p);
     }
 
     if (p.dashT > 0) {

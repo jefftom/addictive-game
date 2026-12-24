@@ -1,5 +1,6 @@
 import type { GameEvent, UltId } from '../game/types';
 import { STRIKE } from '../game/content/comets';
+import { BALL } from '../game/content/ships';
 import { comboTier } from '../game/combo';
 import type { World } from '../game/world';
 import { Music } from './music';
@@ -482,6 +483,9 @@ export class AudioEngine {
           // One step deeper for every size.
           [196, 262, 330].forEach((f, i) => this.tone(f / (1 + 0.12 * ev.step), 0.3, { type: 'square', vol: 0.055, delay: i * 0.08 }));
           this.tone(70 - 6 * ev.step, 0.8, { type: 'sine', vol: 0.26, to: 34 });
+          break;
+        case 'thrown':
+          if (ev.n >= BALL.full) [523, 659, 784].forEach((f, i) => this.tone(f * (ev.n >= BALL.full * 2 ? 1.5 : 1), 0.18, { type: 'square', vol: 0.045, delay: i * 0.06 }));
           break;
         case 'cometend':
           if (ev.kills >= STRIKE) [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.24, { type: 'square', vol: 0.045, delay: 0.1 + i * 0.07 }));

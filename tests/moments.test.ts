@@ -68,6 +68,14 @@ describe('moments', () => {
     expect(reel[0]!.to - reel[0]!.at).toBeGreaterThanOrEqual(3 * S);
   });
 
+  it('shows the best throw of the wrecking ball from the moment it leaves', () => {
+    const thrown = (n: number) => ({ t: 'thrown', x: 0, y: 0, n, pid: 0 }) as GameEvent;
+    const reel = tape(9000, { 2000: [thrown(9)], 4000: [thrown(21)], 6000: [thrown(14)] }).reel(9000, null);
+    expect(reel).toMatchObject([{ kind: 'throw', title: '21 flattened with one throw', sub: 'Wide Load' }]);
+    expect(reel[0]!.from).toBeLessThan(4000 - 1.2 * S);
+    expect(reel[0]!.to).toBeGreaterThan(4000);
+  });
+
   it('keeps the best few in order, without overlap, and always the ending', () => {
     const at: Record<number, GameEvent[]> = {};
     for (const [i, name] of ['A', 'B', 'C', 'D', 'E', 'F'].entries()) at[2000 + i * 1000] = [{ t: 'bossdead', x: 0, y: 0, name }];

@@ -1,3 +1,4 @@
+import { BALL } from '../game/content/ships';
 import type { GameEvent } from '../game/types';
 
 /** One thump: the deep motor and the fine one (0..1), and how long. */
@@ -30,6 +31,7 @@ export function pulseOf(ev: GameEvent): { pulse: Pulse; pid: number | null } | n
     case 'ultready': return { pulse: p(0, 0.5, 45), pid: ev.pid };
     case 'ult': return { pulse: p(0.9, 0.9, 240), pid: ev.pid };
     case 'clang': return ev.v > 700 ? { pulse: p(0.5, 0.3, 45), pid: ev.pid } : null;
+    case 'thrown': return ev.n >= BALL.full ? { pulse: p(0.9, 0.7, 130), pid: ev.pid } : null;
     case 'ultend': return ev.id === 'reddot' || ev.id === 'swing' ? { pulse: p(1, 0.6, 200), pid: ev.pid } : null;
     case 'tagteam': return { pulse: p(1, 1, 320), pid: null };
     case 'tagend': return ev.r > 0 ? { pulse: p(1, 0.6, 260), pid: null } : null;

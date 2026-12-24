@@ -69,6 +69,8 @@ export interface RunResult {
   /** Destroyed with comets (team value), and the most hits in a row on one. */
   cometKills?: number;
   volley?: number;
+  /** Most aliens flattened by one throw of the wrecking ball. */
+  bestThrow?: number;
   /** Destroyed by local weather (team value), and how many kinds of it were put to use. */
   weatherKills?: number;
   weathers?: number;
@@ -139,6 +141,7 @@ export function resultFromWorld(world: World): RunResult {
     ...(world.coop ? { tags: Math.max(...world.players.map((p) => p.run.tags)) } : {}),
     cometKills: ps.reduce((n, p) => n + p.run.cometKills, 0),
     volley: world.runStats.bestVolley,
+    bestThrow: world.runStats.bestThrow,
     weatherKills: ps.reduce((n, p) => n + p.run.weatherKills, 0),
     weathers: Object.values(world.runStats.weather).filter((n) => n > 0).length,
     shaves: ps.reduce((n, p) => n + p.run.shaves, 0),

@@ -331,6 +331,13 @@
       "hidden": false
     },
     {
+      "id": "gerald",
+      "apiName": "ACH_GERALD",
+      "displayName": "Gerald Says Hello",
+      "description": "Flatten 20 aliens with one throw of the wrecking ball",
+      "hidden": false
+    },
+    {
       "id": "ninelives",
       "apiName": "ACH_NINELIVES",
       "displayName": "Nine Lives",

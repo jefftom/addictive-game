@@ -54,8 +54,8 @@ export const TRIALS: Record<TrialId, TrialDef> = {
     tune: (s) => { s.maxHp = 60; },
   },
   derby: {
-    id: 'derby', name: 'Demolition Derby', icon: '◍', color: '#d2ff7a', goal: 'most', unit: 'flattened', limit: 60, medals: [150, 300, 500],
-    text: 'No guns, one wrecking ball. Flatten them', tip: 'Dash at a crowd and the ball goes through it, then comes back through the rest. It grows as you go.',
+    id: 'derby', name: 'Demolition Derby', icon: '◍', color: '#d2ff7a', goal: 'most', unit: 'flattened', limit: 60, medals: [180, 380, 580],
+    text: 'No guns, one wrecking ball. Flatten them', tip: 'Dash at a crowd: the ball goes through it and comes back for the rest. Flatten 8 at once and the dash is free.',
     needs: 0, age: 50, sector: 1, seed: 1610, ship: 'tug', weapons: [],
     tune: (s) => { s.dashCooldown = 1.4; s.maxHp = 120; },
   },

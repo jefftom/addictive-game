@@ -523,6 +523,9 @@ export interface Ball {
   len: number;
   /** Aliens it has flattened: it grows on them. */
   fed: number;
+  /** A throw still in the air: seconds it counts for, and aliens flattened so far. */
+  air: number;
+  bag: number;
   hits: { id: number; t: number }[];
 }
 
@@ -734,6 +737,8 @@ export type GameEvent =
   | { t: 'clang'; x: number; y: number; v: number; pid: number }
   /** The ball reached the next size worth shouting about, 1 up. */
   | { t: 'grown'; step: number; pid: number }
+  /** A throw is over: `n` aliens flattened by it. */
+  | { t: 'thrown'; x: number; y: number; n: number; pid: number }
   | { t: 'tagteam'; pids: number[] }
   /** `r` is 0 when the rope tore because a captain went down. */
   | { t: 'tagend'; x: number; y: number; r: number; kills: number }

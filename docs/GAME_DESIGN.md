@@ -188,7 +188,7 @@ seed, no levels, no loot, no ultimate. Restarting takes one key (R).
 | Ring Road | Fly 36 gates, fastest | 45 / 34 / 27 s | open |
 | Full Contact | Kills with the dash only, 60 s | 130 / 230 / 340 | open |
 | Cease Fire | No guns; survive inside a circle | 25 / 40 / 60 s | open |
-| Demolition Derby | No guns; Gerald the wrecking ball does it, 60 s | 150 / 300 / 500 | open |
+| Demolition Derby | No guns; Gerald the wrecking ball does it, 60 s | 180 / 380 / 580 | open |
 | Don't Let Go | Longest combo, 75 s | 90 / 170 / 250 | 1 medal |
 | Ten-Pin Alley | No guns; ten comets to bowl them over with | 130 / 220 / 330 | 2 medals |
 | Repo Day | Loot Couriers shot down, 75 s | 8 / 14 / 20 | 3 medals |
@@ -354,7 +354,8 @@ chain and keeps his momentum, so a hard turn whips him round and tight circles w
 full speed on five times the chain, and the chain snaps him back through whatever was left. He hurts by speed (from
 nothing at a crawl to one hit for anything ordinary), follows enemy hull growth, knocks shots away on a good swing, and
 bounces off captains, who take 40%. Every alien he flattens makes him bigger, quickly at first and never quite 2.6
-times, with a call-out at four sizes. He starts each run small again.
+times, with a call-out at four sizes. He starts each run small again. What a throw flattens within 1.2 s is counted over
+the ball, and eight or more give the dash back, so a crowd read well is one throw after another.
 
 Each ship's **ultimate** (`content/ults.ts`, `ultimates.ts`). Damage follows enemy
 hull growth so a late ultimate clears a screen like an early one; capital ships take

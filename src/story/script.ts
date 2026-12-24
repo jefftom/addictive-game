@@ -24,7 +24,7 @@ export type BarkTrigger =
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
-  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'fusion' | 'tag' | 'grown' | 'route' | 'sulk' | 'strike' | 'volley'
+  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'fusion' | 'tag' | 'grown' | 'thrown' | 'route' | 'sulk' | 'strike' | 'volley'
   | 'paw' | 'wx_gas' | 'wx_sinkhole' | 'wx_thunder' | 'flashover' | 'charged';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
@@ -656,6 +656,14 @@ export const STORY: StoryScript = {
       { speaker: AI, text: 'Gerald is on a roll! He is also on a chain. 8/10.' },
       { speaker: V, text: 'THAT BALL IS WEARING MY SOLDIERS! MAKE IT TAKE THEM OFF!' },
       { speaker: 'wallop', text: "He's a growing lad! I'm terribly sorry about the growing!" },
+    ],
+    thrown: [
+      { speaker: 'wallop', text: 'Oh dear. That was rather a lot of you. My apologies, all!' },
+      { speaker: 'wallop', text: "Gerald says hello! He only knows the one way, I'm afraid." },
+      { speaker: ENG, text: 'ONE THROW! Best thing I ever welded to anything!' },
+      { speaker: COM, text: 'I had to turn the volume down for that one. Again, please!' },
+      { speaker: SCI, text: 'Fascinating. They are now one layer thick.' },
+      { speaker: V, text: 'WHO PARKS A BALL IN MY ARMADA? AT THAT SPEED?' },
     ],
     resonance: [
       { speaker: SCI, text: 'Your relics are resonating. That is either a synergy or a fire.' },

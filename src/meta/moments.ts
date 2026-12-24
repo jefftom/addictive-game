@@ -1,6 +1,7 @@
 import { STRIKE } from '../game/content/comets';
 import { FUSIONS } from '../game/content/fusions';
 import { FLASHOVER } from '../game/content/weather';
+import { SHIPS } from '../game/content/ships';
 import { TAG, ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import type { FusionId } from '../game/types';
@@ -8,7 +9,7 @@ import type { World } from '../game/world';
 
 /** A stretch of a run worth watching again. Times are in ticks, as in the run's recording. */
 export interface Moment {
-  kind: 'burst' | 'captain' | 'escape' | 'shaves' | 'comet' | 'flash' | 'fusion' | 'loop' | 'tag' | 'back' | 'won' | 'end';
+  kind: 'burst' | 'captain' | 'escape' | 'shaves' | 'comet' | 'flash' | 'fusion' | 'loop' | 'tag' | 'throw' | 'back' | 'won' | 'end';
   from: number;
   /** The beat it is all about: played in slow motion. */
   at: number;
@@ -30,6 +31,8 @@ const SHAVE_GAP = 1.6 * SECOND;
 const MIN_SHAVES = 4;
 /** Aliens in one Ring of Fire. */
 const MIN_LOOP = 10;
+/** Aliens under one throw of the wrecking ball. */
+const MIN_THROW = 12;
 /** Aliens on one rope. */
 const MIN_ROPE = 15;
 
@@ -58,6 +61,7 @@ export class MomentTape {
   private fusion: Scored | null = null;
   private loop: Scored | null = null;
   private rope: Scored | null = null;
+  private flat: Scored | null = null;
 
   /** Call after every batch of ticks, before the world's events are cleared. */
   frame(w: World, tick: number): void {
@@ -72,6 +76,7 @@ export class MomentTape {
       else if (ev.t === 'gasend') this.flashover(tick, ev.kills);
       else if (ev.t === 'fusion') this.wired(tick, ev.id);
       else if (ev.t === 'tagend') this.roped(w, tick, ev.kills);
+      else if (ev.t === 'thrown') this.flattened(tick, ev.n);
       else if (ev.t === 'loop') this.ringed(tick, ev.n);
       else if (ev.t === 'shave') this.nearMiss(tick);
       else if (ev.t === 'hurt') this.hurt(w, ev.pid, tick);
@@ -121,6 +126,12 @@ export class MomentTape {
     this.loop = clip('loop', tick, `${n} inside one loop`, FUSIONS.ringoffire.name, Math.min(92, score), 3.5, 1.4);
   }
 
+  private flattened(tick: number, n: number): void {
+    const score = 44 + n * 1.5;
+    if (n < MIN_THROW || score <= (this.flat?.score ?? 0)) return;
+    this.flat = clip('throw', tick - 0.7 * SECOND, `${n} flattened with one throw`, SHIPS.tug.name, Math.min(92, score), 2.2, 1.6);
+  }
+
   /** A tag team, from the moment the rope went up to the blast. */
   private roped(w: World, tick: number, n: number): void {
     // Two captains did this on purpose, so it goes before the burst of kills it usually is as well.
@@ -159,7 +170,7 @@ export class MomentTape {
 
   /** The reel, in the order it happened. `lost` says what ended the run, when something did. */
   reel(end: number, lost: string | null): Moment[] {
-    const all = [...this.found, this.burst, this.escape, this.shaves, this.comet, this.flash, this.fusion, this.loop, this.rope].filter((m) => m !== null).filter((m) => m.at <= end);
+    const all = [...this.found, this.burst, this.escape, this.shaves, this.comet, this.flash, this.fusion, this.loop, this.rope, this.flat].filter((m) => m !== null).filter((m) => m.at <= end);
     all.sort((a, b) => b.score - a.score || b.at - a.at);
     const out: Moment[] = lost === null ? [] : [{ kind: 'end', from: Math.max(0, end - 4.5 * SECOND), at: end, to: end, title: 'How it ended', sub: lost }];
     for (const { score: _, ...m } of all) {

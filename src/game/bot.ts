@@ -1,5 +1,6 @@
 import { atan2, cos, hypot, sin } from '../core/dmath';
 import type { Rng } from '../core/rng';
+import { bestLane } from './ball';
 import { REVIVE_RADIUS } from './content/coop';
 import { BEACON } from './content/signals';
 import { GAS, HOLE, THUNDER } from './content/weather';
@@ -251,6 +252,16 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
         if (!ripe || d > f.r * 0.9 || p.dashT > 0 || p.dashCharges < 1 || !rng.chance(0.05 + 0.3 * opts.skill)) continue;
         bowl = true;
       }
+    }
+  }
+
+  // A wrecking ball: throw it down the fullest lane.
+  if (p.ball && !reviving && !ram && !bowl && p.dashT <= 0 && p.dashCharges >= 1 && rng.chance(0.03 + 0.12 * opts.skill)) {
+    const lane = bestLane(world, p);
+    if (lane.n >= 5 + 4 * opts.skill) {
+      bowl = true;
+      fx = lane.x;
+      fy = lane.y;
     }
   }
 

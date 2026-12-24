@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ballRadius, ballSize, chainLength } from '../src/game/ball';
+import { ballRadius, bestLane, ballSize, chainLength } from '../src/game/ball';
 import { BALL, SHIPS, SHIP_IDS } from '../src/game/content/ships';
 import { ULTS } from '../src/game/content/ults';
 import { makeRunConfig } from '../src/game/runconfig';
@@ -139,6 +139,35 @@ describe('the Wide Load', () => {
     expect(ballSize(60) - 1).toBeGreaterThan(ballSize(120) - ballSize(60));
     expect(ballSize(1e6)).toBeLessThan(1 + BALL.grow);
     expect(ballSize(1e6)).toBeGreaterThan(BALL.steps.at(-1)!);
+  });
+
+  it('counts what one throw flattens, and a full one gives the dash back', () => {
+    const throwAt = (n: number): { evs: GameEvent[]; w: World } => {
+      const w = sky();
+      const p = w.players[0]!;
+      for (let i = 0; i < n; i++) post(w, p.x + 230 + i * 24, p.y, 1).mass = 1;
+      const evs = play(w, BALL.air + 0.1, (i) => ({ ...EAST, mx: i === 0 ? 1 : 0, dash: i === 0 }));
+      return { evs, w };
+    };
+    const few = throwAt(BALL.full - 1);
+    expect(few.evs.filter((e) => e.t === 'thrown').map((e) => e.n)).toEqual([BALL.full - 1]);
+    expect(few.w.players[0]!.dashCharges).toBe(0);
+    const full = throwAt(BALL.full + 1);
+    expect(full.evs.filter((e) => e.t === 'thrown').map((e) => e.n)).toEqual([BALL.full + 1]);
+    expect(full.evs.filter((e) => e.t === 'dashready')).toHaveLength(1);
+    expect(full.w.players[0]!.dashCharges).toBe(1);
+    expect(full.w.runStats.bestThrow).toBe(BALL.full + 1);
+    // A throw that hits nothing is not worth a word.
+    expect(throwAt(0).evs.some((e) => e.t === 'thrown')).toBe(false);
+  });
+
+  it('knows its fullest lane', () => {
+    const w = sky();
+    const p = w.players[0]!;
+    for (let i = 0; i < 6; i++) post(w, p.x, p.y + 90 + i * 30);
+    post(w, p.x + 200, p.y);
+    const lane = bestLane(w, p);
+    expect([Math.round(lane.x), Math.round(lane.y), lane.n]).toEqual([0, 1, 6]);
   });
 
   it('grows with reach', () => {

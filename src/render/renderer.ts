@@ -2,7 +2,7 @@ import { TAU, clamp, formatNumber, lerp } from '../core/math';
 import { dashLayout, TOUCH_RADIUS, ultLayout } from '../core/touch';
 import { COMBO_TIERS } from '../game/combo';
 import { MAX_PLAYERS, PLAYER_COLORS, PLAYER_MARKS, ZOOM_MAX } from '../game/content/coop';
-import { SHIPS, livesLeft } from '../game/content/ships';
+import { BALL, SHIPS, livesLeft } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import type { GameEvent } from '../game/types';
@@ -40,7 +40,7 @@ import { DarkFx } from './dark';
 import { PawFx } from './pawfx';
 import { TagFx } from './tagfx';
 import { BallFx } from './ballfx';
-import { BALL } from '../game/content/ships';
+import { ballRadius } from '../game/ball';
 import { Particles } from './particles';
 import { PostFx, flashBudget, lowHpPressure, type FxQuality } from './postfx';
 import { SpriteCache, makeGlowDot, type SpriteShape } from './sprites';
@@ -587,6 +587,12 @@ export class Renderer {
         case 'grown':
           P.ring(at(ev.pid).ball!.x, at(ev.pid).ball!.y, 40, SHIPS.tug.color, 26);
           this.callouts.add(GERALD[ev.step - 1]!, SHIPS.tug.color, 0.8, ev.step === 1 ? 'He grows on every alien he flattens' : '', 1.5);
+          break;
+        case 'thrown':
+          if (ev.n >= BALL.full) {
+            this.texts.add(ev.x, ev.y - ballRadius(at(ev.pid)) - 16, `FLATTENED ×${ev.n}`, SHIPS.tug.color, Math.min(24, 13 + ev.n * 0.5), 1, true);
+            P.ring(at(ev.pid).x, at(ev.pid).y, 26, SHIPS.tug.color, 24);
+          }
           break;
         case 'cometend':
           if (ev.kills >= STRIKE) this.callouts.add(`${ev.kills >= STRIKE * 2.5 ? 'PERFECT GAME' : 'STRIKE'} · ${ev.kills}`, COMET_COLORS[1], 0.85, coop ? `${ev.kills} with one comet · P${ev.pid + 1}` : `${ev.kills} with one comet`, 1.5);

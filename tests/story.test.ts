@@ -112,6 +112,7 @@ const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   route: (d) => d.onEvent({ t: 'route', id: 'rush', x: 0, y: 0, pid: 0 }),
   tag: (d) => d.onEvent({ t: 'tagteam', pids: [0, 1] }),
   grown: (d) => d.onEvent({ t: 'grown', step: 1, pid: 0 }),
+  thrown: (d) => d.onEvent({ t: 'thrown', x: 0, y: 0, n: 12, pid: 0 }),
   sulk: (d) => d.onEvent({ t: 'heckle', x: 0, y: 0, pid: 0, sulk: true }),
   relic: (d) => d.signal({ kind: 'relic' }),
   cache: (d) => d.onEvent({ t: 'pickup', kind: 'cache', value: 1, pid: 0 }),

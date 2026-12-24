@@ -5,7 +5,7 @@ import type { Ball, Enemy } from './types';
 import { hullScale, inReach } from './ultimates';
 import type { PlayerState, World } from './world';
 
-export const newBall = (x: number, y: number): Ball => ({ x, y, vx: 0, vy: 0, len: BALL.chain, fed: 0, hits: [] });
+export const newBall = (x: number, y: number): Ball => ({ x, y, vx: 0, vy: 0, len: BALL.chain, fed: 0, air: 0, bag: 0, hits: [] });
 
 export const ballSize = (fed: number): number => 1 + (BALL.grow * fed) / (fed + BALL.half);
 const sizeOf = (p: PlayerState): number => (p.ball ? ballSize(p.ball.fed) : 1) * Math.sqrt(p.stats.area);
@@ -20,6 +20,7 @@ export function updateBalls(world: World, dt: number): void {
     if (!b) continue;
     for (const h of b.hits) h.t -= dt;
     b.hits = b.hits.filter((h) => h.t > 0);
+    if (b.air > 0 && (b.air -= dt) <= 0) land(world, p, b);
     // The ultimate has the ball on a much longer lead.
     if (p.ult === 'swing' && p.ultT > 0 && world.isUp(p)) continue;
     const slow = 1 - BALL.drag * dt;
@@ -86,17 +87,47 @@ function smash(world: World, p: PlayerState, b: Ball, e: Enemy, base: number, v:
 }
 
 /** A dash lets the ball fly: past the ship, out to the end of a much longer chain, and back. */
-export function lob(p: PlayerState): void {
+export function lob(world: World, p: PlayerState): void {
   const b = p.ball;
   if (!b || (p.ult === 'swing' && p.ultT > 0)) return;
+  if (b.air > 0) land(world, p, b);
+  b.air = BALL.air;
+  b.bag = 0;
   b.vx = p.dashDirX * BALL.max;
   b.vy = p.dashDirY * BALL.max;
   b.len = Math.max(b.len, BALL.lob * Math.sqrt(p.stats.area));
   b.hits = [];
 }
 
+/** The count for one throw. */
+function land(world: World, p: PlayerState, b: Ball): void {
+  b.air = 0;
+  world.runStats.bestThrow = Math.max(world.runStats.bestThrow, b.bag);
+  if (b.bag > 0) world.events.push({ t: 'thrown', x: b.x, y: b.y, n: b.bag, pid: p.pid });
+}
+
+/** The way to throw it that goes through the most aliens, and how many that is. */
+export function bestLane(world: World, p: PlayerState): { x: number; y: number; n: number } {
+  const best = { x: 0, y: 0, n: 0 };
+  const wide = ballRadius(p) + 12;
+  const long = BALL.lob * 0.7;
+  for (let i = 0; i < 16; i++) {
+    const x = cos((i / 16) * TAU);
+    const y = sin((i / 16) * TAU);
+    let n = 0;
+    for (const e of world.enemies) {
+      const f = (e.x - p.x) * x + (e.y - p.y) * y;
+      if (!e.dead && f > 0 && f < long && Math.abs((e.y - p.y) * x - (e.x - p.x) * y) < wide) n++;
+    }
+    if (n > best.n) Object.assign(best, { x, y, n });
+  }
+  return best;
+}
+
 function feed(world: World, p: PlayerState, b: Ball, e: Enemy): void {
   if (!e.dead) return;
+  // A good throw pays for the next one.
+  if (b.air > 0 && ++b.bag === BALL.full) world.returnDash(p);
   const was = ballSize(b.fed);
   const now = ballSize(++b.fed);
   const step = BALL.steps.findIndex((s) => was < s && now >= s);
@@ -109,6 +140,7 @@ export function startSwing(p: PlayerState): void {
   p.ball ??= newBall(p.x - p.facingX * BALL.chain, p.y - p.facingY * BALL.chain);
   p.ultPhase = atan2(p.ball.y - p.y, p.ball.x - p.x);
   p.ball.hits = [];
+  p.ball.air = 0;
 }
 
 /** Wider and wider circles; the last one comes down as a blast where the ball is. */
