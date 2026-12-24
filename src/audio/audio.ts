@@ -405,6 +405,9 @@ export class AudioEngine {
             this.noiseBurst(0.08, { type: 'highpass', freq: 4000, vol: 0.08 });
           }
           break;
+        case 'swat':
+          if (this.ok('swat', 0.06)) this.tone(2200, 0.05, { type: 'triangle', vol: 0.05, to: 3000 });
+          break;
         case 'explode':
           if (this.ok('explode', 0.05)) this.noiseBurst(0.3, { freq: 900, to: 90, vol: 0.28 });
           break;

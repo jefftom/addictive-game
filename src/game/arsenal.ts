@@ -1,7 +1,9 @@
 import { atan2, cos, hypot, sin } from '../core/dmath';
 import { TAU } from '../core/math';
+import { REFIT } from './content/refits';
 import { weaponStats, type WeaponStats } from './content/weapons';
-import type { Enemy, Patch, Projectile, Sentry, WeaponInstance } from './types';
+import { chill, hasRefit, throwAgain, updateDocks } from './refits';
+import type { Enemy, Patch, Projectile, Sentry, Strike, WeaponInstance } from './types';
 import type { PlayerState, World } from './world';
 
 /** How far apart two buoys may be and still share a beam. */
@@ -45,6 +47,8 @@ export function fireDisc(world: World, p: PlayerState, w: WeaponInstance, st: We
       dead: false,
       owner: p.pid,
       back: false,
+      again: hasRefit(w, 'roundtrip'),
+      bang: hasRefit(w, 'turningpoint'),
     });
   }
   return true;
@@ -63,13 +67,15 @@ export function steerDisc(world: World, pr: Projectile, dt: number): void {
   if (!pr.back) {
     pr.back = true;
     pr.hits.length = 0;
+    if (pr.bang) world.explode(pr.x, pr.y, REFIT.turning.r, pr.damage * REFIT.turning.damage, '#5fe0b0', -1, pr.owner);
   }
   const p = world.players[pr.owner]!;
   const dx = p.x - pr.x;
   const dy = p.y - pr.y;
   const d = hypot(dx, dy);
   if (d < p.r + pr.r) {
-    pr.dead = true;
+    if (pr.again) throwAgain(world, pr);
+    else pr.dead = true;
     return;
   }
   const v = Math.min(pr.speed * 1.3, 80 - pr.turn * pr.speed * 2.4);
@@ -102,10 +108,13 @@ function updateSentries(world: World, dt: number): void {
   if (world.sentries.length === 0) return;
   for (const b of world.sentries) {
     b.life -= dt;
-    if (b.life <= 0) continue;
     const p = world.players[b.owner]!;
     const w = p.build.weapons.find((x) => x.id === 'buoys');
     if (!w) continue;
+    if (b.life <= 0) {
+      if (hasRefit(w, 'deadman')) world.explode(b.x, b.y, REFIT.deadman.r * p.stats.area, weaponStats('buoys', w.level, w.evolved).damage * REFIT.deadman.damage, '#8fb8ff', -1, p.pid);
+      continue;
+    }
     b.fireT -= dt;
     if (b.fireT > 0) continue;
     const st = weaponStats('buoys', w.level, w.evolved);
@@ -189,17 +198,20 @@ export function fireWake(world: World, p: PlayerState, w: WeaponInstance, st: We
   if (hypot(p.vx, p.vy) * st.cooldown < WAKE_STEP * 0.6) return false;
   const s = p.stats;
   const life = st.duration * s.duration;
+  const burner = p.dashT > 0 && hasRefit(w, 'afterburner');
   world.patches.push({
     x: p.x,
     y: p.y,
-    r: st.area * Math.sqrt(s.area) * (1 + 0.15 * s.amount),
+    r: st.area * Math.sqrt(s.area) * (1 + 0.15 * s.amount) * (burner ? REFIT.burner.r : 1),
     life,
     max: life,
     tickT: 0,
     every: st.extra,
-    damage: st.damage,
+    damage: st.damage * (burner ? REFIT.burner.damage : 1),
     evolved: w.evolved,
     owner: p.pid,
+    sticky: hasRefit(w, 'stickyfloor'),
+    hot: burner,
   });
   return true;
 }
@@ -222,6 +234,7 @@ function burn(world: World, f: Patch): void {
     e.wakeHitT[f.owner] = world.time;
     const [dmg, crit] = world.rollDamage(f.damage, f.owner);
     world.damageEnemy(e, dmg, crit, 0, 0, 0, false, f.owner);
+    if (f.sticky) chill(e, 0.6);
     if (f.evolved && e.dead && world.rng.chance(REPAIR_CHANCE)) world.heal(1, f.owner);
   }
 }
@@ -245,6 +258,7 @@ export function fireStarfall(world: World, p: PlayerState, w: WeaponInstance, st
   const near = world.enemies.filter((e) => !e.dead && hypot(e.x - p.x, e.y - p.y) < st.extra);
   if (near.length === 0) return false;
   const count = st.count + s.amount;
+  const twinkle = hasRefit(w, 'twinkle');
   for (let i = 0; i < count; i++) {
     const e = world.rng.pick(near);
     const d = hypot(p.x - e.x, p.y - e.y) || 1;
@@ -261,9 +275,24 @@ export function fireStarfall(world: World, p: PlayerState, w: WeaponInstance, st
       damage: st.damage,
       evolved: w.evolved,
       owner: p.pid,
+      twinkle,
     });
   }
+  if (hasRefit(w, 'bigone')) {
+    const { every, r, damage, fall } = REFIT.bigone;
+    w.phase = (w.phase + 1) % every;
+    if (w.phase === 0) {
+      const e = world.rng.pick(near);
+      world.strikes.push({ x: e.x, y: e.y, r: st.area * s.area * r, t: st.duration * fall, fuse: st.duration * fall, damage: st.damage * damage, evolved: w.evolved, owner: p.pid });
+    }
+  }
   return true;
+}
+
+/** Twinkle, Twinkle: half the time, so a run of them fizzles out by itself. */
+function callNext(world: World, s: Strike): void {
+  const e = world.nearestEnemy(s.x, s.y, REFIT.twinkle.reach);
+  if (e) world.strikes.push({ ...s, x: e.x, y: e.y, t: REFIT.twinkle.fall, fuse: REFIT.twinkle.fall });
 }
 
 function updateStrikes(world: World, dt: number): void {
@@ -274,6 +303,7 @@ function updateStrikes(world: World, dt: number): void {
     const before = world.runStats.kills;
     world.explode(s.x, s.y, s.r, s.damage, s.evolved ? '#ffe9a8' : '#b9a8ff', -1, s.owner);
     if (s.evolved && world.runStats.kills > before && world.rng.chance(WISH_CHANCE)) world.dropPickup('core', s.x, s.y, 1);
+    if (s.twinkle && world.runStats.kills > before && world.rng.chance(REFIT.twinkle.chance)) callNext(world, s);
   }
   world.strikes = world.strikes.filter((s) => s.t > 0);
 }
@@ -281,6 +311,7 @@ function updateStrikes(world: World, dt: number): void {
 /** Everything the newer weapons leave standing on the field. */
 export function updateArsenal(world: World, dt: number): void {
   updateSentries(world, dt);
+  updateDocks(world, dt);
   updateFences(world, dt);
   updatePatches(world, dt);
   updateStrikes(world, dt);

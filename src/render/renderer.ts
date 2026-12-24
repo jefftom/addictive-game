@@ -529,6 +529,9 @@ export class Renderer {
         case 'arc':
           this.arcs.add(ev.points, ev.evolved);
           break;
+        case 'swat':
+          P.burst(ev.x, ev.y, WEAPONS.orbit.color, 5, 150, 0.25, 2);
+          break;
         case 'explode':
           if (ev.r >= 60) this.wave(ev.x, ev.y, ev.r * 1.8, 9, 0.4, 0.08, Math.max(18, ev.r * 0.2));
           // Layered explosion (flash + rings + sparks + embers) is drawn by EntityFx.
@@ -826,6 +829,7 @@ export class Renderer {
     // ── Additive layer: beams, projectiles, bullets, blades, particles ──
     ctx.globalCompositeOperation = 'lighter';
     for (const b of world.beams) {
+      if (b.t < 0) continue;
       const kk = b.t / b.duration;
       const fade = kk > 1 ? Math.max(0, 1 - (b.t - b.duration) / 0.2) : 1;
       const widthK = kk < 0.15 ? kk / 0.15 : 1;

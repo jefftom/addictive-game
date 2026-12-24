@@ -3,6 +3,7 @@ import { AFFIXES, AFFIX_IDS } from '../game/content/affixes';
 import { BOSS_KINDS, BOSS_SCHEDULE, ENEMIES } from '../game/content/enemies';
 import { OVERLORD_AT } from '../game/facetius';
 import { PASSIVES, RELICS, RELIC_IDS } from '../game/content/passives';
+import { REFITS, REFIT_IDS } from '../game/content/refits';
 import { RESONANCES, RESONANCE_IDS } from '../game/content/resonances';
 import { ROUTES, ROUTE_IDS } from '../game/content/routes';
 import { SIGNALS, SIGNAL_IDS } from '../game/content/signals';
@@ -12,7 +13,7 @@ import type { EnemyKind } from '../game/types';
 import type { World } from '../game/world';
 import type { SaveData } from './save';
 
-export type GuideGroup = 'enemy' | 'captain' | 'twist' | 'signal' | 'route' | 'weapon' | 'evolution' | 'relic' | 'resonance';
+export type GuideGroup = 'enemy' | 'captain' | 'twist' | 'signal' | 'route' | 'weapon' | 'evolution' | 'refit' | 'relic' | 'resonance';
 
 export interface GuideEntry {
   /** `group:id`; also the key in `save.guide`. */
@@ -85,6 +86,10 @@ export const GUIDE: readonly GuideEntry[] = [
     const w = WEAPONS[id];
     return { key: `evolution:${id}`, group: 'evolution', name: w.evolvedName, icon: w.icon, color: '#ffd23f', text: w.evolvedBlurb, hint: `Max ${w.name} and carry ${PASSIVES[w.evolvesWith].name}` };
   }),
+  ...REFIT_IDS.map((id): GuideEntry => {
+    const w = WEAPONS[REFITS[id].weapon];
+    return { key: `refit:${id}`, group: 'refit', name: REFITS[id].name, icon: w.icon, color: w.color, text: `${REFITS[id].text}.`, hint: `Get ${w.name} to its top level` };
+  }),
   ...RELIC_IDS.map((id): GuideEntry => ({ key: `relic:${id}`, group: 'relic', ...pickDef({ color: '#ffe08a', ...RELICS[id] }), hint: 'Found in caches and, from rank 3, level-ups' })),
   ...RESONANCE_IDS.map((id): GuideEntry => {
     const r = RESONANCES[id];
@@ -104,6 +109,7 @@ export const GUIDE_GROUPS: readonly { id: GuideGroup; title: string }[] = [
   { id: 'route', title: 'Routes' },
   { id: 'weapon', title: 'Weapons' },
   { id: 'evolution', title: 'Evolutions' },
+  { id: 'refit', title: 'Refits' },
   { id: 'relic', title: 'Relics' },
   { id: 'resonance', title: 'Resonances' },
 ];
@@ -136,6 +142,7 @@ export function guideFinds(world: World): Record<string, number> {
     for (const w of p.build.weapons) {
       out[`weapon:${w.id}`] = 1;
       if (w.evolved) out[`evolution:${w.id}`] = 1;
+      for (const id of w.refits) out[`refit:${id}`] = 1;
     }
     for (const id of p.build.relics) out[`relic:${id}`] = 1;
     for (const id of RESONANCE_IDS) if (RESONANCES[id].needs.every((r) => p.build.relics.includes(r))) out[`resonance:${id}`] = 1;

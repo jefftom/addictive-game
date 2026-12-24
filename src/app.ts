@@ -10,7 +10,7 @@ import { makeTrialConfig, makeRunConfig } from './game/runconfig';
 import { TRIALS, TRIAL_IDS } from './game/content/trials';
 import type { Trial } from './game/trials';
 import type { ControlInput, GameEvent, ModuleId, Player, TrialId } from './game/types';
-import { applyOffer, canJettison, generateOffers, jettison, offerRarity, type Offer } from './game/upgrades';
+import { applyOffer, canJettison, generateOffers, jettison, offerColor, offerRarity, offerText, offerTitle, type Offer } from './game/upgrades';
 import { ultReady } from './game/ultimates';
 import { World, type PickRequest } from './game/world';
 import { checkAchievements } from './meta/achievements';
@@ -631,6 +631,7 @@ export class App {
     this.storyLink.pick(offer.kind, r.cache, r.pid);
     this.audio.pick(offerRarity(offer));
     if (offer.kind === 'evolve') this.renderer.callouts.add('EVOLVED', '#ffc93c', 1, offer.id.toUpperCase(), 1.4);
+    if (offer.kind === 'refit') this.renderer.callouts.add(offerTitle(offer).toUpperCase(), offerColor(offer), 0.75, offerText(offer), 1.8);
     if (this.tutorialStage > 0 && this.tutorialStage < 3) {
       this.tutorialStage = 3;
       this.ui.tutorial(null);

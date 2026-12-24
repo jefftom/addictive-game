@@ -525,11 +525,15 @@ describe('difficulty scaling', () => {
     const d = new Director(makeRunConfig({ seed: 1 }));
     for (const t of [0, 13.7, 60, 299.5, 720]) {
       expect(d.rate(t)).toBe(base.rate(t));
-      if (t <= 600) expect(d.hpMult(t)).toBe(base.hp(t));
+      if (t <= 330) expect(d.hpMult(t)).toBe(base.hp(t));
     }
+    // Refits: hulls thicken from 5:30 to 80% more at 10:00.
+    expect(d.hpMult(330)).toBe(base.hp(330));
+    expect(d.hpMult(465)).toBeCloseTo(base.hp(465) * 1.4, 9);
+    expect(d.hpMult(600)).toBeCloseTo(base.hp(600) * 1.8, 9);
     // Overtime: hulls double every 100 s on top.
-    expect(d.hpMult(700)).toBeCloseTo(base.hp(700) * 2, 9);
-    expect(d.hpMult(900)).toBeCloseTo(base.hp(900) * 8, 9);
+    expect(d.hpMult(700)).toBeCloseTo(base.hp(700) * 1.8 * 2, 9);
+    expect(d.hpMult(900)).toBeCloseTo(base.hp(900) * 1.8 * 8, 9);
     expect(d.bossHpMult()).toBe(1);
   });
 
@@ -689,7 +693,7 @@ describe('combat between pilots', () => {
     const w = coopWorld(['spark', 'spark']);
     quiet(w);
     const [p1, p2] = w.players;
-    p2!.build.weapons = [{ id: 'lance', level: 1, evolved: true, timer: 0, phase: 0 }];
+    p2!.build.weapons = [{ id: 'lance', level: 1, evolved: true, refits: [], timer: 0, phase: 0 }];
     const e = w.spawnEnemy('brute', p2!.x + 200, 0)!;
     e.hp = e.maxHp = 1e9;
     e.speed = 0;

@@ -16,6 +16,8 @@ const OVERTIME_BOSS_FIRST = 180;
 const OVERTIME_BOSS_INTERVAL = 120;
 /** Bosses are cast from their own stream, so who holds a gate never shifts the spawn timeline. */
 const CASTING_SALT = 0x5eedb055;
+/** Weapons take their refits from about here on, so hulls thicken with them until the finish. */
+const REFIT_AGE = { from: 330, hulls: 0.8 } as const;
 
 /** True for each gate held by its understudy this run. */
 function castUnderstudies(cfg: RunConfig): boolean[] {
@@ -78,6 +80,7 @@ export class Director {
   hpMult(t: number): number {
     const age = t + this.head(t);
     let m = 1 + age / 75 + pow(age / 180, 2.5);
+    m *= 1 + REFIT_AGE.hulls * clamp((t - REFIT_AGE.from) / (VICTORY_TIME - REFIT_AGE.from), 0, 1);
     // Overtime has to end: hulls double every 100 s, faster than any build can grow.
     if (t > VICTORY_TIME) m *= pow(2, (t - VICTORY_TIME) / 100);
     return m * this.scale.hp * stormToughness(this.cfg.storm);

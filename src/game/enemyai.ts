@@ -4,6 +4,7 @@ import { gateBars, planted, updateHydra, updateVoidHeart, updateWarden } from '.
 import { COMMANDER } from './content/affixes';
 import { BOSS_ARMOUR } from './content/enemies';
 import { TARGET_HYSTERESIS } from './content/coop';
+import { REFIT } from './content/refits';
 import { COURIER } from './content/signals';
 import { specialistBeams, updateNeedler, updateParasol, updatePopper, updateTether } from './specialists';
 import type { Enemy, Player } from './types';
@@ -101,6 +102,10 @@ export function updateEnemies(world: World, dt: number): void {
     let speed = e.speed * slow * (e.spawnT > 0 ? 0.3 : 1);
     if (commanders.length > 0 && inCommand(commanders, e)) speed *= COMMANDER.speed;
     if (hushed && !e.boss) speed *= READING.hush;
+    if (e.chillT > 0) {
+      e.chillT -= dt;
+      speed *= REFIT.chill;
+    }
 
     switch (e.kind) {
       case 'swarmling': {

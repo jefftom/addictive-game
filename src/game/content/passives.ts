@@ -205,15 +205,16 @@ export interface TuneDef {
   name: string;
   icon: string;
   color: string;
-  text: string;
+  /** What a card of this size (1, 2 or 4) adds. */
+  text: (n: number) => string;
   apply: (s: Stats, n: number) => void;
 }
 
 /** Stackable without limit: what level-ups offer once there is nothing left to build. */
 export const TUNES: Record<TuneId, TuneDef> = {
-  guns: { id: 'guns', name: 'Hot Rounds', icon: '▲', color: '#ff7a7a', text: '+4% damage. Stacks forever.', apply: (s, n) => { s.damage *= 1 + 0.04 * n; } },
-  cycle: { id: 'cycle', name: 'Quick Cycle', icon: '⟳', color: '#7ff9ff', text: '−2% weapon cooldown. Stacks forever.', apply: (s, n) => { s.cooldown *= pow(0.98, n); } },
-  hull: { id: 'hull', name: 'Extra Plating', icon: '▣', color: '#9fb4ff', text: '+8 max HP, repaired on the spot. Stacks forever.', apply: (s, n) => { s.maxHp += 8 * n; } },
+  guns: { id: 'guns', name: 'Hot Rounds', icon: '▲', color: '#ff7a7a', text: (n) => `+${4 * n}% damage. Stacks forever.`, apply: (s, n) => { s.damage *= 1 + 0.04 * n; } },
+  cycle: { id: 'cycle', name: 'Quick Cycle', icon: '⟳', color: '#7ff9ff', text: (n) => `−${2 * n}% weapon cooldown. Stacks forever.`, apply: (s, n) => { s.cooldown *= pow(0.98, n); } },
+  hull: { id: 'hull', name: 'Extra Plating', icon: '▣', color: '#9fb4ff', text: (n) => `+${8 * n} max HP, repaired on the spot. Stacks forever.`, apply: (s, n) => { s.maxHp += 8 * n; } },
 };
 
 export const TUNE_IDS = Object.keys(TUNES) as TuneId[];

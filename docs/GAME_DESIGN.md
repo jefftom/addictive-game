@@ -148,7 +148,7 @@ level 5 the white one. Paints are solo-only (co-op hulls keep their P1–P4 colo
 cool, because warm hulls belong to the Lattice.
 
 **Field Guide** (Ship's Log): one entry per enemy, captain, twist, signal, weapon, evolution,
-relic and resonance. Entries stay "?" with a hint on how to find them; pay-outs come at 25, 50,
+refit, relic and resonance. Entries stay "?" with a hint on how to find them; pay-outs come at 25, 50,
 75 and 100%.
 
 ### The Fleet Board and the pace line
@@ -330,8 +330,30 @@ so, and such cards come up 1.8× as often. Table: `src/game/content/resonances.t
 **Cache jackpots.** A cache holds 1 pick (80%), 2 (15%) or 3 (5%), and the fifth in a row
 without a jackpot always is one. Caches are only ever earned by playing.
 
+**Refits.** Builds used to be finished by about 6:00, and every level-up after that was filler. So a
+weapon at its top level (evolved or not) is offered two refits, one card at a time, and can carry both.
+Each changes what the weapon does (`src/game/content/refits.ts`, effects in `src/game/refits.ts`):
+
+| Weapon | Refits |
+| --- | --- |
+| Pulse Blaster | *Tail Gunner* (a volley backwards too), *Bank Shot* (a spent bolt turns to one more enemy) |
+| Orbit Blades | *Outer Ring* (half as many blades again, wider, the other way), *Fly Swatter* (blades destroy two enemy shots a second) |
+| Nova | *Undertow* (the wave brings shards home), *Cold Front* (caught enemies fly 40% slower for 3 s) |
+| Arc Lightning | *Big Finish* (the end of the chain explodes), *Crescendo* (+15% a jump) |
+| Rebound Disc | *Round Trip* (a caught disc goes out once more), *Turning Point* (a blast where it turns) |
+| Seeker Swarm | *Party Popper* (three sparks per missile), *Big Game* (×3 to elites, ×2 to captains) |
+| Gravity Mines | *Mines With Legs* (they crawl to the nearest enemy), *Scorched Space* (burning ground for 3 s) |
+| Prism Lance | *Second Take* (fires again from the same spot), *Windscreen Wiper* (longer, and it sweeps) |
+| Sentry Buoys | *Repair Dock* (1.5 HP/s to every ship close by), *Dead Man's Switch* (they blow up when they run out) |
+| Plasma Wake | *Afterburner* (dashes lay a wide strip, twice as hot), *Sticky Floor* (burning enemies fly 40% slower) |
+| Starfall | *The Big One* (a giant star every fourth volley), *Twinkle, Twinkle* (a star that destroys something may call the next) |
+
+Violet studs on a weapon's HUD icon count its refits. Captains cannot be slowed. Fly Swatter has a limit
+because without one it decided runs by itself: bots with it won three co-op runs in four.
+
 **Tuning cards.** Once a build is full, level-ups offer small upgrades that stack forever
-(+4% damage, −2% cooldown, +8 hull) next to repairs, cores and score.
+(+4% damage, −2% cooldown, +8 hull) next to repairs, cores and score. Most are single; with average
+luck 22% are doubles and 6% quadruples, so even filler can be a good draw.
 
 **Jettison** (from rank 2, one charge a run, up to three with the Airlock upgrade): arm it with X, Y
 on a controller or the button, then choose a card. It leaves this captain's pool for the whole run and
@@ -585,7 +607,8 @@ as a shape and not as exact figures: levels 0 and 3 win 83%, 6 and 8 win 42%, 9 
   the median.
 
 Difficulty curve: the spawn budget is `1.2 + 0.03t + 0.45(t/60)²` threat points per
-second; enemy HP scales by `1 + t/75 + (t/180)^2.5`, and doubles every 100 s in Overtime
+second; enemy HP scales by `1 + t/75 + (t/180)^2.5`, thickens by up to 80% more between 5:30 and 10:00
+to keep up with refits, and doubles every 100 s in Overtime
 (an uncapped build once outgrew it for good, so the run never ended). Player power grows faster than
 that early (to create the power fantasy) and slower late (to create tension
 toward 10:00).

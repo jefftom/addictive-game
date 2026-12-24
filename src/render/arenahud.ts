@@ -214,6 +214,26 @@ function routeTab(ctx: CanvasRenderingContext2D, world: World, w: number, h: num
   ctx.fillText(text, x + 10 * ui, y + bh / 2);
 }
 
+/** A violet stud in the corner of a weapon's icon for every refit it carries. */
+function refitStuds(ctx: CanvasRenderingContext2D, p: PlayerState, ui: number): void {
+  p.build.weapons.forEach((w, i) => {
+    for (let k = 0; k < w.refits.length; k++) {
+      const x = (16 + i * 32 + 22 - k * 9) * ui, y = 81 * ui, r = 4.5 * ui;
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r, y);
+      ctx.lineTo(x, y + r);
+      ctx.lineTo(x - r, y);
+      ctx.closePath();
+      ctx.fillStyle = '#c46bff';
+      ctx.fill();
+      ctx.lineWidth = 1.2 * ui;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    }
+  });
+}
+
 /** Under the combo: the next score on the Fleet Board, and the race with your own best run. */
 function chaseLines(ctx: CanvasRenderingContext2D, chase: ChaseHud, w: number, h: number, ui: number, st: HudState): void {
   const stacked = !!st.stickRadius && w < h;
@@ -399,6 +419,7 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
     }
   } else {
     const p = world.players[0]!;
+    refitStuds(ctx, p, ui);
     if (st.touch) gauge(ctx, p, arena.ultButton.x, arena.ultButton.y, arena.ultButton.r, ui, world.time, flashes);
     else {
       const x = 232 * ui, y = 50 * ui, r = 19 * ui;

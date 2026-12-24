@@ -79,6 +79,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'curator', name: 'Curator', text: 'Complete the Field Guide', check: (s) => guideFound(s) >= GUIDE.length, progress: (s) => [guideFound(s), GUIDE.length] },
   { id: 'encore', name: 'Encore', text: 'Fire 100 ultimates in total', check: (s) => s.stats.ults >= 100, progress: (s) => [Math.min(100, s.stats.ults), 100] },
   { id: 'repo', name: 'Repossessed', text: 'Catch 10 Loot Couriers', check: (s) => s.stats.couriers >= 10, progress: (s) => [Math.min(10, s.stats.couriers), 10] },
+  { id: 'aftermarket', name: 'Aftermarket Parts', text: 'Fit six refits in one run', check: (_s, r) => has(r, (x) => Object.keys(x.finds ?? {}).filter((k) => k.startsWith('refit:')).length >= 6) },
   { id: 'harmony', name: 'In Harmony', text: 'Set off 3 resonances in one run', check: (_s, r) => has(r, (x) => (x.resonances ?? 0) >= 3) },
   { id: 'jackpot', name: 'Three of a Kind', text: 'Open a cache with three picks inside', check: (_s, r) => has(r, (x) => (x.bestHaul ?? 1) >= 3) },
   // Co-op (ids match the Steam names ACH_SQUAD / ACH_MEDIC in src/platform/achievements.ts).

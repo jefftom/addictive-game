@@ -39,6 +39,19 @@ export type RelicId =
   | 'split';
 /** Small endless upgrades, offered once a build is full. */
 export type TuneId = 'guns' | 'cycle' | 'hull';
+/** Changes to a weapon at its top level, two each. */
+export type RefitId =
+  | 'rearguard' | 'bankshot'
+  | 'outerring' | 'swatter'
+  | 'undertow' | 'coldfront'
+  | 'bigfinish' | 'crescendo'
+  | 'roundtrip' | 'turningpoint'
+  | 'partypopper' | 'biggame'
+  | 'crawlers' | 'scorched'
+  | 'secondtake' | 'wiper'
+  | 'repairdock' | 'deadman'
+  | 'afterburner' | 'stickyfloor'
+  | 'bigone' | 'twinkle';
 /** Bonuses unlocked by holding two particular relics. */
 export type ResonanceId =
   | 'glasshouse'
@@ -122,6 +135,7 @@ export interface WeaponInstance {
   id: WeaponId;
   level: number;
   evolved: boolean;
+  refits: RefitId[];
   timer: number;
   /** Generic per-weapon scratch value (e.g. orbit angle). */
   phase: number;
@@ -160,6 +174,8 @@ export interface Enemy {
   orbitHitT: number[];
   /** Last Plasma Wake burn, one entry per player. */
   wakeHitT: number[];
+  /** Slowed for this much longer (s). */
+  chillT: number;
   /** Id of the last dash that hit this enemy, one entry per player (each dash hits once). */
   dashHitId: number[];
   spawnT: number;
@@ -267,6 +283,14 @@ export interface Projectile {
   bossMult?: number;
   /** Disc: on the way home. */
   back?: boolean;
+  /** Refits. Bolt: one more target after its last. */
+  bounce?: boolean;
+  /** Disc: thrown again when caught, and a blast where it turns round. */
+  again?: boolean;
+  bang?: boolean;
+  /** Missile: bursts into sparks, and hits elites and captains harder. */
+  sparks?: boolean;
+  biggame?: boolean;
 }
 
 /** Sentry Buoy: a parked gun. */
@@ -293,6 +317,10 @@ export interface Patch {
   damage: number;
   evolved: boolean;
   owner: number;
+  /** Refits: whoever burns in it is slowed, laid by a dash, left by a mine. */
+  sticky?: boolean;
+  hot?: boolean;
+  pool?: boolean;
 }
 
 /** A falling star: lands on its mark when the fuse runs out. Harmless to pilots. */
@@ -305,6 +333,8 @@ export interface Strike {
   damage: number;
   evolved: boolean;
   owner: number;
+  /** Refit: may call the next star when it destroys something. */
+  twinkle?: boolean;
 }
 
 /** A relic blast waiting its turn, so chains ripple outward instead of recursing. */
@@ -362,6 +392,9 @@ export interface Ring {
   hurtsPlayer: boolean;
   /** pid that created it; `follow` rings track this player. */
   owner: number;
+  /** Refits: slows whoever it hits, and sends the shards it crosses to the pilot. */
+  cold?: boolean;
+  undertow?: boolean;
 }
 
 export interface Mine {
@@ -376,6 +409,9 @@ export interface Mine {
   triggered: boolean;
   dead: boolean;
   owner: number;
+  /** Refits: chases the nearest enemy, and leaves burning ground. */
+  crawls?: boolean;
+  scorches?: boolean;
 }
 
 export interface Beam {
@@ -393,6 +429,8 @@ export interface Beam {
   hit: Set<number>;
   /** pid that fired it; evolved beams follow this player. */
   owner: number;
+  /** Refit: turns at this rate while it burns (rad/s). */
+  sweep?: number;
 }
 
 export interface Player {
@@ -553,6 +591,8 @@ export type GameEvent =
   | { t: 'ring'; x: number; y: number; r: number; color: string }
   | { t: 'arc'; points: number[]; evolved: boolean }
   | { t: 'explode'; x: number; y: number; r: number; color: string }
+  /** An enemy shot met a blade. */
+  | { t: 'swat'; x: number; y: number }
   | { t: 'elite'; x: number; y: number; affixes?: readonly AffixId[] }
   /** An elite's ward gave way (`dash` = shattered by a dash). */
   | { t: 'wardbreak'; x: number; y: number; r: number; dash: boolean }

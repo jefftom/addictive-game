@@ -1,7 +1,9 @@
 import { TAU, clamp } from '../core/math';
 import { fencePairs } from '../game/arsenal';
+import { REFIT } from '../game/content/refits';
 import { WEAPONS } from '../game/content/weapons';
-import type { Patch, Projectile, Sentry, Strike } from '../game/types';
+import { carries } from '../game/refits';
+import type { Enemy, Patch, Projectile, Sentry, Strike } from '../game/types';
 import type { World } from '../game/world';
 import { PAL } from './palette';
 import { seen, type ViewRect } from './view';
@@ -17,7 +19,7 @@ function previous(patches: readonly Patch[], i: number): Patch | null {
   const f = patches[i]!;
   for (let j = i - 1; j >= 0; j--) {
     const g = patches[j]!;
-    if (g.owner !== f.owner) continue;
+    if (g.owner !== f.owner || g.pool) continue;
     return Math.hypot(g.x - f.x, g.y - f.y) < 260 ? g : null;
   }
   return null;
@@ -27,15 +29,21 @@ function previous(patches: readonly Patch[], i: number): Patch | null {
 export class ArsenalFx {
   /** Under the enemies. Every mark here is a friend's: cool colours and thin lines, never the filled orange of a real hazard. */
   drawGround(ctx: CanvasRenderingContext2D, world: World, time: number, view: ViewRect): void {
+    this.chilled(ctx, world.enemies, view);
     if (world.patches.length + world.strikes.length + world.sentries.length === 0) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     this.wake(ctx, world.patches, view, time);
+    this.pools(ctx, world.patches, view, time);
     for (const s of world.strikes) if (seen(view, s.x, s.y, s.r)) this.mark(ctx, s);
     for (const p of world.players) {
       if (p.build.weapons.some((w) => w.id === 'buoys' && w.evolved)) this.fences(ctx, world.sentries, p.pid, time);
     }
-    for (const b of world.sentries) if (seen(view, b.x, b.y, 40)) this.buoy(ctx, b, time);
+    for (const b of world.sentries) {
+      if (!seen(view, b.x, b.y, REFIT.dock.reach)) continue;
+      if (carries(world.players[b.owner]!, 'repairdock')) this.dock(ctx, b, time);
+      this.buoy(ctx, b, time);
+    }
     ctx.restore();
   }
 
@@ -58,12 +66,13 @@ export class ArsenalFx {
     ctx.lineJoin = 'round';
     for (const evolved of [false, true]) {
       const color = evolved ? '#ffc46a' : WEAPONS.wake.color;
-      for (let step = 0; step < FADE_STEPS; step++) {
+      // A dash strip is wider than the rest, so it gets strokes of its own.
+      for (const hot of [false, true]) for (let step = 0; step < FADE_STEPS; step++) {
         const path = new Path2D();
         let width = 0;
         for (let i = 0; i < patches.length; i++) {
           const f = patches[i]!;
-          if (f.evolved !== evolved || !seen(view, f.x, f.y, f.r * 3)) continue;
+          if (f.evolved !== evolved || !!f.hot !== hot || f.pool || !seen(view, f.x, f.y, f.r * 3)) continue;
           if (ageStep(f) !== step) continue;
           width = f.r;
           const prev = previous(patches, i);
@@ -92,13 +101,36 @@ export class ArsenalFx {
     ctx.lineJoin = 'miter';
   }
 
+  /** Scorched Space: what a mine leaves behind. Green like the mine, and an outline that shrinks as it burns out. */
+  private pools(ctx: CanvasRenderingContext2D, patches: readonly Patch[], view: ViewRect, time: number): void {
+    ctx.fillStyle = ctx.strokeStyle = WEAPONS.mines.color;
+    ctx.lineWidth = 1.5;
+    for (const f of patches) {
+      if (!f.pool || !seen(view, f.x, f.y, f.r)) continue;
+      const left = clamp(f.life / f.max, 0, 1);
+      ctx.globalAlpha = 0.12 * Math.min(1, left * 3);
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 0.5 * Math.min(1, left * 3);
+      ctx.beginPath();
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * TAU + f.x;
+        const r = f.r * (0.94 + 0.06 * Math.sin(time * 8 + i * 2.1));
+        ctx.moveTo(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r);
+        ctx.arc(f.x, f.y, r, a, a + 0.6 * left);
+      }
+      ctx.stroke();
+    }
+  }
+
   /** Small flames drifting off the ribbon. */
   private licks(ctx: CanvasRenderingContext2D, patches: readonly Patch[], view: ViewRect, time: number, evolved: boolean, color: string): void {
     ctx.fillStyle = evolved ? '#fff1c2' : color;
     ctx.globalAlpha = 0.75;
     ctx.beginPath();
     for (const f of patches) {
-      if (f.evolved !== evolved || !seen(view, f.x, f.y, f.r)) continue;
+      if (f.evolved !== evolved || f.pool || !seen(view, f.x, f.y, f.r)) continue;
       const left = clamp(f.life / f.max, 0, 1);
       for (let j = 0; j < 2; j++) {
         const seed = f.x * 12.9 + f.y * 78.2 + j * 37.7;
@@ -156,6 +188,42 @@ export class ArsenalFx {
     }
     ctx.closePath();
     ctx.fill();
+  }
+
+  /** Slowed enemies wear a thin broken ring of frost. */
+  private chilled(ctx: CanvasRenderingContext2D, enemies: readonly Enemy[], view: ViewRect): void {
+    ctx.beginPath();
+    let any = false;
+    for (const e of enemies) {
+      if (e.dead || e.chillT <= 0 || !seen(view, e.x, e.y, e.r * 2)) continue;
+      any = true;
+      const r = e.r * 1.4;
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * TAU + e.id;
+        ctx.moveTo(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r);
+        ctx.arc(e.x, e.y, r, a, a + 1.2);
+      }
+    }
+    if (!any) return;
+    ctx.globalAlpha = 0.6;
+    ctx.strokeStyle = '#bfeaff';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  /** Repair Dock: how close is close enough. */
+  private dock(ctx: CanvasRenderingContext2D, b: Sentry, time: number): void {
+    ctx.save();
+    ctx.globalAlpha = 0.4 * clamp(b.life, 0, 1);
+    ctx.strokeStyle = '#6dff8a';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([10, 8]);
+    ctx.lineDashOffset = -time * 14;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, REFIT.dock.reach, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
   }
 
   private buoy(ctx: CanvasRenderingContext2D, b: Sentry, time: number): void {

@@ -216,6 +216,8 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
 export function botPick(world: World, offers: Offer[], rng: Rng, pid = 0): Offer {
   const evo = offers.find((o) => o.kind === 'evolve');
   if (evo) return evo;
+  const refit = offers.find((o) => o.kind === 'refit');
+  if (refit && rng.chance(0.7)) return refit;
   const owned = offers.find((o) => o.kind === 'weapon' && !o.isNew);
   if (owned && rng.chance(0.65)) return owned;
   const fresh = offers.find((o) => o.kind === 'weapon' && o.isNew);

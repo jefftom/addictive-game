@@ -1,7 +1,9 @@
 import { atan2, cos, hypot, sin } from '../core/dmath';
 import { TAU } from '../core/math';
 import { weaponStats, type WeaponStats } from './content/weapons';
+import { REFIT } from './content/refits';
 import { fireBuoys, fireDisc, fireStarfall, fireWake } from './arsenal';
+import { hasRefit, swat } from './refits';
 import { echoChance } from './relics';
 import type { Enemy, WeaponInstance } from './types';
 import type { PlayerState, World } from './world';
@@ -20,10 +22,13 @@ export function updateWeapons(world: World, dt: number): void {
         continue;
       }
       w.timer -= dt;
+      // Afterburner: a dash is over in a blink, so the trail has to be laid faster.
+      const burner = w.id === 'wake' && p.dashT > 0 && hasRefit(w, 'afterburner');
+      if (burner) w.timer = Math.min(w.timer, 0);
       if (w.timer > 0) continue;
       const fired = fireWeapon(world, p, w, st);
       // The wake is laid by distance flown, so faster fire makes it burn faster instead.
-      w.timer = !fired ? 0.1 : w.id === 'wake' ? st.cooldown : st.cooldown * cdMult;
+      w.timer = !fired ? 0.1 : w.id === 'wake' ? (burner ? 0.03 : st.cooldown) : st.cooldown * cdMult;
       if (fired && echo > 0 && w.id !== 'wake' && world.rng.chance(echo)) w.timer = Math.min(w.timer, 0.09);
       if (fired) world.events.push({ t: 'shoot', weapon: w.id });
     }
@@ -66,9 +71,11 @@ function firePulse(world: World, p: PlayerState, w: WeaponInstance, st: WeaponSt
   const spread = w.evolved ? 0.06 : 0.14;
   if (w.evolved) w.phase = (w.phase + 1) % 2;
   const speed = st.speed * s.projSpeed;
-  for (let i = 0; i < count; i++) {
-    const off = (i - (count - 1) / 2) * spread + (w.evolved ? (w.phase - 0.5) * 0.05 : 0);
-    const a = base + off;
+  const volleys = hasRefit(w, 'rearguard') ? 2 : 1;
+  const bounce = hasRefit(w, 'bankshot');
+  for (let i = 0; i < count * volleys; i++) {
+    const off = ((i % count) - (count - 1) / 2) * spread + (w.evolved ? (w.phase - 0.5) * 0.05 : 0);
+    const a = base + off + (i < count ? 0 : Math.PI);
     world.projectiles.push({
       kind: 'bolt',
       weapon: 'pulse',
@@ -88,6 +95,7 @@ function firePulse(world: World, p: PlayerState, w: WeaponInstance, st: WeaponSt
       evolved: w.evolved,
       dead: false,
       owner: p.pid,
+      bounce,
     });
   }
   return true;
@@ -103,10 +111,13 @@ function updateOrbit(world: World, p: PlayerState, w: WeaponInstance, st: Weapon
   const hitCd = st.cooldown * cdMult;
   const buf = world.queryBuf;
   const victims: Enemy[] = [];
-  for (let i = 0; i < count; i++) {
-    const a = w.phase + (i / count) * TAU;
-    const bx = p.x + cos(a) * radius;
-    const by = p.y + sin(a) * radius;
+  const outer = hasRefit(w, 'outerring') ? Math.ceil(count * REFIT.outer.share) : 0;
+  for (let i = 0; i < count + outer; i++) {
+    const out = i >= count;
+    const a = out ? ((i - count) / outer) * TAU - w.phase * 0.7 : w.phase + (i / count) * TAU;
+    const reach = out ? radius * REFIT.outer.radius : radius;
+    const bx = p.x + cos(a) * reach;
+    const by = p.y + sin(a) * reach;
     world.blades.push({ x: bx, y: by, r: bladeR, pid });
     const n = world.grid.query(bx, by, bladeR + 64, buf);
     for (let k = 0; k < n; k++) {
@@ -126,6 +137,7 @@ function updateOrbit(world: World, p: PlayerState, w: WeaponInstance, st: Weapon
     const [dmg, crit] = world.rollDamage(st.damage, pid);
     world.damageEnemy(e, dmg, crit, (e.x - p.x) / d, (e.y - p.y) / d, 160, false, pid);
   }
+  if (hasRefit(w, 'swatter')) swat(world, w, pid, dt);
 }
 
 function fireNova(world: World, p: PlayerState, w: WeaponInstance, st: WeaponStats): boolean {
@@ -134,7 +146,9 @@ function fireNova(world: World, p: PlayerState, w: WeaponInstance, st: WeaponSta
   const radius = st.area * s.area;
   if (!world.nearestEnemy(p.x, p.y, radius + 40)) return false;
   for (let i = 0; i < st.count; i++) {
-    world.addRing(p.x, p.y, radius, st.duration, st.damage, st.extra, true, w.evolved ? '#ffffff' : '#6fd2ff', i * 0.25, p.pid);
+    const ring = world.addRing(p.x, p.y, radius, st.duration, st.damage, st.extra, true, w.evolved ? '#ffffff' : '#6fd2ff', i * 0.25, p.pid);
+    ring.cold = hasRefit(w, 'coldfront');
+    ring.undertow = hasRefit(w, 'undertow');
   }
   return true;
 }
@@ -146,6 +160,8 @@ function fireArc(world: World, p: PlayerState, w: WeaponInstance, st: WeaponStat
   const used = new Set<number>();
   const range = st.extra * Math.sqrt(s.area);
   const critBonus = w.evolved ? 0.2 : 0;
+  const louder = hasRefit(w, 'crescendo') ? REFIT.crescendo : 0;
+  const finish = hasRefit(w, 'bigfinish');
   for (let arc = 0; arc < st.count + s.amount; arc++) {
     let from: { x: number; y: number } = p;
     let target: Enemy | null = arc === 0 ? first : world.nearestEnemy(p.x, p.y, 420, used);
@@ -154,7 +170,7 @@ function fireArc(world: World, p: PlayerState, w: WeaponInstance, st: WeaponStat
     for (let jump = 0; jump <= st.pierce && target; jump++) {
       used.add(target.id);
       points.push(target.x, target.y);
-      let [dmg, crit] = world.rollDamage(st.damage, p.pid);
+      let [dmg, crit] = world.rollDamage(st.damage * (1 + louder * jump), p.pid);
       if (!crit && critBonus > 0 && world.rng.chance(critBonus)) {
         dmg *= s.critMult;
         crit = true;
@@ -168,6 +184,7 @@ function fireArc(world: World, p: PlayerState, w: WeaponInstance, st: WeaponStat
       target = world.nearestEnemy(from.x, from.y, range, used);
     }
     world.events.push({ t: 'arc', points, evolved: w.evolved });
+    if (finish) world.explode(from.x, from.y, REFIT.finish.r * Math.sqrt(s.area), st.damage * REFIT.finish.damage, '#c9b8ff', -1, p.pid);
   }
   return true;
 }
@@ -200,6 +217,8 @@ function fireSeeker(world: World, p: PlayerState, w: WeaponInstance, st: WeaponS
       evolved: w.evolved,
       dead: false,
       owner: p.pid,
+      sparks: hasRefit(w, 'partypopper'),
+      biggame: hasRefit(w, 'biggame'),
     });
   }
   return true;
@@ -222,6 +241,8 @@ function fireMines(world: World, p: PlayerState, w: WeaponInstance, st: WeaponSt
       triggered: false,
       dead: false,
       owner: p.pid,
+      crawls: hasRefit(w, 'crawlers'),
+      scorches: hasRefit(w, 'scorched'),
     });
   }
   return true;
@@ -233,20 +254,32 @@ function fireLance(world: World, p: PlayerState, w: WeaponInstance, st: WeaponSt
   if (!target) return false;
   const angle = atan2(target.y - p.y, target.x - p.x);
   const count = st.count;
-  for (let i = 0; i < count; i++) {
+  const takes = hasRefit(w, 'secondtake') ? 2 : 1;
+  let duration = st.duration * s.duration;
+  let sweep = 0;
+  if (hasRefit(w, 'wiper')) {
+    duration *= REFIT.wiper.longer;
+    w.phase = (w.phase + 1) % 2;
+    // Comet Lance turns already: it just turns faster.
+    sweep = w.evolved ? REFIT.wiper.evolved : REFIT.wiper.turn * (w.phase * 2 - 1);
+  }
+  for (let i = 0; i < count * takes; i++) {
+    const again = i >= count;
     world.beams.push({
       id: world.newFxId(),
       x: p.x,
       y: p.y,
-      angle: angle + (i / count) * TAU,
+      // A sweep is centred on its target.
+      angle: angle + ((i % count) / count) * TAU + (again && w.evolved ? Math.PI / count : 0) - (w.evolved ? 0 : (sweep * duration) / 2),
       length: st.area * s.area,
       width: st.extra * Math.sqrt(s.area),
-      t: 0,
-      duration: st.duration * s.duration,
+      t: again ? -REFIT.take : 0,
+      duration,
       damage: st.damage,
       evolved: w.evolved,
       hit: new Set(),
       owner: p.pid,
+      sweep,
     });
   }
   return true;

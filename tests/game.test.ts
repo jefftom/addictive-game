@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { botInput, botResolvePending } from '../src/game/bot';
 import { MAX_PASSIVES, MAX_RELICS, RELIC_IDS } from '../src/game/content/passives';
+import { REFITS, REFIT_IDS } from '../src/game/content/refits';
 import { MAX_WEAPONS, WEAPON_IDS } from '../src/game/content/weapons';
 import { makeRunConfig, weaponPoolForRank } from '../src/game/runconfig';
 import { computeStats, xpForLevel } from '../src/game/stats';
@@ -77,6 +78,7 @@ describe('upgrade offers', () => {
     for (const wp of w.build.weapons) {
       wp.level = 5;
       wp.evolved = true;
+      wp.refits = REFIT_IDS.filter((id) => REFITS[id].weapon === wp.id);
     }
     for (const id of ['power', 'amp', 'crit', 'thrusters'] as PassiveId[]) w.build.passives[id] = 5;
     w.refreshStats();
@@ -92,8 +94,8 @@ describe('upgrade offers', () => {
   it('tuning cards stack without limit', () => {
     const w = newWorld(3, 1);
     const { damage, maxHp } = w.stats;
-    for (let i = 0; i < 10; i++) applyOffer(w, { kind: 'tune', id: 'guns' }, 0);
-    applyOffer(w, { kind: 'tune', id: 'hull' }, 0);
+    for (let i = 0; i < 10; i++) applyOffer(w, { kind: 'tune', id: 'guns', size: 1 }, 0);
+    applyOffer(w, { kind: 'tune', id: 'hull', size: 1 }, 0);
     expect(w.stats.damage).toBeCloseTo(damage * 1.4);
     expect(w.stats.maxHp).toBe(maxHp + 8);
     expect(w.build.tunes).toEqual({ guns: 10, hull: 1 });
@@ -263,7 +265,7 @@ describe('regressions from code review', () => {
   it('each evolved lance beam hits an enemy at most once', () => {
     const w = new World(makeRunConfig({ seed: 7, rank: 10 }));
     quiet(w);
-    w.build.weapons = [{ id: 'lance', level: 5, evolved: true, timer: 0, phase: 0 }];
+    w.build.weapons = [{ id: 'lance', level: 5, evolved: true, refits: [], timer: 0, phase: 0 }];
     w.refreshStats();
     w.player.invuln = 1e9;
     const e = w.spawnEnemy('brute', w.player.x + 25, w.player.y + 25)!;

@@ -26,6 +26,7 @@ import {
 } from './content/coop';
 import { BOSS_ARMOUR, BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enemies';
 import { MODULES } from './content/modules';
+import { REFIT } from './content/refits';
 import { SHIPS } from './content/ships';
 import { Director } from './director';
 import { updateEnemies, separateEnemies, driftFrozen } from './enemyai';
@@ -34,6 +35,7 @@ import { READING } from './facetius';
 import { MAGPIE } from './understudies';
 import { affixDeath, applyAffixes, soakWard, updateHoarders } from './affixes';
 import { GATES } from './content/signals';
+import { bankShot, chill, crawl, popSparks, scorch } from './refits';
 import { Routes } from './routes';
 import { Signals } from './signals';
 import { computeStats, xpForLevel } from './stats';
@@ -556,7 +558,7 @@ export class World {
     const p = this.players[pid]!;
     const build = p.build;
     if (build.weapons.some((w) => w.id === id)) return;
-    build.weapons.push({ id, level: 1, evolved: false, timer: 0.4, phase: 0 });
+    build.weapons.push({ id, level: 1, evolved: false, refits: [], timer: 0.4, phase: 0 });
     this.runStats.maxWeapons = Math.max(this.runStats.maxWeapons, build.weapons.length);
     p.run.maxWeapons = Math.max(p.run.maxWeapons, build.weapons.length);
   }
@@ -1150,6 +1152,7 @@ export class World {
       tgt: this.coop ? -1 : 0,
       orbitHitT: new Array<number>(this.players.length).fill(-99),
       wakeHitT: new Array<number>(this.players.length).fill(-99),
+      chillT: 0,
       dashHitId: new Array<number>(this.players.length).fill(-1),
       spawnT: isBoss ? 0.8 : 0.35,
       dead: false,
@@ -1465,8 +1468,8 @@ export class World {
     color: string,
     delay = 0,
     owner = 0,
-  ): void {
-    this.rings.push({
+  ): Ring {
+    const ring: Ring = {
       id: this.nextFxId++,
       x,
       y,
@@ -1481,8 +1484,10 @@ export class World {
       color,
       hurtsPlayer: false,
       owner,
-    });
+    };
+    this.rings.push(ring);
     if (delay <= 0) this.events.push({ t: 'ring', x, y, r: maxRadius, color });
+    return ring;
   }
 
   addHazard(h: Omit<Hazard, 'fuseMax'>): void {
@@ -1566,6 +1571,7 @@ export class World {
       pr.life -= dt;
       if (pr.life <= 0) {
         if (pr.kind === 'missile') this.explode(pr.x, pr.y, pr.splash, pr.damage * 0.6, '#ffb3f0', -1, pr.owner);
+        if (pr.sparks) popSparks(this, pr, -1);
         pr.dead = true;
         continue;
       }
@@ -1578,20 +1584,24 @@ export class World {
         const rr = e.r + pr.r;
         if (dx * dx + dy * dy > rr * rr) continue;
         if (pr.kind === 'missile') {
-          const [dmg, crit] = this.rollDamage(pr.damage, pr.owner);
+          const game = !pr.biggame ? 1 : e.boss ? REFIT.bigGame.boss : e.elite ? REFIT.bigGame.elite : 1;
+          const [dmg, crit] = this.rollDamage(pr.damage * game, pr.owner);
           this.damageEnemy(e, dmg, crit, pr.vx / pr.speed, pr.vy / pr.speed, 120, false, pr.owner);
           this.explode(pr.x, pr.y, pr.splash, pr.damage * 0.6, '#ffb3f0', e.id, pr.owner);
+          if (pr.sparks) popSparks(this, pr, e.id);
           pr.dead = true;
           break;
         }
         const [dmg, crit] = this.rollDamage(e.boss ? pr.damage * (pr.bossMult ?? 1) : pr.damage, pr.owner);
         const sp = hypot(pr.vx, pr.vy) || 1;
-        this.damageEnemy(e, dmg, crit, pr.vx / sp, pr.vy / sp, 90, false, pr.owner);
+        // Sparks sting; they do not shove a crowd out of everyone else's reach.
+        this.damageEnemy(e, dmg, crit, pr.vx / sp, pr.vy / sp, pr.weapon === 'seeker' ? 15 : 90, false, pr.owner);
         pr.hits.push(e.id);
         if (pr.kind === 'disc') growDisc(this, pr);
         pr.pierce--;
         if (pr.pierce < 0) {
-          pr.dead = true;
+          if (pr.bounce) bankShot(this, pr);
+          else pr.dead = true;
           break;
         }
       }
@@ -1647,6 +1657,14 @@ export class World {
         const d = hypot(e.x - ring.x, e.y - ring.y) || 1;
         const [dmg, crit] = this.rollDamage(ring.damage, ring.owner);
         this.damageEnemy(e, dmg, crit, (e.x - ring.x) / d, (e.y - ring.y) / d, ring.knock, false, ring.owner);
+        if (ring.cold) chill(e, REFIT.coldFor);
+      }
+      if (ring.undertow) {
+        for (const pk of this.pickups) {
+          if (pk.kind !== 'xp' || pk.magnetized || hypot(pk.x - ring.x, pk.y - ring.y) > ring.radius) continue;
+          pk.magnetized = true;
+          pk.owner = ring.owner;
+        }
       }
     }
     this.rings = this.rings.filter((r) => r.t < r.duration + 0.25);
@@ -1677,6 +1695,7 @@ export class World {
         }
         if (m.pullT <= 0) {
           this.explode(m.x, m.y, m.radius, m.damage, '#b4ff6a', -1, m.owner);
+          if (m.scorches) scorch(this, m);
           m.dead = true;
         }
         continue;
@@ -1687,6 +1706,7 @@ export class World {
         continue;
       }
       if (m.armT > 0) continue;
+      if (m.crawls) crawl(this, m, dt);
       const trigger = 36;
       const n = this.grid.query(m.x, m.y, trigger + 64, buf);
       for (let k = 0; k < n; k++) {
@@ -1709,6 +1729,9 @@ export class World {
     const buf = this.queryBuf;
     for (const b of this.beams) {
       b.t += dt;
+      // A second take waits for its cue.
+      if (b.t < 0) continue;
+      if (b.sweep) b.angle += b.sweep * dt;
       if (b.evolved) {
         const p = this.players[b.owner]!;
         b.angle += 2.6 * dt;

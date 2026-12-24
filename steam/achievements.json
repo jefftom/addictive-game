@@ -282,6 +282,13 @@
       "hidden": false
     },
     {
+      "id": "aftermarket",
+      "apiName": "ACH_AFTERMARKET",
+      "displayName": "Aftermarket Parts",
+      "description": "Fit six refits in one run",
+      "hidden": false
+    },
+    {
       "id": "harmony",
       "apiName": "ACH_HARMONY",
       "displayName": "In Harmony",

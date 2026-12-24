@@ -4,6 +4,7 @@ import { PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
 import { ENEMIES } from '../game/content/enemies';
 import { MAX_RELICS, PASSIVES, RARITY_COLOR, RELICS } from '../game/content/passives';
 import { activeResonances, wouldResonate } from '../game/content/resonances';
+import { REFITS } from '../game/content/refits';
 import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
@@ -1094,6 +1095,11 @@ export class UI {
         } else if (o.kind === 'relic') {
           tag = `${RELICS[o.id].rarity.toUpperCase()} RELIC`;
           foot = `<span>SLOT ${opts.world.players[pid]!.build.relics.length + 1} OF ${MAX_RELICS}</span>`;
+        } else if (o.kind === 'refit') {
+          const { weapon } = REFITS[o.id];
+          const w = opts.world.players[pid]!.build.weapons.find((x) => x.id === weapon)!;
+          tag = `REFIT ${w.refits.length + 1} OF 2`;
+          foot = `<span>${esc(w.evolved ? WEAPONS[weapon].evolvedName : WEAPONS[weapon].name)}</span>`;
         } else if (o.kind === 'tune') {
           tag = 'TUNING';
           const n = opts.world.players[pid]!.build.tunes[o.id] ?? 0;
@@ -1210,6 +1216,7 @@ export class UI {
         return `<article class="evolution-path" data-evolution="${w.id}"><h3>${esc(p.name)} → ${esc(p.evolvedName)}</h3>
           <p>${esc(p.description)}</p><p class="num">Weapon ${p.level}/${p.maxLevel} · ${esc(p.partner)}: ${p.partnerOwned ? 'owned' : 'missing'}</p>
           <p class="evolution-state" data-state="${p.state}">${esc(p.state === 'building' ? `Needs: ${p.requirements}` : p.requirements)}</p>
+          ${w.refits.map((id) => `<p><b>${esc(REFITS[id].name)}</b>: ${esc(REFITS[id].text)}</p>`).join('')}
           ${pinnable && p.state !== 'evolved' && p.state !== 'blocked' ? `<button class="btn btn-sm" data-pin="${w.id}" aria-pressed="${pinned}">${pinned ? 'Unpin' : 'Pin'} ${esc(p.evolvedName)}</button>` : ''}</article>`;
       }).join('')}<p class="dim">A goal helps plan your picks; it does not change which cards appear.</p></div></section>`;
   }

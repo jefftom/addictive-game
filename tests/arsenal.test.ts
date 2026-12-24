@@ -16,7 +16,7 @@ const STILL = { mx: 0, my: 0, dash: false };
 function arena(weapon?: WeaponId, evolved = false, level = evolved ? 5 : 1, rank = 10): { w: World; p: PlayerState } {
   const w = new World(makeRunConfig({ seed: 9, rank }));
   const p = w.players[0]!;
-  p.build.weapons = weapon ? [{ id: weapon, level, evolved, timer: 0, phase: 0 }] : [];
+  p.build.weapons = weapon ? [{ id: weapon, level, evolved, refits: [], timer: 0, phase: 0 }] : [];
   w.director.update = () => {};
   w.signals.update = () => {};
   p.stats.crit = 0;

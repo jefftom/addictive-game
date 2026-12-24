@@ -1,19 +1,25 @@
 import { pow } from '../core/dmath';
 import { MAX_PASSIVE_LEVEL, MAX_PASSIVES, MAX_RELICS, PASSIVES, PASSIVE_IDS, RARITY_WEIGHT, RELICS, RELIC_IDS, TUNES, TUNE_IDS } from './content/passives';
+import { REFITS, REFIT_IDS } from './content/refits';
 import { MAX_WEAPON_LEVEL, WEAPONS } from './content/weapons';
 import { activeResonances, wouldResonate } from './content/resonances';
-import type { PassiveId, Rarity, RelicId, TuneId, WeaponId } from './types';
+import type { PassiveId, Rarity, RefitId, RelicId, TuneId, WeaponId } from './types';
 import type { World } from './world';
 
 export type Offer =
   | { kind: 'weapon'; id: WeaponId; level: number; isNew: boolean }
   | { kind: 'evolve'; id: WeaponId }
+  | { kind: 'refit'; id: RefitId }
   | { kind: 'passive'; id: PassiveId; level: number; isNew: boolean }
   | { kind: 'relic'; id: RelicId }
-  | { kind: 'tune'; id: TuneId }
+  | { kind: 'tune'; id: TuneId; size: TuneSize }
   | { kind: 'heal' }
   | { kind: 'cores'; amount: number }
   | { kind: 'score'; amount: number };
+
+/** Most tuning cards are single; a double or a quadruple is the late game's lucky draw. */
+export type TuneSize = 1 | 2 | 4;
+const TUNE_LUCK = { double: 0.22, quad: 0.06 } as const;
 
 export function offerKey(o: Offer): string {
   switch (o.kind) {
@@ -21,6 +27,7 @@ export function offerKey(o: Offer): string {
     case 'evolve':
     case 'passive':
     case 'relic':
+    case 'refit':
     case 'tune':
       return `${o.kind}:${o.id}`;
     default:
@@ -31,6 +38,8 @@ export function offerKey(o: Offer): string {
 export function offerRarity(o: Offer): Rarity {
   if (o.kind === 'relic') return RELICS[o.id].rarity;
   if (o.kind === 'evolve') return 'legendary';
+  if (o.kind === 'refit') return 'rare';
+  if (o.kind === 'tune') return o.size === 4 ? 'epic' : o.size === 2 ? 'rare' : 'common';
   return 'common';
 }
 
@@ -52,6 +61,7 @@ const RELIC_SHELF = 5;
 const NEW_WEAPON_SHELF = 42;
 /** Relics that would resonate with one already held turn up more often. */
 const RESONANCE_PULL = 1.8;
+const REFIT_WEIGHT = 7;
 
 interface Candidate {
   offer: Offer;
@@ -67,6 +77,9 @@ export function offerCandidates(world: World, cache: boolean, pid = 0): Candidat
   for (const w of build.weapons) {
     if (!w.evolved && w.level < MAX_WEAPON_LEVEL) {
       out.push({ offer: { kind: 'weapon', id: w.id, level: w.level + 1, isNew: false }, weight: 11 });
+    }
+    if (w.level >= MAX_WEAPON_LEVEL) {
+      for (const id of REFIT_IDS) if (REFITS[id].weapon === w.id && !w.refits.includes(id)) out.push({ offer: { kind: 'refit', id }, weight: REFIT_WEIGHT });
     }
   }
   if (build.weapons.length < world.mounts) {
@@ -159,7 +172,7 @@ export function generateOffers(world: World, count: number, cache = false, pid =
   }
 
   // Keep power growth steady: make sure at least one weapon card is on offer when any exists.
-  const isWeapon = (o: Offer) => o.kind === 'weapon' || o.kind === 'evolve';
+  const isWeapon = (o: Offer) => o.kind === 'weapon' || o.kind === 'evolve' || o.kind === 'refit';
   if (!offers.some(isWeapon)) {
     const weaponPool = candidates.filter((c) => c.offer.kind === 'weapon');
     const idx = rng.weightedIndex(weaponPool.map((c) => c.weight));
@@ -178,13 +191,19 @@ export function generateOffers(world: World, count: number, cache = false, pid =
     { kind: 'score', amount: 500 + Math.floor(world.time) * 10 },
   ];
   // One tuning card always leads, then whatever the shuffle brings.
-  const [lead, ...rest] = offers.length < count ? rng.shuffle(TUNE_IDS.map((id): Offer => ({ kind: 'tune', id }))) : [];
+  const [lead, ...rest] = offers.length < count ? rng.shuffle(TUNE_IDS.map((id): Offer => ({ kind: 'tune', id, size: tuneSize(world, pid) }))) : [];
   const fillers = lead ? [lead, ...rng.shuffle([...rest, ...bonus])] : [];
   for (const f of fillers) {
     if (offers.length >= count) break;
     offers.push(f);
   }
   return offers;
+}
+
+function tuneSize(world: World, pid: number): TuneSize {
+  const luck = world.players[pid]!.stats.luck;
+  const roll = world.lootRng.next();
+  return roll < TUNE_LUCK.quad * luck ? 4 : roll < (TUNE_LUCK.quad + TUNE_LUCK.double) * luck ? 2 : 1;
 }
 
 export function applyOffer(world: World, offer: Offer, pid = 0): void {
@@ -207,6 +226,11 @@ export function applyOffer(world: World, offer: Offer, pid = 0): void {
       }
       break;
     }
+    case 'refit': {
+      const w = build.weapons.find((x) => x.id === REFITS[offer.id].weapon);
+      if (w && !w.refits.includes(offer.id)) w.refits.push(offer.id);
+      break;
+    }
     case 'passive': {
       build.passives[offer.id] = Math.min(MAX_PASSIVE_LEVEL, (build.passives[offer.id] ?? 0) + 1);
       break;
@@ -227,7 +251,7 @@ export function applyOffer(world: World, offer: Offer, pid = 0): void {
       break;
     }
     case 'tune':
-      build.tunes[offer.id] = (build.tunes[offer.id] ?? 0) + 1;
+      build.tunes[offer.id] = (build.tunes[offer.id] ?? 0) + offer.size;
       break;
     case 'heal':
       world.heal(p.stats.maxHp * 0.4, pid);
@@ -252,8 +276,10 @@ export function offerTitle(o: Offer): string {
       return PASSIVES[o.id].name;
     case 'relic':
       return RELICS[o.id].name;
+    case 'refit':
+      return REFITS[o.id].name;
     case 'tune':
-      return TUNES[o.id].name;
+      return o.size > 1 ? `${TUNES[o.id].name} ×${o.size}` : TUNES[o.id].name;
     case 'heal':
       return 'Field Repair';
     case 'cores':
@@ -273,8 +299,10 @@ export function offerText(o: Offer): string {
       return PASSIVES[o.id].text;
     case 'relic':
       return RELICS[o.id].text;
+    case 'refit':
+      return `${REFITS[o.id].text}.`;
     case 'tune':
-      return TUNES[o.id].text;
+      return TUNES[o.id].text(o.size);
     case 'heal':
       return 'Restore 40% of your max HP.';
     case 'cores':
@@ -293,6 +321,8 @@ export function offerIcon(o: Offer): string {
       return PASSIVES[o.id].icon;
     case 'relic':
       return RELICS[o.id].icon;
+    case 'refit':
+      return WEAPONS[REFITS[o.id].weapon].icon;
     case 'tune':
       return TUNES[o.id].icon;
     case 'heal':
@@ -313,6 +343,8 @@ export function offerColor(o: Offer): string {
       return PASSIVES[o.id].color;
     case 'relic':
       return '#ffffff';
+    case 'refit':
+      return WEAPONS[REFITS[o.id].weapon].color;
     case 'tune':
       return TUNES[o.id].color;
     case 'heal':
