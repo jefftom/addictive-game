@@ -1,6 +1,7 @@
 import type { GameEvent, UltId } from '../game/types';
 import { STRIKE } from '../game/content/comets';
 import { BALL } from '../game/content/ships';
+import { OVERBOARD } from '../game/overboard';
 import { comboTier } from '../game/combo';
 import type { World } from '../game/world';
 import { Music } from './music';
@@ -559,6 +560,25 @@ export class AudioEngine {
             this.tone(74, 0.16, { type: 'sine', vol: 0.4, to: 48, delay: 0.45 + i * 0.7 });
             this.tone(74, 0.14, { type: 'sine', vol: 0.28, to: 48, delay: 0.63 + i * 0.7 });
           }
+          break;
+        case 'overboard':
+          this.tone(520, 0.7, { type: 'sawtooth', vol: 0.14, to: 55 });
+          this.noiseBurst(0.6, { freq: 1800, to: 120, vol: 0.32 });
+          [740, 494].forEach((n, i) => this.tone(n, 0.22, { type: 'square', vol: 0.05, delay: 0.25 + i * 0.16 }));
+          break;
+        case 'cooling': {
+          // Two knocks, closer to the wire each time.
+          const near = 1 - ev.left / OVERBOARD.time;
+          this.tone(70 + 30 * near, 0.12, { type: 'sine', vol: 0.3 + 0.2 * near, to: 45 });
+          this.tone(620 + 380 * near, 0.05, { type: 'square', vol: 0.035 + 0.03 * near });
+          break;
+        }
+        case 'bump':
+          this.tone(150, 0.14, { type: 'triangle', vol: 0.2, to: 70 });
+          break;
+        case 'caught':
+          this.noiseBurst(0.35, { freq: 300, to: 3200, vol: 0.22 });
+          [196, 294, 392, 587, 784, 1175].forEach((n, i) => this.tone(n, 0.42, { type: 'triangle', vol: 0.12, delay: i * 0.045 }));
           break;
         case 'revive':
           [262, 330, 392, 523, 659, 784].forEach((n, i) => this.tone(n, 0.4, { type: 'triangle', vol: 0.1, delay: i * 0.05 }));

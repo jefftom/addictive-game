@@ -302,7 +302,7 @@ export class UI {
     if (this.toastsWait()) this.holdToasts();
     else this.releaseToasts();
     this.pauseBtn.hidden = id !== 'hud';
-    this.tutorialEl.style.visibility = id === 'hud' ? 'visible' : 'hidden';
+    this.tutorialEl.style.visibility = id === 'hud' && !this.chasing ? 'visible' : 'hidden';
     this.topbar.hidden = !(id === 'title' || id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'workshop' || id === 'records' || id === 'log');
   }
 
@@ -548,6 +548,7 @@ export class UI {
   /** Toasts cover neither the upgrade cards nor a line of advice: new ones wait, and unread ones come back after. */
   private heldToasts: [text: string, icon: string, gold: boolean][] = [];
   private toastTimer = 0;
+  private chasing = false;
   private liveToasts: { el: HTMLElement; at: number; urgent: boolean; args: [string, string, boolean] }[] = [];
 
   /** Two at a time while flying: a taller stack reaches the ship on a phone held upright. The older one goes once it could be read. */
@@ -567,7 +568,16 @@ export class UI {
   }
 
   private toastsWait(): boolean {
-    return this.current === 'levelup' || (this.current === 'hud' && !this.tutorialEl.hidden);
+    return this.chasing || this.current === 'levelup' || (this.current === 'hud' && !this.tutorialEl.hidden);
+  }
+
+  /** The engine is overboard: advice steps aside and news waits until it is over. */
+  chase(on: boolean): void {
+    if (this.chasing === on) return;
+    this.chasing = on;
+    this.tutorialEl.style.visibility = this.current === 'hud' && !on ? 'visible' : 'hidden';
+    if (on) this.holdToasts();
+    else if (!this.toastsWait()) this.releaseToasts();
   }
 
   private releaseToasts(): void {

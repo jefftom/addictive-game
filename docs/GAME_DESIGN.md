@@ -105,6 +105,28 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
 - **Routes:** each captain beaten opens two gates. Fly through one to choose the rules until the next
   captain falls, or fly on and change nothing. See §5.8.
 - **10:00 = Victory**, then optional **Overtime**: endless scaling for score, with a finale at 11:00 (§5.10).
+- **Engine overboard:** the first time a lone captain's hull gives out, the engine is thrown clear of the ship.
+  See below.
+
+#### Engine overboard
+
+Defeat used to be the one moment of a run in which there was nothing to do. Now the first one (once a run, after any
+self-revive) throws the engine out into the arena, 640 units off, along the emptiest lane there is. For 3.7 seconds
+(`OVERBOARD` in `game/overboard.ts`):
+
+- The guns are quiet and the combo holds. Nothing can hurt a hull that is gone, but every hit shoves the ship off its
+  line. The dash comes back at once. Level-ups wait.
+- Caught in time, the ship is back with 30% of its hull plus 10% for every second to spare, 2.5 seconds out of
+  harm's way, room around it and four seconds of Overdrive.
+- Gone cold, the run ends as it would have, with the blow that did it on record. The second defeat is always final.
+- Never in a squad (they have each other) nor in a Trial (which is one attempt). It counts in the Daily and in dares,
+  where everybody has it.
+
+On screen: the armada and the sky step back, chevrons run from the ship to the engine, the ring round it runs down
+with the seconds beside it, the camera leans so that both stay in view (`ENGINE_LEAN`), an arrow at the edge takes
+over if they do not, and the music goes dull under two knocks that climb as it cools. Advice, news and chatter wait;
+the crew cuts in with a word about Mabel, who is the engine. A catch makes the highlights, and flying on to 10:00
+earns *Good Catch*.
 
 ### 3.4 Meta loop (runs → days)
 
@@ -857,6 +879,11 @@ as a shape and not as exact figures: levels 0 and 3 win 83%, 6 and 8 win 42%, 9 
 - **The Hydra was one too.** 26 of 54 bot newcomers who met it were lost within 40 s, 20 of them rammed. Setting
   its aim just before each charge took new pilots from 30% to 43% reaching 10:00 (120 runs) and the median run from
   6:29 to 9:26, with upgraded saves unmoved (85% to 87%). A cliff in the survival times is worth a look at what kills.
+- **Bots are too good at a chase.** The first draft of Engine overboard (470 units, 4.5 s) was caught by every bot
+  with half the time left, and took clumsy ones from 37% to 83% reaching 10:00. They now react late, dash late and
+  wobble by skill, and the throw is longer and the clock shorter: four in five defeats are caught, typically with half
+  a second to spare. At 15% hull most caught runs were over again within 20 seconds, which made the catch feel like a
+  waste; from 30% on it is a second wind.
 - **Every new toy is power.** Ultimates, signals, jackpots and evened-out weapons took
   bot newcomers from 58% to 92% Warden wins. Steeper hulls brought 48 runs back to 73%,
   23% reaching 10:00 and a 7:45 median; squads got their own steeper row.

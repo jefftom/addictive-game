@@ -224,9 +224,14 @@ describe('world simulation', () => {
     w.player.invuln = 0;
     w.hurtPlayer(9999, w.player.x + 1, w.player.y);
     expect(w.player.alive).toBe(true);
-    expect(w.gameOver).toBe(false);
+    expect([w.gameOver, w.engine]).toEqual([false, null]);
     w.player.invuln = 0;
     w.hurtPlayer(9999, w.player.x + 1, w.player.y);
+    // Nothing left to revive with: the engine goes, and if nobody fetches it, so does the run.
+    expect([w.gameOver, w.engine !== null]).toEqual([false, true]);
+    w.engine!.x += 999;
+    w.engine!.t = 99;
+    w.update(DT, still);
     expect(w.gameOver).toBe(true);
   });
 

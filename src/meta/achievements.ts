@@ -92,6 +92,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'harmony', name: 'In Harmony', text: 'Set off 3 resonances in one run', check: (_s, r) => has(r, (x) => (x.resonances ?? 0) >= 3) },
   { id: 'volley', name: 'Return to Sender', text: 'Hit the same comet 3 times in a row', check: (_s, r) => has(r, (x) => (x.volley ?? 0) >= 3) },
   { id: 'gerald', name: "Gerald Says Hello", text: 'Flatten 20 aliens with one throw of the wrecking ball', check: (_s, r) => has(r, (x) => (x.bestThrow ?? 0) >= 20) },
+  { id: 'goodcatch', name: 'Good Catch', text: 'Catch your engine and still reach 10:00', check: (_s, r) => has(r, (x) => (x.catches ?? 0) >= 1 && x.victory) },
   { id: 'ninelives', name: 'Nine Lives', text: 'Find all nine paw prints (unlocks something)', check: (s) => pawsFound(s) >= PAWS.length, progress: (s) => [pawsFound(s), PAWS.length] },
   { id: 'forecast', name: 'Local Forecast', text: 'Light a gas cloud, fly a slingshot and catch lightning in one run', check: (_s, r) => has(r, (x) => (x.weathers ?? 0) >= 3) },
   { id: 'jackpot', name: 'Three of a Kind', text: 'Open a cache with three picks inside', check: (_s, r) => has(r, (x) => (x.bestHaul ?? 1) >= 3) },

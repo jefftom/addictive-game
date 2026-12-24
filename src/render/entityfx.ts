@@ -328,6 +328,8 @@ class Booms {
 export class EntityFx {
   /** Small-screen contrast treatment; simulation geometry is unchanged. */
   readability = false;
+  /** Flying without an engine. */
+  private cold = false;
   readonly art = new VesselArt();
   readonly shards = new ShardFx();
   private readonly booms = new Booms();
@@ -1725,6 +1727,7 @@ export class EntityFx {
    * Sets its own composite ops.
    */
   drawPlayers(ctx: CanvasRenderingContext2D, world: World, dt: number, rdt: number, trailColor: string): void {
+    this.cold = world.engine !== null;
     const v = this.v, ps = this.pilotScale;
     Object.assign(this.pilotView, v);
     for (const p of world.players) {
@@ -1905,6 +1908,7 @@ export class EntityFx {
       hullAlpha: ghost ? 1 : hullAlpha,
       hullVariant: p.hurtT > 0.2 && !ghost && this.flashes ? 'flash' : 'normal',
       flameColor: mix(accent, trailColor, 0.35),
+      cold: this.cold,
     });
     ctx.globalCompositeOperation = prevOp;
     // Banking highlight: the raised wing catches light.

@@ -9,7 +9,7 @@ import type { World } from '../game/world';
 
 /** A stretch of a run worth watching again. Times are in ticks, as in the run's recording. */
 export interface Moment {
-  kind: 'burst' | 'captain' | 'escape' | 'shaves' | 'comet' | 'flash' | 'fusion' | 'loop' | 'tag' | 'throw' | 'back' | 'won' | 'end';
+  kind: 'burst' | 'captain' | 'escape' | 'shaves' | 'comet' | 'flash' | 'fusion' | 'loop' | 'tag' | 'throw' | 'back' | 'catch' | 'won' | 'end';
   from: number;
   /** The beat it is all about: played in slow motion. */
   at: number;
@@ -53,6 +53,7 @@ export class MomentTape {
   private low: { at: number; hp: number; share: number }[] = [];
   private escape: Scored | null = null;
   private escapeShare = LOW_HULL;
+  private lostAt = -Infinity;
   private row = { n: 0, at: 0 };
   private bestRow = MIN_SHAVES - 1;
   private shaves: Scored | null = null;
@@ -72,6 +73,8 @@ export class MomentTape {
       else if (ev.t === 'bossdead') this.found.push(clip('captain', tick, `${ev.name} falls`, this.standing(w), 100 + this.found.length));
       else if (ev.t === 'victory') this.found.push(clip('won', tick, `${w.pace > 1 ? 'Four' : 'Ten'} minutes. Still flying.`, '', 95, 2.5, 2));
       else if (ev.t === 'revived') this.found.push(clip('back', tick, `P${ev.pid + 1} back in the fight`, `Pulled out by P${ev.by + 1}`, 60));
+      else if (ev.t === 'overboard') this.lostAt = tick;
+      else if (ev.t === 'caught') this.found.push(clip('catch', tick, 'Engine overboard', `Caught with ${ev.left.toFixed(1)} s to spare`, 97, (tick - this.lostAt) / SECOND + 1.2, 1.8));
       else if (ev.t === 'cometend') this.bowled(tick, ev.kills, ev.n);
       else if (ev.t === 'gasend') this.flashover(tick, ev.kills);
       else if (ev.t === 'fusion') this.wired(tick, ev.id);
@@ -172,7 +175,7 @@ export class MomentTape {
   reel(end: number, lost: string | null): Moment[] {
     const all = [...this.found, this.burst, this.escape, this.shaves, this.comet, this.flash, this.fusion, this.loop, this.rope, this.flat].filter((m) => m !== null).filter((m) => m.at <= end);
     all.sort((a, b) => b.score - a.score || b.at - a.at);
-    const out: Moment[] = lost === null ? [] : [{ kind: 'end', from: Math.max(0, end - 4.5 * SECOND), at: end, to: end, title: 'How it ended', sub: lost }];
+    const out: Moment[] = lost === null ? [] : [{ kind: 'end', from: Math.max(0, end - (end - this.lostAt < 6 * SECOND ? 6 : 4.5) * SECOND), at: end, to: end, title: 'How it ended', sub: lost }];
     for (const { score: _, ...m } of all) {
       if (out.length >= REEL_CLIPS) break;
       if (out.every((o) => m.to <= o.from || m.from >= o.to)) out.push({ ...m, to: Math.min(m.to, end) });

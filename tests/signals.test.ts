@@ -104,6 +104,7 @@ describe('elite affixes', () => {
     run(w, 0.2);
     expect(w.gameOver).toBe(false);
     p.invuln = 0;
+    w.engineSpent = true;
     w.addHazard({ kind: 'meteor', x: p.x, y: p.y, r: 80, fuse: 0.05, hurt: 1e6, damage: 1, owner: 0 });
     run(w, 0.2);
     expect(w.defeat?.cause).toEqual({ kind: 'blast', hazard: 'meteor' });

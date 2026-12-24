@@ -75,6 +75,7 @@ export class DarkFx {
       g.globalAlpha = a;
       g.drawImage(this.lamp, x - r, y - r, r * 2, r * 2);
     };
+    if (world.engine) light(world.engine.x, world.engine.y, LAMP);
     for (const p of world.players) {
       if (!p.alive && !world.coop) continue;
       light(p.x, p.y, world.isUp(p) ? LAMP : LAMP * 0.6);

@@ -5,6 +5,8 @@ export interface View { k: number; ox: number; oy: number }
 export const CAM_INSET = 30;
 export const SOLO_LOOK_AHEAD = 0.12;
 export const COOP_LOOK_AHEAD = 0.08;
+/** How far the view leans from the ship towards its loose engine; also the most it may lean, as a part of the half screen. */
+export const ENGINE_LEAN = 0.45;
 export const SOLO_DAMPING = 7;
 export const COOP_DAMPING = 10;
 
@@ -20,8 +22,13 @@ export function followCamera(cam: { camX: number; camY: number }, world: World, 
   halfW: number, halfH: number, bottomPad: number): void {
   if (!world.coop) {
     const p = world.players[0]!;
-    const tx = p.x + p.vx * SOLO_LOOK_AHEAD;
-    const ty = p.y + p.vy * SOLO_LOOK_AHEAD;
+    const g = world.engine;
+    let tx = p.x + p.vx * SOLO_LOOK_AHEAD;
+    let ty = p.y + p.vy * SOLO_LOOK_AHEAD;
+    if (g) {
+      tx += clamp((g.x - p.x) * ENGINE_LEAN, -halfW * ENGINE_LEAN, halfW * ENGINE_LEAN);
+      ty += clamp((g.y - p.y) * ENGINE_LEAN, -halfH * ENGINE_LEAN, halfH * ENGINE_LEAN);
+    }
     const cd = damp(SOLO_DAMPING, rdt);
     cam.camX += (tx - cam.camX) * cd;
     cam.camY += (ty - cam.camY) * cd;

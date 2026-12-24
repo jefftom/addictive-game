@@ -38,6 +38,10 @@ export function pulseOf(ev: GameEvent): { pulse: Pulse; pid: number | null } | n
     case 'hurt': return { pulse: p(0.8, 0.5, 130), pid: ev.pid };
     case 'shieldbreak': return { pulse: p(0.4, 0.9, 110), pid: ev.pid };
     case 'downed': return { pulse: p(1, 0.6, 320), pid: ev.pid };
+    case 'overboard': return { pulse: p(1, 0.8, 420), pid: ev.pid };
+    case 'cooling': return { pulse: p(0.25, 0.1, 45), pid: null };
+    case 'bump': return { pulse: p(0.5, 0.3, 70), pid: ev.pid };
+    case 'caught': return { pulse: p(0.8, 1, 320), pid: ev.pid };
     case 'revived':
     case 'revive': return { pulse: p(0.5, 0.7, 160), pid: ev.pid };
     case 'fusion': return { pulse: p(0.8, 1, 300), pid: ev.pid };

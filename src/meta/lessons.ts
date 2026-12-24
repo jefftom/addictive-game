@@ -60,7 +60,7 @@ export class Lessons {
   next(world: World, dt: number): Lesson | null {
     this.wait -= dt;
     this.look -= dt;
-    if (this.look > 0 || world.gameOver) return null;
+    if (this.look > 0 || world.gameOver || world.engine) return null;
     this.look = 0.25;
     const lesson = this.find(world, this.wait > 0);
     if (!lesson) return null;

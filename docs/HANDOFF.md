@@ -22,6 +22,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Fleet Board (crew high scores to overtake) and the pace line against your best run | `meta/board.ts`, `ui/board.ts`, `render/arenahud.ts` |
 | Refits (two new behaviours for every maxed weapon) and sized tuning cards | `content/refits.ts`, `game/refits.ts`, `upgrades.ts` |
 | Coffee Break: the whole storm in four minutes, on the storm's own clock (`world.age`) | `coffee` in `content/rules.ts` (`squad` for co-op), `isBreak` in `meta/house.ts`, the switch in `ui/lobby.ts` |
+| Engine overboard: the first defeat of a solo run is a chase for your own engine | `game/overboard.ts`, `render/overboardfx.ts`, `chase` in `game/bot.ts` and `ui/ui.ts` |
 | Ghosts: a race against your best attempt at a trial and at today's Daily | `meta/ghosts.ts`, `render/ghostfx.ts`, `trialPanel` in `render/arenahud.ts` |
 | The title screen opens up over the first four runs | `meta/doors.ts` |
 | House Rules: seventeen twists in any mix, and the Daily's twist | `content/rules.ts`, `meta/house.ts`, `ui/house.ts`, `render/dark.ts` (Lights Out) |

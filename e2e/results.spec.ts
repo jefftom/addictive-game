@@ -51,6 +51,7 @@ test('lethal projectile is explained and results actions fit small portrait and 
   await skipIntro(page); await page.goto('/?seed=77');
   await page.evaluate(() => {
     const a = (window as unknown as Probe).shardstorm; a.startRun(false);
+    a.world.engineSpent = true; // its one trip overboard is behind it
     const p = a.world.players[0]!; p.invuln = 0; p.hp = 1;
     a.world.fireBullet(p.x, p.y, 0, 0, 100);
     a.world.update(1 / 60, { mx: 0, my: 0, dash: false }); a.endRun();
@@ -84,6 +85,7 @@ test('early losses bring one offer of a helping hand, and it lasts until Setting
   await skipIntro(page); await page.goto('/?seed=77');
   const lose = () => page.evaluate(() => {
     const a = (window as unknown as Probe).shardstorm; a.startRun(false);
+    a.world.engineSpent = true;
     const p = a.world.players[0]!; p.invuln = 0; a.world.hurtPlayer(1e6, p.x + 1, p.y, 0); a.endRun();
     return a.world.players[0]!.taken;
   });

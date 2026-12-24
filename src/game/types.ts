@@ -753,6 +753,11 @@ export type GameEvent =
   | { t: 'boss'; name: string; title: string }
   | { t: 'bossdead'; x: number; y: number; name: string }
   | { t: 'death'; x: number; y: number; pid: number }
+  /** The engine was thrown clear, in this direction; it cools with every half second; the ship was shoved without it; it is back. */
+  | { t: 'overboard'; x: number; y: number; dx: number; dy: number; pid: number }
+  | { t: 'cooling'; left: number }
+  | { t: 'bump'; x: number; y: number; pid: number }
+  | { t: 'caught'; x: number; y: number; left: number; pid: number }
   /** Self-revive (Second Wind / Revival). */
   | { t: 'revive'; x: number; y: number; pid: number }
   /** Co-op: a pilot went down (ghost) while a teammate is still up. */

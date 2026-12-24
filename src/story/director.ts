@@ -191,6 +191,8 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   boss_half: { priority: R, chance: 1, cooldown: 0 },
   new_best: { priority: R, chance: 1, cooldown: 0 },
   revive: { priority: R, chance: 1, cooldown: 0 },
+  overboard: { priority: R, chance: 1, cooldown: 0 },
+  caught: { priority: R, chance: 1, cooldown: 0 },
   idle: { priority: C, chance: 1, cooldown: 30 },
   overtime: { priority: C, chance: 1, cooldown: 0 },
   coop_down: { priority: R, chance: 1, cooldown: 4 },
@@ -552,6 +554,10 @@ export class StoryDirector {
       case 'revive':
         this.bark('revive', ctx);
         break;
+      case 'overboard':
+      case 'caught':
+        this.cutIn(ev.t, ctx);
+        break;
       case 'boss': {
         const id = bossIdFromName(ev.name);
         if (id) this.bossIntro(id);
@@ -563,9 +569,7 @@ export class StoryDirector {
         break;
       }
       case 'victory':
-        // The ending card takes over: drop chatter, keep any story line already playing.
-        this.queue = this.queue.filter((q) => q.msg.priority === PRIORITY.story);
-        if (this.cur && this.cur.priority !== PRIORITY.story) this.skipCurrent();
+        this.hush(); // the ending card takes over
         break;
       default:
         break;
@@ -736,6 +740,23 @@ export class StoryDirector {
 
   private canShowCommon(): boolean {
     return !this.cur && this.queue.length === 0 && this.time >= Math.max(this.nextCommonAt, this.quietUntil);
+  }
+
+  /** Drops chatter; any story line already playing is kept. */
+  private hush(): void {
+    this.queue = this.queue.filter((q) => q.msg.priority === PRIORITY.story);
+    if (this.cur && this.cur.priority !== PRIORITY.story) this.skipCurrent();
+  }
+
+  /** For what is over in seconds: said at once, even over the story, which then takes its line from the top. */
+  private cutIn(trigger: BarkTrigger, ctx: BarkContext): void {
+    this.hush();
+    const rest = this.queue;
+    if (this.cur) rest.unshift({ msg: { ...this.cur, id: `c${++this.seq}` }, expiresAt: Infinity });
+    this.queue = [];
+    this.cur = null;
+    this.bark(trigger, ctx);
+    this.queue.push(...rest);
   }
 
   /** Tries to play a bark for `trigger`. Returns true when a line was shown or queued. */

@@ -345,6 +345,13 @@
       "hidden": false
     },
     {
+      "id": "goodcatch",
+      "apiName": "ACH_GOODCATCH",
+      "displayName": "Good Catch",
+      "description": "Catch your engine and still reach 10:00",
+      "hidden": false
+    },
+    {
       "id": "ninelives",
       "apiName": "ACH_NINELIVES",
       "displayName": "Nine Lives",

@@ -71,6 +71,8 @@ export interface RunResult {
   volley?: number;
   /** Most aliens flattened by one throw of the wrecking ball. */
   bestThrow?: number;
+  /** Times the engine went overboard and was caught. */
+  catches?: number;
   /** Destroyed by local weather (team value), and how many kinds of it were put to use. */
   weatherKills?: number;
   weathers?: number;
@@ -142,6 +144,7 @@ export function resultFromWorld(world: World): RunResult {
     cometKills: ps.reduce((n, p) => n + p.run.cometKills, 0),
     volley: world.runStats.bestVolley,
     bestThrow: world.runStats.bestThrow,
+    catches: world.runStats.catches,
     weatherKills: ps.reduce((n, p) => n + p.run.weatherKills, 0),
     weathers: Object.values(world.runStats.weather).filter((n) => n > 0).length,
     shaves: ps.reduce((n, p) => n + p.run.shaves, 0),

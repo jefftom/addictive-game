@@ -110,6 +110,8 @@ const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   first_kill: (d) => d.onEvent(kill()),
   levelup: (d) => d.onEvent({ t: 'levelup', level: 2 }),
   evolve: (d) => d.signal({ kind: 'evolve' }),
+  overboard: (d) => d.onEvent({ t: 'overboard', x: 0, y: 0, dx: 1, dy: 0, pid: 0 }),
+  caught: (d) => d.onEvent({ t: 'caught', x: 0, y: 0, left: 1, pid: 0 }),
   route: (d) => d.onEvent({ t: 'route', id: 'rush', x: 0, y: 0, pid: 0 }),
   tag: (d) => d.onEvent({ t: 'tagteam', pids: [0, 1] }),
   grown: (d) => d.onEvent({ t: 'grown', step: 1, pid: 0 }),
@@ -688,6 +690,37 @@ describe('boss, sector and overtime sequences', () => {
     d.onEvent({ t: 'victory' });
     const msgs = drain(d);
     expect(msgs.every((m) => m.priority === PRIORITY.story)).toBe(true);
+  });
+});
+
+describe('engine overboard', () => {
+  it('cuts in at once, and so does the catch', () => {
+    const d = fresh(6);
+    d.signal({ kind: 'relic' });
+    d.signal({ kind: 'evolve' });
+    expect(d.current).not.toBeNull();
+    d.onEvent({ t: 'overboard', x: 0, y: 0, dx: 1, dy: 0, pid: 0 });
+    expect([d.current?.source, d.pending]).toEqual(['overboard', 0]);
+    d.update(1);
+    d.onEvent({ t: 'caught', x: 0, y: 0, left: 2, pid: 0 });
+    expect([d.current?.source, d.pending]).toEqual(['caught', 0]);
+  });
+
+  it('interrupts the story, which then says its line again', () => {
+    const d = fresh(6);
+    d.signal({ kind: 'sector', index: 3 });
+    d.update(0.5);
+    const line = d.current!;
+    expect(line.priority).toBe(PRIORITY.story);
+    const waiting = d.pending;
+    d.onEvent({ t: 'overboard', x: 0, y: 0, dx: 1, dy: 0, pid: 0 });
+    expect([d.current?.source, d.pending]).toEqual(['overboard', waiting + 1]);
+    d.onEvent({ t: 'caught', x: 0, y: 0, left: 1, pid: 0 });
+    expect([d.current?.source, d.pending]).toEqual(['caught', waiting + 1]);
+    d.consumeShown();
+    const next = drain(d)[0]!;
+    expect(next.text).toBe(line.text);
+    expect(next.id).not.toBe(line.id);
   });
 });
 

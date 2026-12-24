@@ -47,6 +47,7 @@ import { SpriteCache, makeGlowDot, type SpriteShape } from './sprites';
 import { GRID_TINTS, WarpGrid, gridSpacingFor } from './warpgrid';
 import { WeatherFx } from './weatherfx';
 import { GHOST_COLOR, GhostFx } from './ghostfx';
+import { ENGINE_COLOR, OverboardFx } from './overboardfx';
 
 /** What to call a wrecking ball at each of its sizes (`BALL.steps`). */
 const GERALD = ['GERALD IS GROWING', 'BIG GERALD', 'HUGE GERALD', 'COLOSSAL GERALD'];
@@ -132,6 +133,7 @@ export class Renderer {
   private readonly weather = new WeatherFx();
   /** Set by the app after `reset`, for the one world it belongs to. */
   readonly ghosts = new GhostFx();
+  private readonly overboard = new OverboardFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
   readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, race: null, chase: null };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
@@ -371,6 +373,7 @@ export class Renderer {
     this.dark.clear();
     this.tags.clear();
     this.balls.clear();
+    this.overboard.clear();
     this.tagHints = 0;
     this.fusions.clear();
     this.flash.a = 0;
@@ -712,6 +715,30 @@ export class Renderer {
           P.burst(ev.x, ev.y, '#ffffff', 50, 260, 1.2, 3);
           this.shake.add(0.8);
           this.addFlash('#ff2d55', 0.4);
+          break;
+        case 'overboard':
+          this.wave(ev.x, ev.y, 620, 40, 1.1, 0.25, 70, true);
+          this.postfx?.kickAberration(0.5);
+          P.burst(ev.x + ev.dx * 20, ev.y + ev.dy * 20, '#ffe08a', 50, 420, 0.9, 3);
+          this.shake.add(0.7);
+          this.addFlash('#ff2d55', 0.35);
+          // Nothing else matters now, and the words stay off the side it went.
+          this.callouts.clear();
+          this.overboard.above = ev.dy < -0.2;
+          this.callouts.add('ENGINE OVERBOARD', ENGINE_COLOR, 1.05, 'Catch it before it goes cold', 2.4);
+          break;
+        case 'bump':
+          this.shake.add(0.25);
+          P.burst(ev.x, ev.y, '#b9c8ff', 10, 220, 0.35);
+          break;
+        case 'caught':
+          this.wave(ev.x, ev.y, 900, 46, 1.2, 0.25, 80, true);
+          this.postfx?.kickBloom(0.8);
+          P.burst(ev.x, ev.y, '#ffe08a', 80, 520, 1, 4);
+          this.shake.add(0.5);
+          this.addFlash('#ffe08a', 0.4);
+          this.callouts.clear();
+          this.callouts.add('GOOD CATCH', '#ffe08a', 1.1, `${ev.left.toFixed(1)} s to spare. Guns are hot`, 2);
           break;
         case 'revive':
           if (SHIPS[at(ev.pid).ship].lives) {
@@ -1068,6 +1095,8 @@ export class Renderer {
       world2();
     }
 
+    this.overboard.drawVeil(ctx, world, rdt, view);
+
     // ── Additive layer: beams, projectiles, bullets, blades, particles ──
     ctx.globalCompositeOperation = 'lighter';
     this.arsenal.drawBeams(ctx, world.beams, this.time, this.settings.flashes);
@@ -1112,6 +1141,7 @@ export class Renderer {
     this.balls.draw(ctx, world, (q) => pilotColors(world, q.pid, '', fx.paint).accent);
     fx.drawPlayers(ctx, world, dt, rdt, this.settings.trail);
     world2();
+    this.overboard.draw(ctx, world, this.time, pilotScale);
     this.mates.drawOver(ctx, world, this.time, view, this.settings.flashes);
     this.lattice.drawOver(ctx, world, this.time, this.settings.flashes, view);
     this.field.drawOver(ctx, world, this.time, this.settings.flashes);
@@ -1150,7 +1180,8 @@ export class Renderer {
     let lowHp = 0;
     if (!opts.attract && !world.coop) {
       const hpK = p.hp / p.stats.maxHp;
-      if (world.isUp(p)) lowHp = lowHpPressure(hpK, this.time, this.settings.flashes);
+      // With the engine out the hull is long gone, and the eyes are needed elsewhere.
+      if (world.isUp(p)) lowHp = lowHpPressure(hpK, this.time, this.settings.flashes) * (world.engine ? 0.3 : 1);
     }
     const galaxy = this.bg.galaxy;
     const punchA = warpFx.punch * (this.settings.flashes ? 0.35 : 0.09) * galaxy.punchScale;
@@ -1201,7 +1232,7 @@ export class Renderer {
       this.hud.minTextPx = this.phone || (this.cssW >= 1000 && this.cssH >= 800) ? 9 * this.dpr : 0;
       drawHud(hud, world, HW, HH, this.ui, this.hud);
       drawArenaHud(hud, world, HW, HH, this.ui, this.hud, this.arena);
-      this.callouts.draw(hud, HW, HH, this.ui, this.sectorCard.calloutTop(HW, HH, this.ui));
+      this.callouts.draw(hud, HW, HH, this.ui, world.engine && this.overboard.above ? HH * 0.64 : this.sectorCard.calloutTop(HW, HH, this.ui));
       this.sectorCard.draw(hud, HW, HH, this.ui);
     }
   }

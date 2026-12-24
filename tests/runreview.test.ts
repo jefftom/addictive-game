@@ -26,7 +26,7 @@ it('reports an unfinished goal honestly, falls back to measurable missions, and 
 it('records actual contact and projectile collision paths, not the boss present', () => {
   for (const contact of [true, false]) {
     const w = new World(makeRunConfig({ seed: 77 })), p = w.players[0]!;
-    p.build.weapons = []; p.hp = 1; p.invuln = 0;
+    p.build.weapons = []; p.hp = 1; p.invuln = 0; w.engineSpent = true;
     w.spawnEnemy('warden', p.x + 500, p.y + 500);
     if (contact) { const e = w.spawnEnemy('drifter', p.x, p.y)!; e.spawnT = 0; }
     else w.fireBullet(p.x, p.y, 0, 0, 50);

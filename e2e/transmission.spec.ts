@@ -8,6 +8,7 @@ type Probe = Window & { shardstorm: { world: World; ui: UI; save: SaveData; stat
 async function earn(page: Page) {
   await page.evaluate(() => {
     const a = (window as unknown as Probe).shardstorm; a.startRun(false);
+    a.world.engineSpent = true; // its one trip overboard is behind it
     const p = a.world.players[0]!; p.invuln = 0; a.world.hurtPlayer(1e6, p.x, p.y);
     a.endRun();
   });

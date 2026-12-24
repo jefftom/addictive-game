@@ -436,6 +436,7 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
   const second = secondCaptain(world);
   if (second) secondBossBar(ctx, second, w, h, ui, st);
   signalStrip(ctx, world, w, h, ui, st);
+  if (world.engine) edgeArrow(ctx, world.engine, { icon: '⚙\uFE0E', color: '#7ff9ff' }, w, h, ui, st);
   gateLabels(ctx, world, w, h, ui, st);
   routeTab(ctx, world, w, h, ui, st);
   for (const e of world.enemies) {

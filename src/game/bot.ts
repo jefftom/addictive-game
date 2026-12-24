@@ -5,12 +5,12 @@ import { REVIVE_RADIUS } from './content/coop';
 import { BEACON } from './content/signals';
 import { GAS, HOLE, THUNDER } from './content/weather';
 import { beamsOf } from './enemyai';
-import type { ControlInput } from './types';
+import type { ControlInput, Player } from './types';
 import { ultReady } from './ultimates';
 import { laneX, nextLine, reading } from './facetius';
 import { gapCentre } from './understudies';
 import { generateOffers, type Offer } from './upgrades';
-import type { World } from './world';
+import { NO_INPUT, type World } from './world';
 
 export interface BotOptions {
   /** 0 = clumsy, 1 = sharp. Scales threat awareness and dash usage. */
@@ -36,6 +36,7 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
     if (d < REVIVE_RADIUS * 0.5) return { mx: 0, my: 0, dash: false };
     return { mx: dx / d, my: dy / d, dash: false };
   }
+  if (world.engine) return chase(world, p, opts.skill);
   let fx = 0;
   let fy = 0;
   let threat = 0;
@@ -274,6 +275,31 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
   // A squadmate just fired: joining in makes it a tag team.
   const join = !ult && world.coop && ultReady(p) && world.tag.calling(world, pid) !== null && rng.chance(0.01 + 0.06 * opts.skill);
   return { mx, my, dash, ult: ult || join };
+}
+
+/**
+ * The engine is out there: once it has sunk in, straight at it, round whoever is in the way, with every dash there is.
+ * Less practised hands take longer to see it and to think of dashing, and do not fly straight.
+ */
+function chase(world: World, p: Player, skill: number): ControlInput {
+  const g = world.engine!;
+  const slow = 1 - skill;
+  if (g.t < 0.35 + 0.8 * slow) return NO_INPUT;
+  const d = hypot(g.x - p.x, g.y - p.y) || 1;
+  const a = atan2(g.y - p.y, g.x - p.x) + sin(g.t * 6 + p.x) * slow * 0.9;
+  const ux = cos(a), uy = sin(a);
+  let side = 0;
+  let blocked = false;
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    const dx = e.x - p.x, dy = e.y - p.y;
+    const along = dx * ux + dy * uy, off = dx * uy - dy * ux;
+    if (along < 0 || along > Math.min(d, 150) || Math.abs(off) > e.r + p.r + 10) continue;
+    blocked = true;
+    side += off > 0 ? -skill : skill;
+  }
+  side = Math.max(-1, Math.min(1, side));
+  return { mx: ux + uy * side * 0.7, my: uy - ux * side * 0.7, dash: g.t > 0.5 + 1.6 * slow && p.dashCharges > 0 && p.dashT <= 0 && (blocked || d > 160) };
 }
 
 /** Picks an offer: prefers fusions and evolutions, then upgrades to owned weapons, otherwise random. */

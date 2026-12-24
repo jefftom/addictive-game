@@ -74,6 +74,11 @@ export function gridEvent(g: WarpGrid, ev: GameEvent, world: GridWorldView): voi
       g.impulse(ev.x, ev.y, 150, 500, 4);
       g.shock(ev.x, ev.y, 600, 3200, 800, 4);
       break;
+    case 'overboard':
+      g.impulse(ev.x, ev.y, 170, 600, 4);
+      g.shock(ev.x, ev.y, 700, 3400, 800, 4);
+      break;
+    case 'caught':
     case 'revived':
     case 'revive':
       g.shock(ev.x, ev.y, 800, 3600, 900, 4);

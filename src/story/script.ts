@@ -22,7 +22,7 @@ export interface CharacterDef { id: string; name: string; role: string; color: s
 export type BarkTrigger =
   | 'run_start' | 'daily_start' | 'coffee_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
-  | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
+  | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive' | 'overboard' | 'caught'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
   | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'fusion' | 'tag' | 'grown' | 'thrown' | 'route' | 'sulk' | 'strike' | 'volley'
   | 'paw' | 'wx_gas' | 'wx_sinkhole' | 'wx_thunder' | 'flashover' | 'charged';
@@ -711,6 +711,20 @@ export const STORY: StoryScript = {
       { speaker: V, text: 'A NEW RECORD? I AM NOT IMPRESSED. I AM SLIGHTLY IMPRESSED.' },
       { speaker: CAT, text: 'Mrrp. (Biscuit is unimpressed. Biscuit is secretly impressed.)' },
     ],
+    overboard: [
+      { speaker: ENG, text: "MABEL! That's MABEL out there, Captain! CATCH HER!" },
+      { speaker: ENG, text: "She's never been outside before! Go and GET her, Captain!" },
+      { speaker: AI, text: 'The engine has left the ship. The ship is now a 2/10.' },
+      { speaker: SCI, text: 'Regulation 1, Captain: the engine goes inside the ship.' },
+      { speaker: V, text: 'YOU DROPPED SOMETHING, CAPTAIN. NO, NO. LEAVE IT.' },
+    ],
+    caught: [
+      { speaker: ENG, text: "Got her! She's cold, she's cross, she's PERFECT! Go, go, go!" },
+      { speaker: ENG, text: 'Mabel, NEVER do that again! ...She says she might!' },
+      { speaker: AI, text: 'Engine caught. Engine fitted upside down. Still 9/10.' },
+      { speaker: SCI, text: 'Engine recovered. The warranty, sadly, was not.' },
+      { speaker: V, text: 'YOU PUT IT BACK IN? IS THAT ALLOWED? IS THAT ALLOWED?!' },
+    ],
     revive: [
       { speaker: ENG, text: "Jump-start! She LIVES! Mabel's back, Captain!" },
       { speaker: AI, text: 'Revived! I jiggled the cable. Classic repair. 10/10.' },
@@ -947,6 +961,12 @@ export const STORY: StoryScript = {
       low_hp: [
         { speaker: 'captain_biscuit', text: 'Mrrp. (The box is damp. I do not care for damp.)' },
         { speaker: 'captain_biscuit', text: 'Mrrp. (One corner is on fire. It is quite cosy.)' },
+      ],
+      overboard: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (I knocked it off on purpose.)' },
+      ],
+      caught: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (I always bring things back. It is usually mice.)' },
       ],
       revive: [
         { speaker: 'captain_biscuit', text: 'Mrrp. (That one was only for practice.)' },

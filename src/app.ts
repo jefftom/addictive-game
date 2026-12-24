@@ -1243,8 +1243,9 @@ export class App {
     this.renderer.hud.fps = this.fps;
     this.renderer.arena.ultKeys = this.ultKeys();
     this.renderer.beat = this.audio.music?.beatPulse() ?? 0;
+    this.ui.chase(!!this.world?.engine && this.state !== 'title' && this.state !== 'results');
     // Whenever the run waits for the player, so does the band.
-    this.audio.music?.muffle(this.state === 'levelup' || this.state === 'paused' || this.state === 'dying' || this.state === 'victory');
+    this.audio.music?.muffle(this.state === 'levelup' || this.state === 'paused' || this.state === 'dying' || this.state === 'victory' || (this.state === 'playing' && !!this.world?.engine));
 
     try {
       if (this.link.presenceDue(realDt)) this.link.setPresence(this.presenceSnapshot());
@@ -1424,6 +1425,7 @@ export class App {
 
     // Feedback.
     if (this.coop) this.announceCoop(w.events);
+    else if (w.events.some((ev) => ev.t === 'overboard')) this.ui.announce('Your engine is overboard. Follow the arrows and catch it.');
     this.hailMates(w.events);
     // The Overlord leaves his crown to whoever beat him, there and then.
     if (w.events.some((ev) => ev.t === 'kill' && ev.kind === 'facetius')) this.renderer.settings.crown = this.save.settings.crown;

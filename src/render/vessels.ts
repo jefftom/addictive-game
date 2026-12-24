@@ -906,6 +906,8 @@ export interface VesselPaint {
   hullAlpha?: number;
   hullVariant?: Variant;
   flameColor?: string;
+  /** Nothing comes out of the back: the engine is elsewhere. */
+  cold?: boolean;
 }
 
 /** Paints in the caller's local frame (+x forward), preserving transform and alpha. */
@@ -922,7 +924,7 @@ export function paintVessel(ctx: CanvasRenderingContext2D, art: VesselArt, ship:
   if (!o.ghost) {
     ctx.globalCompositeOperation = 'lighter';
     const flame = art.flame(o.flameColor ?? accent);
-    for (let i = 0; i < def.nozzles.length; i++) {
+    for (let i = 0; i < def.nozzles.length && !o.cold; i++) {
       const n = def.nozzles[i]!;
       const flick = 0.85 + 0.15 * Math.sin(t * 47 + i * 2.1) + 0.08 * Math.sin(t * 91 + i);
       const length = (6 + 15 * o.thrust) * n.len * flick;
@@ -930,7 +932,7 @@ export function paintVessel(ctx: CanvasRenderingContext2D, art: VesselArt, ship:
       ctx.globalAlpha = alpha * (0.7 + 0.3 * Math.min(1, o.thrust + 0.3));
       image(flame, n.x, n.y * bankY, length / 16, width / 8);
     }
-    for (const n of def.nozzles) {
+    for (const n of o.cold ? [] : def.nozzles) {
       ctx.globalAlpha = alpha * 0.75;
       image(art.glow(accent), n.x, n.y * bankY, n.w * 1.3 / 8);
       ctx.globalAlpha = alpha * 0.9;

@@ -42,6 +42,7 @@ import { makeMate, pointedAt, savesCombo, updateMates } from './mates';
 import { FUSION } from './content/fusions';
 import { breakWave, openParcel, swim } from './fusions';
 import { bankShot, chill, crawl, popSparks, scorch } from './refits';
+import { OVERBOARD, throwEngine, updateEngine, type LooseEngine } from './overboard';
 import { Routes } from './routes';
 import { Signals } from './signals';
 import { computeStats, xpForLevel } from './stats';
@@ -126,6 +127,8 @@ export interface RunStats {
   bestVolley: number;
   /** Most aliens flattened by one throw of the wrecking ball. */
   bestThrow: number;
+  /** Times the engine was caught again. */
+  catches: number;
   bestStrike: number;
   /** Clouds lit, slingshots flown and strikes caught, and the most one cloud destroyed. */
   weather: Record<WeatherId, number>;
@@ -170,7 +173,7 @@ export interface PickRequest {
 
 const NO_AFFIXES: readonly AffixId[] = [];
 
-const NO_INPUT: ControlInput = { mx: 0, my: 0, dash: false };
+export const NO_INPUT: ControlInput = { mx: 0, my: 0, dash: false };
 
 export interface WorldOptions {
   /** Personal best score; crossing it emits a `newbest` event. */
@@ -241,6 +244,9 @@ export class World {
   comboTimer = 0;
   comboTierIdx = 0;
   overdriveT = 0;
+  /** Thrown clear of the ship, once a run, and still warm (./overboard). */
+  engine: LooseEngine | null = null;
+  engineSpent = false;
   /** Time Out: enemies and their shots stand still while this runs. */
   freezeT = 0;
 
@@ -311,6 +317,7 @@ export class World {
     comets: 0,
     bestVolley: 0,
     bestThrow: 0,
+    catches: 0,
     bestStrike: 0,
     weather: { gas: 0, sinkhole: 0, thunder: 0 },
     bestFlash: 0,
@@ -596,6 +603,8 @@ export class World {
   // ───────────────────────────── picks (level rounds & caches) ─────────────────────────────
 
   hasPendingPicks(): boolean {
+    // Not now.
+    if (this.engine) return false;
     if (this.pendingLevelUps > 0 || this.levelRound.length > 0) return true;
     for (const p of this.players) if (p.pendingCaches > 0) return true;
     return false;
@@ -723,7 +732,8 @@ export class World {
     if (this.freezeT <= 0) separateEnemies(this);
     updateUlts(this, dt);
     updateBalls(this, dt);
-    updateWeapons(this, dt);
+    if (this.engine) updateEngine(this, dt);
+    else updateWeapons(this, dt);
     this.updateProjectiles(dt);
     this.updateRings(dt);
     this.updateMines(dt);
@@ -938,6 +948,12 @@ export class World {
   hurtPlayer(raw: number, sx: number, sy: number, pid = 0, cause: DamageCause = { kind: 'unknown' }): void {
     const p = this.players[pid]!;
     if (!this.isUp(p) || this.isPlayerInvulnerable(pid)) return;
+    if (this.engine) {
+      this.shove(p, sx, sy, OVERBOARD.shove);
+      p.invuln = 0.5;
+      this.events.push({ t: 'bump', x: p.x, y: p.y, pid });
+      return;
+    }
     if (p.shieldReady) {
       p.shieldReady = false;
       p.shieldT = 0;
@@ -955,9 +971,7 @@ export class World {
     p.run.hitsTaken++;
     p.run.damageTaken += dmg;
     this.noHitT = 0;
-    const d = hypot(p.x - sx, p.y - sy) || 1;
-    p.vx += ((p.x - sx) / d) * 260;
-    p.vy += ((p.y - sy) / d) * 260;
+    this.shove(p, sx, sy, 260);
     if (this.combo > 0 && !resonates(p, 'perpetual')) {
       this.combo = Math.floor(this.combo / 2);
       this.comboTierIdx = comboTier(this.combo);
@@ -982,11 +996,37 @@ export class World {
         this.events.push({ t: 'revive', x: p.x, y: p.y, pid });
       } else if (this.coop && this.players.some((q) => q !== p && this.isUp(q))) {
         this.downPlayer(p);
-      } else {
+      } else if (!throwEngine(this, p, sx, sy, cause)) {
         this.defeat = { pid, cause };
         this.teamWipe(p);
       }
     }
+  }
+
+  private shove(p: PlayerState, sx: number, sy: number, v: number): void {
+    const d = hypot(p.x - sx, p.y - sy) || 1;
+    p.vx += ((p.x - sx) / d) * v;
+    p.vy += ((p.y - sy) / d) * v;
+  }
+
+  /** The engine is back in its place, and hot. */
+  restart(p: PlayerState, left: number): void {
+    this.engine = null;
+    this.runStats.catches++;
+    p.hp = p.stats.maxHp * (OVERBOARD.hull + OVERBOARD.early * left);
+    p.invuln = 2.5;
+    this.returnDash(p);
+    this.overdriveT = Math.max(this.overdriveT, OVERBOARD.hot);
+    this.addRing(p.x, p.y, 420, 0.5, 200, 700, false, '#ffe08a', 0, p.pid);
+    for (const b of this.bullets) b.dead = true;
+    this.slowmo(0.3, 0.5);
+    this.events.push({ t: 'caught', x: p.x, y: p.y, left, pid: p.pid });
+  }
+
+  engineCold(p: PlayerState, cause: DamageCause): void {
+    this.engine = null;
+    this.defeat = { pid: p.pid, cause };
+    this.teamWipe(p);
   }
 
   /** Slow damage that ignores armour and dashes and never knocks the pilot about (trials). */
@@ -2186,7 +2226,7 @@ export class World {
   }
 
   private updateCombo(dt: number): void {
-    if (this.combo <= 0) return;
+    if (this.combo <= 0 || this.engine) return;
     this.comboTimer -= dt;
     if (this.comboTimer <= 0 && this.mates.length > 0 && savesCombo(this)) this.comboTimer = this.comboWindow();
     if (this.comboTimer <= 0) {
