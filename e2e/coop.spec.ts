@@ -97,8 +97,9 @@ async function joinTwoAndLaunch(page: Page): Promise<void> {
   await page.keyboard.press('Enter'); // P2 ready
   await expect(page.locator('#screen-lobby .lobby-status.go')).toBeVisible();
   await expect.poll(async () => (await snap(page)).state, { timeout: 6000 }).toBe('playing');
-  // Keep both pilots alive and in place for the checks below.
-  await onWorld(page, 'for (const p of w.players) p.invuln = 1e9;');
+  // Keep both pilots alive and in place for the checks below, in empty space: a squad's first real level-up comes
+  // after about 5 s, and on a slow machine it would open a second round of picks behind the forced one.
+  await onWorld(page, 'for (const p of w.players) p.invuln = 1e9; w.director.update = () => {}; for (const e of w.enemies) e.dead = true;');
 }
 
 test('two keyboard pilots join, fly independently, pick in turn, pause and finish', async ({ page }) => {

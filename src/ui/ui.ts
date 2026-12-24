@@ -1122,15 +1122,11 @@ export class UI {
     if (top) this.cb.sfx.reveal(top);
     this.show('levelup');
     const first = () => s.querySelector<HTMLElement>('[data-pick]:not(:disabled)')?.focus({ preventScroll: true });
-    // A redraw of the same pick keeps the pilot's place in the row.
-    if (held !== undefined) {
-      const same = s.querySelector<HTMLButtonElement>(`[data-pick="${held}"]`);
-      if (same && !same.disabled) same.focus({ preventScroll: true });
-      else first();
-    }
-    window.setTimeout(() => {
-      if (this.current === 'levelup' && !s.contains(document.activeElement)) first();
-    }, 300);
+    // A redraw of the same pick keeps the pilot's place in the row. Otherwise a card is selected at once: the
+    // grace above stops a mashed key, and a confirm must never be spent on selecting when the machine is slow.
+    const same = held === undefined ? null : s.querySelector<HTMLButtonElement>(`[data-pick="${held}"]`);
+    if (same && !same.disabled) same.focus({ preventScroll: true });
+    else first();
   }
 
   private coopLevelHead(co: CoopPickInfo, opts: { cache: boolean; level: number; world: World }): string {
