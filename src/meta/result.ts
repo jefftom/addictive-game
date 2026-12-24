@@ -1,3 +1,4 @@
+import type { Award } from './awards';
 import { activeResonances } from '../game/content/resonances';
 import type { EnemyKind, ShipId } from '../game/types';
 import type { World } from '../game/world';
@@ -71,6 +72,8 @@ export interface RunResult {
   players?: number;
   /** Co-op: one entry per pilot, in pid order. */
   team?: PilotResult[];
+  /** Co-op: an award each, in the same order. */
+  awards?: Award[];
   /** Co-op: team total of perfect dashes (lifetime stat). */
   perfectsTeam?: number;
   /**

@@ -35,6 +35,7 @@ import { boardGoal, boardHtml, boardResultHtml, ordinal } from './board';
 import { castRole, signatureLine } from './cast';
 import { OpeningCrawl } from './crawl';
 import { $, copyText, el, esc, focusables, moveFocus, pips, portrait } from './dom';
+import { awardHtml } from './awards';
 import { heardCount, heardHtml } from './heard';
 import { evolutionPath } from './evolution';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
@@ -78,15 +79,6 @@ export interface CoopPickInfo {
   round: { index: number; total: number } | null;
   allowCtrl: boolean;
 }
-
-/** Co-op results awards and what earns them (the legend under the Squadron report). */
-const AWARDS: readonly (readonly [string, string])[] = [
-  ['Top gun', 'most destroyed'],
-  ['Heavy hitter', 'most damage'],
-  ['Medic', 'most revives'],
-  ['Daredevil', 'most perfect dashes'],
-];
-const awardWhy = (name: string): string => AWARDS.find(([n]) => n === name)?.[1] ?? '';
 
 /** Cache screen title: how many picks the cache held. */
 const cacheTitle = (haul: number): string => (haul > 1 ? `JACKPOT ×${haul}` : 'CACHE');
@@ -1582,38 +1574,14 @@ export class UI {
     window.getSelection()?.selectAllChildren(pre);
   }
 
-  /** Co-op results: one row per pilot plus a few friendly awards. */
+  /** Co-op results: an award each, then one row per pilot. */
   private coopTable(r: RunSummary['result']): string {
     const team = r.team ?? [];
-    const awards: string[][] = team.map(() => []);
-    const award = (label: string, value: (t: (typeof team)[number]) => number, min = 1) => {
-      let best = -1;
-      let bestV = -Infinity;
-      let tie = false;
-      team.forEach((t, i) => {
-        const v = value(t);
-        if (v > bestV) {
-          bestV = v;
-          best = i;
-          tie = false;
-        } else if (v === bestV) {
-          tie = true;
-        }
-      });
-      if (best >= 0 && !tie && bestV >= min) awards[best]!.push(label);
-    };
-    award('Top gun', (t) => t.kills);
-    award('Heavy hitter', (t) => t.damage);
-    award('Medic', (t) => t.revivesGiven);
-    award('Daredevil', (t) => t.perfects, 3);
-    const given = new Set(awards.flat());
-    const legend = AWARDS.filter(([name]) => given.has(name))
-      .map(([name, why]) => `<span><b>${esc(name)}</b> ${esc(why)}</span>`)
-      .join('');
+    const awards = (r.awards ?? []).map((a, i) => awardHtml(a, i, this.pilotTag(i, team[i]!.ship), pilotColor(i))).join('');
     const rows = team
       .map(
         (t, i) => `<tr style="--pc:${pilotColor(i)}">
-          <td><span class="pilot-ship" aria-hidden="true" data-pilot-ship="${i}"></span>${this.pilotTag(i, t.ship)}${awards[i]!.length ? `<span class="awards">${awards[i]!.map((a) => `<span class="award" title="${esc(awardWhy(a))}">${esc(a)}</span>`).join('')}</span>` : ''}</td>
+          <td><span class="pilot-ship" aria-hidden="true" data-pilot-ship="${i}"></span>${this.pilotTag(i, t.ship)}</td>
           <td class="num">${formatNumber(t.kills)}</td>
           <td class="num">${formatNumber(t.damage)}</td>
           <td class="num">${t.perfects}</td>
@@ -1624,11 +1592,11 @@ export class UI {
       .join('');
     return `<div class="panel coop-panel">
       <div class="rank-row"><h3>Squadron report</h3><span class="eyebrow">${team.length} captains</span></div>
+      ${awards ? `<ol class="award-row">${awards}</ol>` : ''}
       <div class="coop-scroll"><table class="coop-table">
         <thead><tr><th>Captain</th><th><span class="th-long">Destroyed</span><span class="th-short">Kills</span></th><th>Damage</th><th>Perfect</th><th>Downs</th><th>Revives</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
-      ${legend ? `<div class="award-legend">${legend}</div>` : ''}
     </div>`;
   }
 

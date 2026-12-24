@@ -175,12 +175,15 @@ test('two keyboard pilots join, fly independently, pick in turn, pause and finis
   await expect(page.locator('#sr-announce')).toContainText('P2 is back in the fight');
 
   // End the run: co-op results, and the squad record is saved apart from solo.
-  await onWorld(page, 'w.score = 2468;');
+  await onWorld(page, 'w.score = 2468; w.time = Math.max(w.time, 45);');
   await page.locator('#pause-btn').click();
   await page.locator('#screen-pause [data-act="quit"]').click();
   await expect(page.locator('#screen-results')).toBeVisible();
   await expect(page.locator('#screen-results .coop-table tbody tr')).toHaveCount(2);
   await expect(page.locator('#screen-results .coop-table .pilot-ship canvas')).toHaveCount(2);
+  // An award each: P1 got P2 back up.
+  await expect(page.locator('.award-card')).toHaveCount(2);
+  await expect(page.locator('.award-card').first()).toContainText('Guardian Angel');
   await expect(page.locator('#screen-results')).toContainText('Co-op · 2 captains');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('shardstorm.save') ?? '{}'));
   expect(saved.version).toBe(2);

@@ -24,6 +24,7 @@ import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
 import { TRAILS } from './meta/rank';
 import { LESSON, Lessons } from './meta/lessons';
 import { Chase, RIVALS } from './meta/board';
+import { SquadTape, squadAwards } from './meta/awards';
 import { RunTape, runCard } from './meta/runcard';
 import { applyTrial, trialOpen } from './meta/trials';
 import { resultFromWorld } from './meta/result';
@@ -101,6 +102,7 @@ export class App {
   private nextBreak = 3600;
   private fps = 60;
   private tape = new RunTape();
+  private squadTape = new SquadTape();
   /** The climb up the Fleet Board; none in a Trial. */
   private chase: Chase | null = null;
   private dailyRun = false;
@@ -425,6 +427,7 @@ export class App {
     const best = trial ? 0 : squad ? coopBest(this.save, squad.length) : daily ? this.save.daily.best[info.date] ?? 0 : this.save.stats.bestScore;
     this.world = new World(cfg, { bestScore: best });
     this.tape = new RunTape();
+    this.squadTape = new SquadTape();
     // The Daily's best was flown under other rules than the best run on file.
     this.chase = trial ? null : new Chase(daily ? null : this.save.pace[String(cfg.players.length)] ?? null);
     this.renderer.arena.chase = this.chase?.hud ?? null;
@@ -485,6 +488,7 @@ export class App {
         else w.update(DT, botInput(w, this.botRng, { skill: 1 }, 0));
         botResolvePending(w, this.botRng, (o, pid) => applyOffer(w, o, pid));
         this.tape.frame(w);
+        if (w.coop) this.squadTape.frame(w, DT);
         w.events.length = 0;
       }
       w.hitstop = 0;
@@ -701,6 +705,8 @@ export class App {
       result.daily = this.dailyRun;
       if (this.dailyRun) result.dailyDate = this.dailyDate;
     }
+    // A squad that never got going has nothing to hand out prizes for.
+    if (this.coop && w.time >= 30) result.awards = squadAwards(w.players.map((p) => ({ ...p.run, ...this.squadTape.facts(p.pid) })));
     if (this.chase) result.pace = this.chase.tape.at;
     const summary = applyRun(this.save, result, this.metaRng);
     this.applySettings(this.save.settings);
@@ -1120,6 +1126,7 @@ export class App {
     this.audio.consume(w.events);
     if (!w.trial) this.storyLink.frame(w, w.events);
     this.tape.frame(w);
+    if (this.coop) this.squadTape.frame(w, simDt);
     this.climb(w, simDt);
     w.events.length = 0;
     if (this.state === 'playing' || this.state === 'dying') this.story.update(realDt);

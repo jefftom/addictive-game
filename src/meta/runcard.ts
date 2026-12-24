@@ -48,6 +48,7 @@ export function runCard(r: RunResult, marks: readonly MinuteMark[]): string {
     marks.map((m) => GLYPHS[m]).join(''),
     `${r.victory ? '🏆 ' : ''}${formatTime(r.time)} · ${formatNumber(r.score)} pts · ${formatNumber(r.maxCombo)} combo`,
     ...(flown.length ? [flown.join(' · ')] : []),
+    ...(r.awards ? [r.awards.map((a, i) => `P${i + 1} ${a.name}`).join(' · ')] : []),
   ].join('\n');
 }
 
