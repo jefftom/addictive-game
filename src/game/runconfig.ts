@@ -13,6 +13,9 @@ export interface RunConfigInput {
   players?: PlayerConfig[];
 }
 
+/** From this rank any gate can be held by its understudy. */
+export const UNDERSTUDY_RANK = 4;
+
 export function weaponPoolForRank(rank: number): WeaponId[] {
   return WEAPON_IDS.filter((id) => WEAPONS[id].unlockRank <= rank);
 }
@@ -33,5 +36,6 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
     weaponPool: weaponPoolForRank(rank),
     relicsEnabled: rank >= 3,
     hardMode: input.hardMode ?? false,
+    understudies: rank >= UNDERSTUDY_RANK,
   };
 }

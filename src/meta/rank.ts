@@ -22,7 +22,7 @@ export function rankReward(rank: number): string {
     case 3:
       return 'Relics can now appear in level-ups';
     case 4:
-      return 'Gravity Mines joins the upgrade pool';
+      return 'Gravity Mines joins the upgrade pool, new capital ships may hold the gates';
     case 5:
       return 'Prism Lance joins the upgrade pool';
     case 6:

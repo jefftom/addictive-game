@@ -9,13 +9,14 @@
  * It never takes pointer events, so touch steering works straight through it.
  */
 import { PRIORITY, type CommsMessage } from '../story/director';
+import { BOSS_IDS } from '../story/script';
 import type { ChatterMode } from '../meta/save';
 import type { ShipId } from '../game/types';
 import type { World } from '../game/world';
 import { el, esc } from './dom';
 
 /** Speakers on the Lattice side (hostile styling). */
-const HOSTILE = new Set(['facetius', 'warden', 'hydra', 'voidheart']);
+const HOSTILE = new Set(['facetius', ...BOSS_IDS]);
 
 /** Characters per second of the typewriter reveal (story lines are a touch slower). */
 const TYPE_CPS = [70, 60, 48];

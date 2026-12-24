@@ -1,9 +1,13 @@
-import { atan2, cos, exp, hypot, sin } from '../core/dmath';
+import { atan2, exp, hypot, sin } from '../core/dmath';
 import { TAU } from '../core/math';
+import { burst, summonRing, type Beam } from './attacks';
 import { COMMANDER } from './content/affixes';
+import { BOSS_ARMOUR } from './content/enemies';
 import { TARGET_HYSTERESIS } from './content/coop';
 import { COURIER } from './content/signals';
+import { specialistBeams, updateNeedler, updateParasol, updatePopper, updateTether } from './specialists';
 import type { Enemy, Player } from './types';
+import { loomBeams, updateLoom, updateMagpie, updateMetronome } from './understudies';
 import type { World } from './world';
 
 const KNOCK_DECAY = 9;
@@ -40,6 +44,12 @@ export function targetOf(world: World, e: Enemy): Player {
   return best;
 }
 
+/** Every beam this enemy holds or announces. */
+export function beamsOf(world: World, e: Enemy): Beam[] {
+  if (e.dead || e.spawnT > 0) return [];
+  return e.kind === 'loom' ? loomBeams(e) : specialistBeams(world, e);
+}
+
 export function updateEnemies(world: World, dt: number): void {
   // Chrono Field is team-wide (does not stack).
   const slow = world.teamHasRelic('chrono') ? 0.88 : 1;
@@ -49,12 +59,14 @@ export function updateEnemies(world: World, dt: number): void {
   const center = world.teamCenter();
   const cx = center.x;
   const cy = center.y;
+  world.parasols = world.enemies.filter((e) => !e.dead && e.kind === 'parasol');
   const commanders = world.enemies.filter((e) => !e.dead && e.affixes.includes('commander'));
 
   for (const e of world.enemies) {
     if (e.dead) continue;
     if (e.spawnT > 0) e.spawnT -= dt;
     if (e.flash > 0) e.flash -= dt;
+    if (e.heat > 0) e.heat = Math.max(0, e.heat - e.maxHp * BOSS_ARMOUR.cool * dt);
 
     let p = targetOf(world, e);
     let dx = p.x - e.x;
@@ -103,6 +115,27 @@ export function updateEnemies(world: World, dt: number): void {
         break;
       case 'courier':
         updateCourier(world, e, ux, uy, d, speed, dt);
+        break;
+      case 'popper':
+        updatePopper(world, e, ux, uy, d, speed, dt);
+        break;
+      case 'needler':
+        updateNeedler(world, e, ux, uy, d, speed, dt);
+        break;
+      case 'parasol':
+        updateParasol(e, ux, uy, d, speed, dt);
+        break;
+      case 'tether':
+        updateTether(world, e, p.x, p.y, ux, uy, speed, dt);
+        break;
+      case 'loom':
+        updateLoom(world, e, ux, uy, speed, dt);
+        break;
+      case 'magpie':
+        updateMagpie(world, e, ux, uy, d, speed, dt);
+        break;
+      case 'metronome':
+        updateMetronome(world, e, ux, uy, speed, dt);
         break;
       case 'warden':
         updateWarden(world, e, ux, uy, speed, dt);
@@ -274,18 +307,6 @@ function updateCourier(world: World, e: Enemy, ux: number, uy: number, d: number
   e.y += (my / m) * sp * dt;
   e.angle = atan2(my, mx);
   if (bolting && d > Math.max(world.effHalfW(), world.effHalfH()) + 120) e.dead = true;
-}
-
-function burst(world: World, e: Enemy, n: number, speed: number, offset: number, damage: number): void {
-  for (let i = 0; i < n; i++) world.fireBullet(e.x, e.y, offset + (i / n) * TAU, speed, damage, 7);
-  world.events.push({ t: 'enemyshoot', x: e.x, y: e.y });
-}
-
-function summonRing(world: World, e: Enemy, kind: 'swarmling' | 'dasher' | 'drifter', n: number, radius: number): void {
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU;
-    world.spawnEnemy(kind, e.x + cos(a) * radius, e.y + sin(a) * radius);
-  }
 }
 
 function updateWarden(world: World, e: Enemy, ux: number, uy: number, speed: number, dt: number): void {

@@ -27,8 +27,9 @@ export type BarkTrigger =
   | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
-export type BossId = 'warden' | 'hydra' | 'voidheart';
-export const BOSS_IDS: readonly BossId[] = ['warden', 'hydra', 'voidheart'];
+export type BossId = 'warden' | 'hydra' | 'voidheart' | 'loom' | 'magpie' | 'metronome';
+/** Keepers first, then their understudies, each in gate order. */
+export const BOSS_IDS: readonly BossId[] = ['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome'];
 export interface LogbookEntry { id: string; title: string; unlock: { kind: 'runs' | 'boss' | 'rank' | 'victory' | 'combo' | 'time' | 'ship' | 'coop'; value: number | string }; text: string }
 export interface StoryScript {
   fleetName: string;
@@ -169,6 +170,30 @@ export const STORY: StoryScript = {
       color: '#9d4dff',
       glyph: '♥',
       voice: 'Smothering hive-mom. Drones are "my babies". Facetius is "Sweet Prism".',
+    },
+    {
+      id: 'loom',
+      name: 'Madame Loom',
+      role: 'Wardrobe mistress of the Lattice (needle-wheel); understudy at the First Gate',
+      color: '#ff5f9e',
+      glyph: '✂',
+      voice: 'Imperious costume designer. Judges your outfit, then alters it. Calls everyone darling.',
+    },
+    {
+      id: 'magpie',
+      name: 'The Magpie',
+      role: 'Auctioneer of stolen things (raider); understudy to the Hydra',
+      color: '#ffb52e',
+      glyph: '❖',
+      voice: 'Fast-talking auctioneer. Everything it sees is already sold. To itself.',
+    },
+    {
+      id: 'metronome',
+      name: 'The Metronome',
+      role: 'Conductor of the Storm (percussion dreadnought); understudy to the Void Heart',
+      color: '#e04dff',
+      glyph: '♩',
+      voice: 'Grand maestro. Counts out loud. Can forgive violence, but never bad timing.',
     },
     {
       id: 'gauge',
@@ -330,6 +355,69 @@ export const STORY: StoryScript = {
       victoryTaunt: [
         { speaker: 'voidheart', text: 'Time-out, little ship. Sit in the void and think about what you did.' },
         { speaker: V, text: 'THE STORM HAS A HEART AND THE HEART HAS A RULE: NOBODY SHOOTS HER BABIES.' },
+      ],
+    },
+    loom: {
+      intro: [
+        { speaker: V, text: 'THE WARDEN HAS CALLED IN SICK. TONIGHT THE GATE IS PLAYED BY MY WARDROBE.' },
+        { speaker: 'loom', text: 'Darling. Who dressed you? No, do not tell me. I shall take you in at the sides.' },
+        { speaker: P, text: 'Steady, crew. Mind the needles... and walk with the turn.' },
+      ],
+      half: [
+        { speaker: 'loom', text: 'You have ripped my SEAMS! Fine! Four needles! We are doing this in haste!' },
+        { speaker: SCI, text: 'She has added a needle. Recommend being where the needles are not.' },
+        { speaker: ENG, text: 'She hemmed the port wing, Captain! ...It does look better, though!' },
+      ],
+      defeat: [
+        { speaker: 'loom', text: 'Unravelled... by someone in THAT colour... tell them it was the lighting...' },
+        { speaker: AI, text: 'Loom down! She really came apart at the end. Sew what? 10/10.' },
+        { speaker: COM, text: 'She left us a card! It says "dry clean only"!' },
+      ],
+      victoryTaunt: [
+        { speaker: 'loom', text: 'A quick alteration, darling. You were one ship. Now you are several.' },
+        { speaker: V, text: 'SNIP SNIP. THE LIGHT IS CUT TO FIT. THAT RHYMES IF YOU ARE KIND ABOUT IT.' },
+      ],
+    },
+    magpie: {
+      intro: [
+        { speaker: COM, text: 'Captain, someone is selling our own shards back to us! Live!' },
+        { speaker: 'magpie', text: 'Lot one! One small ship, barely used! Do I hear mine? Mine! SOLD, to me!' },
+        { speaker: ENG, text: "That bird's nicking the shards! Crack it open and they're ours again!" },
+      ],
+      half: [
+        { speaker: 'magpie', text: 'Water damage! Fire damage! Priced to move! Everything must go! Not THAT!' },
+        { speaker: V, text: 'MAGPIE! IS THAT MY SPARE CROWN? WE DISCUSSED THIS! AT LENGTH!' },
+        { speaker: 'magpie', text: 'Vintage crown, one careful overlord! Going twice!' },
+      ],
+      defeat: [
+        { speaker: 'magpie', text: 'Going once... going twice... oh. Oh, it is me. I am going.' },
+        { speaker: SCI, text: 'It contained everything it ever took. Also eleven of my pencils.' },
+        { speaker: AI, text: 'Bird in the hand! Or in the net. Or in forty pieces. 9/10.' },
+      ],
+      victoryTaunt: [
+        { speaker: 'magpie', text: 'Sold as seen! No refunds! Lot two: the captain\'s chair, slightly warm!' },
+        { speaker: V, text: 'FINDERS KEEPERS, LOSERS WEEPERS. I WROTE THAT. NOBODY CHECK.' },
+      ],
+    },
+    metronome: {
+      intro: [
+        { speaker: V, text: 'MOTHER IS AT HER BOOK CLUB. MAESTRO! PLAY THEM OUT!' },
+        { speaker: 'metronome', text: 'From the top. And ONE, and two, and three, and... who is dragging? YOU.' },
+        { speaker: P, text: 'Listen to it, crew. There is a gap in every bar. We dance... in the gap.' },
+      ],
+      half: [
+        { speaker: 'metronome', text: 'You are RUSHING. Very well. Allegro! Let us all suffer at the proper speed!' },
+        { speaker: SCI, text: 'Tempo up 30%. My pulse has matched it. I have asked it to stop.' },
+        { speaker: AI, text: 'I could make a pun here, but the timing has to be... now! No. Now!' },
+      ],
+      defeat: [
+        { speaker: 'metronome', text: 'And... rest. That was not terrible. Do not let it go to your heads.' },
+        { speaker: V, text: 'THE MUSIC STOPPED. WHY HAS THE MUSIC STOPPED? I WAS HUMMING!' },
+        { speaker: COM, text: 'Captain, half the enemy fleet is applauding! They cannot help it!' },
+      ],
+      victoryTaunt: [
+        { speaker: 'metronome', text: 'You came in early and you left early. See me after class.' },
+        { speaker: V, text: 'TICK, TOCK, THE LIGHT GOES DARK. IT DOES NOT RHYME. IT IS JAZZ.' },
       ],
     },
   },
@@ -766,6 +854,24 @@ export const STORY: StoryScript = {
       title: "A Mother's Hive",
       unlock: { kind: 'boss', value: 'voidheart' },
       text: "We now know the truth about the Void Heart. The hive mothership that births the Shardstorm's drones is Overlord Facetius's mother. She calls him Sweet Prism. She calls every drone 'my baby'. She called us 'that rude little ship' and sent him a reminder to wear a scarf in the middle of the battle. Facetius has asked the whole galaxy, in ALL CAPS, to forget this ever happened. The crew has voted. We will not forget. Gasket has already made a scarf.",
+    },
+    {
+      id: 'dry-clean-only',
+      title: 'Dry Clean Only',
+      unlock: { kind: 'boss', value: 'loom' },
+      text: "Madame Loom has dressed the Lattice for six centuries. Every spike on every drone was her idea, and she would like it known that the triangles were not. She only guards the gate when the Warden calls in sick, which it does whenever there is a queue. During the battle she took in our port wing by two inches. Gasket wanted to be angry, but the ship now turns better. Static kept the card she left us. It hangs on the bridge, and it still smells faintly of steam.",
+    },
+    {
+      id: 'lot-forty-one',
+      title: 'Lot Forty-One',
+      unlock: { kind: 'boss', value: 'magpie' },
+      text: "When the Magpie broke open we recovered nine thousand shards, a spare crown, four doorbells, eleven of Lt. Gauge's pencils and a small brass plate that reads 'Property of Whoever Finds This'. It holds an auction every night and is always the only bidder. It has never once been outbid, and it tells everyone so. Biscuit walked through the wreck, chose a doorbell, and sat on it. Nobody has been able to get it back. Gauge has entered it in the inventory as 'the cat's'. We ring it on birthdays.",
+    },
+    {
+      id: 'and-rest',
+      title: 'And, Rest',
+      unlock: { kind: 'boss', value: 'metronome' },
+      text: "The Metronome conducts the storm. Every surge, every swarm, every wave that ever closed in on us was on its count, and it was furious about our timing the whole way through. W.I.N.K. has gone back through the logs and found something odd. In the last minute of the fight we were on the beat. All of us, guns included. Nobody planned it. The captain says that is what a crew is. Gauge says it is a coincidence of roughly one in nine million, and then, quietly, she asked for a copy.",
     },
     {
       id: 'overlord-notebook',

@@ -242,6 +242,10 @@ The Resplendent Lattice's crystal ships (display names; code ids in brackets):
 | Cell / Cellet (`splitter` / `splitling`) | budding cell-ship and small offspring | splits in two on death | 1:30 |
 | Gunship (`shooter`) | aimed hull with counter-rotating hex and charging muzzles | keeps distance, fires slow bolts | 2:00 |
 | Bulwark Hauler (`brute`) | armoured hauler, plates shed at 75/50/25% HP | slow, tanky, heavy hitter | 2:30 |
+| Fuse Pod (`popper`) | a studded ball that is nearly all core | rolls up, lights an orange blast circle and goes off; shot down it still blows a beat later, hurting everyone, so pods chain | 3:15 |
+| Parasol (`parasol`) | scalloped canopy over a pink dome | hangs back; everything under its dome takes 40% damage from guns, but dashes ignore it | 4:10 |
+| Needler (`needler`) | a crossbow with its bolt loaded | draws a dashed line, holds it still (solid white) for a third of a second, then fires; at most two aim at each pilot | 5:00 |
+| Tether Twins (`tether`) | two clamps facing each other | a cutting beam runs between them; dash through it (a perfect dash) or break either one, and the widow charges | 6:15 |
 | *Elite* ("Employee of the Month") | any, gold rim | ×6 HP, drops a Cache | every ~50 s |
 | Loot Courier (`courier`) | gold strongbox with swept fins | unarmed; circles out of reach, spills loot as it is hit, then bolts | signal only |
 
@@ -257,7 +261,27 @@ Elite twists (`AFFIXES`), shown as an icon over the hull and named in the call-o
 
 Twists come from the seeded spawn stream, so a Daily Run's elites are the same for everyone.
 
-Capital ships (bosses): **The Warden**, a gate fortress with rotating rings
+Each late kind asks a different question (where to stand, what to shoot first, when to
+dash) rather than adding hull, and Gunships thin out as they arrive.
+
+Every sector gate has a keeper and an **understudy** (`src/game/understudies.ts`). From rank
+4 the seed decides which of the two turns up, so a Daily Run's cast is the same for
+everyone; Overtime rotates through all six.
+
+| Gate | Keeper | Understudy | The understudy's trick |
+| --- | --- | --- | --- |
+| 3:00 | The Warden | Madame Loom | announces three needles, then sweeps them round in a circle: walk with the turn. Four below half hull |
+| 6:00 | The Hydra | The Magpie | swallows loose shards while circling, telegraphs a swoop and lays eggs along it. Pays back ×1.5 when it breaks |
+| 9:00 | Void Heart | The Metronome | fires a wall of notes on every beat with one lit gap (two below half hull); every fourth beat marks the ground instead |
+
+Capital ships have armour (`BOSS_ARMOUR`): a steady burn lands in full, but once a tenth of
+the hull goes in a couple of seconds only 15% of the rest gets through. A runaway build still wins
+quickly, in about 20–40 s, and gets to see the fight.
+
+Telegraph colours: dashed line = still moving, solid white = locked, thick glowing = cuts
+now. The Metronome's gap is the one cool-coloured mark an enemy makes, because it means "stand here".
+
+The keepers: **The Warden**, a gate fortress with rotating rings
 (radial bursts + minion rings), **The Hydra**, a three-necked hunter-cruiser
 (telegraphed charges + spirals), **The Void
 Heart**, the spired hive mothership and the overlord's mother (rotating spiral walls

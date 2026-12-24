@@ -62,7 +62,7 @@ export function logbookProgress(entry: LogbookEntry, save: SaveData, ctx: Logboo
       cur = coopRuns(save, ctx);
       break;
     case 'boss':
-      // Boss achievements share the boss ids ('warden', 'hydra', 'voidheart').
+      // Boss achievements share the boss ids.
       cur = isBossId(value) && save.achievements[value] ? 1 : 0;
       break;
     case 'ship':

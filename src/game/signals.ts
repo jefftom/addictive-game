@@ -135,7 +135,6 @@ export class Signals {
         e.hp = e.maxHp *= 1 + 0.8 * (world.players.length - 1);
         e.stateT = def.limit;
         e.state = this.rng.chance(0.5) ? 1 : -1;
-        e.summonT = 5;
         s.targetId = e.id;
         s.x = e.x;
         s.y = e.y;

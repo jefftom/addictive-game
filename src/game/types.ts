@@ -69,9 +69,16 @@ export type EnemyKind =
   | 'shooter'
   | 'brute'
   | 'courier'
+  | 'popper'
+  | 'needler'
+  | 'parasol'
+  | 'tether'
   | 'warden'
   | 'hydra'
-  | 'voidheart';
+  | 'voidheart'
+  | 'loom'
+  | 'magpie'
+  | 'metronome';
 export type Shape = 'tri' | 'dart' | 'diamond' | 'circle' | 'hex' | 'square' | 'boss_hex' | 'boss_star' | 'boss_core';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
@@ -153,13 +160,17 @@ export interface Enemy {
   /** Warded: shield left and at full strength. */
   ward: number;
   wardMax: number;
-  /** Hoarder: shard value swallowed so far. */
+  /** Hoarder and Magpie: shard value swallowed so far. */
   hoard: number;
+  /** Capital ships: hull lost lately (see BOSS_ARMOUR). */
+  heat: number;
+  /** Tether Twins: id of the other half (-1 for everyone else). */
+  mate: number;
 }
 
 /** A telegraphed blast: hurts pilots and aliens alike when the fuse runs out. */
 export interface Hazard {
-  kind: 'volatile' | 'meteor';
+  kind: 'volatile' | 'meteor' | 'popper' | 'egg' | 'beat';
   x: number;
   y: number;
   r: number;
@@ -442,6 +453,8 @@ export interface RunConfig {
   weaponPool: WeaponId[];
   relicsEnabled: boolean;
   hardMode: boolean;
+  /** Alternate capital ships can hold a gate. */
+  understudies: boolean;
 }
 
 export type GameEvent =
@@ -514,4 +527,10 @@ export type GameEvent =
   | { t: 'bomb'; x: number; y: number }
   | { t: 'magnet' }
   | { t: 'newbest' }
-  | { t: 'enemyshoot'; x: number; y: number };
+  | { t: 'enemyshoot'; x: number; y: number }
+  /** A Needler fired along its line. */
+  | { t: 'needle'; x: number; y: number; x2: number; y2: number }
+  /** A Parasol fell and its dome with it. */
+  | { t: 'domebreak'; x: number; y: number; r: number }
+  /** The Metronome struck (`accent` = marked ground instead of a wall of notes). */
+  | { t: 'beat'; x: number; y: number; accent: boolean };

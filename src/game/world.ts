@@ -24,10 +24,12 @@ import {
   coopScaling,
   type CoopScaling,
 } from './content/coop';
-import { BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enemies';
+import { BOSS_ARMOUR, BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enemies';
 import { SHIPS } from './content/ships';
 import { Director } from './director';
 import { updateEnemies, separateEnemies, driftFrozen } from './enemyai';
+import { PARASOL, sheltered, specialistDeath } from './specialists';
+import { MAGPIE } from './understudies';
 import { affixDeath, applyAffixes, soakWard, updateHoarders } from './affixes';
 import { GATES } from './content/signals';
 import { Signals } from './signals';
@@ -130,7 +132,7 @@ export interface WorldOptions {
 }
 
 /** Descriptive only; never used to calculate damage or control the simulation. */
-export type DamageCause = { kind: 'contact'; enemy: EnemyKind } | { kind: 'projectile' } | { kind: 'blast'; hazard: Hazard['kind'] } | { kind: 'unknown' };
+export type DamageCause = { kind: 'contact'; enemy: EnemyKind } | { kind: 'projectile' } | { kind: 'blast'; hazard: Hazard['kind'] } | { kind: 'beam'; enemy: EnemyKind } | { kind: 'unknown' };
 
 export class World {
   readonly cfg: RunConfig;
@@ -165,6 +167,8 @@ export class World {
   mines: Mine[] = [];
   beams: Beam[] = [];
   hazards: Hazard[] = [];
+  /** Living Parasols, refreshed every tick: damage looks their domes up. */
+  parasols: Enemy[] = [];
   /** Newer weapons' leavings: parked guns, burning trail, falling stars. */
   sentries: Sentry[] = [];
   patches: Patch[] = [];
@@ -720,7 +724,7 @@ export class World {
     return p.dashT > 0 || p.invuln > 0;
   }
 
-  private perfectDash(p: PlayerState): void {
+  perfectDash(p: PlayerState): void {
     if (p.perfectThisDash) return;
     p.perfectThisDash = true;
     this.runStats.perfects++;
@@ -1083,6 +1087,8 @@ export class World {
       ward: 0,
       wardMax: 0,
       hoard: 0,
+      heat: 0,
+      mate: -1,
     };
     this.enemies.push(e);
     if (isBoss) {
@@ -1118,6 +1124,14 @@ export class World {
   ): void {
     if (e.dead) return;
     const p = this.players[owner]!;
+    // Domes stop shots, not ships: a dash goes straight through.
+    const covered = !viaDash && this.parasols.length > 0 && sheltered(this, e);
+    if (covered) dmg *= PARASOL.through;
+    if (e.boss) {
+      const room = Math.max(0, e.maxHp * BOSS_ARMOUR.room - e.heat);
+      if (dmg > room) dmg = room + (dmg - room) * BOSS_ARMOUR.leak;
+      e.heat += dmg;
+    }
     if (e.ward > 0) {
       const through = soakWard(this, e, dmg, viaDash);
       p.run.damage += Math.max(0, dmg - through);
@@ -1135,16 +1149,16 @@ export class World {
       e.kx += dx * k;
       e.ky += dy * k;
     }
-    this.events.push({ t: 'hit', x: e.x, y: e.y - e.r, dmg, crit });
-    if (e.kind === 'courier' && e.hp > 0) this.shakeLoose(e);
+    this.events.push(covered ? { t: 'hit', x: e.x, y: e.y - e.r, dmg, crit, ward: true } : { t: 'hit', x: e.x, y: e.y - e.r, dmg, crit });
+    if ((e.kind === 'courier' || e.kind === 'magpie') && e.hp > 0) this.shakeLoose(e, e.hp + dmg);
     const executed = e.hp > 0 && !e.boss && e.hp < e.maxHp * 0.12 && this.hasRelic('exec', owner);
     if (e.hp <= 0 || executed) this.killEnemy(e, viaDash, owner, crit, executed);
   }
 
-  /** A Loot Courier spills shards and a core for every sixth of its hull it loses. */
-  private shakeLoose(e: Enemy): void {
-    while (e.summonT > 0 && e.hp < (e.maxHp * e.summonT) / 6) {
-      e.summonT--;
+  /** Thieves spill shards and a core for every sixth of their hull they lose. `before` = hull before the hit. */
+  private shakeLoose(e: Enemy, before: number): void {
+    const lost = Math.ceil((before * 6) / e.maxHp) - Math.ceil((e.hp * 6) / e.maxHp);
+    for (let n = 0; n < lost; n++) {
       this.dropPickup('core', e.x, e.y, 1);
       for (let i = 0; i < 3; i++) this.dropXp(e.x, e.y, this.xpNext * 0.02);
     }
@@ -1183,6 +1197,8 @@ export class World {
       this.hitstop = Math.max(this.hitstop, 0.12);
       this.slowmo(0.25, 1.2);
       for (const b of this.bullets) b.dead = true;
+      // Everything the Magpie swallowed, with interest.
+      if (e.hoard > 0) for (let i = 0; i < 16; i++) this.dropXp(e.x, e.y, (e.hoard * MAGPIE.interest) / 16);
       this.events.push({ t: 'bossdead', x: e.x, y: e.y, name: def.name });
     } else if (e.elite) {
       this.runStats.elites++;
@@ -1220,6 +1236,7 @@ export class World {
       }
     }
 
+    specialistDeath(this, e, owner);
     relicKill(this, killer, e, crit, executed);
     if (e.boss || e.elite) relicBigKill(this);
 
@@ -1967,9 +1984,8 @@ export class World {
   private updateSector(): void {
     let target = 0;
     while (target < BOSS_SCHEDULE.length) {
-      const entry = BOSS_SCHEDULE[target]!;
       const passedAt = BOSS_SCHEDULE[target + 1]?.at ?? VICTORY_TIME;
-      if (!this.runStats.bossesKilled.includes(entry.kind) && this.time < passedAt) break;
+      if (!this.runStats.bossesKilled.includes(this.director.bossAt(target).kind) && this.time < passedAt) break;
       target++;
     }
     while (this.sector < target) {

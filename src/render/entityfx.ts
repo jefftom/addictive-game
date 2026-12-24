@@ -20,6 +20,7 @@
  */
 import { TAU, angleDiff, clamp, damp } from '../core/math';
 import { ENEMIES } from '../game/content/enemies';
+import { LOOM, METRONOME } from '../game/understudies';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { SHIPS } from '../game/content/ships';
 import type { Enemy, EnemyKind, GameEvent, Player, Projectile, ShipId } from '../game/types';
@@ -362,7 +363,7 @@ export class EntityFx {
   private queueWarm(): void {
     const A = this.art;
     const w: (() => void)[] = [];
-    const kinds: EnemyKind[] = ['drifter', 'swarmling', 'dasher', 'splitter', 'splitling', 'shooter', 'brute', 'courier'];
+    const kinds: EnemyKind[] = ['drifter', 'swarmling', 'dasher', 'splitter', 'splitling', 'shooter', 'brute', 'courier', 'popper', 'parasol', 'needler', 'tether'];
     for (const k of kinds) {
       const d = ENEMIES[k];
       for (const [r, v] of [[d.r, 'normal'], [d.r, 'flash'], [d.r * 1.35, 'elite'], [d.r * 1.35, 'flash']] as const) {
@@ -394,6 +395,9 @@ export class EntityFx {
       () => A.part('hydraSeg', ENEMIES.hydra.color, ENEMIES.hydra.r),
       () => A.part('voidHull', ENEMIES.voidheart.color, ENEMIES.voidheart.r),
       () => A.part('voidSpires', ENEMIES.voidheart.color, ENEMIES.voidheart.r),
+      ...(['loomWheel', 'loomHub', 'loomNeedle'] as const).map((id) => () => A.part(id, ENEMIES.loom.color, ENEMIES.loom.r)),
+      ...(['magBody', 'magWing'] as const).map((id) => () => A.part(id, ENEMIES.magpie.color, ENEMIES.magpie.r)),
+      ...(['metroCase', 'metroArm'] as const).map((id) => () => A.part(id, ENEMIES.metronome.color, ENEMIES.metronome.r)),
     );
     this.warm = w.reverse();
     if (this.giants) {
@@ -919,6 +923,9 @@ export class EntityFx {
           if (e.state === 1) pulse = 1.6 + (flashes ? 0.4 * Math.sin(t * 50) : 0.2);
           else if (e.state === 2) pulse = 1.7;
           break;
+        case 'popper':
+          if (e.state === 1) pulse = 1.3 + (flashes ? 0.5 * Math.sin(t * 30) : 0.3);
+          break;
         case 'shooter':
           // Clamped: out of range (d >= 560) the AI keeps counting fireT down below 0, and an
           // unclamped charge grew the core glow to hundreds of px (the review's "magenta blob").
@@ -1137,6 +1144,12 @@ export class EntityFx {
       }
       ctx.globalAlpha = 0.9;
       this.blit(ctx, this.art.glow(color), e.x, e.y, 0, (r * (0.3 + (e.state === 2 ? 0.15 : 0) + 0.04 * Math.sin(t * 6))) / 8);
+    } else if (e.kind === 'loom') {
+      this.drawLoom(ctx, e, b, mul, hit, enraged);
+    } else if (e.kind === 'magpie') {
+      this.drawMagpie(ctx, e, mul, hit, enraged);
+    } else if (e.kind === 'metronome') {
+      this.drawMetronome(ctx, e, mul, hit, enraged);
     } else {
       // Void Heart hive mothership.
       const summon = e.spawnT <= 0 ? chargeLevel(e.summonT, 1.2) : 0;
@@ -1184,6 +1197,75 @@ export class EntityFx {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = prevOp;
     b.init = true;
+  }
+
+  /** Madame Loom: a thread-wound wheel, one needle for every arm it can swing. */
+  private drawLoom(ctx: CanvasRenderingContext2D, e: Enemy, b: BossFx, mul: number, hit: number, enraged: boolean): void {
+    const { color } = ENEMIES.loom;
+    const r = e.r;
+    b.spin += this.simDt * (e.state === 0 ? 0.8 : e.state === 1 ? 3.5 : 1.6) * (enraged ? 1.4 : 1);
+    this.xf(ctx, e.x, e.y, b.spin, mul, mul, hit * 0.06, e.kx, e.ky);
+    this.img(ctx, this.art.part('loomWheel', color, r));
+    const n = enraged ? LOOM.armsMad : LOOM.arms;
+    // Needles tuck in while she walks and slide out before a sweep.
+    const out = mul * (e.state === 0 ? 0.78 : 1);
+    for (let i = 0; i < n; i++) {
+      this.xf(ctx, e.x, e.y, e.angle + (i / n) * TAU, out, out, 0, e.kx, e.ky);
+      this.img(ctx, this.art.part('loomNeedle', color, r));
+    }
+    this.xf(ctx, e.x, e.y, -b.spin * 0.6, mul, mul, hit * 0.08, e.kx, e.ky);
+    this.img(ctx, this.art.part('loomHub', color, r));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.9;
+    const k = e.state === 1 ? clamp(1 - e.stateT / LOOM.warn, 0, 1) : e.state === 2 ? 1 : 0;
+    this.blit(ctx, this.art.glow(color), e.x, e.y, 0, (r * (0.34 + 0.3 * k + 0.03 * Math.sin(this.time * 5))) / 8);
+    ctx.globalAlpha = 0.4 + 0.5 * k;
+    this.blit(ctx, this.art.glow('#ffffff'), e.x, e.y, 0, (r * (0.1 + 0.1 * k)) / 8);
+  }
+
+  /** The Magpie: beats its wings while circling, folds them to swoop, and glows with whatever it has swallowed. */
+  private drawMagpie(ctx: CanvasRenderingContext2D, e: Enemy, mul: number, hit: number, enraged: boolean): void {
+    const { color } = ENEMIES.magpie;
+    const r = e.r;
+    const t = this.time;
+    const flap = e.state === 2 ? 0.42 : e.state === 1 ? 1.05 : 0.78 + 0.26 * Math.sin(t * (enraged ? 13 : 9));
+    const wing = this.art.part('magWing', color, r);
+    for (const s of [1, -1]) {
+      this.xf(ctx, e.x, e.y, e.angle, mul, mul * flap * s, hit * 0.05, e.kx, e.ky);
+      this.img(ctx, wing);
+    }
+    this.xf(ctx, e.x, e.y, e.angle, mul, mul, hit * 0.07, e.kx, e.ky);
+    this.img(ctx, this.art.part('magBody', color, r));
+    ctx.globalCompositeOperation = 'lighter';
+    const loot = clamp(Math.sqrt(e.hoard) / 24, 0, 1);
+    ctx.globalAlpha = 0.85;
+    this.blit(ctx, this.art.glow(color), e.x, e.y, 0, (r * (0.26 + (e.state === 1 ? 0.2 : 0))) / 8);
+    if (loot > 0) {
+      // Stolen shards rattle round inside it.
+      ctx.globalAlpha = 0.9;
+      for (let i = 0; i < 5; i++) {
+        const a = t * 2.2 + (i / 5) * TAU;
+        this.blit(ctx, this.art.glow('#7ff9ff'), e.x + Math.cos(a) * r * 0.42, e.y + Math.sin(a) * r * 0.42, 0, (r * 0.13 * (0.4 + loot)) / 8);
+      }
+    }
+  }
+
+  /** The Metronome: stands upright whatever happens, its pendulum reaching the end of a swing exactly on the beat. */
+  private drawMetronome(ctx: CanvasRenderingContext2D, e: Enemy, mul: number, hit: number, enraged: boolean): void {
+    const { color } = ENEMIES.metronome;
+    const r = e.r;
+    const phase = clamp(1 - e.fireT / (enraged ? METRONOME.tempoMad : METRONOME.tempo), 0, 1);
+    const swing = Math.cos(Math.PI * phase) * (e.state % 2 === 0 ? 1 : -1) * 0.52;
+    const kick = Math.max(0, 1 - phase * 5);
+    this.xf(ctx, e.x, e.y, swing * 0.06, mul * (1 + kick * 0.05), mul * (1 - kick * 0.05), hit * 0.05, e.kx, e.ky);
+    this.img(ctx, this.art.part('metroCase', color, r));
+    this.xf(ctx, e.x, e.y + r * 0.62, swing, mul, mul);
+    this.img(ctx, this.art.part('metroArm', color, r));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.85;
+    this.blit(ctx, this.art.glow(color), e.x, e.y + r * 0.62, 0, (r * (0.22 + 0.22 * kick)) / 8);
+    ctx.globalAlpha = 0.5 + 0.5 * kick;
+    this.blit(ctx, this.art.glow('#ffffff'), e.x + Math.sin(swing) * r * 0.97, e.y + r * 0.62 - Math.cos(swing) * r * 0.97, 0, (r * (0.08 + 0.1 * kick)) / 8);
   }
 
   /** Lub-dub pulse in 0..1. */

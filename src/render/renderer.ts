@@ -8,6 +8,7 @@ import type { GameEvent } from '../game/types';
 import type { World } from '../game/world';
 import { Background, hexAlpha } from './background';
 import { AFFIXES } from '../game/content/affixes';
+import { ENEMIES } from '../game/content/enemies';
 import { RESONANCES } from '../game/content/resonances';
 import { GATES, SIGNALS } from '../game/content/signals';
 import { ULT_COLOR, drawArenaHud, type ArenaHudState } from './arenahud';
@@ -17,6 +18,7 @@ import { PilotOverlay } from './pilots';
 import { EntityFx, DOWNED_ACCENT } from './entityfx';
 import { ArsenalFx } from './arsenalfx';
 import { FieldFx } from './fieldfx';
+import { LatticeFx } from './latticefx';
 import { SECTORS, type GalaxyEvent } from './galaxy';
 import { gridEvent, gridFrame } from './gridfx';
 import { anticipatedSector } from './sectorwarp';
@@ -93,6 +95,7 @@ export class Renderer {
   private readonly pilots = new PilotOverlay();
   /** Ultimates (fields, shells, frozen time). */
   private readonly field = new FieldFx();
+  private readonly lattice = new LatticeFx();
   private readonly arsenal = new ArsenalFx();
   /** HUD additions beside the classic HUD (ultimate meters). */
   readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'] };
@@ -294,6 +297,7 @@ export class Renderer {
     this.texts.clear();
     this.callouts.clear();
     this.arcs.clear();
+    this.lattice.reset();
     this.fx.reset();
     this.fx.warmPilots(world, this.settings.trail);
     this.blasts = [];
@@ -526,6 +530,19 @@ export class Renderer {
           this.wave(ev.x, ev.y, ev.r * 5, 12, 0.4, 0.1, 20);
           this.shake.add(ev.dash ? 0.25 : 0.1);
           break;
+        case 'needle':
+          this.lattice.needle(ev.x, ev.y, ev.x2, ev.y2);
+          this.shake.add(0.04);
+          break;
+        case 'domebreak':
+          this.texts.add(ev.x, ev.y - 30, 'DOME DOWN', ENEMIES.parasol.color, 14, 0.8, true);
+          P.ring(ev.x, ev.y, ev.r, ENEMIES.parasol.color, 26);
+          this.wave(ev.x, ev.y, ev.r * 1.6, 10, 0.4, 0.1, 22);
+          break;
+        case 'beat':
+          this.wave(ev.x, ev.y, ev.accent ? 520 : 300, ev.accent ? 16 : 7, 0.5, 0.1, 26);
+          if (ev.accent) this.shake.add(0.12);
+          break;
         case 'rout':
           this.texts.add(ev.x, ev.y - 40, 'ESCORT BROKEN', AFFIXES.commander.color, 17, 1.1, true);
           this.wave(ev.x, ev.y, ev.r * 1.3, 18, 0.6, 0.15, 30);
@@ -730,6 +747,7 @@ export class Renderer {
     const view = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
     this.arsenal.drawGround(ctx, world, this.time, view);
     this.field.drawGround(ctx, world, this.time, view, this.settings.flashes);
+    this.lattice.drawGround(ctx, world, this.time, view);
     world2();
 
     // ── Telegraphs (ground layer) ──
@@ -807,6 +825,7 @@ export class Renderer {
     fx.pilotScale = pilotScale;
     fx.drawPlayers(ctx, world, dt, rdt, this.settings.trail);
     world2();
+    this.lattice.drawOver(ctx, world, this.time, this.settings.flashes);
     this.field.drawOver(ctx, world, this.time, this.settings.flashes);
     world2();
     // Magnet hints retain their true world radius.

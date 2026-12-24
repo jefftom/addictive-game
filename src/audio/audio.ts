@@ -388,6 +388,19 @@ export class AudioEngine {
           this.tone(1660, 0.35, { type: 'triangle', vol: 0.12, to: 620 });
           this.noiseBurst(0.22, { type: 'highpass', freq: 2600, vol: 0.14 });
           break;
+        case 'needle':
+          this.tone(2400, 0.16, { type: 'sawtooth', vol: 0.07, to: 260 });
+          this.noiseBurst(0.12, { type: 'highpass', freq: 3200, vol: 0.12 });
+          break;
+        case 'domebreak':
+          this.tone(1320, 0.3, { type: 'sine', vol: 0.1, to: 330 });
+          this.noiseBurst(0.18, { type: 'highpass', freq: 3000, vol: 0.09 });
+          break;
+        case 'beat':
+          // Tick, tick, tick, TOCK.
+          this.tone(ev.accent ? 740 : 1480, 0.06, { type: 'square', vol: ev.accent ? 0.13 : 0.08 });
+          if (ev.accent) this.tone(110, 0.3, { type: 'sine', vol: 0.2, to: 55 });
+          break;
         case 'rout':
           [330, 262, 196].forEach((n, i) => this.tone(n, 0.25, { type: 'sawtooth', vol: 0.07, delay: i * 0.09 }));
           break;

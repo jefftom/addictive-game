@@ -24,7 +24,7 @@ export interface Presence {
 
 export const PRESENCE_MODES: readonly PresenceMode[] = ['menu', 'hangar', 'run', 'boss', 'victory', 'overtime', 'results'];
 const SHIPS: readonly ShipId[] = ['spark', 'vanguard', 'tempest', 'bastion', 'phantom'];
-const BOSSES: readonly BossId[] = ['warden', 'hydra', 'voidheart'];
+const BOSSES: readonly BossId[] = ['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome'];
 
 /** Run seconds -> "m:ss" (clamped to 0..999:59). */
 export function formatPresenceTime(seconds: number): string {

@@ -1,13 +1,22 @@
-import { cos, pow, sin } from '../core/dmath';
+import { atan2, cos, pow, sin } from '../core/dmath';
 import { TAU, clamp } from '../core/math';
 import { rollAffixes } from './affixes';
 import { coopScaling, type CoopScaling } from './content/coop';
 import { BOSS_SCHEDULE, ENEMIES, SPAWNABLE, VICTORY_TIME } from './content/enemies';
-import type { Rng } from '../core/rng';
+import { Rng } from '../core/rng';
 import type { EnemyKind, RunConfig } from './types';
+import { primeUnderstudy } from './understudies';
 import type { World } from './world';
 
 const OVERTIME_BOSS_INTERVAL = 120;
+/** Bosses are cast from their own stream, so who holds a gate never shifts the spawn timeline. */
+const CASTING_SALT = 0x5eedb055;
+
+/** True for each gate held by its understudy this run. */
+function castUnderstudies(cfg: RunConfig): boolean[] {
+  const rng = new Rng((cfg.seed ^ CASTING_SALT) >>> 0);
+  return BOSS_SCHEDULE.map(() => rng.chance(0.5) && cfg.understudies);
+}
 
 /**
  * Decides what spawns and when. Spawn *timing and composition* come only from
@@ -27,11 +36,13 @@ export class Director {
   private overtimeCycle = 0;
   private nextOvertimeBoss = VICTORY_TIME + OVERTIME_BOSS_INTERVAL;
   private readonly cfg: RunConfig;
+  private readonly stoodIn: readonly boolean[];
   /** Co-op difficulty row (all 1 in solo). */
   private readonly scale: CoopScaling;
 
   constructor(cfg: RunConfig) {
     this.cfg = cfg;
+    this.stoodIn = castUnderstudies(cfg);
     this.scale = coopScaling(cfg.players.length);
     this.eliteT = 45 * this.scale.eliteEvery;
   }
@@ -66,12 +77,27 @@ export class Director {
 
   nextBossInfo(t: number): { name: string; at: number } | null {
     const next = BOSS_SCHEDULE[this.bossIdx];
-    if (next) return { name: ENEMIES[next.kind].name, at: next.at };
+    if (next) return { name: ENEMIES[this.bossAt(this.bossIdx).kind].name, at: next.at };
     if (t >= VICTORY_TIME) {
-      const kind = BOSS_SCHEDULE[this.overtimeCycle % BOSS_SCHEDULE.length]!.kind;
+      const { kind } = this.overtimeBoss(this.overtimeCycle);
       return { name: ENEMIES[kind].name, at: this.nextOvertimeBoss };
     }
     return null;
+  }
+
+  /** Who holds gate `slot` this run. */
+  bossAt(slot: number): { kind: EnemyKind; title: string } {
+    const s = BOSS_SCHEDULE[slot]!;
+    return this.stoodIn[slot] ? s.understudy : s;
+  }
+
+  /** Overtime opens with everyone the run has not met yet, then alternates. */
+  private overtimeBoss(cycle: number): { kind: EnemyKind; title: string } {
+    const slot = cycle % BOSS_SCHEDULE.length;
+    const s = BOSS_SCHEDULE[slot]!;
+    if (!this.cfg.understudies) return s;
+    const swapped = Math.floor(cycle / BOSS_SCHEDULE.length) % 2 === 0;
+    return swapped !== this.stoodIn[slot] ? s.understudy : s;
   }
 
   update(world: World, dt: number): void {
@@ -95,11 +121,10 @@ export class Director {
     // Bosses.
     const scheduled = BOSS_SCHEDULE[this.bossIdx];
     if (scheduled && t >= scheduled.at) {
-      this.bossIdx++;
-      this.spawnBoss(world, scheduled.kind, scheduled.title);
+      const { kind, title } = this.bossAt(this.bossIdx++);
+      this.spawnBoss(world, kind, title);
     } else if (!scheduled && t >= this.nextOvertimeBoss) {
-      const entry = BOSS_SCHEDULE[this.overtimeCycle % BOSS_SCHEDULE.length]!;
-      this.overtimeCycle++;
+      const entry = this.overtimeBoss(this.overtimeCycle++);
       this.nextOvertimeBoss += OVERTIME_BOSS_INTERVAL;
       this.spawnBoss(world, entry.kind, 'Overtime');
     }
@@ -112,7 +137,7 @@ export class Director {
     while (this.pendingKind !== null && guard++ < 40) {
       const kind: EnemyKind = this.pendingKind;
       const def = ENEMIES[kind];
-      const pack = kind === 'swarmling' ? this.packSize : 1;
+      const pack = kind === 'swarmling' ? this.packSize : kind === 'tether' ? 2 : 1;
       const cost = def.cost * pack;
       if (this.budget < cost) break;
       this.budget -= cost;
@@ -120,7 +145,12 @@ export class Director {
         const pt = world.spawnPoint(80);
         const px = pt.x;
         const py = pt.y;
-        for (let i = 0; i < pack; i++) world.spawnEnemy(kind, px + rng.range(-40, 40), py + rng.range(-40, 40));
+        const made = [];
+        for (let i = 0; i < pack; i++) made.push(world.spawnEnemy(kind, px + rng.range(-40, 40), py + rng.range(-40, 40)));
+        if (kind === 'tether' && made[0] && made[1]) {
+          made[0].mate = made[1].id;
+          made[1].mate = made[0].id;
+        }
       } else {
         const pt = world.spawnPoint(70);
         world.spawnEnemy(kind, pt.x, pt.y);
@@ -155,7 +185,7 @@ export class Director {
     this.eliteT -= dt;
     if (this.eliteT <= 0) {
       this.eliteT = (this.cfg.daily === 'bounty' ? 25 : 50) * this.scale.eliteEvery;
-      const options = SPAWNABLE.filter((k) => k !== 'swarmling' && ENEMIES[k].unlockAt <= t);
+      const options = SPAWNABLE.filter((k) => k !== 'swarmling' && k !== 'tether' && ENEMIES[k].unlockAt <= t);
       const kind = options.length > 0 ? rng.pick(options) : 'drifter';
       const pt = world.spawnPoint(80);
       world.spawnEnemy(kind, pt.x, pt.y, true, rollAffixes(rng, this.eliteCount++, t, this.cfg.hardMode));
@@ -177,6 +207,8 @@ export class Director {
     const ramp = clamp((t - def.unlockAt) / 30, 0.25, 1);
     let w = def.weight * ramp;
     if (kind === 'drifter') w *= clamp(1.2 - t / 400, 0.35, 1);
+    // Gunships make room for the specialists: late waves ask new questions, not just for more bullets.
+    if (kind === 'shooter') w *= clamp(1.3 - t / 500, 0.45, 1);
     if (this.cfg.daily === 'swarm' && kind === 'swarmling') w *= 2;
     return w;
   }
@@ -192,6 +224,7 @@ export class Director {
       e.fireT = 2;
       e.summonT = 5;
       e.stateT = 2;
+      primeUnderstudy(e, atan2(cy - e.y, cx - e.x));
     }
     world.events.push({ t: 'boss', name: ENEMIES[kind].name, title });
   }

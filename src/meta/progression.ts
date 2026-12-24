@@ -179,9 +179,10 @@ export function nearMiss(save: SaveData, r: RunResult, prevBest: { score: number
     const whose = isCoopResult(r) ? `your squad's best ${pilotCount(r)}-pilot score` : 'your best score';
     return `Only ${formatNumber(prevBest.score - r.score)} short of ${whose}.`;
   }
-  const nextBoss = BOSS_SCHEDULE.find((b) => b.at > r.time);
-  if (nextBoss && nextBoss.at - r.time <= 30) {
-    return `${Math.ceil(nextBoss.at - r.time)} seconds from facing ${ENEMIES[nextBoss.kind].name}.`;
+  const slot = BOSS_SCHEDULE.find((b) => b.at > r.time);
+  const nextBoss = r.nextBoss ?? (slot && { name: ENEMIES[slot.kind].name, at: slot.at });
+  if (nextBoss && nextBoss.at > r.time && nextBoss.at - r.time <= 30) {
+    return `${Math.ceil(nextBoss.at - r.time)} seconds from facing ${nextBoss.name}.`;
   }
   let best: { k: number; text: string } | null = null;
   for (const m of save.missions) {

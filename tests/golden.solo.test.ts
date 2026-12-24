@@ -15,6 +15,9 @@ import { World } from '../src/game/world';
  * and the first signal) stayed bit-identical; everything after them changes on purpose.
  * Re-captured for the second arsenal: four new weapons, 15 relics with resonances, cache jackpots, a
  * relic limit, tuning cards, retuned blades, novas and lances, and steeper enemy hulls (Overtime most of all).
+ * Re-captured for the Lattice's specialists and understudies: Fuse Pods, Parasols, Needlers and Tether Twins
+ * join the spawn table from 3:15, three alternate captains may hold the gates from rank 4, capital ships
+ * have armour against damage spikes, and the bot steps off beams.
  * Solo play must stay bit-for-bit identical, so these values must never change
  * unless a deliberate gameplay change is made (and then re-captured on purpose,
  * see `capture` below).
@@ -50,7 +53,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 2140, kills: 85, level: 5, x: 509.990776, y: -424.957735, hp: 100, enemies: 50, combo: 85, weapons: 'pulse3 disc1', next: 0.46943064220249653 },
       { T: 120, t: 120, score: 20908, kills: 597, level: 12, x: 427.439711, y: 1072.540287, hp: 100, enemies: 75, combo: 33, weapons: 'pulse3 disc3 nova2 orbit2', next: 0.30333540099672973 },
-      { T: 'death', t: 704.1, score: 1431544, kills: 18594, level: 56, x: 1689.509801, y: 3251.144573, hp: 0, enemies: 417, combo: 86, weapons: 'pulse5 disc* nova* orbit5', next: 0.7413468998856843 },
+      { T: 'death', t: 666.3667, score: 1269160, kills: 14493, level: 52, x: 1191.528663, y: -3803.826921, hp: 0, enemies: 311, combo: 120, weapons: 'pulse5 disc* nova* orbit5', next: 0.7819501298945397 },
     ],
   },
   {
@@ -59,7 +62,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 305, kills: 8, level: 2, x: -2293.649179, y: -2517.161476, hp: 170, enemies: 136, combo: 2, weapons: 'orbit1', next: 0.8568533575162292 },
       { T: 120, t: 120, score: 930, kills: 42, level: 3, x: 266.092242, y: -3282.637848, hp: 190, enemies: 420, combo: 0, weapons: 'orbit1', next: 0.8001117140520364 },
-      { T: 'death', t: 859.8167, score: 4038311, kills: 37451, level: 73, x: 4040.503668, y: -3373.00821, hp: 0, enemies: 362, combo: 36542, weapons: 'orbit* mines5 arc* nova5', next: 0.8299072610680014 },
+      { T: 'death', t: 270.8333, score: 58462, kills: 1606, level: 19, x: 1601.508938, y: -2338.184645, hp: 0, enemies: 30, combo: 46, weapons: 'orbit* mines1 arc5 nova3', next: 0.6234597165603191 },
     ],
   },
   {
@@ -68,7 +71,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 2930, kills: 108, level: 5, x: 10.648563, y: 750.089284, hp: 70, enemies: 23, combo: 108, weapons: 'seeker2 mines1 starfall1', next: 0.7505576279945672 },
       { T: 120, t: 120, score: 36950, kills: 706, level: 12, x: -94.846789, y: 119.583242, hp: 70, enemies: 18, combo: 706, weapons: 'seeker5 mines3 starfall5 arc1', next: 0.34251555404625833 },
-      { T: 'death', t: 1028.5, score: 5548257, kills: 53537, level: 74, x: -4218.541012, y: -3787.148479, hp: 0, enemies: 420, combo: 203, weapons: 'seeker5 mines* starfall5 arc*', next: 0.42792884493246675 },
+      { T: 'death', t: 919.35, score: 4080829, kills: 32768, level: 73, x: -1604.209922, y: 2452.393122, hp: 0, enemies: 420, combo: 325, weapons: 'seeker5 mines5 starfall* arc*', next: 0.1182585081551224 },
     ],
   },
   {
@@ -77,7 +80,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 2495, kills: 71, level: 4, x: 2879.910381, y: 17.196324, hp: 120, enemies: 78, combo: 74, weapons: 'nova1 lance2 orbit1', next: 0.2453528600744903 },
       { T: 120, t: 120, score: 43580, kills: 626, level: 9, x: 5669.600719, y: -5222.798536, hp: 120, enemies: 88, combo: 632, weapons: 'nova4 lance3 orbit2', next: 0.16034548683091998 },
-      { T: 'death', t: 392.6167, score: 431610, kills: 4069, level: 28, x: 8940.668298, y: -2027.167952, hp: 0, enemies: 119, combo: 189, weapons: 'nova5 lance5 orbit* buoys5', next: 0.21821607556194067 },
+      { T: 'death', t: 215.3833, score: 134606, kills: 1602, level: 19, x: 5336.436062, y: -3628.318723, hp: 0, enemies: 60, combo: 31, weapons: 'nova5 lance5 orbit4 buoys3', next: 0.19895680574700236 },
     ],
   },
   {
@@ -86,7 +89,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 4245, kills: 152, level: 7, x: 832.914302, y: -368.129924, hp: 80, enemies: 51, combo: 152, weapons: 'arc4 seeker1 nova1', next: 0.12478033569641411 },
       { T: 120, t: 120, score: 62008, kills: 1149, level: 16, x: 845.758156, y: -284.450245, hp: 80, enemies: 47, combo: 1149, weapons: 'arc5 seeker3 nova5 orbit2', next: 0.9728481725323945 },
-      { T: 300, t: 300, score: 478606, kills: 5925, level: 34, x: 2319.618777, y: -1718.429416, hp: 80, enemies: 80, combo: 3229, weapons: 'arc5 seeker* nova5 orbit5', next: 0.1194409504532814 },
+      { T: 300, t: 300, score: 437630, kills: 5876, level: 36, x: 536.228048, y: 110.4868, hp: 80, enemies: 96, combo: 2282, weapons: 'arc5 seeker* nova5 orbit5', next: 0.1942585539072752 },
     ],
   },
 ];

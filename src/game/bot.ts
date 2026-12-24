@@ -1,9 +1,11 @@
-import { cos, hypot, sin } from '../core/dmath';
+import { atan2, cos, hypot, sin } from '../core/dmath';
 import type { Rng } from '../core/rng';
 import { REVIVE_RADIUS } from './content/coop';
 import { BEACON } from './content/signals';
+import { beamsOf } from './enemyai';
 import type { ControlInput } from './types';
 import { ultReady } from './ultimates';
+import { gapCentre } from './understudies';
 import { generateOffers, type Offer } from './upgrades';
 import type { World } from './world';
 
@@ -74,6 +76,35 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
     fx += (dx / d) * w;
     fy += (dy / d) * w;
     if (h.fuse < 0.15) threat++;
+  }
+
+  for (const e of world.enemies) {
+    // Cutting lines: step off them, and dash if one is about to land.
+    for (const b of beamsOf(world, e)) {
+      if (!b.live && b.k < 0.3) continue;
+      const vx = b.x2 - b.x1;
+      const vy = b.y2 - b.y1;
+      const along = Math.max(0, Math.min(1, ((p.x - b.x1) * vx + (p.y - b.y1) * vy) / (vx * vx + vy * vy || 1)));
+      const dx = p.x - (b.x1 + vx * along);
+      const dy = p.y - (b.y1 + vy * along);
+      const d = hypot(dx, dy) || 1;
+      if (d > 70) continue;
+      const w = ((1 + 3 * opts.skill) * (b.live ? 1.5 : b.k) * 30) / (d + 12);
+      fx += (dx / d) * w;
+      fy += (dy / d) * w;
+      if (b.live && d < b.w + p.r + 10) threat++;
+    }
+    if (e.kind === 'metronome' && !e.dead) {
+      // Drift round toward the gap in the next bar.
+      const dx = p.x - e.x;
+      const dy = p.y - e.y;
+      const d = hypot(dx, dy) || 1;
+      if (d > 520) continue;
+      const off = gapCentre(e, atan2(dy, dx));
+      const w = 2.4 * opts.skill * Math.max(-1, Math.min(1, off * 2));
+      fx += (-dy / d) * w;
+      fy += (dx / d) * w;
+    }
   }
 
   const pressure = hypot(fx, fy);

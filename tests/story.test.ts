@@ -212,7 +212,8 @@ describe('story script integrity', () => {
     }
   });
 
-  it('has the expected structure (intro, 4 sectors, 3 bosses, results lines)', () => {
+  it('has the expected structure (intro, 4 sectors, 3 keepers and 3 understudies, results lines)', () => {
+    expect(BOSS_IDS).toHaveLength(6);
     expect(STORY.intro.paragraphs).toHaveLength(5);
     expect(STORY.sectors).toHaveLength(4);
     for (const s of STORY.sectors) expect(s.arrival.length).toBeGreaterThanOrEqual(3);
@@ -549,7 +550,7 @@ describe('co-op captains', () => {
 
 describe('boss, sector and overtime sequences', () => {
   it.each(BOSS_IDS)('%s: intro, half and defeat play in order, then the next sector', (id) => {
-    const names = { warden: 'The Warden', hydra: 'The Hydra', voidheart: 'Void Heart' } as const;
+    const names = { warden: 'The Warden', hydra: 'The Hydra', voidheart: 'Void Heart', loom: 'Madame Loom', magpie: 'The Magpie', metronome: 'The Metronome' } as const;
     const d = fresh(4, {}, ['vanguard']);
     d.onEvent({ t: 'boss', name: names[id], title: '' });
     const intro = drain(d);
@@ -563,7 +564,8 @@ describe('boss, sector and overtime sequences', () => {
     d.signal({ kind: 'bossHalf' });
     expect(drain(d).map((m) => m.text)).toEqual(STORY.bosses[id].half.map((l) => l.text));
 
-    const sector = BOSS_IDS.indexOf(id) + 1;
+    // Understudies follow their keepers in the list and guard the same gates.
+    const sector = (BOSS_IDS.indexOf(id) % 3) + 1;
     d.onEvent({ t: 'bossdead', x: 0, y: 0, name: names[id] });
     d.signal({ kind: 'sector', index: sector });
     const after = drain(d);

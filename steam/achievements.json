@@ -65,6 +65,27 @@
       "hidden": true
     },
     {
+      "id": "loom",
+      "apiName": "ACH_LOOM",
+      "displayName": "Alterations Extra",
+      "description": "Defeat Madame Loom (from rank 4)",
+      "hidden": true
+    },
+    {
+      "id": "magpie",
+      "apiName": "ACH_MAGPIE",
+      "displayName": "Sold!",
+      "description": "Defeat the Magpie (from rank 4)",
+      "hidden": true
+    },
+    {
+      "id": "metronome",
+      "apiName": "ACH_METRONOME",
+      "displayName": "Perfect Timing",
+      "description": "Defeat the Metronome (from rank 4)",
+      "hidden": true
+    },
+    {
       "id": "perfect10",
       "apiName": "ACH_PERFECT10",
       "displayName": "Untouchable Grace",

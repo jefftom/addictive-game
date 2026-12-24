@@ -187,6 +187,8 @@ describe('progression', () => {
     const s = defaultSave();
     expect(nearMiss(s, run({ score: 9000 }), { score: 10000, time: 0 })).toMatch(/1,000 short/);
     expect(nearMiss(s, run({ score: 100, time: 165 }), { score: 0, time: 0 })).toMatch(/Warden/);
+    // An understudy may be holding the gate instead.
+    expect(nearMiss(s, run({ score: 100, time: 165, nextBoss: { name: 'Madame Loom', at: 180 } }), { score: 0, time: 0 })).toBe('15 seconds from facing Madame Loom.');
   });
 
   it('buys workshop upgrades at increasing cost', () => {

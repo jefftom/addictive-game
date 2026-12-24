@@ -5,7 +5,7 @@
 	{
 		// Upload in Steamworks > Community > Rich Presence. Keys come from desktop/validate.cjs:
 		// steam_display (one of the #Status tokens), sector (1-4), ship (ship id), players (1-4), time (m:ss),
-		// boss (warden, hydra or voidheart; #Status_Boss only).
+		// boss (a capital ship's id, listed below; #Status_Boss only).
 		"#Status_Menu"      "On the bridge, pretending to read the manual"
 		"#Status_Hangar"    "In the fleet shipyard"
 		"#Status_Run"       "{#Sector_%sector%} · %time% · {#Ship_%ship%} · %players% pilot(s)"
@@ -22,6 +22,9 @@
 		"#Boss_warden"      "Crashing the Warden's gate"
 		"#Boss_hydra"       "Dodging the Hydra's spirals"
 		"#Boss_voidheart"   "At the heart of the storm"
+		"#Boss_loom"        "Being measured by Madame Loom"
+		"#Boss_magpie"      "Outbidding the Magpie"
+		"#Boss_metronome"   "Keeping time with the Metronome"
 
 		"#Ship_spark"       "the Glimmer of Hope"
 		"#Ship_vanguard"    "the Immovable Object"

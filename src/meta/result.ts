@@ -37,6 +37,8 @@ export interface RunResult {
   daily: boolean;
   /** Date (YYYY-MM-DD) whose Daily Run this was; a run can end after midnight. */
   dailyDate?: string;
+  /** The capital ship that would have come next; absent when none was left (or in old results). */
+  nextBoss?: { name: string; at: number };
   /** P1's ship. */
   ship: ShipId;
   hard: boolean;
@@ -83,6 +85,8 @@ export function resultFromWorld(world: World): RunResult {
     hard: world.cfg.hardMode,
     coreGain,
   };
+  const next = world.nextBoss();
+  if (next) out.nextBoss = next;
   if (!world.coop) return out;
   const team = ps.map(
     (p): PilotResult => ({

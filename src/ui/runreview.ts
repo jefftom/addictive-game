@@ -2,7 +2,7 @@ import { formatNumber, formatTime } from '../core/math';
 import { ENEMIES } from '../game/content/enemies';
 import { PASSIVES, RELICS } from '../game/content/passives';
 import { WEAPONS } from '../game/content/weapons';
-import type { PassiveId, WeaponId } from '../game/types';
+import type { Hazard, PassiveId, WeaponId } from '../game/types';
 import type { World } from '../game/world';
 import { missionDef, missionText } from '../meta/missions';
 import type { SaveData } from '../meta/save';
@@ -14,6 +14,10 @@ export interface RunReview {
   goal?: { title: string; detail: string };
   cause?: string;
 }
+
+const BLASTS: Record<Hazard['kind'], string> = {
+  volatile: 'a Volatile elite going off', meteor: 'a meteor', popper: 'a Fuse Pod', egg: 'one of the Magpie\'s eggs', beat: 'the Metronome\'s downbeat',
+};
 
 /** Snapshot presentation after rewards settle. Never changes the run or offer RNG. */
 export function reviewRun(w: World, save: SaveData, pinned: WeaponId | null): RunReview {
@@ -29,7 +33,8 @@ export function reviewRun(w: World, save: SaveData, pinned: WeaponId | null): Ru
     const hit = w.defeat;
     const source = hit?.cause.kind === 'contact' ? `contact with ${ENEMIES[hit.cause.enemy].name}`
       : hit?.cause.kind === 'projectile' ? 'a hostile projectile'
-        : hit?.cause.kind === 'blast' ? (hit.cause.hazard === 'meteor' ? 'a meteor' : 'a Volatile elite going off') : null;
+        : hit?.cause.kind === 'blast' ? BLASTS[hit.cause.hazard]
+          : hit?.cause.kind === 'beam' ? `a beam from ${ENEMIES[hit.cause.enemy].name}` : null;
     out.cause = source ? `${w.coop ? `Final pilot P${hit!.pid + 1} lost to` : 'Lethal hit:'} ${source}.`
       : 'Lethal hit source unavailable.';
   }

@@ -21,7 +21,7 @@ import { decodeTransmission, SIGNAL_LETTERS, SIGNAL_MESSAGE } from '../meta/tran
 import { VesselArt, vesselIcon } from '../render/vessels';
 import { characterById, type ResolvedLine } from '../story/director';
 import { logbookFraction, logbookHint, logbookView, markLogSeen, unseenLogCount } from '../story/logbook';
-import { STORY, type CharacterDef, type LogbookEntry } from '../story/script';
+import { BOSS_IDS, STORY, type CharacterDef, type LogbookEntry } from '../story/script';
 import { castRole, signatureLine } from './cast';
 import { OpeningCrawl } from './crawl';
 import { $, el, esc, focusables, moveFocus, pips } from './dom';
@@ -1583,7 +1583,7 @@ export class UI {
       return `<section class="cast-group"><div class="eyebrow">${esc(title)}</div><div class="grid-cards">${cards}</div></section>`;
     };
     const captains = SHIP_IDS.map((s) => STORY.pilots[s]);
-    const lattice = [STORY.villainId, 'warden', 'hydra', 'voidheart'];
+    const lattice: string[] = [STORY.villainId, ...BOSS_IDS];
     const crew = STORY.characters.map((c) => c.id).filter((id) => !captains.includes(id) && !lattice.includes(id));
     return `<div class="cast">
       ${group('Bridge crew', crew)}

@@ -30,6 +30,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'warden', name: 'Gatekeeper', text: 'Defeat the Warden (unlocks the Big Warm Hug)', check: (_s, r) => has(r, (x) => x.bossesKilled.includes('warden')) },
   { id: 'hydra', name: 'Spiral Breaker', text: 'Defeat the Hydra', check: (_s, r) => has(r, (x) => x.bossesKilled.includes('hydra')) },
   { id: 'voidheart', name: 'Heartstopper', text: 'Defeat the Void Heart', check: (_s, r) => has(r, (x) => x.bossesKilled.includes('voidheart')) },
+  { id: 'loom', name: 'Alterations Extra', text: 'Defeat Madame Loom (from rank 4)', check: (_s, r) => has(r, (x) => x.bossesKilled.includes('loom')) },
+  { id: 'magpie', name: 'Sold!', text: 'Defeat the Magpie (from rank 4)', check: (_s, r) => has(r, (x) => x.bossesKilled.includes('magpie')) },
+  { id: 'metronome', name: 'Perfect Timing', text: 'Defeat the Metronome (from rank 4)', check: (_s, r) => has(r, (x) => x.bossesKilled.includes('metronome')) },
   {
     id: 'perfect10', name: 'Untouchable Grace', text: '10 perfect dashes in one run (unlocks the Definitely Not Here)',
     check: (_s, r) => has(r, (x) => x.perfects >= 10),

@@ -681,6 +681,35 @@ export const ALIEN_ART: Record<EnemyKind, AlienArt> = {
     core: { x: 0.1, y: 0, r: 0.34, sx: 1.2 },
     extent: 1.3,
   },
+  // Fuse Pod: a studded ball that is nearly all core.
+  popper: { outline: ngon(16, 1, 0, 0.72), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.42, sx: 1 }, extent: 1.05 },
+  // Parasol: a scalloped canopy seen from above.
+  parasol: { outline: ngon(16, 1, Math.PI / 16, 0.86), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.18, sx: 1 }, extent: 1.05 },
+  // Needler: a crossbow, its bolt already loaded.
+  needler: {
+    outline: mirrorHalf([1.55, 0, 0.34, -0.13, 0.3, -0.62, 0.06, -1.12, -0.1, -0.5, -0.2, -0.2, -0.95, -0.3, -0.72, 0]),
+    cx: 0.05,
+    cy: 0,
+    core: { x: 0.1, y: 0, r: 0.2, sx: 1.6 },
+    extent: 1.6,
+  },
+  // Tether Twin: a clamp, open toward its other half.
+  tether: {
+    outline: mirrorHalf([0.2, 0, 0.42, -0.42, 1.1, -0.5, 0.5, -1.0, -0.42, -0.78, -0.95, 0]),
+    cx: -0.25,
+    cy: 0,
+    core: { x: 0.1, y: 0, r: 0.28, sx: 1 },
+    extent: 1.2,
+  },
+  loom: { outline: ngon(12, 0.98, 0, 0.84), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.12 },
+  magpie: {
+    outline: mirrorHalf([1.15, 0, 0.7, -0.16, 0.42, -0.3, 0.2, -0.95, -0.12, -1.4, -0.34, -0.9, -0.5, -0.24, -1.25, -0.42, -1.02, 0]),
+    cx: 0,
+    cy: 0,
+    core: { x: 0.1, y: 0, r: 0.2, sx: 1 },
+    extent: 1.45,
+  },
+  metronome: { outline: [-0.66, 0.86, -0.34, -0.9, 0.34, -0.9, 0.66, 0.86], cx: 0, cy: 0.1, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.12 },
   warden: { outline: ngon(6, 1, 0), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.12 },
   hydra: { outline: ngon(12, 0.8, 0, 0.44), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.0 },
   voidheart: { outline: ngon(16, 1, 0, 0.8), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.25, sx: 1 }, extent: 1.12 },
@@ -840,16 +869,24 @@ export type PartId =
   | 'hydraHead'
   | 'hydraSeg'
   | 'voidHull'
-  | 'voidSpires';
+  | 'voidSpires'
+  | 'loomWheel'
+  | 'loomHub'
+  | 'loomNeedle'
+  | 'magBody'
+  | 'magWing'
+  | 'metroCase'
+  | 'metroArm';
 
 /**
  * Bakes and caches every vessel sprite. Keys include colour, size and variant.
  * Cleared when the resolution changes (zoom / DPR change).
  */
-const KIND_IDX: Record<EnemyKind, number> = { drifter: 0, swarmling: 1, dasher: 2, splitter: 3, splitling: 4, shooter: 5, brute: 6, warden: 7, hydra: 8, voidheart: 9, courier: 10 };
+const KIND_IDX: Record<EnemyKind, number> = { drifter: 0, swarmling: 1, dasher: 2, splitter: 3, splitling: 4, shooter: 5, brute: 6, warden: 7, hydra: 8, voidheart: 9, courier: 10, popper: 11, parasol: 12, needler: 13, tether: 14, loom: 15, magpie: 16, metronome: 17 };
 const VARIANT_IDX: Record<Variant, number> = { normal: 0, flash: 1, elite: 2, ghost: 3 };
 const PART_IDX: Record<PartId, number> = {
   splitRing: 0, shooterHex: 1, brutePlate: 2, bruteFrontPlate: 3, wardenHull: 4, wardenOuter: 5, wardenInner: 6, hydraBody: 7, hydraHead: 8, hydraSeg: 9, voidHull: 10, voidSpires: 11,
+  loomWheel: 12, loomHub: 13, loomNeedle: 14, magBody: 15, magWing: 16, metroCase: 17, metroArm: 18,
 };
 
 export class VesselArt {
@@ -1068,6 +1105,87 @@ export class VesselArt {
               ctx.stroke();
             }
           }
+        });
+      case 'loomWheel':
+        // A spinning wheel: twelve rim segments wound with thread.
+        return this.bake(key, r * 1.05 + pad, (ctx) => {
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * TAU;
+            const seg = arcSeg(r * 0.8, r * 0.98, a - 0.2, a + 0.2, r * 1.04);
+            const [sx, sy] = centroid(seg);
+            paintCrystal(ctx, seg, sx, sy, color, { ...o, glow: glow * 0.8 }, line * 0.9);
+          }
+          if (variant === 'flash') return;
+          ctx.strokeStyle = rgba(mix(color, WHITE, 0.5), 0.5);
+          ctx.lineWidth = line * 0.45;
+          ctx.beginPath();
+          for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * TAU;
+            const b = a + TAU * 0.36;
+            ctx.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8);
+            ctx.lineTo(Math.cos(b) * r * 0.8, Math.sin(b) * r * 0.8);
+          }
+          ctx.stroke();
+        });
+      case 'loomHub':
+        return this.bake(key, r * 0.45 + pad, (ctx) => {
+          paintCrystal(ctx, ngon(16, r * 0.42, 0, r * 0.33), 0, 0, mix(color, WHITE, 0.15), o, line);
+        });
+      case 'loomNeedle':
+        // Points along +x from the hub; the eye sits near the root.
+        return this.bake(key, r * 1.4 + pad, (ctx) => {
+          paintCrystal(ctx, [r * 1.36, 0, r * 0.5, -r * 0.075, r * 0.28, 0, r * 0.5, r * 0.075], r * 0.55, 0, mix(color, WHITE, 0.45), o, line * 0.9);
+          if (variant === 'flash') return;
+          ctx.fillStyle = VOID;
+          ctx.beginPath();
+          ctx.ellipse(r * 0.47, 0, r * 0.07, r * 0.025, 0, 0, TAU);
+          ctx.fill();
+        });
+      case 'magBody':
+        return this.bake(key, r * 1.3 + pad, (ctx) => {
+          const body = mirrorHalf([1.15 * r, 0, 0.72 * r, -0.13 * r, 0.46 * r, -0.29 * r, 0, -0.33 * r, -0.5 * r, -0.17 * r, -1.25 * r, -0.4 * r, -1.02 * r, 0]);
+          paintCrystal(ctx, body, 0.1 * r, 0, color, o, line);
+          if (variant === 'flash') return;
+          // Two bright eyes, always on the prize.
+          ctx.fillStyle = WHITE;
+          for (const s of [-1, 1]) {
+            ctx.beginPath();
+            ctx.arc(0.6 * r, s * 0.11 * r, 0.05 * r, 0, TAU);
+            ctx.fill();
+          }
+        });
+      case 'magWing':
+        // The wing on the -y side; the other one is this, mirrored.
+        return this.bake(key, r * 1.6 + pad, (ctx) => {
+          const wing: Poly = [0.34, -0.2, 0.24, -0.9, -0.1, -1.5, -0.3, -1.3, -0.28, -1.08, -0.56, -1.12, -0.48, -0.82, -0.74, -0.74, -0.42, -0.2].map((v) => v * r);
+          paintCrystal(ctx, wing, 0, -0.55 * r, mix(color, VOID, 0.12), o, line * 0.9);
+          if (variant === 'flash') return;
+          strokeLines(ctx, [[0.18 * r, -0.3 * r, -0.1 * r, -1.36 * r], [0, -0.3 * r, -0.44 * r, -1.0 * r]], WHITE, 0.35, line * 0.5);
+        });
+      case 'metroCase':
+        return this.bake(key, r * 1.15 + pad, (ctx) => {
+          const c: Poly = [-0.66, 0.8, -0.33, -0.92, 0.33, -0.92, 0.66, 0.8].map((v) => v * r);
+          paintCrystal(ctx, c, 0, 0.1 * r, color, o, line);
+          paintCrystal(ctx, [-0.8, 0.78, 0.8, 0.78, 0.86, 1, -0.86, 1].map((v) => v * r), 0, 0.9 * r, mix(color, WHITE, 0.2), { ...o, glow: glow * 0.6 }, line);
+          if (variant === 'flash') return;
+          // The scale behind the pendulum.
+          ctx.strokeStyle = rgba(WHITE, 0.5);
+          ctx.lineWidth = line * 0.6;
+          ctx.beginPath();
+          for (let i = 0; i < 9; i++) {
+            const y = (-0.72 + i * 0.14) * r;
+            const w = (i % 2 === 0 ? 0.16 : 0.09) * r;
+            ctx.moveTo(-w, y);
+            ctx.lineTo(w, y);
+          }
+          ctx.stroke();
+        });
+      case 'metroArm':
+        // Pivot at the origin, pointing along -y, with its sliding weight.
+        return this.bake(key, r * 1.5 + pad, (ctx) => {
+          strokeLines(ctx, [[0, 0, 0, -1.42 * r]], WHITE, 0.95, line * 1.1);
+          const w: Poly = [-0.17, -1.12, 0.17, -1.12, 0.12, -0.82, -0.12, -0.82].map((v) => v * r);
+          paintCrystal(ctx, w, 0, -0.97 * r, mix(color, WHITE, 0.4), o, line);
         });
       case 'voidSpires':
         return this.bake(key, r * 1.12 + pad, (ctx) => {
