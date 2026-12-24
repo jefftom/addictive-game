@@ -108,13 +108,18 @@ test('Lights Out hides the armada, never its shots', async ({ page }) => {
     w.enemies.length = 0;
     const e = w.spawnEnemy('drifter', p.x, p.y - 260)!;
     e.spawnT = 0;
+    // Shots pulse, so what counts is the brightest moment over a second and a half.
     const bright = (x: number, y: number): number => {
-      a.renderer.draw(w, 0, { attract: false, realDt: 0.5 });
-      const v = a.renderer.view(a.renderer.w, a.renderer.h, 1);
-      const d = a.renderer.ctx.getImageData(x * v.k + v.ox - 12, y * v.k + v.oy - 12, 24, 24).data;
-      let sum = 0;
-      for (let i = 0; i < d.length; i += 4) sum += d[i]! + d[i + 1]! + d[i + 2]!;
-      return sum;
+      let most = 0;
+      for (let k = 0; k < 24; k++) {
+        a.renderer.draw(w, 0, { attract: false, realDt: 0.0625 });
+        const v = a.renderer.view(a.renderer.w, a.renderer.h, 1);
+        const d = a.renderer.ctx.getImageData(x * v.k + v.ox - 12, y * v.k + v.oy - 12, 24, 24).data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) sum += d[i]! + d[i + 1]! + d[i + 2]!;
+        most = Math.max(most, sum);
+      }
+      return most;
     };
     const cfg = w.cfg as unknown as { rules: string[] };
     const dark = bright(e.x, e.y);
