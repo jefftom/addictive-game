@@ -184,6 +184,13 @@
       "hidden": false
     },
     {
+      "id": "routes8",
+      "apiName": "ACH_ROUTES8",
+      "displayName": "Scenic Route",
+      "description": "Fly all eight routes",
+      "hidden": false
+    },
+    {
       "id": "storm1",
       "apiName": "ACH_STORM1",
       "displayName": "Second Helping",

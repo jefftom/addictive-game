@@ -1,8 +1,9 @@
 import { TAU, clamp } from '../core/math';
 import { AFFIXES, COMMANDER, HOARDER } from '../game/content/affixes';
+import { GATEWAY, ROUTES } from '../game/content/routes';
 import { GATES, SIGNALS } from '../game/content/signals';
 import { ULTS } from '../game/content/ults';
-import type { Enemy, Hazard, Signal } from '../game/types';
+import type { Enemy, Hazard, RouteGate, Signal } from '../game/types';
 import { HUG_RADIUS, ultReady } from '../game/ultimates';
 import type { PlayerState, World } from '../game/world';
 import { ULT_COLOR } from './arenahud';
@@ -44,6 +45,7 @@ export class FieldFx {
       else this.beacon(ctx, s, time);
     }
     else if (s?.id === 'slipstream') this.gates(ctx, s, time, flashes);
+    for (const g of world.routes.gates) this.jumpGate(ctx, g, world.routes.t, time, flashes);
     for (const e of world.enemies) {
       if (e.dead || e.affixes.length === 0 || !seen(view, e.x, e.y, COMMANDER.radius)) continue;
       if (e.affixes.includes('commander')) this.aura(ctx, e, time);
@@ -293,6 +295,46 @@ export class FieldFx {
         ctx.fill();
       }
     }
+  }
+
+  /** A way on: two counter-turning rings with starlight falling into the middle, and the time it stays open round the rim. */
+  private jumpGate(ctx: CanvasRenderingContext2D, g: RouteGate, t: number, time: number, flashes: boolean): void {
+    const def = ROUTES[g.id];
+    const k = clamp(t / GATEWAY.ready, 0, 1);
+    const R = GATEWAY.radius * (0.25 + 0.75 * k * (2 - k));
+    const spin = time * (flashes ? 1.4 : 0.4);
+    ctx.fillStyle = ctx.strokeStyle = def.color;
+    ctx.globalAlpha = 0.14 * k;
+    ctx.beginPath();
+    ctx.arc(g.x, g.y, R, 0, TAU);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const f = 1 - ((time * 0.7 + i / 9) % 1);
+      const a = i * 2.4 + (1 - f) * 1.6;
+      ctx.moveTo(g.x + Math.cos(a) * R * f, g.y + Math.sin(a) * R * f);
+      ctx.lineTo(g.x + Math.cos(a - 0.25) * R * Math.min(1, f + 0.18), g.y + Math.sin(a - 0.25) * R * Math.min(1, f + 0.18));
+    }
+    ctx.globalAlpha = 0.6 * k;
+    ctx.stroke();
+    for (const [r, n, dir, w, alpha] of [[1, 3, 1, 5, 0.95], [1.16, 6, -1, 2, 0.55]] as const) {
+      ctx.globalAlpha = alpha * k;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const a = dir * spin + (i / n) * TAU;
+        ctx.moveTo(g.x + Math.cos(a) * R * r, g.y + Math.sin(a) * R * r);
+        ctx.arc(g.x, g.y, R * r, a, a + (TAU / n) * 0.68);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = 0.8 * k;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(g.x, g.y, R * 1.3, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(1 - t / GATEWAY.stay, 0, 1));
+    ctx.stroke();
   }
 
   private slipWake(ctx: CanvasRenderingContext2D, p: PlayerState, time: number): void {

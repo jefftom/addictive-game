@@ -250,10 +250,14 @@ async function fakePads(page: Page): Promise<void> {
 async function padPress(page: Page, i: number, button: number): Promise<void> {
   const btn = (down: boolean) =>
     page.evaluate(([i, b, d]) => (window as unknown as { __btn: (i: number, b: number, d: boolean) => void }).__btn(i, b, d), [i, button, down] as const);
+  // The game reads the pads once a frame: on a busy machine a frame can outlast any fixed pause.
+  const frames = () => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   await btn(true);
   await page.waitForTimeout(90);
+  await frames();
   await btn(false);
   await page.waitForTimeout(90);
+  await frames();
 }
 
 const plug = (page: Page, i: number, on: boolean) =>

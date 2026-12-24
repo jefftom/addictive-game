@@ -1,6 +1,7 @@
 import { TAU, clamp } from '../core/math';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { BOSS_KINDS, ENEMIES } from '../game/content/enemies';
+import { GATEWAY, ROUTES } from '../game/content/routes';
 import { SIGNALS } from '../game/content/signals';
 import { MEDAL_NAMES } from '../game/content/trials';
 import { ULTS } from '../game/content/ults';
@@ -145,6 +146,71 @@ function edgeArrow(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, 
   ctx.restore();
 }
 
+/** Each open gate's name, pay and price, in screen pixels so they read at any zoom. */
+function gateLabels(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState): void {
+  if (!st.view) return;
+  const { k: zk, ox, oy } = st.view;
+  const { gates, t } = world.routes;
+  for (const g of gates) {
+    const def = ROUTES[g.id];
+    const sx = g.x * zk + ox, sy = g.y * zk + oy;
+    const R = GATEWAY.radius * 1.35 * zk;
+    if (sx < -R || sx > w + R || sy < -R || sy > h + R) {
+      edgeArrow(ctx, g, def, w, h, ui, st);
+      continue;
+    }
+    ctx.globalAlpha = clamp((t - 0.3) / 0.4, 0, 1);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${R * 0.62}px ${FONT_BODY}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(def.icon, sx, sy);
+    const rows: [text: string, font: string, color: string][] = [
+      [def.name.toUpperCase(), `800 ${15 * ui}px ${FONT_DISPLAY}`, def.color],
+      [def.pay, `700 ${13 * ui}px ${FONT_BODY}`, '#ffffff'],
+      [def.price, `600 ${12 * ui}px ${FONT_BODY}`, '#ffb3a0'],
+    ];
+    let bw = 0;
+    for (const [text, font] of rows) {
+      ctx.font = font;
+      bw = Math.max(bw, ctx.measureText(text).width);
+    }
+    bw += 20 * ui;
+    const bh = 58 * ui;
+    const x = clamp(sx, bw / 2 + 6 * ui, w - bw / 2 - 6 * ui);
+    // Under the gate, or over it when there is no room below.
+    const y = sy + R + bh + 8 * ui > h ? sy - R - bh - 6 * ui : sy + R + 6 * ui;
+    ctx.fillStyle = 'rgba(8,7,26,0.78)';
+    ctx.fillRect(x - bw / 2, y, bw, bh);
+    ctx.fillStyle = def.color;
+    ctx.fillRect(x - bw / 2, y, bw, 2 * ui);
+    rows.forEach(([text, font, color], i) => {
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y + (14 + i * 17) * ui);
+    });
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** The route being flown: a tab under the build icons (and under the signal, where that shares the column). */
+function routeTab(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState): void {
+  const id = world.routes.active;
+  if (!id) return;
+  const def = ROUTES[id];
+  const column = !!st.stickRadius && w < h && world.signals.active;
+  const x = 16 * ui, y = (world.coop ? 34 : column ? 182 : 146) * ui, bh = 18 * ui;
+  const text = `${def.icon}  ${def.name.toUpperCase()}`;
+  ctx.font = `800 ${11 * ui}px ${FONT_DISPLAY}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(8,7,26,0.72)';
+  ctx.fillRect(x, y, ctx.measureText(text).width + 18 * ui, bh);
+  ctx.fillStyle = def.color;
+  ctx.fillRect(x, y, 3 * ui, bh);
+  ctx.fillText(text, x + 10 * ui, y + bh / 2);
+}
+
 /** A trial's own top line: clock, count, the next medal, and a track with all three. */
 function trialPanel(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState, best: number | null): void {
   const trial = world.trial!;
@@ -265,6 +331,8 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
   const second = secondCaptain(world);
   if (second) secondBossBar(ctx, second, w, h, ui, st);
   signalStrip(ctx, world, w, h, ui, st);
+  gateLabels(ctx, world, w, h, ui, st);
+  routeTab(ctx, world, w, h, ui, st);
   for (const e of world.enemies) {
     if (e.boss && !e.dead) edgeArrow(ctx, e, { icon: '♛', color: ENEMIES[e.kind].color }, w, h, ui, st);
   }

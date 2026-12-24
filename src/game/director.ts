@@ -152,7 +152,7 @@ export class Director {
 
     // Continuous budget.
     const bossFactor = world.boss ? 0.4 : 1;
-    this.budget = Math.min(60 * this.scale.spawn, this.budget + this.rate(t) * bossFactor * dt);
+    this.budget = Math.min(60 * this.scale.spawn, this.budget + this.rate(t) * world.routes.mods.rate * bossFactor * dt);
     if (this.pendingKind === null) this.pendingKind = this.chooseKind(t, rng);
     let guard = 0;
     while (this.pendingKind !== null && guard++ < 40) {
@@ -203,7 +203,7 @@ export class Director {
     }
 
     // Elites.
-    this.eliteT -= dt;
+    this.eliteT -= dt * world.routes.mods.elites;
     if (this.eliteT <= 0) {
       this.eliteT = (this.cfg.daily === 'bounty' ? 25 : 50) * this.eliteGap();
       const pt = world.spawnPoint(80);

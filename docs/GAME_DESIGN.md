@@ -98,6 +98,8 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
   See §5.7.
 - **Bosses** at 3:00 (Warden), 6:00 (Hydra) and 9:00 (Void Heart), each with a
   "WARNING" intro and their own attack patterns.
+- **Routes:** each captain beaten opens two gates. Fly through one to choose the rules until the next
+  captain falls, or fly on and change nothing. See §5.8.
 - **10:00 = Victory**, then optional **Overtime**: endless scaling for score.
 
 ### 3.4 Meta loop (runs → days)
@@ -430,6 +432,31 @@ screen edge points to a target that is out of view.
 
 Signals run on their own seeded stream and never touch the spawn timeline. In co-op
 several captains hold a beacon faster, and the courier's hull grows with the squad.
+
+### 5.8 Routes
+
+Four seconds after the last captain in the sky falls, two jump gates open on either side of the squad for
+18 seconds (`src/game/routes.ts`). Each says what it pays and what it costs. The first pilot through decides
+for everyone, gets a burst of speed, and the jump shoves the crowd back. The rules hold until the next captain
+falls, so that fight is flown under them too. Ignoring both gates is a real answer and changes nothing.
+
+| Route | Pays | Costs |
+| --- | --- | --- |
+| Rubble Belt | shards worth 40% more | a rock falls near a pilot every 1.4 s (it hits aliens too) |
+| Rush Hour | 60% more score | 30% more aliens |
+| Thin Ice | weapons deal 40% more | pilots take 40% more |
+| Tailwind | pilots fly 25% faster | aliens fly 15% faster |
+| Officers' Mess | twice the gold crates | twice the elites |
+| Scrap Yard | cores count three times | alien hulls 25% tougher |
+| Quiet Lane | 30% fewer aliens | 40% less score |
+| Live Wire | ultimates charge 60% faster | alien shots 40% faster |
+
+All eight come out of a shuffled bag before any repeats. Signals wait while the gates are open. Captains keep
+their own hull and speed on every route. The Daily Run and Trials have no routes: there everyone meets the same
+storm. Routes flown are listed on the results screen and collected in the Field Guide.
+
+Bots flew every route from the first captain on: a strong one on Storm Level 6 wins 4–9 runs of 14 whichever it
+takes (7 without one), and a new pilot 0–5 of 20 (3 without one). Rush Hour and Thin Ice are the risky pair.
 
 ---
 

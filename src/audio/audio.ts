@@ -435,6 +435,15 @@ export class AudioEngine {
             this.tone(small ? 95 : 75, 0.45, { type: 'sine', vol: small ? 0.14 : 0.26, to: 32 });
           }
           break;
+        case 'routes':
+          // Two doors, two notes.
+          this.tone(523, 0.5, { type: 'triangle', vol: 0.11 });
+          this.tone(784, 0.7, { type: 'triangle', vol: 0.11, delay: 0.22 });
+          break;
+        case 'route':
+          this.noiseBurst(0.7, { type: 'bandpass', freq: 300, to: 4200, q: 2, vol: 0.18 });
+          [392, 523, 659, 1047].forEach((n, i) => this.tone(n, 0.3, { type: 'triangle', vol: 0.12, delay: 0.12 + i * 0.07 }));
+          break;
         case 'signal':
           // Three radio pips, then the channel opens.
           for (let i = 0; i < 3; i++) this.tone(1175, 0.06, { type: 'square', vol: 0.05, delay: i * 0.11 });

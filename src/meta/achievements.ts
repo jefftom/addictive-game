@@ -1,4 +1,5 @@
 import { BOSS_KINDS } from '../game/content/enemies';
+import { ROUTE_IDS } from '../game/content/routes';
 import { SHIP_IDS } from '../game/content/ships';
 import { TRIAL_IDS } from '../game/content/trials';
 import { GUIDE, guideFound } from './guide';
@@ -22,6 +23,7 @@ const has = (run: RunResult | null, f: (r: RunResult) => boolean) => (run ? f(ru
 const bestStorm = (s: SaveData): number => Math.max(0, ...Object.values(s.storm.won));
 const topMastery = (s: SaveData): number => Math.max(1, ...SHIP_IDS.map((id) => shipMastery(s, id)));
 const golds = (s: SaveData): number => TRIAL_IDS.filter((id) => s.trials[id]?.medal === 3).length;
+const routes = (s: SaveData): number => ROUTE_IDS.filter((id) => s.guide.seen[`route:${id}`]).length;
 const captains = (s: SaveData): number => [...BOSS_KINDS].filter((k) => s.guide.seen[`captain:${k}`]).length;
 
 export const ACHIEVEMENTS: AchievementDef[] = [
@@ -61,6 +63,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'nightmare', name: 'Nightmare Walker', text: 'Survive 5:00 on Storm Level 6 or higher', check: (_s, r) => has(r, (x) => x.hard && x.time >= 300) },
   { id: 'gold1', name: 'Show-Off', text: 'Win a gold medal in a Trial', check: (s) => golds(s) >= 1 },
   { id: 'gold8', name: 'Clean Sweep', text: 'Win gold in every Trial', check: (s) => golds(s) >= TRIAL_IDS.length, progress: (s) => [golds(s), TRIAL_IDS.length] },
+  { id: 'routes8', name: 'Scenic Route', text: 'Fly all eight routes', check: (s) => routes(s) >= ROUTE_IDS.length, progress: (s) => [routes(s), ROUTE_IDS.length] },
   { id: 'storm1', name: 'Second Helping', text: 'Win on Storm Level 1', check: (s) => bestStorm(s) >= 1 },
   { id: 'storm5', name: 'Weatherproof', text: 'Win on Storm Level 5', check: (s) => bestStorm(s) >= 5, progress: (s) => [Math.min(5, bestStorm(s)), 5] },
   { id: 'storm10', name: 'Eye to Eye', text: 'Win on Storm Level 10', check: (s) => bestStorm(s) >= 10, progress: (s) => [bestStorm(s), 10] },

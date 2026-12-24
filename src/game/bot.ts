@@ -153,6 +153,22 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
       fy += (dy / d) * pull;
     }
   }
+  // Open gates: the nearest one will do.
+  if (world.routes.gates.length > 0 && pressure < 1.2 + 2.4 * opts.skill && !reviving) {
+    let dx = 0;
+    let dy = 0;
+    let best = Infinity;
+    for (const g of world.routes.gates) {
+      const d = hypot(g.x - p.x, g.y - p.y);
+      if (d >= best) continue;
+      best = d;
+      dx = (g.x - p.x) / (d || 1);
+      dy = (g.y - p.y) / (d || 1);
+    }
+    onSignal = true;
+    fx += dx * (1 + opts.skill);
+    fy += dy * (1 + opts.skill);
+  }
   if (pressure < 1.2 && !reviving && !onSignal) {
     // Safe: go collect shards.
     let best = Infinity;

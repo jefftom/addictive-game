@@ -32,7 +32,7 @@ export function ultReady(p: PlayerState): boolean {
 /** Adds charge points; nothing accrues while the ultimate is running. */
 export function chargeUlt(world: World, p: PlayerState, points: number): void {
   if (p.ultT > 0 || p.ultCharge >= 1 || !world.isUp(p)) return;
-  p.ultCharge = Math.min(1, p.ultCharge + (points * p.stats.ultGain) / ultNeed(world));
+  p.ultCharge = Math.min(1, p.ultCharge + (points * p.stats.ultGain * world.routes.mods.ult) / ultNeed(world));
   if (p.ultCharge >= 1) world.events.push({ t: 'ultready', pid: p.pid });
 }
 

@@ -96,6 +96,9 @@ export class Lessons {
       const def = SIGNALS[s.id];
       return { key: `signal:${s.id}`, title: def.text.toUpperCase(), text: `${def.name}. Worth it: ${def.reward.toLowerCase()}. Ignoring it costs nothing.` };
     }
+    if (world.routes.gates.length > 0 && !this.taught.has('route') && !Object.keys(this.save.guide.seen).some((k) => k.startsWith('route:'))) {
+      return { key: 'route', title: 'PICK A GATE, OR FLY ON', text: 'Its rules hold until the next captain falls. Good news in white, the catch below it.' };
+    }
     if (elite && this.save.stats.elites === 0 && !this.taught.has('elite')) {
       return { key: 'elite', title: 'THE BIG ONE IS AN ELITE', text: 'It leaves a gold crate. Fly over the crate for a free upgrade.' };
     }

@@ -32,6 +32,7 @@ import { PARASOL, sheltered, specialistDeath } from './specialists';
 import { MAGPIE } from './understudies';
 import { affixDeath, applyAffixes, soakWard, updateHoarders } from './affixes';
 import { GATES } from './content/signals';
+import { Routes } from './routes';
 import { Signals } from './signals';
 import { computeStats, xpForLevel } from './stats';
 import { Trial } from './trials';
@@ -222,6 +223,8 @@ export class World {
   readonly director: Director;
   /** Mid-run objectives (their own seeded stream). */
   readonly signals: Signals;
+  /** The gates that open when a captain falls, and the rules of the one flown. */
+  readonly routes: Routes;
   /** Set in a trial: it replaces the director, signals, levels and drops. */
   readonly trial: Trial | null;
   victory = false;
@@ -287,6 +290,7 @@ export class World {
     this.xpNext = Math.round(xpForLevel(1) * this.scaling.xpReq);
     this.director = new Director(cfg);
     this.signals = new Signals(root.fork(5));
+    this.routes = new Routes(root.fork(6), cfg.routes);
     this.trial = cfg.trial ? new Trial(cfg.trial) : null;
     const n = cfg.players.length;
     this.coop = n > 1;
@@ -573,7 +577,7 @@ export class World {
     if (this.combo >= 40 && this.hasRelic('fever', p.pid)) s *= 1.15;
     if (this.cfg.daily === 'hyper') s *= 1.1;
     if (p.slipT > 0) s *= GATES.boost;
-    return s;
+    return s * this.routes.mods.fly;
   }
 
   scoreMult(): number {
@@ -594,6 +598,7 @@ export class World {
     if (!this.trial) {
       this.director.update(this, dt);
       this.signals.update(this, dt);
+      this.routes.update(this, dt);
     }
     const many = Array.isArray(input);
     let anyUp = false;
@@ -831,7 +836,7 @@ export class World {
       relicHurt(this, p);
       return;
     }
-    const dmg = Math.max(1, raw * (this.hasRelic('greed', pid) ? 1.35 : 1) - p.stats.armor);
+    const dmg = Math.max(1, raw * this.routes.mods.taken * (this.hasRelic('greed', pid) ? 1.35 : 1) - p.stats.armor);
     p.hp -= dmg;
     p.invuln = 0.75;
     p.hurtT = 0.3;
@@ -1081,6 +1086,10 @@ export class World {
       xp *= 8;
       score *= 10;
     }
+    if (!isBoss) {
+      hp *= this.routes.mods.hull;
+      speed *= this.routes.mods.pace;
+    }
     if (daily === 'glass') hp *= 0.5;
     if (daily === 'rich') {
       hp *= 1.3;
@@ -1152,7 +1161,7 @@ export class World {
   rollDamage(base: number, owner = 0): [number, boolean] {
     const p = this.players[owner]!;
     const st = p.stats;
-    let dmg = base * st.damage * relicDamage(this, p) * this.rng.range(0.92, 1.08);
+    let dmg = base * st.damage * this.routes.mods.dealt * relicDamage(this, p) * this.rng.range(0.92, 1.08);
     const crit = this.rng.chance(st.crit);
     if (crit) dmg *= st.critMult;
     return [dmg, crit];
@@ -1226,7 +1235,7 @@ export class World {
     }
     chargeForKill(this, killer, e);
     this.addCombo(1);
-    const points = Math.round(e.score * comboMult(this.combo) * this.scoreMult());
+    const points = Math.round(e.score * comboMult(this.combo) * this.scoreMult() * this.routes.mods.score);
     this.addScore(points);
 
     this.dropXp(e.x, e.y, e.xp);
@@ -1234,6 +1243,7 @@ export class World {
     if (e.boss) {
       this.runStats.bossesKilled.push(e.kind);
       if (this.boss === e) this.boss = this.enemies.find((x) => x.boss && !x.dead) ?? null;
+      if (!this.boss) this.routes.captainDown();
       for (let i = 0; i < 10; i++) this.dropXp(e.x + this.rng.range(-60, 60), e.y + this.rng.range(-60, 60), e.xp / 10);
       const cores = this.hasRelic('bounty', owner) ? 50 : 25;
       for (let i = 0; i < 5; i++) this.dropPickup('core', e.x, e.y, cores / 5);
@@ -1410,7 +1420,7 @@ export class World {
   }
 
   fireBullet(x: number, y: number, angle: number, speed: number, damage: number, r = 6): void {
-    let sp = speed;
+    let sp = speed * this.routes.mods.shots;
     if (this.teamHasRelic('chrono')) sp *= 0.8;
     if (this.cfg.daily === 'hyper') sp *= 1.2;
     this.bullets.push({
@@ -1931,7 +1941,7 @@ export class World {
         this.bomb(pid);
         break;
       case 'core':
-        this.runStats.coresCollected += pk.value;
+        this.runStats.coresCollected += pk.value * this.routes.mods.cores;
         break;
       case 'cache':
         p.cacheHaul = rollCache(this, p);
@@ -1963,7 +1973,7 @@ export class World {
 
   /** Team XP; the collector's xpGain applies. */
   addXp(amount: number, pid = 0): void {
-    this.xp += amount * this.players[pid]!.stats.xpGain;
+    this.xp += amount * this.players[pid]!.stats.xpGain * this.routes.mods.xp;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext;
       this.level++;

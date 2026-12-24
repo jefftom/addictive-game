@@ -46,11 +46,12 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
     hardMode: (input.hardMode ?? false) || storm >= STORM.nightmare,
     storm,
     understudies: rank >= UNDERSTUDY_RANK,
+    routes: !daily,
     trial: null,
   };
 }
 
 /** A trial brings its own ship and seed, and nothing from the save. */
 export function makeTrialConfig(id: TrialId): RunConfig {
-  return { ...makeRunConfig({ seed: TRIALS[id].seed, ship: TRIALS[id].ship }), trial: id };
+  return { ...makeRunConfig({ seed: TRIALS[id].seed, ship: TRIALS[id].ship }), trial: id, routes: false };
 }

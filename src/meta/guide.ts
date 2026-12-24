@@ -3,6 +3,7 @@ import { AFFIXES, AFFIX_IDS } from '../game/content/affixes';
 import { BOSS_KINDS, BOSS_SCHEDULE, ENEMIES } from '../game/content/enemies';
 import { PASSIVES, RELICS, RELIC_IDS } from '../game/content/passives';
 import { RESONANCES, RESONANCE_IDS } from '../game/content/resonances';
+import { ROUTES, ROUTE_IDS } from '../game/content/routes';
 import { SIGNALS, SIGNAL_IDS } from '../game/content/signals';
 import { WEAPONS, WEAPON_IDS } from '../game/content/weapons';
 import { UNDERSTUDY_RANK } from '../game/runconfig';
@@ -10,7 +11,7 @@ import type { EnemyKind } from '../game/types';
 import type { World } from '../game/world';
 import type { SaveData } from './save';
 
-export type GuideGroup = 'enemy' | 'captain' | 'twist' | 'signal' | 'weapon' | 'evolution' | 'relic' | 'resonance';
+export type GuideGroup = 'enemy' | 'captain' | 'twist' | 'signal' | 'route' | 'weapon' | 'evolution' | 'relic' | 'resonance';
 
 export interface GuideEntry {
   /** `group:id`; also the key in `save.guide`. */
@@ -72,6 +73,7 @@ export const GUIDE: readonly GuideEntry[] = [
   ...[...BOSS_KINDS].map(foe('captain', captainHint)),
   ...AFFIX_IDS.map((id): GuideEntry => ({ key: `twist:${id}`, group: 'twist', ...pickDef(AFFIXES[id]), hint: 'Destroy an elite that has it' })),
   ...SIGNAL_IDS.map((id): GuideEntry => ({ key: `signal:${id}`, group: 'signal', ...pickDef(SIGNALS[id]), hint: 'Answer this signal' })),
+  ...ROUTE_IDS.map((id): GuideEntry => ({ key: `route:${id}`, group: 'route', ...pickDef({ ...ROUTES[id], text: `${ROUTES[id].pay}. ${ROUTES[id].price}.` }), hint: 'One of the gates that open when a captain falls' })),
   ...WEAPON_IDS.map((id): GuideEntry => {
     const w = WEAPONS[id];
     return { key: `weapon:${id}`, group: 'weapon', name: w.name, icon: w.icon, color: w.color, text: w.blurb, hint: w.unlockRank > 1 ? `Joins the upgrade pool at rank ${w.unlockRank}` : 'Pick it from an upgrade' };
@@ -96,6 +98,7 @@ export const GUIDE_GROUPS: readonly { id: GuideGroup; title: string }[] = [
   { id: 'captain', title: 'Capital ships' },
   { id: 'twist', title: 'Elite twists' },
   { id: 'signal', title: 'Signals' },
+  { id: 'route', title: 'Routes' },
   { id: 'weapon', title: 'Weapons' },
   { id: 'evolution', title: 'Evolutions' },
   { id: 'relic', title: 'Relics' },
@@ -125,6 +128,7 @@ export function guideFinds(world: World): Record<string, number> {
   for (const [kind, n] of Object.entries(s.felled)) out[`${BOSS_KINDS.has(kind as EnemyKind) ? 'captain' : 'enemy'}:${kind}`] = n;
   for (const id of s.twists) out[`twist:${id}`] = 1;
   for (const id of s.answered) out[`signal:${id}`] = 1;
+  for (const id of world.routes.flown) out[`route:${id}`] = 1;
   for (const p of world.players) {
     for (const w of p.build.weapons) {
       out[`weapon:${w.id}`] = 1;

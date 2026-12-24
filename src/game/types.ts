@@ -58,10 +58,11 @@ export type ShipId = 'spark' | 'vanguard' | 'tempest' | 'bastion' | 'phantom';
 export type UltId = 'finale' | 'ram' | 'thunder' | 'hug' | 'timeout';
 /** Twists an elite can carry. */
 export type AffixId = 'warded' | 'volatile' | 'swift' | 'commander' | 'hoarder';
-/** Optional mid-run objectives. */
 /** Short solo challenges (content/trials.ts). */
 export type TrialId = 'rings' | 'contact' | 'ceasefire' | 'chain' | 'repo' | 'rocks' | 'duel' | 'glass';
-
+/** Ways on after a captain falls (content/routes.ts). */
+export type RouteId = 'rubble' | 'rush' | 'thinice' | 'tailwind' | 'mess' | 'yard' | 'quiet' | 'livewire';
+/** Optional mid-run objectives. */
 export type SignalId = 'beacon' | 'hunt' | 'meteors' | 'slipstream' | 'courier';
 export type EnemyKind =
   | 'drifter'
@@ -186,6 +187,13 @@ export interface Hazard {
   hurt: number;
   damage: number;
   owner: number;
+}
+
+/** An open jump gate. */
+export interface RouteGate {
+  id: RouteId;
+  x: number;
+  y: number;
 }
 
 /** The running mid-run objective. */
@@ -466,6 +474,8 @@ export interface RunConfig {
   storm: number;
   /** Alternate capital ships can hold a gate. */
   understudies: boolean;
+  /** Gates open when a captain falls. Off where every pilot must meet the same storm. */
+  routes: boolean;
   /** A trial instead of a run. */
   trial: TrialId | null;
 }
@@ -551,5 +561,8 @@ export type GameEvent =
   | { t: 'domebreak'; x: number; y: number; r: number }
   /** The Metronome struck (`accent` = marked ground instead of a wall of notes). */
   | { t: 'beat'; x: number; y: number; accent: boolean }
+  /** Two gates have opened, and one of them has been flown. */
+  | { t: 'routes'; ids: RouteId[] }
+  | { t: 'route'; id: RouteId; x: number; y: number; pid: number }
   /** The Void Heart starts to breathe in. */
   | { t: 'inhale'; x: number; y: number };

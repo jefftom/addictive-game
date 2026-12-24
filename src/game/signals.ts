@@ -56,10 +56,14 @@ export class Signals {
     }
   }
 
-  /** Quiet around capital ships: never during one, nor right before one arrives. */
+  /** Quiet around capital ships: never during one, nor right before one arrives, nor while the gates are open. */
   private clearSky(world: World): boolean {
     if (world.boss) {
       this.nextT = Math.max(this.nextT, world.time + 8);
+      return false;
+    }
+    if (world.routes.gates.length > 0) {
+      this.nextT = Math.max(this.nextT, world.time + 6);
       return false;
     }
     const next = world.nextBoss();

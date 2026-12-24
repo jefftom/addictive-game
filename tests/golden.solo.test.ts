@@ -22,6 +22,8 @@ import { World } from '../src/game/world';
  * checkpoints, before any captain, stayed bit-identical.
  * Re-captured for the captains' second-half moves (gate bars, a triple charge, an inhale). Everything before a
  * captain drops below half its hull stayed bit-identical.
+ * Re-captured for routes: one run flies through a gate after its last captain. The gates and their rules draw
+ * from their own stream, so every run and checkpoint that never touches a gate stayed bit-identical.
  * Solo play must stay bit-for-bit identical, so these values must never change
  * unless a deliberate gameplay change is made (and then re-captured on purpose,
  * see `capture` below).
@@ -75,7 +77,7 @@ const CASES: Case[] = [
     checkpoints: [
       { T: 45, t: 45, score: 2930, kills: 108, level: 5, x: 10.648563, y: 750.089284, hp: 70, enemies: 23, combo: 108, weapons: 'seeker2 mines1 starfall1', next: 0.7505576279945672 },
       { T: 120, t: 120, score: 36950, kills: 706, level: 12, x: -94.846789, y: 119.583242, hp: 70, enemies: 18, combo: 706, weapons: 'seeker5 mines3 starfall5 arc1', next: 0.34251555404625833 },
-      { T: 'death', t: 877.2167, score: 4066380, kills: 32896, level: 73, x: -7974.778027, y: 1440.460308, hp: 0, enemies: 411, combo: 119, weapons: 'seeker5 mines5 starfall* arc*', next: 0.7875658799894154 },
+      { T: 'death', t: 874.6667, score: 3914021, kills: 32692, level: 75, x: -219.840649, y: 3266.673262, hp: 0, enemies: 290, combo: 126, weapons: 'seeker5 mines5 starfall* arc*', next: 0.11262825829908252 },
     ],
   },
   {

@@ -11,6 +11,7 @@ import { AFFIXES } from '../game/content/affixes';
 import { ENEMIES } from '../game/content/enemies';
 import { RESONANCES } from '../game/content/resonances';
 import { MEDAL_NAMES } from '../game/content/trials';
+import { ROUTES } from '../game/content/routes';
 import { GATES, SIGNALS } from '../game/content/signals';
 import { ULT_COLOR, drawArenaHud, type ArenaHudState } from './arenahud';
 import { Arcs, Callouts, FloatTexts, SectorCard, Shake } from './effects';
@@ -567,6 +568,16 @@ export class Renderer {
         case 'signal': {
           const def = SIGNALS[ev.id];
           this.callouts.add(def.name.toUpperCase(), def.color, 0.75, def.text, 1.9);
+          break;
+        }
+        case 'routes':
+          this.callouts.add('TWO WAYS ON', PAL.text, 0.75, 'Fly through a gate, or fly on', 2.4);
+          break;
+        case 'route': {
+          const def = ROUTES[ev.id];
+          this.callouts.add(def.name.toUpperCase(), def.color, 0.9, `${def.pay}. ${def.price}.`, 2.4);
+          P.confetti(ev.x, ev.y, [def.color, '#ffffff'], 40);
+          this.wave(ev.x, ev.y, 700, 30, 0.8, 0.25, 60);
           break;
         }
         case 'signalstep':
