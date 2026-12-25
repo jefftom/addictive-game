@@ -359,7 +359,7 @@ describe('galaxy sectors', () => {
     w.events.length = 0;
     w.update(DT, still);
     expect(w.sector).toBe(2);
-    // The last one is left once the light that breaks at 10:00 has settled, and not before.
+    // The last one is left with the first tick after the light that breaks at 10:00 has settled: whoever flies on sees it go.
     w.time = 600;
     w.events.length = 0;
     w.update(DT, still);
@@ -368,9 +368,11 @@ describe('galaxy sectors', () => {
       w.update(DT, still);
     }
     expect(w.time).toBeCloseTo(600 + DAWN.for, 1);
-    expect(w.sector).toBe(3);
-    w.update(DT, still);
-    expect(w.sector).toBe(3);
+    expect(w.sector).toBe(2);
+    for (let i = 0; i < 2; i++) {
+      w.update(DT, still);
+      expect(w.sector).toBe(3);
+    }
     expect(w.events.filter((e) => e.t === 'sector')).toEqual([{ t: 'sector', index: 3 }]);
   });
 });
