@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
-import { botInput } from '../src/game/bot';
+import { botInput, botPick } from '../src/game/bot';
 import { RunLog, fingerprint } from '../src/game/replay';
 import { makeRunConfig } from '../src/game/runconfig';
+import { applyOffer, generateOffers } from '../src/game/upgrades';
 import { World } from '../src/game/world';
 import { Comeback, KEEP_KEY, dropRun, keepRun, keptRun, type KeptRun } from '../src/meta/keep';
 import { resultFromWorld } from '../src/meta/result';
 import { RunTape } from '../src/meta/runcard';
 import { SAVE_KEY } from '../src/meta/save';
-import { memoryStorage, type SaveStorage } from '../src/platform/storage';
+import { memoryStorage, safeStorage, type SaveStorage } from '../src/platform/storage';
 import { endingOf } from '../src/story/memory';
 
 /** The first few seconds of a run, before there are any cards to choose. */
@@ -40,12 +41,22 @@ describe('a run that is kept for later', () => {
 
   it('never gets in the way of the save', () => {
     const { kept } = fly();
-    const roomy = memoryStorage();
-    expect(keepRun({ ...kept, log: 'x'.repeat(2_000_000) }, roomy)).toBe(false);
-    expect(roomy.getItem(KEEP_KEY)).toBeNull();
     const full: SaveStorage = { ...memoryStorage(), kept: () => false };
     expect(keepRun(kept, full)).toBe(false);
     expect(keptRun(full)).toBeNull();
+    // A browser that stores nothing at all is not one to leave a run with either.
+    const closed = safeStorage(null);
+    expect(keepRun(kept, closed)).toBe(false);
+    expect(keptRun(closed)).toBeNull();
+  });
+
+  it('still counts, as it stands, when it has got too long to be flown again', () => {
+    const at = memoryStorage(), { kept } = fly();
+    keepRun(kept, at);
+    const later = { ...kept, log: 'x'.repeat(2_000_000), at: { ...kept.at, score: 9_000_000 } };
+    expect(keepRun(later, at)).toBe(false);
+    expect(keptRun(at)).toMatchObject({ log: '', over: true, at: { score: 9_000_000 } });
+    expect(at.getItem(KEEP_KEY)!.length).toBeLessThan(20_000);
   });
 
   it('is not made out of anything else', () => {
@@ -74,6 +85,30 @@ describe('a run that is kept for later', () => {
     expect(back.tape.marks(3, false)).toEqual(tape.marks(3, false));
     // The recording goes on from here.
     expect(back.log.end).toBeNull();
+  });
+
+  it('still shows what the last card set off', () => {
+    const cfg = makeRunConfig({ seed: 77, rank: 9, workshop: { hull: 3, might: 3, reach: 3, haste: 2, growth: 3 } });
+    const w = new World(cfg), log = new RunLog(cfg), rng = new Rng(8);
+    log.act({ t: 'view', halfW: (w.viewHalfW = 640), halfH: (w.viewHalfH = 360) });
+    // Up to the first evolution, and not a tick further.
+    while (w.time < 500 && !w.events.some((e) => e.t === 'evolve')) {
+      w.events.length = 0;
+      if (!w.hasPendingPicks()) {
+        log.tick(w, botInput(w, rng, { skill: 0.9 }));
+        continue;
+      }
+      log.act({ t: 'open' });
+      const r = w.beginPick()!, offers = generateOffers(w, 3, r.cache, r.pid);
+      const i = offers.indexOf(botPick(w, offers, rng, r.pid));
+      log.act({ t: 'take', i });
+      applyOffer(w, offers[i]!, r.pid);
+    }
+    expect(w.events.map((e) => e.t)).toEqual(['evolve']);
+    const back = new Comeback({ ...fly().kept, log: log.pack(w) });
+    while (back.state === 'building') back.build(50);
+    expect(back.state).toBe('ready');
+    expect(back.world.events).toEqual(w.events);
   });
 
   it('says so when it does not come out the same', () => {

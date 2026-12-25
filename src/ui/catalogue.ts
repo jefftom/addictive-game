@@ -4,6 +4,7 @@ import { THINGS, nextPage, owns, thingsForSale, type ThingDef, type ThingId } fr
 import type { SaveData } from '../meta/save';
 import { WISHES } from '../story/catalogue';
 import { lineHtml } from './bridge';
+import { prefersReducedMotion } from './comms';
 import { esc } from './dom';
 
 const svg = (body: string): string => `<svg viewBox="0 0 64 64" aria-hidden="true">${body}</svg>`;
@@ -49,6 +50,7 @@ export function deckHtml(save: SaveData): string {
 
 /** Paper, or popcorn: bits that fly up out of `b` and come down again. */
 export function burst(b: HTMLElement, colors: readonly string[], n: number): void {
+  if (prefersReducedMotion()) return;
   for (let i = 0; i < n; i++) {
     const bit = document.createElement('i');
     bit.className = 'bit';

@@ -67,7 +67,7 @@ export function memoryStorage(): SaveStorage {
 /** Wraps a Storage so that exceptions (quota, privacy mode) fall back to memory instead of throwing. */
 export function safeStorage(primary: SaveStorage | null): SaveStorage {
   const mem = memoryStorage();
-  if (!primary) return mem;
+  if (!primary) return { ...mem, kept: () => false };
   const lost = new Set<string>();
   return {
     kept: (k) => !lost.has(k),

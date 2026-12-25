@@ -60,6 +60,16 @@ test('"Finish later" leaves the run open, and ending it closes it for good', asy
   await expect(title.locator('[data-act="carry"]')).toHaveCount(0);
 });
 
+test('a browser that stores nothing does not promise to keep a run', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get: () => { throw new Error('denied'); } }));
+  await page.goto('/?fx=0&autoplay&warp=80&seed=5');
+  await page.locator('#screen-title [data-act="play"]').click();
+  await expect.poll(() => page.evaluate(() => { const a = (window as unknown as Probe).shardstorm; a.pause(); return a.state; })).toBe('paused');
+  await page.locator('#screen-pause [data-act="later"]').click();
+  await expect(page.locator('#toasts')).toContainText('no room on this device to keep the run');
+  expect(await state(page)).toBe('paused');
+});
+
 test('a new run puts the one that was left in the books', async ({ page }) => {
   await skipIntro(page, 12);
   await fly(page);

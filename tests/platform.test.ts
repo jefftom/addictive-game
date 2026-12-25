@@ -152,6 +152,11 @@ describe('save storage adapter', () => {
     expect(s.getItem('k')).toBe('v');
     s.removeItem('k');
     expect(s.getItem('k')).toBeNull();
+    // With no storage at all it does the same, and says that nothing will last.
+    const none = safeStorage(null);
+    none.setItem('k', 'v');
+    expect(none.getItem('k')).toBe('v');
+    expect(none.kept!('k')).toBe(false);
   });
 
   it('debounces save-key writes to the file and ignores other keys', async () => {

@@ -50,3 +50,20 @@ test('something is ordered from the catalogue, stands on the bridge and answers'
   expect(await game((g) => g.save.things)).toEqual(['plant', 'mug', 'rug', 'eyes', 'jukebox']);
   expect(errors).toEqual([]);
 });
+
+test('the cannon keeps its paper to itself when movement is unwelcome', async ({ page, isMobile }) => {
+  await page.addInitScript(() => localStorage.setItem('shardstorm.save', JSON.stringify({ version: 2, tutorialDone: true, rank: 20, things: ['cannon'], stats: { runs: 12 }, story: { introSeen: true } })));
+  const bits = page.locator('.bit');
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('/?fx=0');
+    await page.locator('#screen-title [data-act="log"]').click();
+    await page.locator('#screen-log [data-tab="bridge"]').click();
+    await page.locator('[data-thing="cannon"]')[isMobile ? 'tap' : 'click']();
+    if (reducedMotion === 'reduce') expect(await bits.count()).toBe(0);
+    else expect(await bits.count()).toBeGreaterThan(10);
+    await expect(page.locator('#screen-log .bridge-says')).toContainText('Cannon');
+    // Swept up.
+    await expect(bits).toHaveCount(0);
+  }
+});

@@ -35,17 +35,18 @@ export interface KeptRun {
   /** What it was worth when it was left, and what the crew will have to say about it. */
   result: RunResult;
   ending: Ending;
-  /** The ship was lost, and only the results were still to come. There is nothing to carry on, just a run to book. */
+  /** The ship was lost and only the results were still to come, or it got too long. Nothing to carry on, just a run to book. */
   over?: true;
 }
 
 const store = (): SaveStorage => platform().storage;
 
+/** False when it cannot be carried on later. */
 export function keepRun(run: KeptRun, at: SaveStorage = store()): boolean {
-  const text = JSON.stringify(run);
-  if (text.length > HEAVIEST) return false;
-  at.setItem(KEEP_KEY, text);
-  if (at.kept?.(KEEP_KEY) ?? true) return true;
+  const text = JSON.stringify(run), whole = text.length <= HEAVIEST;
+  // One too long to be flown again still counts, and as it stands now rather than at the last copy that fitted.
+  at.setItem(KEEP_KEY, whole ? text : JSON.stringify({ ...run, log: '', over: true } satisfies KeptRun));
+  if (at.kept?.(KEEP_KEY) ?? true) return whole;
   // One that would be gone after a restart is no use, and may be in the way of the save.
   at.removeItem(KEEP_KEY);
   return false;
@@ -111,10 +112,10 @@ export class Comeback {
         // A newer version of the game may not play an old recording to the same end.
         if (!replay.ok) break;
       }
+      // What the last card set off is still to be seen, so its events stay.
       if (replay.done) replay.settle();
       if (!replay.ok) this.state = 'failed';
       else if (replay.done) this.state = 'ready';
-      if (this.state === 'ready') w.events.length = 0;
     } catch {
       this.state = 'failed';
     }

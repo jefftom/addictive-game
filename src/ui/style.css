@@ -5820,7 +5820,6 @@ button.mate-seat.on:focus-visible {
   .thing *,
   .bridge-window .t-moon,
   .bridge.dancing::after { animation: none !important; }
-  .bit { display: none; }
 }
 
 /* ───────── Lantern Week: lights along the top, a hat for everybody ───────── */
