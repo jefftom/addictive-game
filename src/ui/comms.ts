@@ -9,13 +9,15 @@
  * It never takes pointer events, so touch steering works straight through it.
  */
 import { PRIORITY, type CommsMessage } from '../story/director';
+import { BOSS_IDS } from '../story/script';
 import type { ChatterMode } from '../meta/save';
 import type { ShipId } from '../game/types';
 import type { World } from '../game/world';
 import { el, esc } from './dom';
+import { pilotName } from '../meta/names';
 
 /** Speakers on the Lattice side (hostile styling). */
-const HOSTILE = new Set(['facetius', 'warden', 'hydra', 'voidheart']);
+const HOSTILE = new Set<string>(BOSS_IDS);
 
 /** Characters per second of the typewriter reveal (story lines are a touch slower). */
 const TYPE_CPS = [70, 60, 48];
@@ -120,6 +122,12 @@ export class CommsPanel {
     if (this.gate.update(realDt, () => probe(this.rect!))) this.root.classList.toggle('under', this.gate.under);
   }
 
+  /** Bottom edge (CSS px) while the panel is docked in the upper half of the screen, else 0. */
+  get dockedBottom(): number {
+    const r = this.shownId === null ? null : this.rect;
+    return r && r.top + r.height / 2 < window.innerHeight / 2 ? r.bottom : 0;
+  }
+
   /** The pilots of the current run (call at run start). */
   setRun(ships: readonly ShipId[], coop: boolean): void {
     this.players = ships.length;
@@ -202,7 +210,7 @@ export class CommsPanel {
     const hostile = HOSTILE.has(sp.id);
     const prio = msg.priority === PRIORITY.story ? 'story' : msg.priority === PRIORITY.rare ? 'rare' : 'common';
     // Tag by player index, not ship: two pilots may fly the same ship.
-    const tag = this.coop && msg.player !== null && msg.player < this.players ? `<span class="comms-tag">P${msg.player + 1}</span>` : '';
+    const tag = this.coop && msg.player !== null && msg.player < this.players ? `<span class="comms-tag">${esc(pilotName(msg.player))}</span>` : '';
     const eyebrow = prio === 'story' ? `<span class="comms-eyebrow">${hostile ? 'Hostile transmission' : 'Incoming transmission'}</span>` : '';
     this.root.className = `comms prio-${prio}${hostile ? ' hostile' : ''}`;
     this.root.style.setProperty('--cc', sp.color);

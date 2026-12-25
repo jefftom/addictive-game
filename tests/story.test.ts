@@ -36,15 +36,20 @@ import {
   storyState,
   unseenLogCount,
 } from '../src/story/logbook';
+import { HULL_NOUNS, HULL_WORDS } from '../src/story/hull';
+import { LUNCH_LINES } from '../src/story/lunch';
+import { POSTCARDS, POSTCARDS_ANY, POSTCARDS_BOSS, POSTCARDS_CAPTAIN } from '../src/story/postcards';
 import { BOSS_IDS, STORY, type BarkTrigger, type Line } from '../src/story/script';
 
-const SHIPS: ShipId[] = ['spark', 'vanguard', 'tempest', 'bastion', 'phantom'];
+const SHIPS: ShipId[] = ['spark', 'vanguard', 'tempest', 'bastion', 'phantom', 'carton', 'tug'];
 const CAPTAINS: Record<ShipId, string> = {
   spark: 'starling',
   vanguard: 'ironwake',
   tempest: 'hotwire',
   bastion: 'rampart',
   phantom: 'nocturne',
+  carton: 'captain_biscuit',
+  tug: 'wallop',
 };
 const TRIGGERS = Object.keys(STORY.barks) as BarkTrigger[];
 const CHAR_IDS = new Set(STORY.characters.map((c) => c.id));
@@ -62,6 +67,10 @@ function allLines(): { where: string; line: Line; max: number }[] {
   for (const [cap, pools] of Object.entries(STORY.pilotBarks)) {
     for (const [t, lines] of Object.entries(pools)) lines!.forEach((line) => out.push({ where: `pilot.${cap}.${t}`, line, max: 72 }));
   }
+  const cards = { ...POSTCARDS, boss: Object.values(POSTCARDS_BOSS), captain_of: Object.values(POSTCARDS_CAPTAIN), any: POSTCARDS_ANY };
+  for (const [kind, lines] of Object.entries(cards)) lines.forEach((line) => out.push({ where: `postcard.${kind}`, line, max: 72 }));
+  for (const [half, lines] of Object.entries({ ...HULL_NOUNS, ...HULL_WORDS })) lines.forEach((line) => out.push({ where: `hull.${half}`, line, max: 72 }));
+  for (const [id, lines] of Object.entries(LUNCH_LINES)) lines.forEach((line) => out.push({ where: `lunch.${id}`, line, max: 72 }));
   STORY.gameOver.forEach((line) => out.push({ where: 'gameOver', line, max: 90 }));
   STORY.overtime.forEach((line) => out.push({ where: 'overtime', line, max: 90 }));
   return out;
@@ -103,10 +112,22 @@ const kill = (): GameEvent => ({ t: 'kill', x: 0, y: 0, color: '#fff', r: 10, el
 const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   run_start: null,
   daily_start: null,
+  coffee_start: null,
+  back: null,
+  lantern_start: null,
+  row_start: null,
   coop_start: null,
   first_kill: (d) => d.onEvent(kill()),
   levelup: (d) => d.onEvent({ t: 'levelup', level: 2 }),
   evolve: (d) => d.signal({ kind: 'evolve' }),
+  overboard: (d) => d.onEvent({ t: 'overboard', x: 0, y: 0, dx: 1, dy: 0, pid: 0 }),
+  bell: (d) => d.onEvent({ t: 'bell', x: 0, y: 0, name: 'The Hydra' }),
+  caught: (d) => d.onEvent({ t: 'caught', x: 0, y: 0, left: 1, pid: 0 }),
+  route: (d) => d.onEvent({ t: 'route', id: 'rush', x: 0, y: 0, pid: 0 }),
+  tag: (d) => d.onEvent({ t: 'tagteam', pids: [0, 1] }),
+  grown: (d) => d.onEvent({ t: 'grown', step: 1, pid: 0 }),
+  thrown: (d) => d.onEvent({ t: 'thrown', x: 0, y: 0, n: 12, pid: 0 }),
+  sulk: (d) => d.onEvent({ t: 'heckle', x: 0, y: 0, pid: 0, sulk: true }),
   relic: (d) => d.signal({ kind: 'relic' }),
   cache: (d) => d.onEvent({ t: 'pickup', kind: 'cache', value: 1, pid: 0 }),
   combo_x2: (d) => d.onEvent({ t: 'combo', tier: 1, mult: 2 }),
@@ -120,6 +141,28 @@ const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   shield_break: (d) => d.onEvent({ t: 'shieldbreak', x: 0, y: 0, pid: 0 }),
   elite: (d) => d.onEvent({ t: 'elite', x: 0, y: 0 }),
   surge: (d) => d.onEvent({ t: 'surge' }),
+  lastcall: (d) => d.signal({ kind: 'lastCall' }),
+  rout: (d) => d.onEvent({ t: 'rout', x: 0, y: 0, r: 250, n: 5 }),
+  sig_beacon: (d) => d.onEvent({ t: 'signal', id: 'beacon', x: 0, y: 0 }),
+  sig_hunt: (d) => d.onEvent({ t: 'signal', id: 'hunt', x: 0, y: 0 }),
+  sig_meteors: (d) => d.onEvent({ t: 'signal', id: 'meteors', x: 0, y: 0 }),
+  sig_slipstream: (d) => d.onEvent({ t: 'signal', id: 'slipstream', x: 0, y: 0 }),
+  sig_courier: (d) => d.onEvent({ t: 'signal', id: 'courier', x: 0, y: 0 }),
+  sig_pod: (d) => d.onEvent({ t: 'signal', id: 'pod', x: 0, y: 0 }),
+  jackpot: (d) => d.onEvent({ t: 'jackpot', n: 3, x: 0, y: 0, pid: 0 }),
+  resonance: (d) => d.onEvent({ t: 'resonance', id: 'glasshouse', pid: 0 }),
+  fusion: (d) => d.onEvent({ t: 'fusion', id: 'lighthouse', pid: 0 }),
+  parade: (d) => d.onEvent({ t: 'parade', shape: 'smile', x: 0, y: 0, n: 7, pid: 0 }),
+  strike: (d) => d.onEvent({ t: 'cometend', x: 0, y: 0, kills: 12, n: 1, pid: 0 }),
+  volley: (d) => d.onEvent({ t: 'cometend', x: 0, y: 0, kills: 4, n: 3, pid: 0 }),
+  paw: (d) => d.signal({ kind: 'paw' }),
+  wx_gas: (d) => d.onEvent({ t: 'weather', id: 'gas', x: 0, y: 0 }),
+  wx_sinkhole: (d) => d.onEvent({ t: 'weather', id: 'sinkhole', x: 0, y: 0 }),
+  wx_thunder: (d) => d.onEvent({ t: 'weather', id: 'thunder', x: 0, y: 0 }),
+  flashover: (d) => d.onEvent({ t: 'gasend', x: 0, y: 0, r: 260, kills: 14, pid: 0 }),
+  charged: (d) => d.onEvent({ t: 'charged', x: 0, y: 0, pid: 0 }),
+  sig_won: (d) => d.onEvent({ t: 'signalend', id: 'hunt', ok: true, x: 0, y: 0 }),
+  sig_lost: (d) => d.onEvent({ t: 'signalend', id: 'hunt', ok: false, x: 0, y: 0 }),
   boss_half: (d) => d.signal({ kind: 'bossHalf' }),
   new_best: (d) => d.onEvent({ t: 'newbest' }),
   revive: (d) => d.onEvent({ t: 'revive', x: 0, y: 0, pid: 0 }),
@@ -202,7 +245,8 @@ describe('story script integrity', () => {
     }
   });
 
-  it('has the expected structure (intro, 4 sectors, 3 bosses, results lines)', () => {
+  it('has the expected structure (intro, 4 sectors, 3 keepers, 3 understudies and the Overlord, results lines)', () => {
+    expect(BOSS_IDS).toHaveLength(7);
     expect(STORY.intro.paragraphs).toHaveLength(5);
     expect(STORY.sectors).toHaveLength(4);
     for (const s of STORY.sectors) expect(s.arrival.length).toBeGreaterThanOrEqual(3);
@@ -351,7 +395,7 @@ describe('StoryDirector pacing', () => {
   it('plays at most one common bark every 4-6 s', () => {
     const d = fresh(5);
     const starts: number[] = [];
-    for (let i = 0; i < 1200; i++) {
+    for (let i = 0; i < 1500; i++) {
       d.onEvent({ t: 'levelup', level: 2 });
       d.onEvent({ t: 'perfect', x: 0, y: 0, pid: 0 });
       d.onEvent({ t: 'shieldbreak', x: 0, y: 0, pid: 0 });
@@ -359,7 +403,7 @@ describe('StoryDirector pacing', () => {
       for (const m of d.consumeShown()) if (m.priority === PRIORITY.common) starts.push(d.time);
     }
     expect(starts.length).toBeGreaterThan(10);
-    expect(starts.length).toBeLessThanOrEqual(Math.ceil(120 / 4));
+    expect(starts.length).toBeLessThanOrEqual(Math.ceil(150 / d.config.breath));
     for (let i = 1; i < starts.length; i++) expect(starts[i]! - starts[i - 1]!).toBeGreaterThanOrEqual(4 - 1e-6);
   });
 
@@ -376,8 +420,8 @@ describe('StoryDirector pacing', () => {
     const d = fresh(2);
     d.signal({ kind: 'idle' });
     expect(d.current!.priority).toBe(PRIORITY.common);
-    d.signal({ kind: 'relic' });
-    expect(d.current!.source).toBe('relic');
+    d.signal({ kind: 'evolve' });
+    expect(d.current!.source).toBe('evolve');
     d.consumeShown();
     d.onEvent({ t: 'boss', name: 'The Warden', title: 'Keeper of the First Gate' });
     expect(d.current!.source).toBe('boss_intro:warden');
@@ -401,6 +445,44 @@ describe('StoryDirector pacing', () => {
     const msgs = drain(d);
     expect(msgs.every((m) => m.source === 'boss_intro:hydra')).toBe(true);
     expect(msgs).toHaveLength(STORY.bosses.hydra.intro.length);
+  });
+
+  it('says banter on the spot after a quiet spell, or not at all', () => {
+    const d = fresh(2, { idleAfter: 99 });
+    const surge = (): void => d.onEvent({ t: 'surge' });
+    d.signal({ kind: 'evolve' });
+    surge();
+    expect(d.pending).toBe(0);
+    run(d, d.current!.duration + d.config.breath - 0.5);
+    surge();
+    expect(d.current).toBeNull();
+    run(d, 1);
+    surge();
+    expect(d.current!.source).toBe('surge');
+  });
+
+  it('leaves the radio quiet for a good part of a busy run', () => {
+    const d = fresh(4);
+    let talking = 0;
+    for (let i = 0; i < 3000; i++) {
+      if (i % 100 === 0) d.onEvent({ t: 'milestone', name: i % 200 ? 'OVERDRIVE' : 'NOVA BURST', combo: i });
+      if (i % 450 === 0) d.onEvent({ t: 'surge' });
+      if (i % 150 === 0) d.onEvent({ t: 'levelup', level: 3 });
+      if (i % 280 === 0) d.onEvent({ t: 'elite', x: 0, y: 0 });
+      if (i % 220 === 0) d.onEvent({ t: 'pickup', kind: 'cache', value: 1, pid: 0 });
+      d.update(0.1);
+      if (d.current) talking++;
+    }
+    expect(talking / 3000).toBeGreaterThan(0.2);
+    expect(talking / 3000).toBeLessThan(0.55);
+  });
+
+  it('lets a rescued wingmate cut in on whatever is being said', () => {
+    const d = fresh(2);
+    d.onEvent({ t: 'signal', id: 'pod', x: 0, y: 0 });
+    d.signal({ kind: 'relic' });
+    d.signal({ kind: 'mate', speaker: 'static', text: 'A kitten!' });
+    expect(d.current!.text).toBe('A kitten!');
   });
 
   it('caps the number of waiting rare lines', () => {
@@ -454,9 +536,9 @@ describe('no-repeat shuffle bags and pilot mixing', () => {
   it('a trigger does not repeat a line until its pool is exhausted', () => {
     const d = fresh(8, { pilotMix: 0 });
     const keys: string[] = [];
-    const n = STORY.barks.relic.length;
+    const n = STORY.barks.evolve.length;
     for (let i = 0; i < n * 3; i++) {
-      d.signal({ kind: 'relic' });
+      d.signal({ kind: 'evolve' });
       keys.push(...d.consumeShown().map((m) => m.key));
       drain(d);
       run(d, 5, 1);
@@ -539,7 +621,7 @@ describe('co-op captains', () => {
 
 describe('boss, sector and overtime sequences', () => {
   it.each(BOSS_IDS)('%s: intro, half and defeat play in order, then the next sector', (id) => {
-    const names = { warden: 'The Warden', hydra: 'The Hydra', voidheart: 'Void Heart' } as const;
+    const names = { warden: 'The Warden', hydra: 'The Hydra', voidheart: 'Void Heart', loom: 'Madame Loom', magpie: 'The Magpie', metronome: 'The Metronome', facetius: 'Overlord Facetius' } as const;
     const d = fresh(4, {}, ['vanguard']);
     d.onEvent({ t: 'boss', name: names[id], title: '' });
     const intro = drain(d);
@@ -553,7 +635,8 @@ describe('boss, sector and overtime sequences', () => {
     d.signal({ kind: 'bossHalf' });
     expect(drain(d).map((m) => m.text)).toEqual(STORY.bosses[id].half.map((l) => l.text));
 
-    const sector = BOSS_IDS.indexOf(id) + 1;
+    // Understudies follow their keepers in the list and guard the same gates.
+    const sector = (BOSS_IDS.indexOf(id) % 3) + 1;
     d.onEvent({ t: 'bossdead', x: 0, y: 0, name: names[id] });
     d.signal({ kind: 'sector', index: sector });
     const after = drain(d);
@@ -620,6 +703,37 @@ describe('boss, sector and overtime sequences', () => {
     d.onEvent({ t: 'victory' });
     const msgs = drain(d);
     expect(msgs.every((m) => m.priority === PRIORITY.story)).toBe(true);
+  });
+});
+
+describe('engine overboard', () => {
+  it('cuts in at once, and so does the catch', () => {
+    const d = fresh(6);
+    d.signal({ kind: 'relic' });
+    d.signal({ kind: 'evolve' });
+    expect(d.current).not.toBeNull();
+    d.onEvent({ t: 'overboard', x: 0, y: 0, dx: 1, dy: 0, pid: 0 });
+    expect([d.current?.source, d.pending]).toEqual(['overboard', 0]);
+    d.update(1);
+    d.onEvent({ t: 'caught', x: 0, y: 0, left: 2, pid: 0 });
+    expect([d.current?.source, d.pending]).toEqual(['caught', 0]);
+  });
+
+  it('interrupts the story, which then says its line again', () => {
+    const d = fresh(6);
+    d.signal({ kind: 'sector', index: 3 });
+    d.update(0.5);
+    const line = d.current!;
+    expect(line.priority).toBe(PRIORITY.story);
+    const waiting = d.pending;
+    d.onEvent({ t: 'overboard', x: 0, y: 0, dx: 1, dy: 0, pid: 0 });
+    expect([d.current?.source, d.pending]).toEqual(['overboard', waiting + 1]);
+    d.onEvent({ t: 'caught', x: 0, y: 0, left: 1, pid: 0 });
+    expect([d.current?.source, d.pending]).toEqual(['caught', waiting + 1]);
+    d.consumeShown();
+    const next = drain(d)[0]!;
+    expect(next.text).toBe(line.text);
+    expect(next.id).not.toBe(line.id);
   });
 });
 
@@ -800,9 +914,9 @@ describe('logbook unlocks', () => {
 
   it('migrates story state: defaults for old saves, sanitises bad data, survives round trips', () => {
     const old = migrate({ cores: 5 });
-    expect(old.story).toEqual({ introSeen: false, logUnlocked: [], logSeen: [], quipHistory: [] });
-    const bad = migrate({ story: { introSeen: 'yes', logUnlocked: ['a', 3, 'a'], logSeen: null, quipHistory: 'x' } });
-    expect(bad.story).toEqual({ introSeen: false, logUnlocked: ['a'], logSeen: [], quipHistory: [] });
+    expect(old.story).toEqual({ introSeen: false, logUnlocked: [], logSeen: [], quipHistory: [], told: [], last: null, duels: {} });
+    const bad = migrate({ story: { introSeen: 'yes', logUnlocked: ['a', 3, 'a'], logSeen: null, quipHistory: 'x', told: [7, 'mug.1', 'mug.1'], last: { end: 'exploded' }, duels: { warden: { lost: -2, last: 'lost' }, nobody: { lost: 1, last: 'won' }, hydra: 3 } } });
+    expect(bad.story).toEqual({ introSeen: false, logUnlocked: ['a'], logSeen: [], quipHistory: [], told: ['mug.1'], last: null, duels: { warden: { lost: 0, last: 'lost' } } });
     const save = defaultSave();
     markIntroSeen(save);
     save.stats.runs = 1;

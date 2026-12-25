@@ -10,7 +10,7 @@ import type { Platform } from './platform';
 import { hangarPresence, menuPresence, resultsPresence, runPresence, type Presence } from './presence';
 
 /** App states (src/app.ts) as far as rich presence cares. */
-export type PresenceState = 'title' | 'lobby' | 'playing' | 'levelup' | 'paused' | 'victory' | 'dying' | 'results';
+export type PresenceState = 'title' | 'lobby' | 'playing' | 'levelup' | 'paused' | 'victory' | 'dying' | 'results' | 'board';
 
 /** What the App knows at a given moment; enough to pick the rich presence. */
 export interface PresenceSnapshot {
@@ -30,6 +30,8 @@ export interface PresenceSnapshot {
     overtime: boolean;
     /** The capital ship on the field, if any. */
     boss: BossId | null;
+    /** Not a normal run. */
+    special?: 'trial' | 'dare' | 'party' | null;
   } | null;
   /** Pilots of the last finished run (results screen). */
   lastPlayers?: number;
@@ -39,7 +41,7 @@ const SHIPYARD_SCREENS: ReadonlySet<string> = new Set(['hangar', 'workshop']);
 
 /**
  * Rich presence for an App snapshot (steam.md 2.5): title and menus, the shipyard (Hangar,
- * Workshop, co-op lobby), a run with sector, clock, ship and pilot count, a boss fight, the
+ * Workshop, co-op lobby), a Trial, a dare or a party game, a run with sector, clock, ship and pilot count, a boss fight, the
  * victory screen, Overtime, and the results.
  */
 export function presenceFor(s: PresenceSnapshot): Presence {
@@ -61,6 +63,7 @@ export function presenceFor(s: PresenceSnapshot): Presence {
         victory: s.state === 'victory',
         overtime: r.overtime && s.state !== 'victory',
         boss: r.boss,
+        special: r.special,
       });
     }
   }

@@ -5,6 +5,7 @@
  * App usage: after applyRun(save, result) call checkLogbook(save, { coopRun })
  * and show a "New log entry" toast for each returned entry; then writeSave(save).
  */
+import { SHIPS } from '../game/content/ships';
 import type { ShipId } from '../game/types';
 import { isShipUnlocked } from '../meta/progression';
 import { normalizeStoryState, type SaveData, type StoryState } from '../meta/save';
@@ -62,7 +63,7 @@ export function logbookProgress(entry: LogbookEntry, save: SaveData, ctx: Logboo
       cur = coopRuns(save, ctx);
       break;
     case 'boss':
-      // Boss achievements share the boss ids ('warden', 'hydra', 'voidheart').
+      // Boss achievements share the boss ids.
       cur = isBossId(value) && save.achievements[value] ? 1 : 0;
       break;
     case 'ship':
@@ -145,6 +146,7 @@ export function logbookHint(entry: LogbookEntry): string {
     case 'ship': {
       const ship = value as ShipId;
       const v = STORY.vessels[ship];
+      if (SHIPS[ship]?.secret) return 'Follow the paw prints';
       return v ? `Unlock ${v.shipName}` : `Unlock ${String(value)}`;
     }
   }

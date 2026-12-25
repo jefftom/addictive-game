@@ -20,6 +20,9 @@
  */
 import { TAU, angleDiff, clamp, damp } from '../core/math';
 import { ENEMIES } from '../game/content/enemies';
+import { TRIPLE } from '../game/captains';
+import { DASHER_LOCK } from '../game/enemyai';
+import { LOOM, METRONOME } from '../game/understudies';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { SHIPS } from '../game/content/ships';
 import type { Enemy, EnemyKind, GameEvent, Player, Projectile, ShipId } from '../game/types';
@@ -27,15 +30,17 @@ import type { World } from '../game/world';
 import type { Particles } from './particles';
 import { ShardFx } from './shardfx';
 import { ALIEN_ART, FLEET_GLOW, FLEET_RIM, SHIP_ART, VesselArt, fragmentsOf, mix, paintVessel, rgba, type Poly, type Sprite } from './vessels';
+import { paintBell } from './bell';
+import { paintHat } from './winterfx';
 
 export const DOWNED_ACCENT = '#8890b0';
 
-export function pilotColors(world: World, pid: number, soloTrail: string): { accent: string; trail: string } {
+export function pilotColors(world: World, pid: number, soloTrail: string, soloPaint: string | null = null): { accent: string; trail: string } {
   if (world.coop) {
     const accent = PLAYER_COLORS[pid % PLAYER_COLORS.length]!;
     return { accent, trail: accent };
   }
-  return { accent: SHIPS[world.players[pid]!.ship].color, trail: soloTrail };
+  return { accent: soloPaint ?? SHIPS[world.players[pid]!.ship].color, trail: soloTrail };
 }
 
 /** Telegraph leads mirror enemyai.ts; negative out-of-range timers stay bounded. */
@@ -88,6 +93,13 @@ const TRAIL_LEN = 92;
 const LOCATOR_RANGE = 190;
 /** ...at least this many, fade the locator in. */
 const LOCATOR_CROWD = 16;
+/** ...where each of our own shots this close to the hull counts double. */
+const LOCATOR_GLARE = 110;
+
+/** Brightness of our bolts by how many are on screen: a thick volley steps back so enemy fire stays readable. */
+export function volleyAlpha(shots: number): number {
+  return 1 - 0.45 * clamp((shots - 20) / 60, 0, 1);
+}
 const MISSILE_N = 10;
 const NECKS = 3;
 const NECK_SEGS = 6;
@@ -202,6 +214,9 @@ interface MissileTrail {
   n: number;
 }
 
+/** Blast light allowed on screen at full strength: two big mines going off at once, or a steady string of small ones. */
+const LIGHT = 16000;
+
 /** Short-lived flashes and shockwave rings. */
 class Booms {
   private static CAP = 256;
@@ -266,6 +281,17 @@ class Booms {
   }
 
   draw(ctx: CanvasRenderingContext2D, fx: EntityFx, v: FxView, flashK: number): void {
+    // A chain of blasts shares a budget of light, or it adds up to a white wall with the aliens behind it.
+    let light = 0;
+    let rings = 0;
+    for (let i = 0; i < this.count; i++) {
+      if (this.delay[i]! > 0) continue;
+      const left = 1 - this.t[i]! / this.max[i]!;
+      if (this.kind[i] === 1) rings += left;
+      else light += left * left * this.peak[i]! * this.r[i]! * this.r[i]!;
+    }
+    const dim = Math.min(1, LIGHT / Math.max(1, light));
+    const thin = Math.min(1, Math.sqrt(8 / Math.max(1, rings)));
     for (let i = 0; i < this.count; i++) {
       if (this.delay[i]! > 0) continue;
       const k = this.t[i]! / this.max[i]!;
@@ -274,7 +300,7 @@ class Booms {
       const r = this.r[i]!;
       if (x + r * 1.2 < v.minX || x - r * 1.2 > v.maxX || y + r * 1.2 < v.minY || y - r * 1.2 > v.maxY) continue;
       if (this.kind[i] !== 1) {
-        const a = (1 - k) * (1 - k) * flashK * this.peak[i]!;
+        const a = (1 - k) * (1 - k) * flashK * this.peak[i]! * dim;
         if (a < 0.01) continue;
         ctx.globalAlpha = a;
         const c = this.color[i]!;
@@ -283,7 +309,7 @@ class Booms {
         const e = 1 - (1 - k) * (1 - k) * (1 - k);
         const rr = r * (0.12 + 0.88 * e);
         ctx.setTransform(v.k, 0, 0, v.k, v.ox, v.oy);
-        ctx.globalAlpha = Math.pow(1 - k, 1.4) * 0.85 * this.peak[i]!;
+        ctx.globalAlpha = Math.pow(1 - k, 1.4) * 0.85 * this.peak[i]! * thin;
         ctx.strokeStyle = this.color[i]!;
         ctx.lineWidth = this.w[i]! * (1 - k) + 0.6;
         ctx.beginPath();
@@ -301,9 +327,27 @@ class Booms {
   }
 }
 
+/** The lane an alien is about to charge down, or null: how far it reaches yet, half its width, and whether the aim is set. */
+export function chargeLane(e: Enemy): { prog: number; reach: number; half: number; locked: boolean } | null {
+  if (e.state !== 1 || (e.kind !== 'dasher' && e.kind !== 'hydra')) return null;
+  const hydra = e.kind === 'hydra';
+  // The Hydra's follow-up charges are pointed for a shorter time.
+  const total = !hydra ? 0.6 : e.hp >= e.maxHp * 0.5 ? 0.85 : e.summonT < TRIPLE.charges - 1 ? TRIPLE.again : 0.6;
+  const prog = clamp(1 - e.stateT / total, 0, 1);
+  return {
+    prog,
+    reach: (hydra ? 640 : 300) * (0.35 + 0.65 * Math.min(1, prog * 1.6)),
+    half: hydra ? e.r * 0.7 : 3,
+    // White rails: the aim is set, so out of the lane is out of danger.
+    locked: e.stateT <= (hydra ? TRIPLE.lock : DASHER_LOCK),
+  };
+}
+
 export class EntityFx {
   /** Small-screen contrast treatment; simulation geometry is unchanged. */
   readability = false;
+  /** Flying without an engine. */
+  private cold = false;
   readonly art = new VesselArt();
   readonly shards = new ShardFx();
   private readonly booms = new Booms();
@@ -316,6 +360,7 @@ export class EntityFx {
   private bossList: Enemy[] = [];
   private time = 0;
   private simDt = 0;
+  private realDt = 0;
   private sweepT = 0;
   private frameId = 0;
   private scratch = new Float32Array(512);
@@ -326,6 +371,9 @@ export class EntityFx {
    * (bloom supplies the halo). Pair with `setGlowScale(0.15)`.
    */
   postFx = false;
+  /** A captain's entrance: how far down it is, and what is drawn between the swarm and the captains. */
+  landing: (id: number) => number | null = () => null;
+  underCaptains: (ctx: CanvasRenderingContext2D) => void = () => {};
 
   setResolution(pxPerUnit: number): void {
     if (this.art.setResolution(pxPerUnit) || this.warm.length === 0) this.queueWarm();
@@ -349,20 +397,22 @@ export class EntityFx {
 
   /** Sprites still to pre-bake (spread over frames so first sightings never hitch). */
   private warm: (() => void)[] = [];
+  /** Hull colour chosen in the Hangar (solo only; squads wear their pilot colours). */
+  paint: string | null = null;
   private roster: { ship: ShipId; accent: string; trail: string; coop: boolean }[] = [];
   private giants = false;
 
   /** Prioritize the current squad, and remember it across resolution/glow changes. */
   warmPilots(world: World, soloTrail = '#7ff9ff'): void {
-    this.roster = world.players.map(p => ({ ship: p.ship, ...pilotColors(world, p.pid, soloTrail), coop: world.coop }));
-    this.giants = world.cfg.daily === 'giants';
+    this.roster = world.players.map(p => ({ ship: p.ship, ...pilotColors(world, p.pid, soloTrail, this.paint), coop: world.coop }));
+    this.giants = world.cfg.rules.includes('giants');
     this.queueWarm();
   }
 
   private queueWarm(): void {
     const A = this.art;
     const w: (() => void)[] = [];
-    const kinds: EnemyKind[] = ['drifter', 'swarmling', 'dasher', 'splitter', 'splitling', 'shooter', 'brute'];
+    const kinds: EnemyKind[] = ['drifter', 'swarmling', 'dasher', 'splitter', 'splitling', 'shooter', 'brute', 'courier', 'popper', 'parasol', 'needler', 'tether'];
     for (const k of kinds) {
       const d = ENEMIES[k];
       for (const [r, v] of [[d.r, 'normal'], [d.r, 'flash'], [d.r * 1.35, 'elite'], [d.r * 1.35, 'flash']] as const) {
@@ -394,6 +444,10 @@ export class EntityFx {
       () => A.part('hydraSeg', ENEMIES.hydra.color, ENEMIES.hydra.r),
       () => A.part('voidHull', ENEMIES.voidheart.color, ENEMIES.voidheart.r),
       () => A.part('voidSpires', ENEMIES.voidheart.color, ENEMIES.voidheart.r),
+      ...(['loomWheel', 'loomHub', 'loomNeedle'] as const).map((id) => () => A.part(id, ENEMIES.loom.color, ENEMIES.loom.r)),
+      ...(['magBody', 'magWing'] as const).map((id) => () => A.part(id, ENEMIES.magpie.color, ENEMIES.magpie.r)),
+      ...(['metroCase', 'metroArm'] as const).map((id) => () => A.part(id, ENEMIES.metronome.color, ENEMIES.metronome.r)),
+      ...(['facRuff', 'facGem', 'facCrown'] as const).map((id) => () => A.part(id, ENEMIES.facetius.color, ENEMIES.facetius.r)),
     );
     this.warm = w.reverse();
     if (this.giants) {
@@ -433,6 +487,10 @@ export class EntityFx {
   // ───────────────────────────── helpers ─────────────────────────────
 
   pilotScale = 1;
+  /** Pilots wear the Overlord's crown. */
+  crown = false;
+  /** Everybody has a hat on: pilots (unless there is a crown on that head) and the armada's captains. */
+  winter = false;
   private readonly pilotView: FxView = { k: 1, ox: 0, oy: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 };
   private v: FxView = { k: 1, ox: 0, oy: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 };
 
@@ -508,6 +566,7 @@ export class EntityFx {
   begin(view: FxView, dt: number, rdt: number): void {
     this.v = view;
     this.simDt = dt;
+    this.realDt = rdt;
     this.time += rdt;
     this.frameId++;
     this.shards.update(dt);
@@ -528,6 +587,9 @@ export class EntityFx {
       case 'explode':
         this.explosion(ev.x, ev.y, ev.r, ev.color, P);
         break;
+      case 'blast':
+        this.explosion(ev.x, ev.y, ev.r, '#ff9f43', P);
+        break;
       case 'enemyshoot':
         this.booms.add(0, ev.x, ev.y, 16, 0.12, '#ff4f7a');
         break;
@@ -540,6 +602,9 @@ export class EntityFx {
         pf.ghostT = 0;
         break;
       }
+      case 'wardbreak':
+        this.wardShards(ev.x, ev.y, ev.r * 1.9);
+        break;
       case 'shieldbreak': {
         const pf = this.pilot(ev.pid);
         pf.shieldHit = 1;
@@ -560,6 +625,19 @@ export class EntityFx {
       default:
         break;
     }
+  }
+
+  /** A Warded elite's shell breaking into six big panes. */
+  private wardShards(x: number, y: number, R: number): void {
+    for (let i = 0; i < 6; i++) {
+      const a0 = (i / 6) * TAU;
+      const a1 = ((i + 1) / 6) * TAU;
+      const am = (a0 + a1) / 2;
+      const cx = Math.cos(am) * R * 0.7;
+      const cy = Math.sin(am) * R * 0.7;
+      this.shards.shard(x + cx, y + cy, Math.cos(a0) * R - cx, Math.sin(a0) * R - cy, Math.cos(a1) * R - cx, Math.sin(a1) * R - cy, -cx * 0.4, -cy * 0.4, Math.cos(am) * 190, Math.sin(am) * 190, (Math.random() - 0.5) * 9, 0.5, 0.14, '#7ff9ff');
+    }
+    this.booms.add(1, x, y, R * 1.8, 0.35, '#7ff9ff', 3);
   }
 
   private pilot(pid: number): PilotFx {
@@ -711,18 +789,13 @@ export class EntityFx {
       if ((e.kind === 'dasher' || e.kind === 'hydra') && e.state === 1) {
         const hydra = e.kind === 'hydra';
         const color = ENEMIES[e.kind].color;
-        const len = hydra ? 640 : 300;
-        const total = hydra ? (e.hp < e.maxHp * 0.5 ? 0.6 : 0.85) : 0.6;
-        const prog = clamp(1 - e.stateT / total, 0, 1);
-        const w = hydra ? e.r * 1.4 : 6;
+        const { prog, reach, half: hw, locked } = chargeLane(e)!;
         const ax = e.aimX;
         const ay = e.aimY;
         const nx = -ay;
         const ny = ax;
         // Corridor (review E5): additive fill <= 0.12 so what is under it stays visible,
         // bright edge rails, and a fuse SWEEP racing down the lane as the charge winds up.
-        const reach = len * (0.35 + 0.65 * Math.min(1, prog * 1.6));
-        const hw = w * 0.5;
         const quad = (d0: number, d1: number, ww: number) => {
           ctx.beginPath();
           ctx.moveTo(e.x + ax * d0 + nx * ww, e.y + ay * d0 + ny * ww);
@@ -747,8 +820,8 @@ export class EntityFx {
           quad(head - band, head, hw * 0.9);
           ctx.fill();
         }
-        ctx.globalAlpha = 0.3 + 0.3 * prog;
-        ctx.strokeStyle = color;
+        ctx.globalAlpha = locked ? 0.85 : 0.3 + 0.3 * prog;
+        ctx.strokeStyle = locked ? '#ffffff' : color;
         ctx.lineWidth = hydra ? 2 : 1.2;
         ctx.beginPath();
         ctx.moveTo(e.x + nx * hw, e.y + ny * hw);
@@ -900,6 +973,9 @@ export class EntityFx {
           if (e.state === 1) pulse = 1.6 + (flashes ? 0.4 * Math.sin(t * 50) : 0.2);
           else if (e.state === 2) pulse = 1.7;
           break;
+        case 'popper':
+          if (e.state === 1) pulse = 1.3 + (flashes ? 0.5 * Math.sin(t * 30) : 0.3);
+          break;
         case 'shooter':
           // Clamped: out of range (d >= 560) the AI keeps counting fireT down below 0, and an
           // unclamped charge grew the core glow to hundreds of px (the review's "magenta blob").
@@ -961,8 +1037,28 @@ export class EntityFx {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = prevOp;
 
+    this.underCaptains(ctx);
     for (const e of bosses) {
-      if (this.vis(e.x, e.y, e.r * 3)) this.drawBoss(ctx, e, world);
+      if (!this.vis(e.x, e.y, e.r * 3)) continue;
+      const down = this.landing(e.id);
+      if (down !== null && down < 1) {
+        // Still on its way down: nearer to us, so larger, as is everything it brings.
+        const v = this.v, s = 1 + 2.4 * (1 - down) ** 2;
+        this.v = { ...v, k: v.k * s, ox: v.ox + e.x * v.k * (1 - s), oy: v.oy + e.y * v.k * (1 - s) };
+        this.drawBoss(ctx, e, world, down);
+        this.v = v;
+        this.world(ctx);
+        continue;
+      }
+      this.drawBoss(ctx, e, world, down);
+      if (this.winter && (down !== null || e.spawnT <= 0)) {
+        this.drawHat(ctx, e.x, e.y - e.r * 0.86, e.r * 0.8, ENEMIES[e.kind].color, 0.12 + 0.04 * Math.sin(this.time * 1.7));
+        ctx.globalAlpha = 1;
+      }
+      if (world.hasBell(e) && (down !== null || e.spawnT <= 0)) {
+        this.xf(ctx, e.x, e.y + e.r * 0.92, 0, 1, 1);
+        paintBell(ctx, Math.max(13, e.r * 0.3), 0.3 * Math.sin(this.time * 2.6));
+      }
     }
     if (this.sweepT <= 0) this.sweep(world);
   }
@@ -1011,17 +1107,19 @@ export class EntityFx {
     return b;
   }
 
-  private drawBoss(ctx: CanvasRenderingContext2D, e: Enemy, world: World): void {
+  /** `down`: how far a captain making its entrance has come (0 to 1), null for any other. */
+  private drawBoss(ctx: CanvasRenderingContext2D, e: Enemy, world: World, down: number | null): void {
     const b = this.bossFx(e);
     const def = ENEMIES[e.kind];
     const color = def.color;
     const r = e.r;
-    const spawnK = e.spawnT > 0 ? 1 - e.spawnT / 0.8 : 1;
-    const mul = 0.4 + 0.6 * spawnK;
+    const spawnK = down ?? (e.spawnT > 0 ? 1 - e.spawnT / 0.8 : 1);
+    const mul = down === null ? 0.4 + 0.6 * spawnK : 1;
     const hit = e.flash > 0 ? Math.min(1, e.flash / 0.08) : 0;
     const enraged = e.hp < e.maxHp * 0.5;
     const t = this.time;
-    const dt = this.simDt;
+    // It is wide awake while the run stands still for it.
+    const dt = down === null ? this.simDt : Math.max(this.simDt, this.realDt);
     const prevOp = ctx.globalCompositeOperation;
     ctx.globalAlpha = Math.min(1, 0.2 + spawnK);
     const flashA = (this.flashes ? 0.22 : 0.08) * hit;
@@ -1118,6 +1216,14 @@ export class EntityFx {
       }
       ctx.globalAlpha = 0.9;
       this.blit(ctx, this.art.glow(color), e.x, e.y, 0, (r * (0.3 + (e.state === 2 ? 0.15 : 0) + 0.04 * Math.sin(t * 6))) / 8);
+    } else if (e.kind === 'loom') {
+      this.drawLoom(ctx, e, b, mul, hit, enraged);
+    } else if (e.kind === 'magpie') {
+      this.drawMagpie(ctx, e, mul, hit, enraged);
+    } else if (e.kind === 'metronome') {
+      this.drawMetronome(ctx, e, mul, hit, enraged);
+    } else if (e.kind === 'facetius') {
+      this.drawFacetius(ctx, world, e, mul, hit, enraged);
     } else {
       // Void Heart hive mothership.
       const summon = e.spawnT <= 0 ? chargeLevel(e.summonT, 1.2) : 0;
@@ -1152,7 +1258,7 @@ export class EntityFx {
       ctx.globalAlpha = flashA;
       this.blit(ctx, this.art.glow('#ffffff'), e.x, e.y, 0, (r * 1.1) / 8);
     }
-    if (e.spawnT > 0) {
+    if (e.spawnT > 0 && down === null) {
       ctx.globalCompositeOperation = 'lighter';
       this.world(ctx);
       ctx.globalAlpha = spawnK;
@@ -1165,6 +1271,152 @@ export class EntityFx {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = prevOp;
     b.init = true;
+  }
+
+  /** Madame Loom: a thread-wound wheel, one needle for every arm it can swing. */
+  private drawLoom(ctx: CanvasRenderingContext2D, e: Enemy, b: BossFx, mul: number, hit: number, enraged: boolean): void {
+    const { color } = ENEMIES.loom;
+    const r = e.r;
+    b.spin += this.simDt * (e.state === 0 ? 0.8 : e.state === 1 ? 3.5 : 1.6) * (enraged ? 1.4 : 1);
+    this.xf(ctx, e.x, e.y, b.spin, mul, mul, hit * 0.06, e.kx, e.ky);
+    this.img(ctx, this.art.part('loomWheel', color, r));
+    const n = enraged ? LOOM.armsMad : LOOM.arms;
+    // Needles tuck in while she walks and slide out before a sweep.
+    const out = mul * (e.state === 0 ? 0.78 : 1);
+    for (let i = 0; i < n; i++) {
+      this.xf(ctx, e.x, e.y, e.angle + (i / n) * TAU, out, out, 0, e.kx, e.ky);
+      this.img(ctx, this.art.part('loomNeedle', color, r));
+    }
+    this.xf(ctx, e.x, e.y, -b.spin * 0.6, mul, mul, hit * 0.08, e.kx, e.ky);
+    this.img(ctx, this.art.part('loomHub', color, r));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.9;
+    const k = e.state === 1 ? clamp(1 - e.stateT / LOOM.warn, 0, 1) : e.state === 2 ? 1 : 0;
+    this.blit(ctx, this.art.glow(color), e.x, e.y, 0, (r * (0.34 + 0.3 * k + 0.03 * Math.sin(this.time * 5))) / 8);
+    ctx.globalAlpha = 0.4 + 0.5 * k;
+    this.blit(ctx, this.art.glow('#ffffff'), e.x, e.y, 0, (r * (0.1 + 0.1 * k)) / 8);
+  }
+
+  /** The Magpie: beats its wings while circling, folds them to swoop, and glows with whatever it has swallowed. */
+  private drawMagpie(ctx: CanvasRenderingContext2D, e: Enemy, mul: number, hit: number, enraged: boolean): void {
+    const { color } = ENEMIES.magpie;
+    const r = e.r;
+    const t = this.time;
+    const flap = e.state === 2 ? 0.42 : e.state === 1 ? 1.05 : 0.78 + 0.26 * Math.sin(t * (enraged ? 13 : 9));
+    const wing = this.art.part('magWing', color, r);
+    for (const s of [1, -1]) {
+      this.xf(ctx, e.x, e.y, e.angle, mul, mul * flap * s, hit * 0.05, e.kx, e.ky);
+      this.img(ctx, wing);
+    }
+    this.xf(ctx, e.x, e.y, e.angle, mul, mul, hit * 0.07, e.kx, e.ky);
+    this.img(ctx, this.art.part('magBody', color, r));
+    ctx.globalCompositeOperation = 'lighter';
+    const loot = clamp(Math.sqrt(e.hoard) / 24, 0, 1);
+    ctx.globalAlpha = 0.85;
+    this.blit(ctx, this.art.glow(color), e.x, e.y, 0, (r * (0.26 + (e.state === 1 ? 0.2 : 0))) / 8);
+    if (loot > 0) {
+      // Stolen shards rattle round inside it.
+      ctx.globalAlpha = 0.9;
+      for (let i = 0; i < 5; i++) {
+        const a = t * 2.2 + (i / 5) * TAU;
+        this.blit(ctx, this.art.glow('#7ff9ff'), e.x + Math.cos(a) * r * 0.42, e.y + Math.sin(a) * r * 0.42, 0, (r * 0.13 * (0.4 + loot)) / 8);
+      }
+    }
+  }
+
+  /** The Metronome: stands upright whatever happens, its pendulum reaching the end of a swing exactly on the beat. */
+  private drawMetronome(ctx: CanvasRenderingContext2D, e: Enemy, mul: number, hit: number, enraged: boolean): void {
+    const { color } = ENEMIES.metronome;
+    const r = e.r;
+    const phase = clamp(1 - e.fireT / (enraged ? METRONOME.tempoMad : METRONOME.tempo), 0, 1);
+    const swing = Math.cos(Math.PI * phase) * (e.state % 2 === 0 ? 1 : -1) * 0.52;
+    const kick = Math.max(0, 1 - phase * 5);
+    this.xf(ctx, e.x, e.y, swing * 0.06, mul * (1 + kick * 0.05), mul * (1 - kick * 0.05), hit * 0.05, e.kx, e.ky);
+    this.img(ctx, this.art.part('metroCase', color, r));
+    this.xf(ctx, e.x, e.y + r * 0.62, swing, mul, mul);
+    this.img(ctx, this.art.part('metroArm', color, r));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.85;
+    this.blit(ctx, this.art.glow(color), e.x, e.y + r * 0.62, 0, (r * (0.22 + 0.22 * kick)) / 8);
+    ctx.globalAlpha = 0.5 + 0.5 * kick;
+    this.blit(ctx, this.art.glow('#ffffff'), e.x + Math.sin(swing) * r * 0.97, e.y + r * 0.62 - Math.cos(swing) * r * 0.97, 0, (r * (0.08 + 0.1 * kick)) / 8);
+  }
+
+  /** Overlord Facetius: a gem with a ruff, a crown and a great deal of face. Sulking, he shows you his back. */
+  private drawFacetius(ctx: CanvasRenderingContext2D, world: World, e: Enemy, mul: number, hit: number, enraged: boolean): void {
+    const { color } = ENEMIES.facetius;
+    const r = e.r;
+    const t = this.time;
+    const sulk = e.state === 2;
+    const read = e.state === 1;
+    const tilt = sulk ? 0.14 + 0.03 * Math.sin(t * 11) : Math.sin(t * (read ? 2.2 : 1.3)) * (read ? 0.09 : 0.05);
+    const bob = Math.sin(t * 1.7) * r * 0.04;
+    const y = e.y + bob;
+    this.xf(ctx, e.x, y, t * 0.12, mul, mul, hit * 0.05, e.kx, e.ky);
+    this.img(ctx, this.art.part('facRuff', color, r));
+    this.xf(ctx, e.x, y, tilt, mul, mul, hit * 0.06, e.kx, e.ky);
+    this.img(ctx, this.art.part('facGem', color, r));
+    const up = r * (sulk ? 0.7 : 0.8 + 0.03 * Math.sin(t * 2.6));
+    this.xf(ctx, e.x + Math.sin(tilt) * up, y - Math.cos(tilt) * up, tilt + (sulk ? 0.34 : 0), mul, mul);
+    this.img(ctx, this.art.part('facCrown', color, r));
+    if (sulk) return;
+    // Eyes on the nearest pilot, brows and mouth in local units of r.
+    const q = world.players[e.tgt] ?? world.players[0]!;
+    const d = Math.hypot(q.x - e.x, q.y - y) || 1;
+    const lx = ((q.x - e.x) / d) * 0.05;
+    const ly = ((q.y - y) / d) * 0.05;
+    this.world(ctx);
+    ctx.save();
+    ctx.translate(e.x, y);
+    ctx.rotate(tilt);
+    ctx.scale(r * mul, r * mul);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(s * 0.27, -0.12, 0.13, enraged ? 0.1 : 0.15, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#2b0524';
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(s * 0.27 + lx, -0.12 + ly, 0.065, 0, TAU);
+      ctx.fill();
+    }
+    // Brows: arched with self-regard, or down in a rage.
+    ctx.lineWidth = 0.06;
+    ctx.beginPath();
+    for (const s of [-1, 1]) {
+      const lift = read ? 0.05 + 0.04 * Math.sin(t * 9) : 0;
+      ctx.moveTo(s * 0.46, -0.36 - (enraged ? 0.05 : lift));
+      ctx.quadraticCurveTo(s * 0.3, -0.42 - lift, s * 0.13, enraged ? -0.26 : -0.35 - lift);
+    }
+    ctx.stroke();
+    const open = read ? 0.05 + 0.12 * Math.abs(Math.sin(t * 13) * Math.sin(t * 5.3)) : 0;
+    ctx.beginPath();
+    if (open > 0) {
+      ctx.ellipse(0, 0.3, 0.13, open, 0, 0, TAU);
+      ctx.fill();
+    } else {
+      ctx.moveTo(-0.13, 0.29);
+      ctx.quadraticCurveTo(0.02, enraged ? 0.2 : 0.38, 0.16, enraged ? 0.32 : 0.25);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** The Overlord's crown, floating over whoever beat him. */
+  private drawCrown(ctx: CanvasRenderingContext2D, p: Player, up: number): void {
+    const sprite = this.art.part('facCrown', ENEMIES.facetius.color, ENEMIES.facetius.r);
+    this.xf(ctx, p.x, p.y - up - 1.2 * Math.sin(this.time * 2.4 + p.pid), clamp(p.vx / 900, -0.25, 0.25), 0.24, 0.24);
+    this.img(ctx, sprite);
+  }
+
+  /** A bobble hat, standing up straight whichever way its wearer flies. */
+  private drawHat(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, lean: number): void {
+    this.xf(ctx, x, y, lean * 0.5, 1, 1);
+    paintHat(ctx, size, color, clamp(0.55 - lean * 2, -1, 1));
   }
 
   /** Lub-dub pulse in 0..1. */
@@ -1282,6 +1534,9 @@ export class EntityFx {
   /** Player projectiles. Caller sets 'lighter'. */
   drawProjectiles(ctx: CanvasRenderingContext2D, world: World, boltColor: string): void {
     this.world(ctx);
+    let shots = 0;
+    for (const pr of world.projectiles) if (pr.kind === 'bolt' && this.vis(pr.x, pr.y, 20)) shots++;
+    const calm = volleyAlpha(shots);
     // Bolts: tapered ribbons, batched into two paths.
     for (let pass = 0; pass < 2; pass++) {
       ctx.beginPath();
@@ -1306,17 +1561,18 @@ export class EntityFx {
         any = true;
       }
       if (any) {
-        ctx.globalAlpha = pass === 1 ? 0.75 : 0.6;
+        ctx.globalAlpha = (pass === 1 ? 0.75 : 0.6) * calm;
         ctx.fillStyle = pass === 1 ? mix(boltColor, '#ffffff', 0.45) : boltColor;
         ctx.fill();
       }
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = calm;
     const dot = this.art.glow(boltColor);
     for (const pr of world.projectiles) {
       if (pr.kind !== 'bolt' || !this.vis(pr.x, pr.y, 20)) continue;
       this.blit(ctx, dot, pr.x, pr.y, 0, (pr.r * (pr.evolved ? 4.6 : 4)) / 16);
     }
+    ctx.globalAlpha = 1;
     // Missiles: smoke-free ion ribbons + exhaust + alloy body.
     const mcol = '#ffb3f0';
     for (const pr of world.projectiles) {
@@ -1516,6 +1772,7 @@ export class EntityFx {
    * Sets its own composite ops.
    */
   drawPlayers(ctx: CanvasRenderingContext2D, world: World, dt: number, rdt: number, trailColor: string): void {
+    this.cold = world.engine !== null;
     const v = this.v, ps = this.pilotScale;
     Object.assign(this.pilotView, v);
     for (const p of world.players) {
@@ -1530,9 +1787,13 @@ export class EntityFx {
         const dy = e.y - p.y;
         if (dx * dx + dy * dy < R2 && ++near >= (this.readability ? 8 : LOCATOR_CROWD)) break;
       }
+      // Our own muzzle glare hides the hull just as well as a swarm does.
+      if (near < LOCATOR_CROWD) for (const pr of world.projectiles) {
+        if (Math.abs(pr.x - p.x) < LOCATOR_GLARE && Math.abs(pr.y - p.y) < LOCATOR_GLARE && (near += 2) >= LOCATOR_CROWD) break;
+      }
       const crowded = near >= (this.readability ? 8 : LOCATOR_CROWD);
       st.locator += ((crowded ? 1 : 0) - st.locator) * damp(crowded ? 6 : 2, Math.max(rdt, 1e-4));
-      const colors = pilotColors(world, p.pid, trailColor);
+      const colors = pilotColors(world, p.pid, trailColor, this.paint);
       this.pilotView.k = v.k * ps;
       this.pilotView.ox = v.ox + p.x * v.k * (1 - ps);
       this.pilotView.oy = v.oy + p.y * v.k * (1 - ps);
@@ -1584,8 +1845,10 @@ export class EntityFx {
     // vessel separates from a bright swarm. Drawn first, under everything of ours.
     if (!ghost) {
       ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = this.readability ? 0.7 : 0.48;
-      this.blit(ctx, this.art.shadow(), p.x, p.y, 0, (p.r * (this.readability ? 2.1 : 1.6)) / 16);
+      // Deeper and wider while the locator is up.
+      const deep = this.readability ? 1 : st.locator;
+      ctx.globalAlpha = 0.48 + 0.22 * deep;
+      this.blit(ctx, this.art.shadow(), p.x, p.y, 0, (p.r * (1.6 + 0.5 * deep)) / 16);
     }
 
     // Exhaust ribbon. History is the hull CENTRE (low-passed, so stick/bot jitter and
@@ -1690,6 +1953,7 @@ export class EntityFx {
       hullAlpha: ghost ? 1 : hullAlpha,
       hullVariant: p.hurtT > 0.2 && !ghost && this.flashes ? 'flash' : 'normal',
       flameColor: mix(accent, trailColor, 0.35),
+      cold: this.cold,
     });
     ctx.globalCompositeOperation = prevOp;
     // Banking highlight: the raised wing catches light.
@@ -1698,6 +1962,13 @@ export class EntityFx {
       ctx.globalAlpha = (Math.abs(st.bank) - 0.15) * 0.5;
       this.blit(ctx, this.art.glow(FLEET_RIM), p.x - s * Math.sign(st.bank) * 7, p.y + c * Math.sign(st.bank) * 7, 0, 1);
       ctx.globalCompositeOperation = prevOp;
+    }
+    if (this.crown && !ghost) {
+      ctx.globalAlpha = hullAlpha;
+      this.drawCrown(ctx, p, art.extent + 4);
+    } else if (this.winter && !ghost) {
+      ctx.globalAlpha = hullAlpha;
+      this.drawHat(ctx, p.x, p.y - art.extent * 0.62, 17, accent, clamp(p.vx / 900, -0.3, 0.3) + 0.05 * Math.sin(t * 2.4 + p.pid));
     }
     if (p.hurtT > 0 && !ghost) {
       ctx.globalCompositeOperation = 'lighter';

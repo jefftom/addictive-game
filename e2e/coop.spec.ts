@@ -97,8 +97,9 @@ async function joinTwoAndLaunch(page: Page): Promise<void> {
   await page.keyboard.press('Enter'); // P2 ready
   await expect(page.locator('#screen-lobby .lobby-status.go')).toBeVisible();
   await expect.poll(async () => (await snap(page)).state, { timeout: 6000 }).toBe('playing');
-  // Keep both pilots alive and in place for the checks below.
-  await onWorld(page, 'for (const p of w.players) p.invuln = 1e9;');
+  // Keep both pilots alive and in place for the checks below, in empty space: a squad's first real level-up comes
+  // after about 5 s, and on a slow machine it would open a second round of picks behind the forced one.
+  await onWorld(page, 'for (const p of w.players) p.invuln = 1e9; w.director.update = () => {}; for (const e of w.enemies) e.dead = true;');
 }
 
 test('two keyboard pilots join, fly independently, pick in turn, pause and finish', async ({ page }) => {
@@ -174,12 +175,15 @@ test('two keyboard pilots join, fly independently, pick in turn, pause and finis
   await expect(page.locator('#sr-announce')).toContainText('P2 is back in the fight');
 
   // End the run: co-op results, and the squad record is saved apart from solo.
-  await onWorld(page, 'w.score = 2468;');
+  await onWorld(page, 'w.score = 2468; w.time = Math.max(w.time, 45);');
   await page.locator('#pause-btn').click();
   await page.locator('#screen-pause [data-act="quit"]').click();
   await expect(page.locator('#screen-results')).toBeVisible();
   await expect(page.locator('#screen-results .coop-table tbody tr')).toHaveCount(2);
   await expect(page.locator('#screen-results .coop-table .pilot-ship canvas')).toHaveCount(2);
+  // An award each: P1 got P2 back up.
+  await expect(page.locator('.award-card')).toHaveCount(2);
+  await expect(page.locator('.award-card').first()).toContainText('Guardian Angel');
   await expect(page.locator('#screen-results')).toContainText('Co-op · 2 captains');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('shardstorm.save') ?? '{}'));
   expect(saved.version).toBe(2);
@@ -219,11 +223,63 @@ test('the lobby: leave, mouse controls and back to title', async ({ page }) => {
   await expect(joined.nth(0).locator('h3')).toHaveText('Immovable Object'); // keeps the ship it joined with
   await joined.nth(0).locator('[data-lobby="right"]').click();
   await expect(joined.nth(0).locator('h3')).toHaveText('Already Gone');
+  // The helping hand: by key or by click, and only until the captain is ready.
+  const help = joined.nth(0).locator('[data-lobby="help"]');
+  await page.keyboard.press('KeyW');
+  await expect(help).toContainText('A little');
+  await help.click();
+  await expect(help).toContainText('A lot');
+  await joined.nth(0).locator('[data-lobby="ready"]').click();
+  await expect(help).toBeDisabled();
   await joined.nth(0).locator('[data-lobby="leave"]').click();
   await expect(joined).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('#screen-title')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { shardstorm: { state: string } }).shardstorm.state)).toBe('title');
+  expect(errors).toEqual([]);
+});
+
+test('a squad goes by name: picked with a key, typed with the mouse, and remembered', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto('/');
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('shardstorm.save') ?? '{}');
+    save.captain = { id: 'aaaa', name: 'Ada', seat: 0, saw: {} };
+    save.crew = [{ version: 2, captain: { id: 'bbbb', name: 'Moose', seat: 1, saw: {} } }];
+    localStorage.setItem('shardstorm.save', JSON.stringify(save));
+  });
+  await page.reload();
+  await page.locator('#screen-title [data-act="coop"]').click();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  const id = page.locator('#screen-lobby .slot-id');
+  // Whoever is flying sat down first; the next name on offer is the other captain on this device.
+  await expect(id.nth(0)).toContainText('Ada');
+  await expect(id.nth(1)).toContainText('P2');
+  await page.keyboard.press('Slash');
+  await expect(id.nth(1)).toContainText('Moose');
+  await page.locator('[data-slot="1"] [data-lobby="name"]').click();
+  // These would be ship, ready and leave keys.
+  await page.keyboard.type('Ed Q');
+  // The other captain is not held up, and does not interrupt.
+  await page.evaluate(() => (window as unknown as { shardstorm: { onMenu(slot: string, a: string): void } }).shardstorm.onMenu('kbA', 'confirm'));
+  await expect(page.locator('[data-slot="0"]')).toHaveClass(/ready/);
+  await expect(page.locator('.slot-name-box')).toBeFocused();
+  await page.keyboard.type('.');
+  await page.keyboard.press('Enter');
+  await expect(id.nth(1)).toContainText('Ed Q.');
+  await expect(page.locator('#screen-lobby .slot-card:not(.empty)')).toHaveCount(2);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await snap(page)).state, { timeout: 8000 }).toBe('playing');
+  await onWorld(page, 'const p = w.players[1]; p.invuln = 0; p.dashT = 0; p.shieldReady = false; p.revivesUsed = 99; w.hurtPlayer(1e9, p.x, p.y, 1);');
+  await expect(page.locator('#sr-announce')).toContainText('Ed Q. is down');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { shardstorm: { renderer: { callouts: { items: { text: string }[] } } } }).shardstorm.renderer.callouts.items.map((c) => c.text))).toContain('● ED Q. DOWN');
+  await onWorld(page, 'w.time = Math.max(w.time, 45);');
+  await page.locator('#pause-btn').click();
+  await page.locator('#screen-pause [data-act="quit"]').click();
+  await expect(page.locator('#screen-results .coop-table')).toContainText('Ed Q.');
+  const roster = await page.evaluate(() => JSON.parse(localStorage.getItem('shardstorm.save') ?? '{}').coop.lastRoster.map((r: { name?: string }) => r.name));
+  expect(roster).toEqual(['Ada', 'Ed Q.']);
   expect(errors).toEqual([]);
 });
 
@@ -250,11 +306,25 @@ async function fakePads(page: Page): Promise<void> {
 async function padPress(page: Page, i: number, button: number): Promise<void> {
   const btn = (down: boolean) =>
     page.evaluate(([i, b, d]) => (window as unknown as { __btn: (i: number, b: number, d: boolean) => void }).__btn(i, b, d), [i, button, down] as const);
+  // The game reads the pads once a frame: on a busy machine a frame can outlast any fixed pause.
+  const frames = () => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   await btn(true);
   await page.waitForTimeout(90);
+  await frames();
   await btn(false);
   await page.waitForTimeout(90);
+  await frames();
 }
+
+/** Two presses on neighbouring frames, timed inside the page: a slow machine must not turn a mash into two decisions. */
+const padMash = (page: Page, i: number, button: number) =>
+  page.evaluate(async ([i, b]) => {
+    const btn = (window as unknown as { __btn: (i: number, b: number, d: boolean) => void }).__btn;
+    for (const down of [true, false, true, false]) {
+      btn(i, b, down);
+      await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    }
+  }, [i, button] as const);
 
 const plug = (page: Page, i: number, on: boolean) =>
   page.evaluate(([i, on]) => (window as unknown as Record<string, (i: number) => void>)[on ? '__plug' : '__unplug']!(i), [i, on] as const);
@@ -284,8 +354,7 @@ test('a controller that drops on a level-up: another captain picks for it, then 
   await expect(page.locator('#screen-levelup .lu-lost')).toContainText('Controller 2 is disconnected');
   await page.waitForTimeout(400);
   const before = await snap(page);
-  await padPress(page, 0, 0); // P1's controller picks for P2
-  await padPress(page, 0, 0); // a mashed press must not dismiss the pause that follows
+  await padMash(page, 0, 0); // P1's controller picks for P2; the second press must not dismiss the pause that follows
   await expect.poll(async () => (await snap(page)).state).toBe('paused');
   expect((await snap(page)).pilots[1]!.build).toBe(before.pilots[1]!.build + 1);
   await expect(page.locator('#screen-pause .pause-note')).toContainText("P2's controller disconnected");
@@ -297,5 +366,32 @@ test('a controller that drops on a level-up: another captain picks for it, then 
   await expect(page.locator('#screen-pause .pause-note.ok')).toContainText("P2's controller is back");
   await padPress(page, 1, 9);
   await expect.poll(async () => (await snap(page)).state).toBe('playing');
+  expect(errors).toEqual([]);
+});
+
+test('two ultimates fired together tie a rope between the ships', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto('/?seed=5');
+  await page.locator('#screen-title [data-act="coop"]').click();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#screen-lobby .slot-card:not(.empty)')).toHaveCount(2);
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await snap(page)).state, { timeout: 10_000 }).toBe('playing');
+  type Squad = { shardstorm: { world: { addXp(n: number): void; tag: { t: number; members: number[] }; players: { ultCharge: number; invuln: number }[] } } };
+  await page.evaluate(() => {
+    const w = (window as unknown as Squad).shardstorm.world;
+    w.addXp = () => {};
+    for (const p of w.players) { p.ultCharge = 1; p.invuln = 60; }
+  });
+  // P1's key, then P2's, a moment later.
+  await page.keyboard.press('q');
+  await page.waitForTimeout(250);
+  expect(await page.evaluate(() => (window as unknown as Squad).shardstorm.world.tag.t)).toBeLessThanOrEqual(0);
+  await page.keyboard.press('Slash');
+  await expect.poll(() => page.evaluate(() => (window as unknown as Squad).shardstorm.world.tag.members)).toEqual([0, 1]);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Squad).shardstorm.world.tag.members), { timeout: 15_000 }).toEqual([]);
   expect(errors).toEqual([]);
 });

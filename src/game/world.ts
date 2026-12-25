@@ -12,6 +12,7 @@ import {
   REVIVE_GROWTH,
   REVIVE_HP,
   REVIVE_INVULN,
+  ASSIST,
   REVIVE_RADIUS,
   REVIVE_TIME,
   REVIVE_TIME_MAX,
@@ -24,33 +25,77 @@ import {
   coopScaling,
   type CoopScaling,
 } from './content/coop';
-import { BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enemies';
-import { SHIPS } from './content/ships';
+import { BELL_RINGS_IN, BOSS_ARMOUR, BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enemies';
+import { Comets } from './comets';
+import { Parades } from './parade';
+import { MODULES } from './content/modules';
+import { REFIT } from './content/refits';
+import { ROW, RULE, paceOf } from './content/rules';
+import { BALL, SHIPS } from './content/ships';
 import { Director } from './director';
-import { updateEnemies, separateEnemies } from './enemyai';
+import { updateEnemies, separateEnemies, driftFrozen } from './enemyai';
+import { PARASOL, sheltered, specialistDeath } from './specialists';
+import { READING } from './facetius';
+import { MAGPIE } from './understudies';
+import { affixDeath, applyAffixes, soakWard, updateHoarders } from './affixes';
+import { GATES } from './content/signals';
+import { makeMate, pointedAt, savesCombo, updateMates } from './mates';
+import { FUSION } from './content/fusions';
+import { breakWave, openParcel, swim } from './fusions';
+import { bankShot, chill, crawl, popSparks, scorch } from './refits';
+import { breakDawn, updateDawn } from './dawn';
+import { OVERBOARD, throwEngine, updateEngine, type LooseEngine } from './overboard';
+import { Lunches } from './lunch';
+import { Routes } from './routes';
+import { Signals } from './signals';
 import { computeStats, xpForLevel } from './stats';
+import { Party } from './party';
+import { Trial } from './trials';
+import { Weather } from './weather';
+import { growDisc, steerDisc, updateArsenal } from './arsenal';
+import { ENCORE_RATE, relicBigKill, relicDamage, relicDashHit, relicHurt, relicKill, relicPerfect, resonates, rollCache, shieldRecharge, updateRelics } from './relics';
 import type {
+  AffixId,
   Beam,
   Bullet,
   ControlInput,
   Enemy,
+  Fusion,
   EnemyKind,
   GameEvent,
+  Hazard,
+  LunchId,
+  Mate,
+  MateConfig,
   Mine,
   PassiveId,
+  Patch,
   Pickup,
   PickupKind,
   Player,
+  PlayerConfig,
   PlayerRunStats,
   Projectile,
   RelicId,
   Ring,
   RunConfig,
-  ShipId,
+  Sentry,
+  SignalId,
+  Spark,
   Stats,
+  Strike,
+  TuneId,
   WeaponId,
+  WeatherId,
   WeaponInstance,
 } from './types';
+import { STORM, stormScore } from './content/storm';
+import { SHAVE, SHIP_ULT, ULT_CHARGE } from './content/ults';
+import { MAX_WEAPONS } from './content/weapons';
+import type { TrialDef } from './content/trials';
+import { lob, newBall, updateBalls } from './ball';
+import { TagTeam } from './tagteam';
+import { RAM_SPEED, chargeForKill, chargeUlt, startUlt, ultNeed, ultReady, updateUlts } from './ultimates';
 import { updateWeapons } from './weapons';
 
 export const DASH_TIME = 0.17;
@@ -75,20 +120,57 @@ export interface RunStats {
   coresCollected: number;
   longestNoHit: number;
   maxWeapons: number;
+  /** Ultimates fired (team total). */
+  ults: number;
+  /** Mid-run signals answered, and couriers among them. */
+  signals: number;
+  couriers: number;
+  /** Readings broken up. */
+  sulks: number;
+  /** Comets thrown, the most hits in a row on one, and the most one destroyed. */
+  comets: number;
+  /** Parades destroyed whole, in time. */
+  parades: number;
+  bestVolley: number;
+  /** Most aliens flattened by one throw of the wrecking ball. */
+  bestThrow: number;
+  /** Times the engine was caught again. */
+  catches: number;
+  bestStrike: number;
+  /** Clouds lit, slingshots flown and strikes caught, and the most one cloud destroyed. */
+  weather: Record<WeatherId, number>;
+  bestFlash: number;
+  /** Most picks out of a single cache. */
+  bestHaul: number;
+  /** For the Field Guide: destroyed by kind, elite twists beaten, signals answered. */
+  felled: Partial<Record<EnemyKind, number>>;
+  twists: AffixId[];
+  answered: SignalId[];
 }
 
 export interface Build {
   weapons: WeaponInstance[];
+  fusions: Fusion[];
   passives: Partial<Record<PassiveId, number>>;
   relics: RelicId[];
+  tunes: Partial<Record<TuneId, number>>;
 }
 
 /** A pilot: body, kinematics, stats and build. Index in `world.players` = pid. */
 export interface PlayerState extends Player {
   stats: Stats;
   build: Build;
+  /** Share of a hit that lands: less than 1 with a helping hand. */
+  taken: number;
   rerolls: number;
+  jettisons: number;
+  /** Upgrade cards (`offerKey`) thrown out for the rest of the run. */
+  jettisoned: string[];
+  /** The packed lunch this pilot flew into. */
+  lunch: LunchId | null;
   pendingCaches: number;
+  /** Picks the last cache held (2 or 3 = jackpot). */
+  cacheHaul: number;
   run: PlayerRunStats;
 }
 
@@ -98,7 +180,9 @@ export interface PickRequest {
   cache: boolean;
 }
 
-const NO_INPUT: ControlInput = { mx: 0, my: 0, dash: false };
+const NO_AFFIXES: readonly AffixId[] = [];
+
+export const NO_INPUT: ControlInput = { mx: 0, my: 0, dash: false };
 
 export interface WorldOptions {
   /** Personal best score; crossing it emits a `newbest` event. */
@@ -106,7 +190,7 @@ export interface WorldOptions {
 }
 
 /** Descriptive only; never used to calculate damage or control the simulation. */
-export type DamageCause = { kind: 'contact'; enemy: EnemyKind } | { kind: 'projectile' } | { kind: 'unknown' };
+export type DamageCause = { kind: 'contact'; enemy: EnemyKind } | { kind: 'projectile' } | { kind: 'blast'; hazard: Hazard['kind'] } | { kind: 'beam'; enemy: EnemyKind } | { kind: 'sinkhole' } | { kind: 'unknown' };
 
 export class World {
   readonly cfg: RunConfig;
@@ -140,8 +224,22 @@ export class World {
   rings: Ring[] = [];
   mines: Mine[] = [];
   beams: Beam[] = [];
+  hazards: Hazard[] = [];
+  /** Living Parasols, refreshed every tick: damage looks their domes up. */
+  parasols: Enemy[] = [];
+  /** Wingmates in flight: the one that took off with the pilot, then anyone rescued on the way. */
+  mates: Mate[] = [];
+  /** Newer weapons' leavings: parked guns, burning trail, falling stars. */
+  sentries: Sentry[] = [];
+  patches: Patch[] = [];
+  strikes: Strike[] = [];
+  /** Relic blasts about to go off. */
+  sparks: Spark[] = [];
+  /** Caches opened since the last jackpot (team total). */
+  dryCaches = 0;
   /** Orbit blade positions this tick (for rendering). */
-  blades: { x: number; y: number; r: number; pid: number }[] = [];
+  /** `near`: on the inner ring of a Halo Saw. */
+  blades: { x: number; y: number; r: number; pid: number; near: boolean }[] = [];
   events: GameEvent[] = [];
 
   readonly grid = new SpatialGrid(64, 2048);
@@ -156,6 +254,11 @@ export class World {
   comboTimer = 0;
   comboTierIdx = 0;
   overdriveT = 0;
+  /** Thrown clear of the ship, once a run, and still warm (./overboard). */
+  engine: LooseEngine | null = null;
+  engineSpent = false;
+  /** Time Out: enemies and their shots stand still while this runs. */
+  freezeT = 0;
 
   score = 0;
   private scoreTimeAcc = 0;
@@ -168,14 +271,46 @@ export class World {
 
   boss: Enemy | null = null;
   readonly director: Director;
+  /** Mid-run objectives (their own seeded stream). */
+  readonly signals: Signals;
+  /** The gates that open when a captain falls, and the rules of the one flown. */
+  readonly routes: Routes;
+  readonly lunches: Lunches;
+  /** Old ice drifting by, for dashing into (its own seeded stream). */
+  readonly comets: Comets;
+  readonly parades: Parades;
+  readonly tag = new TagTeam();
+  /** What the sector's own sky brings (its own seeded stream). */
+  readonly weather: Weather;
+  /** House rules asked about on every tick or kill. */
+  private readonly icy: boolean;
+  private readonly popping: boolean;
+  /** Seconds of storm to one of flying. */
+  readonly pace: number;
+  /** How much closer together the things that merely happen come: not as close as the clock would have it. */
+  readonly brisk: number;
+  /** Weapons a ship has room for. */
+  readonly mounts: number;
+  /** Set in a trial: it replaces the director, signals, levels and drops. */
+  readonly trial: Trial | null;
+  /** Set in a party game: it is the whole round, and nothing else in here moves. */
+  readonly party: Party | null;
   victory = false;
+  /** Seconds left of the light that breaks at the end of the storm, and where it started. */
+  dawn = 0;
+  dawnX = 0;
+  dawnY = 0;
   /**
    * Galaxy sector 0..3 (backdrop and story). Sector i is left behind when its boss
-   * (BOSS_SCHEDULE[i]) is destroyed, or when the next boss arrives (the last one at
-   * victory time), whichever comes first. Derived from the clock and kills only.
+   * (BOSS_SCHEDULE[i]) is destroyed, or when the next boss arrives (the last one as soon
+   * as the storm has been outlasted), whichever comes first. Derived from the clock and kills only.
    */
   sector = 0;
   gameOver = false;
+  /** The ship's bell came back this run (cfg.bell says who had it). */
+  bellBack = false;
+  /** On its way to being rung: seconds left, who won it, and where. */
+  private ringing: { left: number; pid: number; x: number; y: number; name: string } | null = null;
   defeat: { pid: number; cause: DamageCause } | null = null;
 
   /** Presentation requests (read and cleared by the app loop). */
@@ -197,6 +332,22 @@ export class World {
     coresCollected: 0,
     longestNoHit: 0,
     maxWeapons: 1,
+    ults: 0,
+    signals: 0,
+    couriers: 0,
+    sulks: 0,
+    comets: 0,
+    parades: 0,
+    bestVolley: 0,
+    bestThrow: 0,
+    catches: 0,
+    bestStrike: 0,
+    weather: { gas: 0, sinkhole: 0, thunder: 0 },
+    bestFlash: 0,
+    bestHaul: 1,
+    felled: {},
+    twists: [],
+    answered: [],
   };
   private noHitT = 0;
   private nextId = 1;
@@ -221,25 +372,76 @@ export class World {
     this.bestScore = opts.bestScore ?? 0;
     this.scaling = coopScaling(cfg.players.length);
     this.maxEnemies = this.scaling.maxEnemies;
-    this.xpNext = Math.round(xpForLevel(1) * this.scaling.xpReq);
     this.director = new Director(cfg);
+    this.pace = paceOf(cfg);
+    this.xpNext = this.xpNeed(1);
+    this.brisk = this.pace > 1 ? RULE.coffee.events : 1;
+    this.signals = new Signals(root.fork(5));
+    this.routes = new Routes(root.fork(6), cfg.routes, cfg.modules);
+    this.lunches = new Lunches(root.fork(12), cfg.lunch);
+    this.comets = new Comets(root.fork(7), cfg.rules.includes('comets'), this.pace);
+    this.weather = new Weather(root.fork(8), cfg.rules.includes('front'));
+    this.parades = new Parades(root.fork(11), !cfg.trial && !cfg.party && !this.director.row);
+    this.icy = cfg.rules.includes('ice');
+    this.popping = cfg.rules.includes('popcorn');
+    this.mounts = Math.min(MAX_WEAPONS, ...cfg.modules.map((id) => MODULES[id].mounts ?? MAX_WEAPONS));
+    this.trial = cfg.trial ? new Trial(cfg.trial, cfg.turn) : null;
     const n = cfg.players.length;
+    const guns = cfg.rules.includes('arsenal') ? root.fork(9) : null;
     this.coop = n > 1;
-    this.players = cfg.players.map((pc, pid) => this.makePlayer(pid, pc.ship, n));
+    this.players = cfg.players.map((pc, pid) => this.makePlayer(pid, pc, n));
     for (const p of this.players) {
-      this.addWeapon(SHIPS[p.ship].weapon, p.pid);
+      if (this.trial) this.fitTrial(p, this.trial.def);
+      else if (!cfg.party) this.addWeapon(SHIPS[p.ship].weapon, p.pid);
+      if (guns) this.arm(p, guns);
       this.refreshStats(p.pid);
       p.hp = p.stats.maxHp;
       p.dashCharges = p.stats.dashCharges;
       p.rerolls = p.stats.rerolls;
+      p.jettisons = p.stats.jettisons;
+    }
+    if (cfg.mate) this.mates.push(makeMate(this, cfg.mate.id, cfg.mate.stars, this.players[0]!.x, this.players[0]!.y, 0));
+    for (const id of cfg.modules) {
+      const { levels = 0, caches = 0 } = MODULES[id];
+      for (let i = 0; i < levels; i++) this.levelUp();
+      for (const p of this.players) p.pendingCaches += caches;
+    }
+    if (this.director.row) this.promote(ROW.cards);
+    this.party = cfg.party ? new Party(this, cfg.party, root.fork(10)) : null;
+  }
+
+  /** Somebody new flies along: with `pid`, from (x, y). */
+  addMate(mate: MateConfig, x: number, y: number, pid: number): void {
+    this.mates.push(makeMate(this, mate.id, mate.stars, x, y, pid));
+    this.events.push({ t: 'mate', id: mate.id, x, y, pid });
+  }
+
+  /** House rule: more guns from the first second, never the same one twice. */
+  private arm(p: PlayerState, rng: Rng): void {
+    const pool = this.cfg.weaponPool.filter((id) => id !== SHIPS[p.ship].weapon);
+    while (pool.length > 0 && p.build.weapons.length < Math.min(RULE.arsenal.guns, this.mounts)) {
+      this.addWeapon(pool.splice(rng.int(0, pool.length - 1), 1)[0]!, p.pid);
     }
   }
 
-  private makePlayer(pid: number, ship: ShipId, n: number): PlayerState {
+  private fitTrial(p: PlayerState, def: TrialDef): void {
+    for (const [id, level] of def.weapons) {
+      this.addWeapon(id, p.pid);
+      p.build.weapons[p.build.weapons.length - 1]!.level = level;
+    }
+    p.build.passives = { ...def.passives };
+    p.build.relics = [...(def.relics ?? [])];
+    this.sector = def.sector;
+  }
+
+  private makePlayer(pid: number, { ship, ult, assist }: PlayerConfig, n: number): PlayerState {
+    const x = n > 1 ? (pid - (n - 1) / 2) * SPAWN_SPACING : 0;
     return {
       pid,
+      taken: ASSIST[assist ?? 0]!.taken,
       ship,
-      x: n > 1 ? (pid - (n - 1) / 2) * SPAWN_SPACING : 0,
+      ult: ult ?? SHIP_ULT[ship],
+      x,
       y: 0,
       vx: 0,
       vy: 0,
@@ -259,15 +461,30 @@ export class World {
       perfectThisDash: false,
       shieldT: 0,
       shieldReady: false,
+      ultCharge: 0,
+      ultT: 0,
+      ultTick: 0,
+      ultPhase: 0,
+      ultAt: -99,
+      ball: SHIPS[ship].ball ? newBall(x - BALL.chain, 0) : null,
+      dotX: 0,
+      dotY: 0,
+      slipT: 0,
+      encoreT: 0,
+      trophies: 0,
       alive: true,
       revivesUsed: 0,
       downed: false,
       reviveT: 0,
       downs: 0,
       stats: computeStats(this.cfg, {}, [], ship),
-      build: { weapons: [], passives: {}, relics: [] },
+      build: { weapons: [], fusions: [], passives: {}, relics: [], tunes: {} },
       rerolls: 0,
+      jettisons: 0,
+      jettisoned: [],
+      lunch: null,
       pendingCaches: 0,
+      cacheHaul: 1,
       run: {
         kills: 0,
         dashKills: 0,
@@ -276,10 +493,16 @@ export class World {
         hitsTaken: 0,
         damageTaken: 0,
         gems: 0,
+        shaves: 0,
+        cometKills: 0,
+        weatherKills: 0,
         downs: 0,
         revivesGiven: 0,
         evolutions: 0,
         maxWeapons: 0,
+        ults: 0,
+        tags: 0,
+        name: null,
       },
     };
   }
@@ -409,6 +632,8 @@ export class World {
   // ───────────────────────────── picks (level rounds & caches) ─────────────────────────────
 
   hasPendingPicks(): boolean {
+    // Not now.
+    if (this.engine) return false;
     if (this.pendingLevelUps > 0 || this.levelRound.length > 0) return true;
     for (const p of this.players) if (p.pendingCaches > 0) return true;
     return false;
@@ -449,7 +674,7 @@ export class World {
     const p = this.players[pid]!;
     const build = p.build;
     if (build.weapons.some((w) => w.id === id)) return;
-    build.weapons.push({ id, level: 1, evolved: false, timer: 0.4, phase: 0 });
+    build.weapons.push({ id, level: 1, evolved: false, refits: [], timer: 0.4, phase: 0 });
     this.runStats.maxWeapons = Math.max(this.runStats.maxWeapons, build.weapons.length);
     p.run.maxWeapons = Math.max(p.run.maxWeapons, build.weapons.length);
   }
@@ -461,7 +686,7 @@ export class World {
   refreshStats(pid = 0): void {
     const p = this.players[pid]!;
     const prev = p.stats;
-    p.stats = computeStats(this.cfg, p.build.passives, p.build.relics, p.ship);
+    p.stats = computeStats(this.cfg, p.build.passives, p.build.relics, p.ship, p.build.tunes, p.lunch);
     const hpGain = p.stats.maxHp - prev.maxHp;
     if (hpGain > 0 && !p.downed) p.hp += hpGain;
     const chargeGain = p.stats.dashCharges - prev.dashCharges;
@@ -474,18 +699,21 @@ export class World {
     let m = p.stats.cooldown;
     if (this.overdriveT > 0) m /= 1.5;
     if (this.combo >= 40 && this.hasRelic('fever', p.pid)) m /= 1.35;
+    if (p.encoreT > 0) m /= ENCORE_RATE;
     return m;
   }
 
   moveSpeed(p: PlayerState = this.players[0]!): number {
     let s = p.stats.speed;
+    if (p.ultT > 0 && p.ult === 'ram') s *= RAM_SPEED;
     if (this.combo >= 40 && this.hasRelic('fever', p.pid)) s *= 1.15;
-    if (this.cfg.daily === 'hyper') s *= 1.1;
-    return s;
+    if (this.cfg.rules.includes('hyper')) s *= 1.1;
+    if (p.slipT > 0) s *= GATES.boost;
+    return s * this.routes.mods.fly;
   }
 
   scoreMult(): number {
-    return this.cfg.hardMode ? 1.5 : 1;
+    return Math.max(stormScore(this.cfg.storm), this.cfg.hardMode ? 1.5 : 1);
   }
 
   // ───────────────────────────── main update ─────────────────────────────
@@ -497,9 +725,23 @@ export class World {
   update(dt: number, input: ControlInput | readonly ControlInput[]): void {
     if (this.gameOver) return;
     this.time += dt;
+    if (this.party) {
+      this.party.update(this, dt, input);
+      return;
+    }
     if (this.overdriveT > 0) this.overdriveT -= dt;
 
-    this.director.update(this, dt);
+    const dawning = this.dawn > 0;
+    if (dawning) updateDawn(this, dt);
+    if (!this.trial) {
+      if (!dawning) {
+        this.director.update(this, dt);
+        if (!this.director.row) this.signals.update(this, dt);
+        this.routes.update(this, dt);
+        this.lunches.update(this, dt);
+      }
+      if (this.ringing && (this.ringing.left -= dt) <= 0) this.ringBell(this.ringing);
+    }
     const many = Array.isArray(input);
     let anyUp = false;
     if (this.coop) {
@@ -522,17 +764,31 @@ export class World {
       this.updateRevives(dt);
       this.updateZoom(dt);
     }
-    updateEnemies(this, dt);
+    if (this.freezeT <= 0) updateEnemies(this, dt);
+    else driftFrozen(this, dt);
     const c = this.teamCenter();
     this.grid.build(this.enemies, c.x, c.y);
-    separateEnemies(this);
-    updateWeapons(this, dt);
+    if (this.freezeT <= 0) separateEnemies(this);
+    updateUlts(this, dt);
+    updateBalls(this, dt);
+    if (this.engine) updateEngine(this, dt);
+    else updateWeapons(this, dt);
     this.updateProjectiles(dt);
     this.updateRings(dt);
     this.updateMines(dt);
     this.updateBeams(dt);
-    this.updateBullets(dt);
+    updateArsenal(this, dt);
+    updateRelics(this, dt);
+    this.comets.update(this, dt);
+    if (this.coop) this.tag.update(this, dt);
+    this.weather.update(this, dt);
+    if (this.mates.length > 0) updateMates(this, dt);
+    if (this.freezeT <= 0) {
+      this.updateBullets(dt);
+      this.updateHazards(dt);
+    }
     this.playerContacts();
+    updateHoarders(this, dt);
     this.updatePickups(dt);
     this.updateCombo(dt);
 
@@ -542,11 +798,9 @@ export class World {
       this.addScore(5);
     }
 
-    if (!this.victory && this.time >= VICTORY_TIME) {
-      this.victory = true;
-      this.events.push({ t: 'victory' });
-    }
-    this.updateSector();
+    if (!this.victory && !this.director.row && this.age >= VICTORY_TIME) breakDawn(this);
+    if (this.trial) this.trial.update(this, dt);
+    else if (!dawning && this.dawn === 0) this.updateSector();
     this.cleanup();
   }
 
@@ -577,6 +831,7 @@ export class World {
 
     if (input.dash) p.dashBuffer = 0.15;
     else p.dashBuffer -= dt;
+    if (input.ult && ultReady(p)) startUlt(this, p);
 
     // Dash recharge.
     if (p.dashCharges < st.dashCharges) {
@@ -615,6 +870,7 @@ export class World {
       p.perfectThisDash = false;
       p.dashBuffer = 0;
       this.events.push({ t: 'dash', x: p.x, y: p.y, dx, dy, pid: p.pid });
+      lob(this, p);
     }
 
     if (p.dashT > 0) {
@@ -623,15 +879,16 @@ export class World {
       p.dashT -= dt;
       if (p.dashT <= 0) {
         p.invuln = Math.max(p.invuln, 0.12);
-        p.vx *= 0.25;
-        p.vy *= 0.25;
+        const glide = this.icy ? RULE.ice.glide : 0.25;
+        p.vx *= glide;
+        p.vy *= glide;
         if (SHIPS[p.ship].dashNova) {
           this.addRing(p.x, p.y, 150 * st.area, 0.3, 26 * st.dashDamage, 320, false, '#6fd2ff', 0, p.pid);
         }
       }
     } else {
       const speed = this.moveSpeed(p);
-      const k = damp(16, dt);
+      const k = damp(this.icy ? RULE.ice.grip : 16, dt);
       p.vx += (input.mx * speed - p.vx) * k;
       p.vy += (input.my * speed - p.vy) * k;
     }
@@ -640,11 +897,12 @@ export class World {
 
     if (p.invuln > 0) p.invuln -= dt;
     if (p.hurtT > 0) p.hurtT -= dt;
+    if (p.slipT > 0) p.slipT -= dt;
     if (st.regen > 0 && p.hp < st.maxHp) p.hp = Math.min(st.maxHp, p.hp + st.regen * dt);
 
     if (this.hasRelic('shield', p.pid) && !p.shieldReady) {
       p.shieldT += dt;
-      if (p.shieldT >= 20) {
+      if (p.shieldT >= shieldRecharge(p)) {
         p.shieldReady = true;
         p.shieldT = 0;
       }
@@ -656,7 +914,7 @@ export class World {
     return p.dashT > 0 || p.invuln > 0;
   }
 
-  private perfectDash(p: PlayerState): void {
+  perfectDash(p: PlayerState): void {
     if (p.perfectThisDash) return;
     p.perfectThisDash = true;
     this.runStats.perfects++;
@@ -665,11 +923,23 @@ export class World {
       p.dashRecharge -= p.stats.dashCooldown * 0.5;
       this.settleDashRecharge(p);
     }
-    this.addCombo(3);
+    chargeUlt(this, p, ULT_CHARGE.perfect);
+    this.addCombo(resonates(p, 'ovation') ? 10 : 3);
+    if (this.hasRelic('showoff', p.pid)) chargeUlt(this, p, ULT_CHARGE.perfect);
+    relicPerfect(this, p);
     // A milder slow-mo in co-op so one pilot's perfects don't stutter everyone.
     if (this.coop) this.slowmo(0.6, 0.15);
     else this.slowmo(0.35, 0.22);
     this.events.push({ t: 'perfect', x: p.x, y: p.y, pid: p.pid });
+  }
+
+  /** A near miss without a dash: a little of the ultimate, and a little time for the combo. */
+  private closeShave(p: PlayerState, b: Bullet): void {
+    b.shaved = true;
+    p.run.shaves++;
+    chargeUlt(this, p, (SHAVE.charge * ultNeed(this)) / this.players.length);
+    if (this.combo > 0) this.comboTimer = Math.min(this.comboWindow(), this.comboTimer + SHAVE.combo);
+    this.events.push({ t: 'shave', x: b.x, y: b.y, pid: p.pid });
   }
 
   /** Converts a non-positive recharge timer into charges, carrying any remainder. */
@@ -702,8 +972,9 @@ export class World {
             this.perfectDash(p);
             const [dmg, crit] = this.rollDamage(DASH_BASE_DAMAGE * p.stats.dashDamage, p.pid);
             this.damageEnemy(e, dmg, crit, p.dashDirX, p.dashDirY, 420, true, p.pid);
+            relicDashHit(this, p, e);
           }
-        } else if (e.spawnT <= 0) {
+        } else if (e.spawnT <= 0 && this.freezeT <= 0 && e.damage > 0) {
           this.hurtPlayer(e.damage, e.x, e.y, p.pid, { kind: 'contact', enemy: e.kind });
         }
       }
@@ -712,15 +983,22 @@ export class World {
 
   hurtPlayer(raw: number, sx: number, sy: number, pid = 0, cause: DamageCause = { kind: 'unknown' }): void {
     const p = this.players[pid]!;
-    if (!this.isUp(p) || this.isPlayerInvulnerable(pid)) return;
+    if (!this.isUp(p) || this.isPlayerInvulnerable(pid) || this.director.row?.done) return;
+    if (this.engine) {
+      this.shove(p, sx, sy, OVERBOARD.shove);
+      p.invuln = 0.5;
+      this.events.push({ t: 'bump', x: p.x, y: p.y, pid });
+      return;
+    }
     if (p.shieldReady) {
       p.shieldReady = false;
       p.shieldT = 0;
       p.invuln = 0.8;
       this.events.push({ t: 'shieldbreak', x: p.x, y: p.y, pid });
+      relicHurt(this, p);
       return;
     }
-    const dmg = Math.max(1, raw - p.stats.armor);
+    const dmg = Math.max(1, raw * p.taken * this.routes.mods.taken * (this.hasRelic('greed', pid) ? 1.35 : 1) - p.stats.armor);
     p.hp -= dmg;
     p.invuln = 0.75;
     p.hurtT = 0.3;
@@ -729,20 +1007,24 @@ export class World {
     p.run.hitsTaken++;
     p.run.damageTaken += dmg;
     this.noHitT = 0;
-    const d = hypot(p.x - sx, p.y - sy) || 1;
-    p.vx += ((p.x - sx) / d) * 260;
-    p.vy += ((p.y - sy) / d) * 260;
-    if (this.combo > 0) {
+    this.shove(p, sx, sy, 260);
+    if (this.combo > 0 && !resonates(p, 'perpetual')) {
       this.combo = Math.floor(this.combo / 2);
       this.comboTierIdx = comboTier(this.combo);
     }
+    chargeUlt(this, p, ULT_CHARGE.hurt);
     this.events.push({ t: 'hurt', dmg, x: p.x, y: p.y, pid });
+    if (p.hp > 0) relicHurt(this, p);
 
     if (p.hp <= 0) {
       if (p.revivesUsed < p.stats.revives) {
         // Self-revives (Second Wind, Revival) are spent first.
         p.revivesUsed++;
-        p.hp = p.stats.maxHp * 0.5;
+        const lives = SHIPS[p.ship].lives;
+        // A ship with nine lives is insured for the last one only.
+        const insured = resonates(p, 'insurance') && (!lives || p.revivesUsed === p.stats.revives);
+        p.hp = p.stats.maxHp * (insured || lives ? 1 : 0.5);
+        if (insured) this.dropPickup('cache', p.x, p.y, 1);
         p.invuln = 2.5;
         this.addRing(p.x, p.y, 420, 0.5, 200, 700, false, '#ffffff', 0, pid);
         for (const b of this.bullets) b.dead = true;
@@ -750,11 +1032,59 @@ export class World {
         this.events.push({ t: 'revive', x: p.x, y: p.y, pid });
       } else if (this.coop && this.players.some((q) => q !== p && this.isUp(q))) {
         this.downPlayer(p);
-      } else {
+      } else if (!throwEngine(this, p, sx, sy, cause)) {
         this.defeat = { pid, cause };
         this.teamWipe(p);
       }
     }
+  }
+
+  private shove(p: PlayerState, sx: number, sy: number, v: number): void {
+    const d = hypot(p.x - sx, p.y - sy) || 1;
+    p.vx += ((p.x - sx) / d) * v;
+    p.vy += ((p.y - sy) / d) * v;
+  }
+
+  /** The engine is back in its place, and hot. */
+  restart(p: PlayerState, left: number): void {
+    this.engine = null;
+    this.runStats.catches++;
+    p.hp = p.stats.maxHp * (OVERBOARD.hull + OVERBOARD.early * left);
+    p.invuln = 2.5;
+    this.returnDash(p);
+    this.overdriveT = Math.max(this.overdriveT, OVERBOARD.hot);
+    this.addRing(p.x, p.y, 420, 0.5, 200, 700, false, '#ffe08a', 0, p.pid);
+    for (const b of this.bullets) b.dead = true;
+    this.slowmo(0.3, 0.5);
+    this.events.push({ t: 'caught', x: p.x, y: p.y, left, pid: p.pid });
+  }
+
+  engineCold(p: PlayerState, cause: DamageCause): void {
+    this.engine = null;
+    this.defeat = { pid: p.pid, cause };
+    this.teamWipe(p);
+  }
+
+  /** Slow damage that ignores armour and dashes and never knocks the pilot about (trials). */
+  leakHull(p: PlayerState, dmg: number): void {
+    p.hp -= dmg;
+    this.runStats.damageTaken += dmg;
+    if (p.hp > 0) return;
+    this.defeat = { pid: p.pid, cause: { kind: 'unknown' } };
+    this.teamWipe(p);
+  }
+
+  /** Slipstream gate: a burst of speed and a dash back. */
+  slipstream(p: PlayerState, time: number): void {
+    p.slipT = Math.max(p.slipT, time);
+    this.returnDash(p);
+  }
+
+  /** One dash charge, now. */
+  returnDash(p: PlayerState): void {
+    if (p.dashCharges >= p.stats.dashCharges) return;
+    p.dashRecharge = 0;
+    this.settleDashRecharge(p);
   }
 
   /** Co-op: the pilot becomes a ghost until a teammate revives them. */
@@ -787,6 +1117,16 @@ export class World {
     return Math.min(REVIVE_TIME_MAX, REVIVE_TIME * (1 + REVIVE_GROWTH * Math.max(0, p.downs - 1)));
   }
 
+  /** A captain who was down is up again. */
+  standUp(p: PlayerState): void {
+    p.downed = false;
+    p.reviveT = 0;
+    p.hp = p.stats.maxHp * REVIVE_HP;
+    p.invuln = REVIVE_INVULN;
+    p.dashCharges = p.stats.dashCharges;
+    p.dashRecharge = 0;
+  }
+
   private updateRevives(dt: number): void {
     const r2 = REVIVE_RADIUS * REVIVE_RADIUS;
     for (const p of this.players) {
@@ -803,12 +1143,7 @@ export class World {
       }
       p.reviveT = by >= 0 ? p.reviveT + dt : Math.max(0, p.reviveT - dt * REVIVE_DECAY);
       if (by >= 0 && p.reviveT >= this.reviveNeed(p)) {
-        p.downed = false;
-        p.reviveT = 0;
-        p.hp = p.stats.maxHp * REVIVE_HP;
-        p.invuln = REVIVE_INVULN;
-        p.dashCharges = p.stats.dashCharges;
-        p.dashRecharge = 0;
+        this.standUp(p);
         // Shove the crowd back so the revived pilot gets a breath.
         this.addRing(p.x, p.y, 220, 0.4, 40, 600, false, '#ffffff', 0, p.pid);
         this.players[by]!.run.revivesGiven++;
@@ -929,13 +1264,13 @@ export class World {
 
   // ───────────────────────────── enemies ─────────────────────────────
 
-  spawnEnemy(kind: EnemyKind, x: number, y: number, elite = false): Enemy | null {
+  spawnEnemy(kind: EnemyKind, x: number, y: number, elite = false, affixes: readonly AffixId[] = NO_AFFIXES): Enemy | null {
     const def = ENEMIES[kind];
     const isBoss = BOSS_KINDS.has(kind);
     if (!isBoss && this.enemies.length >= this.maxEnemies) return null;
     const d = this.director;
     const t = this.time;
-    const daily = this.cfg.daily;
+    const { rules } = this.cfg;
     let hp = def.hp * (isBoss ? d.bossHpMult() : d.hpMult(t));
     let r = def.r;
     let speed = def.speed * (isBoss ? 1 : d.speedMult(t));
@@ -948,18 +1283,23 @@ export class World {
       xp *= 8;
       score *= 10;
     }
-    if (daily === 'glass') hp *= 0.5;
-    if (daily === 'rich') {
+    if (!isBoss) {
+      hp *= this.routes.mods.hull;
+      speed *= this.routes.mods.pace;
+    }
+    if (rules.includes('glass')) hp *= 0.5;
+    if (isBoss && kind !== 'facetius' && rules.includes('double')) hp *= RULE.double.hull;
+    if (rules.includes('rich')) {
       hp *= 1.3;
       xp *= 2;
     }
-    if (daily === 'giants' && !isBoss) {
+    if (!isBoss && rules.includes('giants')) {
       hp *= 2.5;
       r *= 1.4;
       xp *= 2;
       score *= 2;
     }
-    if (daily === 'hyper') speed *= 1.2;
+    if (rules.includes('hyper')) speed *= 1.2;
     if (this.cfg.hardMode) {
       hp *= 1.4;
       speed *= 1.12;
@@ -993,22 +1333,36 @@ export class World {
       // -1 in co-op: no current target yet, so the first pick is the nearest pilot.
       tgt: this.coop ? -1 : 0,
       orbitHitT: new Array<number>(this.players.length).fill(-99),
+      wakeHitT: new Array<number>(this.players.length).fill(-99),
+      chillT: 0,
       dashHitId: new Array<number>(this.players.length).fill(-1),
       spawnT: isBoss ? 0.8 : 0.35,
       dead: false,
+      affixes: NO_AFFIXES,
+      ward: 0,
+      wardMax: 0,
+      hoard: 0,
+      heat: 0,
+      mate: -1,
+      poem: null,
+      parade: 0,
     };
     this.enemies.push(e);
     if (isBoss) {
       this.boss = e;
     }
-    if (elite) this.events.push({ t: 'elite', x, y });
+    if (elite) {
+      if (affixes.length > 0) applyAffixes(this, e, affixes);
+      this.events.push({ t: 'elite', x, y, affixes });
+    }
     return e;
   }
 
   /** Rolls damage with the owner's damage and crit stats. */
   rollDamage(base: number, owner = 0): [number, boolean] {
-    const st = this.players[owner]!.stats;
-    let dmg = base * st.damage * this.rng.range(0.92, 1.08);
+    const p = this.players[owner]!;
+    const st = p.stats;
+    let dmg = base * st.damage * this.routes.mods.dealt * relicDamage(this, p) * this.rng.range(0.92, 1.08);
     const crit = this.rng.chance(st.crit);
     if (crit) dmg *= st.critMult;
     return [dmg, crit];
@@ -1027,6 +1381,25 @@ export class World {
   ): void {
     if (e.dead) return;
     const p = this.players[owner]!;
+    // Domes stop shots, not ships: a dash goes straight through.
+    const covered = !viaDash && this.parasols.length > 0 && sheltered(this, e);
+    if (covered) dmg *= PARASOL.through;
+    if (this.mates.length > 0) dmg *= pointedAt(this, e);
+    if (e.kind === 'facetius' && e.state === 2) dmg *= READING.sulkDamage;
+    if (e.boss) {
+      const room = Math.max(0, e.maxHp * BOSS_ARMOUR.room - e.heat);
+      if (dmg > room) dmg = room + (dmg - room) * BOSS_ARMOUR.leak;
+      e.heat += dmg;
+    }
+    if (e.ward > 0) {
+      const through = soakWard(this, e, dmg, viaDash);
+      p.run.damage += Math.max(0, dmg - through);
+      if (through <= 0) {
+        this.events.push({ t: 'hit', x: e.x, y: e.y - e.r, dmg, crit, ward: true });
+        return;
+      }
+      dmg = through;
+    }
     p.run.damage += Math.min(dmg, Math.max(0, e.hp));
     e.hp -= dmg;
     e.flash = 0.08;
@@ -1035,33 +1408,48 @@ export class World {
       e.kx += dx * k;
       e.ky += dy * k;
     }
-    this.events.push({ t: 'hit', x: e.x, y: e.y - e.r, dmg, crit });
-    if (e.hp > 0 && !e.boss && this.hasRelic('exec', owner) && e.hp < e.maxHp * 0.12) e.hp = 0;
-    if (e.hp <= 0) this.killEnemy(e, viaDash, owner);
+    this.events.push(covered ? { t: 'hit', x: e.x, y: e.y - e.r, dmg, crit, ward: true } : { t: 'hit', x: e.x, y: e.y - e.r, dmg, crit });
+    if ((e.kind === 'courier' || e.kind === 'magpie') && e.hp > 0) this.shakeLoose(e, e.hp + dmg);
+    const executed = e.hp > 0 && !e.boss && e.hp < e.maxHp * 0.12 && this.hasRelic('exec', owner);
+    if (e.hp <= 0 || executed) this.killEnemy(e, viaDash, owner, crit, executed);
   }
 
-  killEnemy(e: Enemy, viaDash = false, owner = 0): void {
+  /** Thieves spill shards and a core for every sixth of their hull they lose. `before` = hull before the hit. */
+  private shakeLoose(e: Enemy, before: number): void {
+    const lost = Math.ceil((before * 6) / e.maxHp) - Math.ceil((e.hp * 6) / e.maxHp);
+    for (let n = 0; n < lost; n++) {
+      this.dropPickup('core', e.x, e.y, 1);
+      for (let i = 0; i < 3; i++) this.dropXp(e.x, e.y, this.xpNext * 0.02);
+    }
+  }
+
+  killEnemy(e: Enemy, viaDash = false, owner = 0, crit = false, executed = false): void {
     if (e.dead) return;
     e.dead = true;
+    e.hp = Math.min(e.hp, 0);
     const def = ENEMIES[e.kind];
     const killer = this.players[owner]!;
     this.runStats.kills++;
+    this.runStats.felled[e.kind] = (this.runStats.felled[e.kind] ?? 0) + 1;
     killer.run.kills++;
     if (viaDash) {
       this.runStats.dashKills++;
       killer.run.dashKills++;
     }
+    chargeForKill(this, killer, e);
     this.addCombo(1);
-    const points = Math.round(e.score * comboMult(this.combo) * this.scoreMult());
+    const points = Math.round(e.score * comboMult(this.combo) * this.scoreMult() * this.routes.mods.score);
     this.addScore(points);
 
     this.dropXp(e.x, e.y, e.xp);
+    if (e.parade > 0) this.parades.fell(this, e, owner);
 
     if (e.boss) {
       this.runStats.bossesKilled.push(e.kind);
       if (this.boss === e) this.boss = this.enemies.find((x) => x.boss && !x.dead) ?? null;
+      if (!this.boss) this.routes.captainDown();
       for (let i = 0; i < 10; i++) this.dropXp(e.x + this.rng.range(-60, 60), e.y + this.rng.range(-60, 60), e.xp / 10);
-      const cores = this.hasRelic('bounty', owner) ? 50 : 25;
+      const cores = (this.hasRelic('bounty', owner) ? 50 : 25) * (e.kind === 'facetius' ? 4 : 1);
       for (let i = 0; i < 5; i++) this.dropPickup('core', e.x, e.y, cores / 5);
       // Bosses are team milestones: one cache and one heart per pilot.
       for (let i = 0; i < this.players.length; i++) {
@@ -1071,13 +1459,31 @@ export class World {
       this.hitstop = Math.max(this.hitstop, 0.12);
       this.slowmo(0.25, 1.2);
       for (const b of this.bullets) b.dead = true;
+      // Everything the Magpie swallowed, with interest.
+      if (e.hoard > 0) for (let i = 0; i < 16; i++) this.dropXp(e.x, e.y, (e.hoard * MAGPIE.interest) / 16);
       this.events.push({ t: 'bossdead', x: e.x, y: e.y, name: def.name });
+      if (this.hasBell(e)) {
+        // A second cache each for the trouble, and then somebody rings it.
+        this.bellBack = true;
+        for (let i = 0; i < this.players.length; i++) this.dropPickup('cache', e.x, e.y, 1);
+        this.ringing = { left: BELL_RINGS_IN, pid: owner, x: e.x, y: e.y, name: def.name };
+      }
     } else if (e.elite) {
       this.runStats.elites++;
+      for (const id of e.affixes) if (!this.runStats.twists.includes(id)) this.runStats.twists.push(id);
       this.dropPickup('cache', e.x, e.y, 1);
       const cores = this.hasRelic('bounty', owner) ? 6 : 3;
       this.dropPickup('core', e.x, e.y, cores);
       this.hitstop = Math.max(this.hitstop, 0.05);
+      affixDeath(this, e, owner);
+    } else if (e.kind === 'courier') {
+      this.runStats.couriers++;
+      this.signals.courierDown(e.id);
+      this.dropPickup('cache', e.x, e.y, 1);
+      for (let i = 0; i < 4; i++) this.dropPickup('core', e.x, e.y, 2);
+      for (let i = 0; i < 8; i++) this.dropXp(e.x, e.y, (this.xpNext * 0.35) / 8);
+      this.hitstop = Math.max(this.hitstop, 0.08);
+      this.slowmo(0.4, 0.35);
     } else {
       const luck = killer.stats.luck;
       const roll = this.rng.next();
@@ -1099,7 +1505,13 @@ export class World {
       }
     }
 
-    if (this.hasRelic('vamp', owner) && this.rng.chance(0.08)) this.heal(2, owner);
+    if (this.popping && !e.boss && this.sparks.length < RULE.popcorn.most) {
+      const { delay, radius, damage, color } = RULE.popcorn;
+      this.sparks.push({ x: e.x, y: e.y, t: delay, r: radius + e.r, damage: e.maxHp * damage, color, owner });
+    }
+    specialistDeath(this, e, owner);
+    relicKill(this, killer, e, crit, executed);
+    if (e.boss || e.elite) relicBigKill(this);
 
     this.events.push({
       t: 'kill',
@@ -1222,9 +1634,9 @@ export class World {
   }
 
   fireBullet(x: number, y: number, angle: number, speed: number, damage: number, r = 6): void {
-    let sp = speed;
+    let sp = speed * this.routes.mods.shots;
     if (this.teamHasRelic('chrono')) sp *= 0.8;
-    if (this.cfg.daily === 'hyper') sp *= 1.2;
+    if (this.cfg.rules.includes('hyper')) sp *= 1.2;
     this.bullets.push({
       x,
       y,
@@ -1234,6 +1646,7 @@ export class World {
       damage: damage * this.director.dmgMult(this.time) * (this.cfg.hardMode ? 1.25 : 1),
       life: 6,
       grazed: false,
+      shaved: false,
       dead: false,
     });
   }
@@ -1251,8 +1664,8 @@ export class World {
     color: string,
     delay = 0,
     owner = 0,
-  ): void {
-    this.rings.push({
+  ): Ring {
+    const ring: Ring = {
       id: this.nextFxId++,
       x,
       y,
@@ -1267,8 +1680,48 @@ export class World {
       color,
       hurtsPlayer: false,
       owner,
-    });
+    };
+    this.rings.push(ring);
     if (delay <= 0) this.events.push({ t: 'ring', x, y, r: maxRadius, color });
+    return ring;
+  }
+
+  addHazard(h: Omit<Hazard, 'fuseMax'>): void {
+    this.hazards.push({ ...h, fuseMax: h.fuse });
+  }
+
+  private updateHazards(dt: number): void {
+    if (this.hazards.length === 0) return;
+    // Blasts can kill a Volatile elite and add a hazard: only this tick's list is walked.
+    const due: Hazard[] = [];
+    for (const h of this.hazards) {
+      h.fuse -= dt;
+      if (h.fuse <= 0) due.push(h);
+    }
+    if (due.length === 0) return;
+    this.hazards = this.hazards.filter((h) => h.fuse > 0);
+    for (const h of due) this.detonate(h);
+  }
+
+  private detonate(h: Hazard): void {
+    this.events.push({ t: 'blast', kind: h.kind, x: h.x, y: h.y, r: h.r });
+    const buf = this.queryBuf;
+    const n = this.grid.query(h.x, h.y, h.r + 64, buf);
+    const hits: Enemy[] = [];
+    for (let k = 0; k < n; k++) {
+      const e = this.enemies[buf[k]!]!;
+      if (!e.dead && hypot(e.x - h.x, e.y - h.y) <= h.r + e.r) hits.push(e);
+    }
+    for (const e of hits) {
+      const d = hypot(e.x - h.x, e.y - h.y) || 1;
+      this.damageEnemy(e, h.damage * (e.boss ? 0.5 : 1), false, (e.x - h.x) / d, (e.y - h.y) / d, 260, false, h.owner);
+    }
+    for (const p of this.players) {
+      if (!this.isUp(p) || hypot(p.x - h.x, p.y - h.y) > h.r + p.r * 0.5) continue;
+      if (this.isPlayerInvulnerable(p.pid)) continue;
+      if (h.kind === 'meteor') this.signals.struck();
+      this.hurtPlayer(h.hurt * (1 + this.age / 600), h.x, h.y, p.pid, { kind: 'blast', hazard: h.kind });
+    }
   }
 
   newFxId(): number {
@@ -1305,11 +1758,18 @@ export class World {
           pr.vy = sin(na) * pr.speed;
         }
       }
+      if (pr.kind === 'disc') {
+        steerDisc(this, pr, dt);
+        if (pr.dead) continue;
+      }
+      if (pr.bite !== undefined) swim(this, pr, dt);
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
       pr.life -= dt;
       if (pr.life <= 0) {
         if (pr.kind === 'missile') this.explode(pr.x, pr.y, pr.splash, pr.damage * 0.6, '#ffb3f0', -1, pr.owner);
+        if (pr.sparks) popSparks(this, pr, -1);
+        if (pr.parcel) openParcel(this, pr);
         pr.dead = true;
         continue;
       }
@@ -1322,19 +1782,26 @@ export class World {
         const rr = e.r + pr.r;
         if (dx * dx + dy * dy > rr * rr) continue;
         if (pr.kind === 'missile') {
-          const [dmg, crit] = this.rollDamage(pr.damage, pr.owner);
+          const game = !pr.biggame ? 1 : e.boss ? REFIT.bigGame.boss : e.elite ? REFIT.bigGame.elite : 1;
+          const [dmg, crit] = this.rollDamage(pr.damage * game, pr.owner);
           this.damageEnemy(e, dmg, crit, pr.vx / pr.speed, pr.vy / pr.speed, 120, false, pr.owner);
           this.explode(pr.x, pr.y, pr.splash, pr.damage * 0.6, '#ffb3f0', e.id, pr.owner);
+          if (pr.sparks) popSparks(this, pr, e.id);
+          if (pr.parcel) openParcel(this, pr);
           pr.dead = true;
           break;
         }
-        const [dmg, crit] = this.rollDamage(pr.damage, pr.owner);
+        const [dmg, crit] = this.rollDamage(e.boss ? pr.damage * (pr.bossMult ?? 1) : pr.damage, pr.owner);
         const sp = hypot(pr.vx, pr.vy) || 1;
-        this.damageEnemy(e, dmg, crit, pr.vx / sp, pr.vy / sp, 90, false, pr.owner);
+        // Sparks sting; they do not shove a crowd out of everyone else's reach.
+        this.damageEnemy(e, dmg, crit, pr.vx / sp, pr.vy / sp, pr.weapon === 'seeker' ? 15 : 90, false, pr.owner);
         pr.hits.push(e.id);
+        if (pr.bite !== undefined) pr.bite = FUSION.shoal.again;
+        if (pr.kind === 'disc') growDisc(this, pr);
         pr.pierce--;
         if (pr.pierce < 0) {
-          pr.dead = true;
+          if (pr.bounce) bankShot(this, pr);
+          else pr.dead = true;
           break;
         }
       }
@@ -1390,6 +1857,18 @@ export class World {
         const d = hypot(e.x - ring.x, e.y - ring.y) || 1;
         const [dmg, crit] = this.rollDamage(ring.damage, ring.owner);
         this.damageEnemy(e, dmg, crit, (e.x - ring.x) / d, (e.y - ring.y) / d, ring.knock, false, ring.owner);
+        if (ring.cold) chill(e, REFIT.coldFor);
+      }
+      if (ring.undertow) {
+        for (const pk of this.pickups) {
+          if (pk.kind !== 'xp' || pk.magnetized || hypot(pk.x - ring.x, pk.y - ring.y) > ring.radius) continue;
+          pk.magnetized = true;
+          pk.owner = ring.owner;
+        }
+      }
+      if (ring.ends && ring.t >= ring.duration) {
+        breakWave(this, ring);
+        ring.ends = undefined;
       }
     }
     this.rings = this.rings.filter((r) => r.t < r.duration + 0.25);
@@ -1420,6 +1899,7 @@ export class World {
         }
         if (m.pullT <= 0) {
           this.explode(m.x, m.y, m.radius, m.damage, '#b4ff6a', -1, m.owner);
+          if (m.scorches) scorch(this, m);
           m.dead = true;
         }
         continue;
@@ -1430,6 +1910,7 @@ export class World {
         continue;
       }
       if (m.armT > 0) continue;
+      if (m.crawls) crawl(this, m, dt);
       const trigger = 36;
       const n = this.grid.query(m.x, m.y, trigger + 64, buf);
       for (let k = 0; k < n; k++) {
@@ -1452,6 +1933,9 @@ export class World {
     const buf = this.queryBuf;
     for (const b of this.beams) {
       b.t += dt;
+      // A second take waits for its cue.
+      if (b.t < 0) continue;
+      if (b.sweep) b.angle += b.sweep * dt;
       if (b.evolved) {
         const p = this.players[b.owner]!;
         b.angle += 2.6 * dt;
@@ -1503,7 +1987,12 @@ export class World {
         const dx = b.x - p.x;
         const dy = b.y - p.y;
         const rr = b.r + p.r * (p.dashT > 0 ? 1.4 : 0.75);
-        if (dx * dx + dy * dy > rr * rr) continue;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > rr * rr) {
+          // Paid on the way out, once it can no longer hit.
+          if (!b.shaved && d2 < (rr + SHAVE.reach) * (rr + SHAVE.reach) && dx * b.vx + dy * b.vy > 0 && p.dashT <= 0 && p.invuln <= 0) this.closeShave(p, b);
+          continue;
+        }
         if (p.dashT > 0) {
           if (!b.grazed) {
             b.grazed = true;
@@ -1521,7 +2010,7 @@ export class World {
   // ───────────────────────────── pickups ─────────────────────────────
 
   dropXp(x: number, y: number, value: number): void {
-    if (value <= 0) return;
+    if (value <= 0 || this.trial) return;
     if (this.pickups.length >= MAX_PICKUPS) {
       // Merge into a nearby gem to keep entity counts bounded.
       let best: Pickup | null = null;
@@ -1543,6 +2032,8 @@ export class World {
   }
 
   dropPickup(kind: PickupKind, x: number, y: number, value: number): void {
+    // Trials have no loot: no luck, no levels.
+    if (this.trial) return;
     const a = this.rng.next() * TAU;
     const sp = kind === 'xp' ? this.rng.range(20, 90) : this.rng.range(80, 160);
     this.pickups.push({
@@ -1688,7 +2179,7 @@ export class World {
         this.addXp(pk.value, pid);
         break;
       case 'heart':
-        this.heal(pk.value, pid);
+        this.heal(pk.value * (this.cfg.storm >= STORM.rations ? STORM.hearts : 1), pid);
         break;
       case 'magnet':
         this.magnetizeAll();
@@ -1698,17 +2189,37 @@ export class World {
         this.bomb(pid);
         break;
       case 'core':
-        this.runStats.coresCollected += pk.value;
+        this.runStats.coresCollected += pk.value * this.routes.mods.cores;
         break;
       case 'cache':
-        p.pendingCaches++;
+        p.cacheHaul = rollCache(this, p);
+        p.pendingCaches += p.cacheHaul;
+        this.runStats.bestHaul = Math.max(this.runStats.bestHaul, p.cacheHaul);
+        if (p.cacheHaul > 1) this.events.push({ t: 'jackpot', n: p.cacheHaul, x: p.x, y: p.y, pid });
         break;
     }
     this.events.push({ t: 'pickup', kind: pk.kind, value: pk.value, pid });
   }
 
+  /** Whether this is the captain with the ship's bell on their hull. */
+  hasBell({ kind }: { kind: EnemyKind }): boolean {
+    return !this.bellBack && kind === this.cfg.bell;
+  }
+
+  /** Nothing small stays in one piece this close to a ship's bell. */
+  private ringBell({ pid, x, y, name }: NonNullable<World['ringing']>): void {
+    this.ringing = null;
+    this.sweepScreen(pid);
+    this.events.push({ t: 'bell', x, y, name });
+  }
+
   /** Clears the (zoomed) screen around the team centre. `pid` gets the credit. */
   bomb(pid = 0): void {
+    const { x, y } = this.sweepScreen(pid);
+    this.events.push({ t: 'bomb', x, y });
+  }
+
+  private sweepScreen(pid: number): { x: number; y: number } {
     const c = this.teamCenter();
     const cx = c.x;
     const cy = c.y;
@@ -1722,19 +2233,48 @@ export class World {
     }
     for (const b of this.bullets) b.dead = true;
     this.hitstop = Math.max(this.hitstop, 0.08);
-    this.events.push({ t: 'bomb', x: cx, y: cy });
+    return c;
   }
 
   /** Team XP; the collector's xpGain applies. */
   addXp(amount: number, pid = 0): void {
-    this.xp += amount * this.players[pid]!.stats.xpGain;
+    this.xp += amount * this.players[pid]!.stats.xpGain * this.routes.mods.xp;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext;
-      this.level++;
-      this.xpNext = Math.round(xpForLevel(this.level) * this.scaling.xpReq);
-      this.pendingLevelUps++;
-      this.events.push({ t: 'levelup', level: this.level });
+      this.levelUp();
     }
+  }
+
+  private xpNeed(level: number): number {
+    return Math.round(xpForLevel(level) * this.scaling.xpReq * (this.pace > 1 && this.cfg.players.length > 1 ? RULE.coffee.squad.xp : 1));
+  }
+
+  private levelUp(): void {
+    this.level++;
+    this.xpNext = this.xpNeed(this.level);
+    this.pendingLevelUps++;
+    this.events.push({ t: 'levelup', level: this.level });
+  }
+
+  /** Levels for something other than shards. */
+  promote(levels: number): void {
+    for (let i = 0; i < levels; i++) this.levelUp();
+  }
+
+  /** The last captain of the row is down: whoever is left on the field goes with them. */
+  finishRow(): void {
+    this.victory = true;
+    this.events.push({ t: 'victory' });
+    for (const b of this.bullets) b.dead = true;
+    for (const h of this.hazards) h.hurt = 0;
+    if (this.engine) {
+      // It was still out there. Somebody hands it in at the stage door.
+      const p = this.players[0]!;
+      this.engine = null;
+      p.hp = p.stats.maxHp * OVERBOARD.hull;
+    }
+    const c = this.teamCenter();
+    this.events.push({ t: 'ring', x: c.x, y: c.y, r: ROW.sweep, color: '#ffd86b' });
   }
 
   addScore(points: number): void {
@@ -1773,8 +2313,9 @@ export class World {
   }
 
   private updateCombo(dt: number): void {
-    if (this.combo <= 0) return;
+    if (this.combo <= 0 || this.engine) return;
     this.comboTimer -= dt;
+    if (this.comboTimer <= 0 && this.mates.length > 0 && savesCombo(this)) this.comboTimer = this.comboWindow();
     if (this.comboTimer <= 0) {
       this.events.push({ t: 'combobreak', combo: this.combo });
       this.combo = 0;
@@ -1791,18 +2332,21 @@ export class World {
     }
   }
 
+  /** How old the storm is: the run's clock, except on a Coffee Break or in Captains' Row. */
+  get age(): number {
+    return this.director.age(this.time);
+  }
+
   /** Upcoming boss (for HUD), or null. */
-  nextBoss(): { name: string; at: number } | null {
-    const next = this.director.nextBossInfo(this.time);
-    return next;
+  nextBoss(): { kind: EnemyKind; name: string; at: number } | null {
+    return this.trial ? null : this.director.nextBossInfo(this.time);
   }
 
   private updateSector(): void {
-    let target = 0;
-    while (target < BOSS_SCHEDULE.length) {
-      const entry = BOSS_SCHEDULE[target]!;
+    let target = this.director.row?.sector ?? 0;
+    while (!this.director.row && target < BOSS_SCHEDULE.length) {
       const passedAt = BOSS_SCHEDULE[target + 1]?.at ?? VICTORY_TIME;
-      if (!this.runStats.bossesKilled.includes(entry.kind) && this.time < passedAt) break;
+      if (!this.runStats.bossesKilled.includes(this.director.bossAt(target).kind) && this.age < passedAt) break;
       target++;
     }
     while (this.sector < target) {

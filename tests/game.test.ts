@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { botInput, botResolvePending } from '../src/game/bot';
-import { MAX_PASSIVES } from '../src/game/content/passives';
+import { MAX_PASSIVES, MAX_RELICS, RELIC_IDS } from '../src/game/content/passives';
+import { REFITS, REFIT_IDS } from '../src/game/content/refits';
 import { MAX_WEAPONS, WEAPON_IDS } from '../src/game/content/weapons';
+import { DAWN } from '../src/game/dawn';
 import { makeRunConfig, weaponPoolForRank } from '../src/game/runconfig';
 import { computeStats, xpForLevel } from '../src/game/stats';
 import type { ControlInput, PassiveId } from '../src/game/types';
-import { applyOffer, availableEvolutions, generateOffers, offerKey } from '../src/game/upgrades';
+import { applyOffer, availableEvolutions, generateOffers, offerCandidates, offerKey } from '../src/game/upgrades';
 import { DASH_TIME, MAX_ENEMIES, World } from '../src/game/world';
 
 const DT = 1 / 60;
@@ -73,15 +75,63 @@ describe('upgrade offers', () => {
 
   it('falls back to bonus cards when the build is complete', () => {
     const w = newWorld(3, 1);
+    const finish = (): void => {
+      for (const wp of w.build.weapons) {
+        wp.level = 5;
+        wp.evolved = true;
+        wp.refits = REFIT_IDS.filter((id) => REFITS[id].weapon === wp.id);
+      }
+    };
     for (const id of ['orbit', 'nova', 'arc'] as const) w.addWeapon(id);
-    for (const wp of w.build.weapons) {
-      wp.level = 5;
-      wp.evolved = true;
-    }
+    finish();
+    // Nova and Arc fuse; the mount that frees takes the last weapon of rank 1, and that one finds its match too.
+    applyOffer(w, { kind: 'fuse', id: 'thunderhead' }, 0);
+    w.addWeapon('disc');
+    finish();
+    applyOffer(w, { kind: 'fuse', id: 'carousel' }, 0);
+    expect(w.build.fusions).toHaveLength(2);
     for (const id of ['power', 'amp', 'crit', 'thrusters'] as PassiveId[]) w.build.passives[id] = 5;
     w.refreshStats();
-    const offers = generateOffers(w, 3);
-    expect(offers.map((o) => o.kind).sort()).toEqual(['cores', 'heal', 'score']);
+    for (let i = 0; i < 30; i++) {
+      const offers = generateOffers(w, 3, false, 0);
+      expect(offers).toHaveLength(3);
+      expect(new Set(offers.map(offerKey)).size).toBe(3);
+      expect(offers[0]!.kind).toBe('tune');
+      for (const o of offers) expect(['tune', 'heal', 'cores', 'score']).toContain(o.kind);
+    }
+  });
+
+  it('does not deal a card that nothing on board would feel', () => {
+    const w = newWorld(3, 12);
+    const dealt = (): boolean => offerCandidates(w, false).some((c) => offerKey(c.offer) === 'passive:velocity');
+    w.build.weapons.length = 0;
+    w.addWeapon('nova');
+    w.addWeapon('orbit');
+    expect(dealt()).toBe(false);
+    w.addWeapon('seeker');
+    expect(dealt()).toBe(true);
+    // Whoever has it already can finish it.
+    w.build.passives.velocity = 1;
+    w.build.weapons.pop();
+    expect(dealt()).toBe(true);
+  });
+
+  it('tuning cards stack without limit', () => {
+    const w = newWorld(3, 1);
+    const { damage, maxHp } = w.stats;
+    for (let i = 0; i < 10; i++) applyOffer(w, { kind: 'tune', id: 'guns', size: 1 }, 0);
+    applyOffer(w, { kind: 'tune', id: 'hull', size: 1 }, 0);
+    expect(w.stats.damage).toBeCloseTo(damage * 1.4);
+    expect(w.stats.maxHp).toBe(maxHp + 8);
+    expect(w.build.tunes).toEqual({ guns: 10, hull: 1 });
+  });
+
+  it('stops offering relics once every slot is taken', () => {
+    const w = newWorld(3, 10);
+    const relics = (cache: boolean) => offerCandidates(w, cache, 0).filter((c) => c.offer.kind === 'relic').length;
+    expect(relics(true)).toBe(RELIC_IDS.length);
+    w.build.relics = RELIC_IDS.slice(0, MAX_RELICS);
+    expect(relics(false) + relics(true)).toBe(0);
   });
 });
 
@@ -190,9 +240,14 @@ describe('world simulation', () => {
     w.player.invuln = 0;
     w.hurtPlayer(9999, w.player.x + 1, w.player.y);
     expect(w.player.alive).toBe(true);
-    expect(w.gameOver).toBe(false);
+    expect([w.gameOver, w.engine]).toEqual([false, null]);
     w.player.invuln = 0;
     w.hurtPlayer(9999, w.player.x + 1, w.player.y);
+    // Nothing left to revive with: the engine goes, and if nobody fetches it, so does the run.
+    expect([w.gameOver, w.engine !== null]).toEqual([false, true]);
+    w.engine!.x += 999;
+    w.engine!.t = 99;
+    w.update(DT, still);
     expect(w.gameOver).toBe(true);
   });
 
@@ -240,7 +295,7 @@ describe('regressions from code review', () => {
   it('each evolved lance beam hits an enemy at most once', () => {
     const w = new World(makeRunConfig({ seed: 7, rank: 10 }));
     quiet(w);
-    w.build.weapons = [{ id: 'lance', level: 5, evolved: true, timer: 0, phase: 0 }];
+    w.build.weapons = [{ id: 'lance', level: 5, evolved: true, refits: [], timer: 0, phase: 0 }];
     w.refreshStats();
     w.player.invuln = 1e9;
     const e = w.spawnEnemy('brute', w.player.x + 25, w.player.y + 25)!;
@@ -319,10 +374,20 @@ describe('galaxy sectors', () => {
     w.events.length = 0;
     w.update(DT, still);
     expect(w.sector).toBe(2);
+    // The last one is left with the first tick after the light that breaks at 10:00 has settled: whoever flies on sees it go.
     w.time = 600;
+    w.events.length = 0;
     w.update(DT, still);
-    expect(w.sector).toBe(3);
-    w.update(DT, still);
-    expect(w.sector).toBe(3);
+    while (w.dawn > 0) {
+      expect(w.sector).toBe(2);
+      w.update(DT, still);
+    }
+    expect(w.time).toBeCloseTo(600 + DAWN.for, 1);
+    expect(w.sector).toBe(2);
+    for (let i = 0; i < 2; i++) {
+      w.update(DT, still);
+      expect(w.sector).toBe(3);
+    }
+    expect(w.events.filter((e) => e.t === 'sector')).toEqual([{ t: 'sector', index: 3 }]);
   });
 });

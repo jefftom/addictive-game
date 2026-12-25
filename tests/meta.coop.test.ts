@@ -91,7 +91,7 @@ describe('save v2 (co-op)', () => {
     expect(m.stats.bestScore).toBe(54321);
     expect(m.daily.best['2026-10-01']).toBe(900);
     expect(m.history).toHaveLength(1);
-    expect(m.story).toEqual({ introSeen: true, logUnlocked: ['first_light'], logSeen: [], quipHistory: ['a'] });
+    expect(m.story).toEqual({ introSeen: true, logUnlocked: ['first_light'], logSeen: [], quipHistory: ['a'], told: [], last: null, duels: {} });
     expect(m.coop).toEqual({ runs: 0, victories: 0, best: {}, revives: 0, lastRoster: [] });
   });
 
@@ -102,10 +102,10 @@ describe('save v2 (co-op)', () => {
         victories: -2,
         best: { 2: 5000, 5: 99, 3: 'x', 4: 120.7 },
         revives: 'lots',
-        lastRoster: [{ device: 'kbA', ship: 'tempest' }, { device: 'kbB', ship: 'nope' }, null, { ship: 'spark' }],
+        lastRoster: [{ device: 'kbA', ship: 'tempest', name: ' <b>Ada</b> of the long names' }, { device: 'pad0', ship: 'spark', name: 7 }, { device: 'kbB', ship: 'nope' }, null, { ship: 'spark' }],
       },
     });
-    expect(m.coop).toEqual({ runs: 3, victories: 0, best: { '2': 5000, '4': 120 }, revives: 0, lastRoster: [{ device: 'kbA', ship: 'tempest' }] });
+    expect(m.coop).toEqual({ runs: 3, victories: 0, best: { '2': 5000, '4': 120 }, revives: 0, lastRoster: [{ device: 'kbA', ship: 'tempest', name: 'bAda/b of th' }, { device: 'pad0', ship: 'spark' }] });
     expect(migrate({ coop: 'garbage' }).coop.runs).toBe(0);
   });
 

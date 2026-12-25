@@ -1,3 +1,5 @@
+import type { Assist } from '../types';
+
 /**
  * Local co-op tuning. Every N = 1 multiplier is exactly 1, so applying the row
  * in solo is free (x * 1 === x in IEEE-754) and solo play stays bit-identical.
@@ -22,17 +24,25 @@ export interface CoopScaling {
 }
 
 // Tuned after 95b6d05 with harness 9100a10: 48 seeds/block, 3P/4P Warden 35/34 of 48 (held-out 30/38); caveats in docs/verification/04-balance.md.
+// Hull rows raised once ultimates, signals and cache jackpots arrived: a squad shares every one of them.
 export const COOP_SCALING: Record<1 | 2 | 3 | 4, CoopScaling> = {
   1: { spawn: 1, hp: 1, bossHp: 1, xpReq: 1, eliteEvery: 1, surge: 1, opening: 1, maxEnemies: 420 },
-  2: { spawn: 1.6, hp: 1.3, bossHp: 1.9, xpReq: 1.6, eliteEvery: 0.8, surge: 1.35, opening: 1.5, maxEnemies: 500 },
-  3: { spawn: 2.15, hp: 1.95, bossHp: 3.6, xpReq: 2.15, eliteEvery: 0.68, surge: 1.65, opening: 2, maxEnemies: 560 },
-  4: { spawn: 2.6, hp: 2.55, bossHp: 6.2, xpReq: 2.25, eliteEvery: 0.6, surge: 1.9, opening: 2.4, maxEnemies: 597 },
+  2: { spawn: 1.6, hp: 1.6, bossHp: 2.5, xpReq: 1.6, eliteEvery: 0.8, surge: 1.35, opening: 1.5, maxEnemies: 500 },
+  3: { spawn: 2.15, hp: 2.4, bossHp: 4.5, xpReq: 2.15, eliteEvery: 0.68, surge: 1.65, opening: 2, maxEnemies: 560 },
+  4: { spawn: 2.6, hp: 3.2, bossHp: 7, xpReq: 2.25, eliteEvery: 0.6, surge: 1.9, opening: 2.4, maxEnemies: 597 },
 };
 
 export const coopScaling = (n: number): CoopScaling =>
   COOP_SCALING[Math.min(4, Math.max(1, Math.floor(n))) as 1 | 2 | 3 | 4];
 
 export const MAX_PLAYERS = 4;
+/** Helping hand, per pilot: the share of a hit that lands. For younger siblings, tired thumbs and first evenings. */
+export const ASSIST: readonly { name: string; taken: number }[] = [
+  { name: 'Off', taken: 1 },
+  { name: 'A little', taken: 0.6 },
+  { name: 'A lot', taken: 0.3 },
+];
+export const toAssist = (v: unknown): Assist => (v === 1 || v === 2 ? v : 0);
 /** Co-op start positions: x = (i - (n - 1) / 2) * SPAWN_SPACING. */
 export const SPAWN_SPACING = 70;
 /** A teammate this close to a downed pilot revives them. */

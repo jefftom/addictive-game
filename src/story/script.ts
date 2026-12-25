@@ -20,14 +20,17 @@ export type Speaker = '@pilot' | '@ai' | '@villain' | string;
 export interface Line { speaker: Speaker; text: string }
 export interface CharacterDef { id: string; name: string; role: string; color: string; glyph: string; voice: string }
 export type BarkTrigger =
-  | 'run_start' | 'daily_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
+  | 'run_start' | 'daily_start' | 'coffee_start' | 'back' | 'lantern_start' | 'row_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
-  | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive'
-  | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive';
+  | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive' | 'overboard' | 'caught'
+  | 'bell' | 'idle' | 'lastcall' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
+  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'fusion' | 'tag' | 'grown' | 'thrown' | 'route' | 'sulk' | 'strike' | 'parade' | 'volley'
+  | 'paw' | 'wx_gas' | 'wx_sinkhole' | 'wx_thunder' | 'flashover' | 'charged';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
-export type BossId = 'warden' | 'hydra' | 'voidheart';
-export const BOSS_IDS: readonly BossId[] = ['warden', 'hydra', 'voidheart'];
+export type BossId = 'warden' | 'hydra' | 'voidheart' | 'loom' | 'magpie' | 'metronome' | 'facetius';
+/** Keepers first, then their understudies, each in gate order. */
+export const BOSS_IDS: readonly BossId[] = ['warden', 'hydra', 'voidheart', 'loom', 'magpie', 'metronome', 'facetius'];
 export interface LogbookEntry { id: string; title: string; unlock: { kind: 'runs' | 'boss' | 'rank' | 'victory' | 'combo' | 'time' | 'ship' | 'coop'; value: number | string }; text: string }
 export interface StoryScript {
   fleetName: string;
@@ -44,6 +47,8 @@ export interface StoryScript {
   pilotBarks: Record<string, Partial<Record<BarkTrigger, Line[]>>>;
   gameOver: Line[];
   victory: { title: string; paragraphs: string[] };
+  /** The same, after a Coffee Break. */
+  victoryShort: { title: string; paragraphs: string[] };
   overtime: Line[];
   logbook: LogbookEntry[];
 }
@@ -85,6 +90,16 @@ export const STORY: StoryScript = {
       className: 'Whisper-class stealth raider',
       shipName: 'the Definitely Not Here',
       blurb: 'Two dashes, homing seekers, and a stealth field that is mostly lights-off.',
+    },
+    carton: {
+      className: 'Box',
+      shipName: 'the Cardboard Box',
+      blurb: 'It arrived with a spare engine in it. Now it has a pilot in it. Nobody is asking.',
+    },
+    tug: {
+      className: 'Trundle-class salvage tug',
+      shipName: 'the Wide Load',
+      blurb: 'Tows a wrecking ball called Gerald. Swing him by flying. Apologise afterwards.',
     },
   },
 
@@ -146,6 +161,14 @@ export const STORY: StoryScript = {
       voice: 'whispers everything, so only ever speaks in lowercase. thinks nobody sees him.',
     },
     {
+      id: 'wallop',
+      name: 'Captain Winifred Wallop',
+      role: 'Captain of the Wide Load (tug)',
+      color: '#d2ff7a',
+      glyph: '⚭',
+      voice: 'Painfully polite. Apologises to everything Gerald (the ball) hits. Leaves a note.',
+    },
+    {
       id: 'warden',
       name: 'The Warden',
       role: 'Keeper of the First Gate (gate fortress)',
@@ -168,6 +191,30 @@ export const STORY: StoryScript = {
       color: '#9d4dff',
       glyph: '♥',
       voice: 'Smothering hive-mom. Drones are "my babies". Facetius is "Sweet Prism".',
+    },
+    {
+      id: 'loom',
+      name: 'Madame Loom',
+      role: 'Wardrobe mistress of the Lattice (needle-wheel); understudy at the First Gate',
+      color: '#ff5f9e',
+      glyph: '✂',
+      voice: 'Imperious costume designer. Judges your outfit, then alters it. Calls everyone darling.',
+    },
+    {
+      id: 'magpie',
+      name: 'The Magpie',
+      role: 'Auctioneer of stolen things (raider); understudy to the Hydra',
+      color: '#ffb52e',
+      glyph: '❖',
+      voice: 'Fast-talking auctioneer. Everything it sees is already sold. To itself.',
+    },
+    {
+      id: 'metronome',
+      name: 'The Metronome',
+      role: 'Conductor of the Storm (percussion dreadnought); understudy to the Void Heart',
+      color: '#e04dff',
+      glyph: '♩',
+      voice: 'Grand maestro. Counts out loud. Can forgive violence, but never bad timing.',
     },
     {
       id: 'gauge',
@@ -201,6 +248,14 @@ export const STORY: StoryScript = {
       glyph: 'ω',
       voice: 'Mrrp. Subtitled. Knocks things off consoles at the most dramatic moment.',
     },
+    {
+      id: 'captain_biscuit',
+      name: 'Captain Biscuit',
+      role: 'Captain of the Cardboard Box (carton); promoted by Biscuit',
+      color: '#ffe9c4',
+      glyph: 'ω',
+      voice: 'Mrrp. Subtitled. Outranks everybody and has always known it.',
+    },
   ],
 
   pilots: {
@@ -209,6 +264,8 @@ export const STORY: StoryScript = {
     tempest: 'hotwire',
     bastion: 'rampart',
     phantom: 'nocturne',
+    carton: 'captain_biscuit',
+    tug: 'wallop',
   },
   aiId: 'wink',
   villainId: 'facetius',
@@ -331,6 +388,91 @@ export const STORY: StoryScript = {
         { speaker: V, text: 'THE STORM HAS A HEART AND THE HEART HAS A RULE: NOBODY SHOOTS HER BABIES.' },
       ],
     },
+    loom: {
+      intro: [
+        { speaker: V, text: 'THE WARDEN HAS CALLED IN SICK. TONIGHT THE GATE IS PLAYED BY MY WARDROBE.' },
+        { speaker: 'loom', text: 'Darling. Who dressed you? No, do not tell me. I shall take you in at the sides.' },
+        { speaker: P, text: 'Steady, crew. Mind the needles... and walk with the turn.' },
+      ],
+      half: [
+        { speaker: 'loom', text: 'You have ripped my SEAMS! Fine! Four needles! We are doing this in haste!' },
+        { speaker: SCI, text: 'She has added a needle. Recommend being where the needles are not.' },
+        { speaker: ENG, text: 'She hemmed the port wing, Captain! ...It does look better, though!' },
+      ],
+      defeat: [
+        { speaker: 'loom', text: 'Unravelled... by someone in THAT colour... tell them it was the lighting...' },
+        { speaker: AI, text: 'Loom down! She really came apart at the end. Sew what? 10/10.' },
+        { speaker: COM, text: 'She left us a card! It says "dry clean only"!' },
+      ],
+      victoryTaunt: [
+        { speaker: 'loom', text: 'A quick alteration, darling. You were one ship. Now you are several.' },
+        { speaker: V, text: 'SNIP SNIP. THE LIGHT IS CUT TO FIT. THAT RHYMES IF YOU ARE KIND ABOUT IT.' },
+      ],
+    },
+    magpie: {
+      intro: [
+        { speaker: COM, text: 'Captain, someone is selling our own shards back to us! Live!' },
+        { speaker: 'magpie', text: 'Lot one! One small ship, barely used! Do I hear mine? Mine! SOLD, to me!' },
+        { speaker: ENG, text: "That bird's nicking the shards! Crack it open and they're ours again!" },
+      ],
+      half: [
+        { speaker: 'magpie', text: 'Water damage! Fire damage! Priced to move! Everything must go! Not THAT!' },
+        { speaker: V, text: 'MAGPIE! IS THAT MY SPARE CROWN? WE DISCUSSED THIS! AT LENGTH!' },
+        { speaker: 'magpie', text: 'Vintage crown, one careful overlord! Going twice!' },
+      ],
+      defeat: [
+        { speaker: 'magpie', text: 'Going once... going twice... oh. Oh, it is me. I am going.' },
+        { speaker: SCI, text: 'It contained everything it ever took. Also eleven of my pencils.' },
+        { speaker: AI, text: 'Bird in the hand! Or in the net. Or in forty pieces. 9/10.' },
+      ],
+      victoryTaunt: [
+        { speaker: 'magpie', text: 'Sold as seen! No refunds! Lot two: the captain\'s chair, slightly warm!' },
+        { speaker: V, text: 'FINDERS KEEPERS, LOSERS WEEPERS. I WROTE THAT. NOBODY CHECK.' },
+      ],
+    },
+    metronome: {
+      intro: [
+        { speaker: V, text: 'MOTHER IS AT HER BOOK CLUB. MAESTRO! PLAY THEM OUT!' },
+        { speaker: 'metronome', text: 'From the top. And ONE, and two, and three, and... who is dragging? YOU.' },
+        { speaker: P, text: 'Listen to it, crew. There is a gap in every bar. We dance... in the gap.' },
+      ],
+      half: [
+        { speaker: 'metronome', text: 'You are RUSHING. Very well. Allegro! Let us all suffer at the proper speed!' },
+        { speaker: SCI, text: 'Tempo up 30%. My pulse has matched it. I have asked it to stop.' },
+        { speaker: AI, text: 'I could make a pun here, but the timing has to be... now! No. Now!' },
+      ],
+      defeat: [
+        { speaker: 'metronome', text: 'And... rest. That was not terrible. Do not let it go to your heads.' },
+        { speaker: V, text: 'THE MUSIC STOPPED. WHY HAS THE MUSIC STOPPED? I WAS HUMMING!' },
+        { speaker: COM, text: 'Captain, half the enemy fleet is applauding! They cannot help it!' },
+      ],
+      victoryTaunt: [
+        { speaker: 'metronome', text: 'You came in early and you left early. See me after class.' },
+        { speaker: V, text: 'TICK, TOCK, THE LIGHT GOES DARK. IT DOES NOT RHYME. IT IS JAZZ.' },
+      ],
+    },
+    facetius: {
+      intro: [
+        { speaker: 'facetius', text: 'STOP THE WAR! IT IS FINISHED! FOUR HUNDRED VERSES! ABOUT YOU! SIT DOWN!' },
+        { speaker: SCI, text: 'He is reading aloud, Captain. Lines that rhyme break in the same place.' },
+        { speaker: P, text: 'Then hold on, crew. We are going to fly... between the lines.' },
+      ],
+      half: [
+        { speaker: 'facetius', text: 'YOU ARE NOT EVEN TAKING NOTES! FINE! LIMERICKS! YOU DID THIS!' },
+        { speaker: AI, text: 'Five lines, two rhymes, no mercy! This is a-verse-ary level poetry!' },
+        { speaker: ENG, text: 'Go right through the words, Captain! He hates being interrupted!' },
+      ],
+      defeat: [
+        { speaker: 'facetius', text: 'FINE. IT DOES NOT RHYME. NOTHING RHYMES WITH SHARD. I LOOKED EVERYWHERE.' },
+        { speaker: SCI, text: 'Guard. Starred. Avant-garde. I wrote them down for you. Some time ago.' },
+        { speaker: 'facetius', text: 'AVANT-GARDE. OH. OH, THAT IS GOOD. MAY I KEEP THE STICKY NOTE?' },
+        { speaker: COM, text: 'Captain, he sent us his crown! There is a thank-you card! It rhymes!' },
+      ],
+      victoryTaunt: [
+        { speaker: 'facetius', text: 'THEY STAYED UNTIL THE END! THEIR END, I MEAN. IT STILL COUNTS!' },
+        { speaker: 'facetius', text: 'A STANDING OVATION! OR AN EXPLOSION. I SHALL PUT DOWN OVATION.' },
+      ],
+    },
   },
 
   barks: {
@@ -347,6 +489,37 @@ export const STORY: StoryScript = {
       { speaker: SCI, text: 'Daily Run parameters received. Regulation 1: do your best.' },
       { speaker: AI, text: 'Daily Run! Everyone gets the same storm. A shard experience!' },
       { speaker: V, text: 'EACH DAY YOU COME. EACH DAY YOU FALL. ONE POEM WILL DO FOR ALL.' },
+    ],
+    back: [
+      { speaker: AI, text: 'Welcome back! Nobody touched anything. Except Biscuit. 8/10.' },
+      { speaker: COM, text: "You're BACK! I held the pause button the WHOLE time!" },
+      { speaker: SCI, text: 'We held position. It was very quiet. I recommend it.' },
+      { speaker: ENG, text: 'I kept Mabel warm for you, Captain! And she kept my soup warm!' },
+      { speaker: V, text: 'AH. YOU RETURN. I WAS NOT WAITING. I WAS STANDING HERE ANYWAY.' },
+      { speaker: CAT, text: "Mrrp. (Biscuit was in the captain's seat. Biscuit is leaving. Slowly.)" },
+    ],
+    coffee_start: [
+      { speaker: ENG, text: 'Four minutes, Captain! I have put the kettle on! Race you!' },
+      { speaker: SCI, text: 'Regulation 11: a break lasts as long as the tea stays warm.' },
+      { speaker: AI, text: 'Quick storm! Same aliens, less waiting. Rather like toast. 9/10.' },
+      { speaker: COM, text: 'Told the armada we have a kettle on. They said they would hurry!' },
+      { speaker: V, text: 'FOUR MINUTES?! MY PROLOGUE ALONE TAKES SIX!' },
+    ],
+    row_start: [
+      { speaker: ENG, text: "All seven? In one go? I'll put out more chairs, Captain!" },
+      { speaker: SCI, text: 'Regulation 7: captains will be fought in single file. No pushing.' },
+      { speaker: AI, text: 'Seven captains, one clock. Speed dating, but everyone is cross! 7/10.' },
+      { speaker: COM, text: 'They are all in the corridor, Captain! They took numbers!' },
+      { speaker: P, text: 'Seven captains... one ship. Please form an orderly... queue.' },
+      { speaker: V, text: 'A QUEUE?! AN OVERLORD DOES NOT QUEUE! ...IS IT MOVING, AT LEAST?' },
+    ],
+    lantern_start: [
+      { speaker: ENG, text: "Lantern Week! I've hung lights on Mabel! She's purring, Captain!" },
+      { speaker: SCI, text: 'Regulation 24: every hull wears a hat. I knitted. Do not mention it.' },
+      { speaker: AI, text: 'Snow. In space. I checked the science and it said shhh. 10/10.' },
+      { speaker: COM, text: 'I sent the armada a card! They sent one back! It is only a bit on fire!' },
+      { speaker: P, text: 'Lanterns lit, crew. Somewhere out there... somebody is looking for one.' },
+      { speaker: V, text: 'WHO PUT A HAT ON MY FLAGSHIP?! ...NO. LEAVE IT. IT IS SLIMMING.' },
     ],
     first_kill: [
       { speaker: AI, text: 'First kill! That drone got a crystal-clear message. 7/10.' },
@@ -448,12 +621,114 @@ export const STORY: StoryScript = {
       { speaker: AI, text: 'Gold-plated bad guy! My bling-dar says: pop it for loot.' },
       { speaker: V, text: 'BEHOLD MY ELITE, RIMMED IN GOLD! ITS FACETS: MANY. ITS TEMPER: BOLD.' },
     ],
+    rout: [
+      { speaker: SCI, text: 'Commander destroyed. Its escort has stopped following orders.' },
+      { speaker: V, text: 'WHO WILL COMMAND THEM NOW? NOT ME! I DELEGATE!' },
+      { speaker: COM, text: "They're scattering! It's chaos over there! I can hear them arguing!" },
+    ],
+    sig_beacon: [
+      { speaker: COM, text: 'Distress beacon! Someone is calling! It is so nice to be called!' },
+      { speaker: SCI, text: 'Beacon located. Stand in the circle. That is the whole plan.' },
+      { speaker: P, text: 'A light in the dark, crew. We go to it... and we stay.' },
+      { speaker: AI, text: 'Beacon ahead! Hold the circle. Like yoga, but with lasers.' },
+    ],
+    sig_hunt: [
+      { speaker: COM, text: 'Kill order from Command! They underlined it! Twice!' },
+      { speaker: SCI, text: 'Quota received. Destroy that many. Then stop. Or do not.' },
+      { speaker: V, text: 'A QUOTA? ON MY LATTICE? HOW DARE YOU COUNT US!' },
+      { speaker: AI, text: "Kill order! I'll keep count. I am, like, 80% calculator." },
+    ],
+    sig_meteors: [
+      { speaker: SCI, text: 'Meteors inbound. The circles are where not to be.' },
+      { speaker: ENG, text: "Big rocks! Mabel hates big rocks! Mind the circles, Captain!" },
+      { speaker: V, text: 'EVEN THE SKY THROWS THINGS AT YOU! I DID NOT ASK IT TO!' },
+      { speaker: AI, text: 'Rock concert! Do not stand at the front.' },
+    ],
+    sig_slipstream: [
+      { speaker: ENG, text: 'A slipstream! Open her up, Captain! Mabel was BORN for this!' },
+      { speaker: SCI, text: 'Gates ahead. Fly through them. In order. Quickly.' },
+      { speaker: AI, text: 'Free speed! Follow the purple arrows. Arrows never lie.' },
+      { speaker: COM, text: "A racing lane opened up! I'll do the commentary! Vroom!" },
+    ],
+    sig_courier: [
+      { speaker: COM, text: 'Loot Courier! It is carrying everything and it looks nervous!' },
+      { speaker: AI, text: 'Piggy bank with engines at large! Crack it open!' },
+      { speaker: V, text: 'THAT COURIER CARRIES MY PRIVATE JEWELS! DO NOT LOOK AT IT!' },
+      { speaker: SCI, text: 'Unarmed courier. Very full. Leaving shortly. Hurry.' },
+    ],
+    sig_pod: [
+      { speaker: COM, text: 'A pod! Frozen solid! Someone is KNOCKING from the inside!' },
+      { speaker: SCI, text: 'Pod in crystal. Dash through it. Repeat until friend.' },
+      { speaker: ENG, text: "There's somebody in that rock! Ram it, Captain! Gently! But RAM it!" },
+      { speaker: AI, text: 'Life sign in the crystal! Dash through it and say hi!' },
+    ],
+    jackpot: [
+      { speaker: AI, text: 'Jackpot! Statistically you should be crying right now! I am!' },
+      { speaker: COM, text: 'There were MORE boxes in the box! Best box!' },
+      { speaker: SCI, text: 'One cache. Several upgrades. The packing is illegal and I respect it.' },
+    ],
+    fusion: [
+      { speaker: ENG, text: 'Two guns, one mount! It holds as long as nobody asks what the glue—' },
+      { speaker: COM, text: 'They got MARRIED! I always carry confetti! It is FINALLY time!' },
+      { speaker: SCI, text: 'Both weapons now share a mount, a power line and an opinion.' },
+      { speaker: AI, text: 'They said never let those two touch! So I did! 10/10!' },
+      { speaker: V, text: 'TWO WEAPONS IN ONE? WHO IS YOUR SUPPLIER? ASKING FOR A FOE!' },
+    ],
+    tag: [
+      { speaker: COM, text: 'You did it at the SAME TIME! I saw it! I am telling EVERYONE!' },
+      { speaker: ENG, text: 'That rope is rated for one ton! That is a LOT more than—' },
+      { speaker: SCI, text: 'Two ultimates, one rope. The manual says "please do not".' },
+      { speaker: AI, text: 'Teamwork! It makes the scream work! 9/10!' },
+      { speaker: V, text: 'TWO ON ONE? THAT IS CHEATING! WHERE IS MY ROPE?' },
+    ],
+    // Gerald, the Wide Load's wrecking ball, has put on weight.
+    grown: [
+      { speaker: 'wallop', text: "Oh, Gerald. You'll spoil your dinner. So sorry, everyone!" },
+      { speaker: ENG, text: 'Is that ball BIGGER? I only greased the CHAIN, Captain!' },
+      { speaker: SCI, text: 'Gerald has gained two tons. He is mostly triangles now.' },
+      { speaker: AI, text: 'Gerald is on a roll! He is also on a chain. 8/10.' },
+      { speaker: V, text: 'THAT BALL IS WEARING MY SOLDIERS! MAKE IT TAKE THEM OFF!' },
+      { speaker: 'wallop', text: "He's a growing lad! I'm terribly sorry about the growing!" },
+    ],
+    thrown: [
+      { speaker: 'wallop', text: 'Oh dear. That was rather a lot of you. My apologies, all!' },
+      { speaker: 'wallop', text: "Gerald says hello! He only knows the one way, I'm afraid." },
+      { speaker: ENG, text: 'ONE THROW! Best thing I ever welded to anything!' },
+      { speaker: COM, text: 'I had to turn the volume down for that one. Again, please!' },
+      { speaker: SCI, text: 'Fascinating. They are now one layer thick.' },
+      { speaker: V, text: 'WHO PARKS A BALL IN MY ARMADA? AT THAT SPEED?' },
+    ],
+    resonance: [
+      { speaker: SCI, text: 'Your relics are resonating. That is either a synergy or a fire.' },
+      { speaker: AI, text: 'Those two relics are getting along! Should we give them a moment?' },
+      { speaker: V, text: 'THOSE WERE KEPT IN SEPARATE VAULTS FOR A REASON!' },
+    ],
+    sig_won: [
+      { speaker: COM, text: 'Signal answered! They said thank you! I said YOU ARE WELCOME!' },
+      { speaker: SCI, text: 'Objective complete. Reward issued. Paperwork waived.' },
+      { speaker: AI, text: 'Side quest done! Main quest still very much on fire.' },
+      { speaker: P, text: 'We answered the call, crew. We always... pick up.' },
+    ],
+    sig_lost: [
+      { speaker: COM, text: "Signal lost... It's okay. They'll call back. They always do." },
+      { speaker: SCI, text: 'Opportunity expired. Morale impact: minor. Snack budget: same.' },
+      { speaker: V, text: 'TOO SLOW! I WOULD CLAP, BUT I HAVE FACETS, NOT HANDS!' },
+    ],
     surge: [
       { speaker: COM, text: 'Red alert! Redder than usual! Everything is incoming!' },
       { speaker: SCI, text: "Massive surge. Sensors read 'a LOT'. That is all they say." },
       { speaker: V, text: 'RISE, MY LATTICE! SURGE AND SHINE! EVERY FACET, FALL IN LINE!' },
       { speaker: ENG, text: 'If they all hit at once, Mabel is going to be very upset!' },
       { speaker: P, text: 'They come in waves, crew. Then so shall we... a bigger wave.' },
+    ],
+    lastcall: [
+      { speaker: SCI, text: 'Thirty seconds, Captain. I have checked it on three clocks.' },
+      { speaker: AI, text: 'Half a minute to go. Suspense: 10/10. Would hold breath again.' },
+      { speaker: ENG, text: "Thirty seconds, Mabel! Just thirty more! That's nothing, darling!" },
+      { speaker: COM, text: 'I can see the light! It is behind you! I mean above! It is nearly here!' },
+      { speaker: V, text: 'THIRTY SECONDS? NONSENSE. I HAVE FORTY MORE VERSES.' },
+      { speaker: CAT, text: 'Mrrp. (Biscuit is standing up for this.)' },
+      { speaker: P, text: 'Half a minute, crew. We have held longer than that.' },
     ],
     boss_half: [
       { speaker: SCI, text: 'Boss hull at 50%. Its dramatic music remains at 100%.' },
@@ -468,6 +743,27 @@ export const STORY: StoryScript = {
       { speaker: COM, text: "The whole fleet is cheering! I can hear it! It's SO loud!" },
       { speaker: V, text: 'A NEW RECORD? I AM NOT IMPRESSED. I AM SLIGHTLY IMPRESSED.' },
       { speaker: CAT, text: 'Mrrp. (Biscuit is unimpressed. Biscuit is secretly impressed.)' },
+    ],
+    overboard: [
+      { speaker: ENG, text: "MABEL! That's MABEL out there, Captain! CATCH HER!" },
+      { speaker: ENG, text: "She's never been outside before! Go and GET her, Captain!" },
+      { speaker: AI, text: 'The engine has left the ship. The ship is now a 2/10.' },
+      { speaker: SCI, text: 'Regulation 1, Captain: the engine goes inside the ship.' },
+      { speaker: V, text: 'YOU DROPPED SOMETHING, CAPTAIN. NO, NO. LEAVE IT.' },
+    ],
+    caught: [
+      { speaker: ENG, text: "Got her! She's cold, she's cross, she's PERFECT! Go, go, go!" },
+      { speaker: ENG, text: 'Mabel, NEVER do that again! ...She says she might!' },
+      { speaker: AI, text: 'Engine caught. Engine fitted upside down. Still 9/10.' },
+      { speaker: SCI, text: 'Engine recovered. The warranty, sadly, was not.' },
+      { speaker: V, text: 'YOU PUT IT BACK IN? IS THAT ALLOWED? IS THAT ALLOWED?!' },
+    ],
+    bell: [
+      { speaker: COM, text: "We've got the BELL back! Can I ring it? I'm ringing it!" },
+      { speaker: ENG, text: "She's HOME! Not a scratch! Some scratches! Mabel's crying oil!" },
+      { speaker: AI, text: 'One bell, slightly used. It smells of villain. 9/10.' },
+      { speaker: SCI, text: "The bell is aboard. We can stop shouting 'ding' at lunchtime." },
+      { speaker: V, text: 'THAT WAS A GIFT! TO US! FROM YOU! YOU WERE NOT USING IT!' },
     ],
     revive: [
       { speaker: ENG, text: "Jump-start! She LIVES! Mabel's back, Captain!" },
@@ -490,6 +786,77 @@ export const STORY: StoryScript = {
       { speaker: SCI, text: 'Mission complete. Continuing anyway. Irregular. I love it.' },
       { speaker: V, text: 'TEN MINUTES? FINE. OVERTIME! MANDATORY! UNPAID!' },
       { speaker: P, text: 'The battle is won, crew... but the speech... continues.' },
+    ],
+    route: [
+      { speaker: AI, text: 'Course laid in! I picked it for the scenery! And the danger!' },
+      { speaker: SCI, text: 'New heading. The brochure lists one benefit and one problem.' },
+      { speaker: ENG, text: 'Jump gate! Hold on to your tea! ...That was my tea.' },
+      { speaker: COM, text: 'The gate says "no returns"! It says it very politely!' },
+      { speaker: V, text: 'THAT GATE IS FOR RESIDENTS. DO YOU HAVE A PERMIT? DO THEY?' },
+    ],
+    strike: [
+      { speaker: ENG, text: 'STRIKE! Did you see that?! I lost my hat! I do not own a hat!' },
+      { speaker: AI, text: 'Captain bowls a perfect ice ball! Pun quality: 10/10!' },
+      { speaker: SCI, text: 'One comet. Many regrets. None of them ours.' },
+      { speaker: COM, text: 'They all fell over at once! That was very tidy of them!' },
+      { speaker: V, text: 'THAT WAS AN ANTIQUE COMET! I HAD PLANS FOR THAT COMET!' },
+    ],
+    parade: [
+      { speaker: COM, text: 'They practised that! You could TELL they practised that!' },
+      { speaker: SCI, text: 'They arrived in formation. They are leaving in several.' },
+      { speaker: AI, text: 'Alien marching band: disbanded! Choreography: 3/10!' },
+      { speaker: ENG, text: 'All of them! In one go! Oh, that is SATISFYING!' },
+      { speaker: V, text: 'WE REHEARSED THAT ALL WEEK! THERE WERE GOING TO BE FLAGS!' },
+    ],
+    volley: [
+      { speaker: ENG, text: "It's coming back! Hit it again! Hit it aga— HA! Love this game!" },
+      { speaker: SCI, text: 'A rally with a hostile vessel. Score: us, several. Them, dented.' },
+      { speaker: AI, text: 'Game, set and mothership! Keep swinging, Captain!' },
+      { speaker: V, text: 'STOP HITTING IT BACK! THAT IS NOT IN THE RULES! I WROTE THE RULES!' },
+    ],
+    paw: [
+      { speaker: COM, text: 'Paw prints! On the OUTSIDE of the hull! How did— who let— HOW?' },
+      { speaker: SCI, text: 'Unidentified print on the hull. Four toes. I have a suspect.' },
+      { speaker: AI, text: 'A clue! The suspect is asleep on the evidence. 8/10.' },
+      { speaker: ENG, text: "There's a paw print on Mabel, Captain! A tiny one! She's THRILLED!" },
+      { speaker: CAT, text: 'Mrrp. (You saw nothing. Keep looking.)' },
+    ],
+    wx_gas: [
+      { speaker: COM, text: 'And now the weather! Cloudy, with a chance of kaboom!' },
+      { speaker: SCI, text: 'Garnet gas ahead. Highly flammable. Our engines are on fire by design.' },
+      { speaker: ENG, text: 'Gas cloud! Dash through and do not look back! I will look back for you!' },
+      { speaker: V, text: 'NOBODY LIGHT ANYTHING! THAT IS MY GOOD NEBULA!' },
+    ],
+    wx_sinkhole: [
+      { speaker: COM, text: "Today's weather: a hole. Tonight: the same hole!" },
+      { speaker: SCI, text: 'A sinkhole. It pulls on everyone. It is winning mostly against them.' },
+      { speaker: AI, text: 'A hole in space! It has a lot of pull around here! 8/10!' },
+      { speaker: V, text: 'STAY OUT OF THE HOLE, MY CHILDREN! OUT! THE OTHER OUT!' },
+    ],
+    wx_thunder: [
+      { speaker: COM, text: 'Forecast: golden, with lightning! Bring a ship you like!' },
+      { speaker: SCI, text: 'Lightning ahead. Advice for once: stand under it.' },
+      { speaker: ENG, text: 'Catch that bolt, Captain! Mabel has been running on fumes and hope!' },
+      { speaker: V, text: 'THAT LIGHTNING IS FOR DRAMATIC EFFECT ONLY! DO NOT TOUCH IT!' },
+    ],
+    flashover: [
+      { speaker: ENG, text: 'WHOOMPH! That is the technical term! I checked!' },
+      { speaker: SCI, text: 'The cloud is gone. So is everyone who was in it.' },
+      { speaker: AI, text: 'Now that is what I call a flash mob! 10/10!' },
+      { speaker: V, text: 'MY NEBULA! IT TOOK A BILLION YEARS TO GET THE SHADING RIGHT!' },
+    ],
+    charged: [
+      { speaker: ENG, text: 'We are CHARGED! Nobody touch the hull! Or the kettle! Or me!' },
+      { speaker: AI, text: 'Current events: us! That was a shocking good catch! 9/10!' },
+      { speaker: COM, text: 'My hair is standing up! I like it! I am keeping it!' },
+      { speaker: SCI, text: 'We have been struck by lightning. Deliberately. It is working.' },
+    ],
+    sulk: [
+      { speaker: V, text: 'I AM NOT SULKING. I AM COMPOSING. WITH MY BACK TO YOU.' },
+      { speaker: V, text: 'MOTHER! THEY ARE TALKING DURING THE READING!' },
+      { speaker: AI, text: 'He turned round! That is the softest side of the gem! Shoot it!' },
+      { speaker: SCI, text: 'He has lost his place. He is looking for it. Now, Captain.' },
+      { speaker: ENG, text: 'Everyone is a critic! Some of us have cannons!' },
     ],
     coop_start: [
       { speaker: COM, text: 'Fleet channel open! Several captains on the line! Hi, all!' },
@@ -609,6 +976,58 @@ export const STORY: StoryScript = {
         { speaker: 'nocturne', text: 'nobody saw that. a shame, honestly. it was incredible.' },
       ],
     },
+    wallop: {
+      run_start: [
+        { speaker: 'wallop', text: 'Morning, all! Wide Load coming through! So sorry! Mind Gerald!' },
+        { speaker: 'wallop', text: "Beep. Beep. Beep. Oh, don't mind us, we're only reversing." },
+        { speaker: 'wallop', text: 'Everybody strapped in? Lovely. Off you go, Gerald, dear.' },
+      ],
+      perfect: [
+        { speaker: 'wallop', text: "Oh! Did I nearly bump you? I'm SO sorry. This is Gerald." },
+        { speaker: 'wallop', text: 'Pardon me! Excuse me! Just squeezing by! Thank you! Sorry!' },
+      ],
+      low_hp: [
+        { speaker: 'wallop', text: "Only a scrape, crew! Lick of paint! Possibly a new ship! Sorry!" },
+        { speaker: 'wallop', text: 'Oh dear. Could somebody ask them to stop? Nicely, of course.' },
+      ],
+      new_best: [
+        { speaker: 'wallop', text: 'A new best! Oh, I feel dreadful for whoever had the old one.' },
+        { speaker: 'wallop', text: 'That was all Gerald, really. Well done, Gerald. Sit.' },
+      ],
+    },
+    captain_biscuit: {
+      run_start: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (The box is launching. The box was always launching.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (If it fits, I fly it.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (Crew, to your stations. Mine is the warm one.)' },
+      ],
+      perfect: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (I meant to do that.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (They swatted. I was already elsewhere, licking a paw.)' },
+      ],
+      low_hp: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (The box is damp. I do not care for damp.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (One corner is on fire. It is quite cosy.)' },
+      ],
+      overboard: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (I knocked it off on purpose.)' },
+      ],
+      bell: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (Put it on a collar. Not mine.)' },
+      ],
+      caught: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (I always bring things back. It is usually mice.)' },
+      ],
+      revive: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (That one was only for practice.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (On my feet. As always.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (I was not using that life anyway.)' },
+      ],
+      new_best: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (New best. Bring the good tin.)' },
+        { speaker: 'captain_biscuit', text: 'Mrrp. (I shall sit on this record. Literally.)' },
+      ],
+    },
   },
 
   gameOver: [
@@ -636,6 +1055,14 @@ export const STORY: StoryScript = {
     { speaker: V, text: 'RATE MY VICTORY POEM, ONE TO FIVE SHARDS! ...HELLO? ANYONE?' },
   ],
 
+  victoryShort: {
+    title: 'The Kettle Whistles',
+    paragraphs: [
+      'Four minutes. Three capital ships. One mug of tea, still warm. Fleet Command had booked this storm for the whole afternoon.',
+      'Overlord Facetius had barely cleared his throat. He says it does not count. Lt. Gauge has checked the regulations, and it counts.',
+      'Biscuit has taken the good chair. Nobody is brave enough to ask for it back.',
+    ],
+  },
   victory: {
     title: 'The Light Holds',
     paragraphs: [
@@ -711,6 +1138,30 @@ export const STORY: StoryScript = {
       text: "We now know the truth about the Void Heart. The hive mothership that births the Shardstorm's drones is Overlord Facetius's mother. She calls him Sweet Prism. She calls every drone 'my baby'. She called us 'that rude little ship' and sent him a reminder to wear a scarf in the middle of the battle. Facetius has asked the whole galaxy, in ALL CAPS, to forget this ever happened. The crew has voted. We will not forget. Gasket has already made a scarf.",
     },
     {
+      id: 'dry-clean-only',
+      title: 'Dry Clean Only',
+      unlock: { kind: 'boss', value: 'loom' },
+      text: "Madame Loom has dressed the Lattice for six centuries. Every spike on every drone was her idea, and she would like it known that the triangles were not. She only guards the gate when the Warden calls in sick, which it does whenever there is a queue. During the battle she took in our port wing by two inches. Gasket wanted to be angry, but the ship now turns better. Static kept the card she left us. It hangs on the bridge, and it still smells faintly of steam.",
+    },
+    {
+      id: 'lot-forty-one',
+      title: 'Lot Forty-One',
+      unlock: { kind: 'boss', value: 'magpie' },
+      text: "When the Magpie broke open we recovered nine thousand shards, a spare crown, four doorbells, eleven of Lt. Gauge's pencils and a small brass plate that reads 'Property of Whoever Finds This'. It holds an auction every night and is always the only bidder. It has never once been outbid, and it tells everyone so. Biscuit walked through the wreck, chose a doorbell, and sat on it. Nobody has been able to get it back. Gauge has entered it in the inventory as 'the cat's'. We ring it on birthdays.",
+    },
+    {
+      id: 'and-rest',
+      title: 'And, Rest',
+      unlock: { kind: 'boss', value: 'metronome' },
+      text: "The Metronome conducts the storm. Every surge, every swarm, every wave that ever closed in on us was on its count, and it was furious about our timing the whole way through. W.I.N.K. has gone back through the logs and found something odd. In the last minute of the fight we were on the beat. All of us, guns included. Nobody planned it. The captain says that is what a crew is. Gauge says it is a coincidence of roughly one in nine million, and then, quietly, she asked for a copy.",
+    },
+    {
+      id: 'four-hundred-verses',
+      title: 'Four Hundred Verses',
+      unlock: { kind: 'boss', value: 'facetius' },
+      text: "He read all four hundred verses in the end, on an open channel, to two fleets that had stopped shooting by page nine. Lt. Gauge sent him her sticky note. It holds three rhymes for 'shard', and he used every one of them. There is now a poetry night every Thursday, with a ceasefire until ten. The Warden checks tickets. His mother sits in the front row and records the whole thing. We wear the crown on Fridays. Some of the poems, and we have agreed never to tell him this, are good.",
+    },
+    {
       id: 'overlord-notebook',
       title: "The Overlord's Notebook",
       unlock: { kind: 'rank', value: 5 },
@@ -721,6 +1172,18 @@ export const STORY: StoryScript = {
       title: 'Whispers in the Dark',
       unlock: { kind: 'ship', value: 'phantom' },
       text: "Captain Corvin Nocturne commands the Definitely Not Here, the fleet's only stealth raider. Gasket finally inspected its famous stealth field. It is a light switch. When Nocturne flips it, the cabin goes dark and he whispers 'they can't see us now'. The enemy can absolutely see him. However, the switch also routes all power to the dash thrusters, which is why the ship dashes twice. Gasket has decided this counts as stealth technology. The only crew member who truly cannot be found aboard is Biscuit.",
+    },
+    {
+      id: 'the-box',
+      title: 'Regarding the Box',
+      unlock: { kind: 'ship', value: 'carton' },
+      text: "Ship's log, addendum. A spare engine arrived in a cardboard box. Chief Engineer Gasket put the engine on a shelf. Biscuit got into the box. The engine then fell off the shelf, for reasons the inquiry could not establish, and landed in the box as well. By the time Lt. Gauge had found the form for this, the box had left the hangar. It has since been shot down eight times and got up eight times. Fleet Command asked who authorised it. We sent a photograph. They approved it and asked for more.",
+    },
+    {
+      id: 'wide-load',
+      title: 'A Note Under the Windscreen',
+      unlock: { kind: 'ship', value: 'tug' },
+      text: "Captain Winifred Wallop flies the Wide Load, a salvage tug, and is the politest person ever to flatten a battle fleet. The wrecking ball on the back is called Gerald. Wallop apologises to everything Gerald hits and leaves a note with our insurance details. The Lattice has now received eleven thousand notes. Overlord Facetius answered one. He wrote that the damage was unacceptable, the handwriting was lovely, and might he keep the pen? Wallop sent him the whole box. It was, he admits, his first present in a thousand years.",
     },
     {
       id: 'the-light-holds',

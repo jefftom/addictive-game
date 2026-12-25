@@ -65,6 +65,27 @@
       "hidden": true
     },
     {
+      "id": "loom",
+      "apiName": "ACH_LOOM",
+      "displayName": "Alterations Extra",
+      "description": "Defeat Madame Loom (from rank 4)",
+      "hidden": true
+    },
+    {
+      "id": "magpie",
+      "apiName": "ACH_MAGPIE",
+      "displayName": "Sold!",
+      "description": "Defeat the Magpie (from rank 4)",
+      "hidden": true
+    },
+    {
+      "id": "metronome",
+      "apiName": "ACH_METRONOME",
+      "displayName": "Perfect Timing",
+      "description": "Defeat the Metronome (from rank 4)",
+      "hidden": true
+    },
+    {
       "id": "perfect10",
       "apiName": "ACH_PERFECT10",
       "displayName": "Untouchable Grace",
@@ -142,10 +163,283 @@
       "hidden": false
     },
     {
+      "id": "stillwarm",
+      "apiName": "ACH_STILLWARM",
+      "displayName": "Still Warm",
+      "description": "Outlast the storm on a Coffee Break",
+      "hidden": false
+    },
+    {
+      "id": "bell",
+      "apiName": "ACH_BELL",
+      "displayName": "Rings a Bell",
+      "description": "Win your ship's bell back from the captain who took it",
+      "hidden": false
+    },
+    {
+      "id": "standing",
+      "apiName": "ACH_STANDING",
+      "displayName": "Standing Ovation",
+      "description": "Beat all seven captains in Captains' Row",
+      "hidden": false
+    },
+    {
+      "id": "speeddate",
+      "apiName": "ACH_SPEEDDATE",
+      "displayName": "Speed Dating",
+      "description": "Finish Captains' Row in 04:00",
+      "hidden": false
+    },
+    {
       "id": "nightmare",
       "apiName": "ACH_NIGHTMARE",
       "displayName": "Nightmare Walker",
-      "description": "Survive 5:00 on Nightmare",
+      "description": "Survive 5:00 on Storm Level 6 or higher",
+      "hidden": false
+    },
+    {
+      "id": "gold1",
+      "apiName": "ACH_GOLD1",
+      "displayName": "Show-Off",
+      "description": "Win a gold medal in a Trial",
+      "hidden": false
+    },
+    {
+      "id": "gold8",
+      "apiName": "ACH_GOLD8",
+      "displayName": "Clean Sweep",
+      "description": "Win gold in every Trial",
+      "hidden": false
+    },
+    {
+      "id": "routes8",
+      "apiName": "ACH_ROUTES8",
+      "displayName": "Scenic Route",
+      "description": "Fly all eight routes",
+      "hidden": false
+    },
+    {
+      "id": "warranty",
+      "apiName": "ACH_WARRANTY",
+      "displayName": "Warranty Void",
+      "description": "Win with two modules fitted",
+      "hidden": false
+    },
+    {
+      "id": "showroom",
+      "apiName": "ACH_SHOWROOM",
+      "displayName": "Cash Customer",
+      "description": "Own every module",
+      "hidden": false
+    },
+    {
+      "id": "storm1",
+      "apiName": "ACH_STORM1",
+      "displayName": "Second Helping",
+      "description": "Win on Storm Level 1",
+      "hidden": false
+    },
+    {
+      "id": "storm5",
+      "apiName": "ACH_STORM5",
+      "displayName": "Weatherproof",
+      "description": "Win on Storm Level 5",
+      "hidden": false
+    },
+    {
+      "id": "storm10",
+      "apiName": "ACH_STORM10",
+      "displayName": "Eye to Eye",
+      "description": "Win on Storm Level 10",
+      "hidden": false
+    },
+    {
+      "id": "ace",
+      "apiName": "ACH_ACE",
+      "displayName": "Flying Ace",
+      "description": "Reach mastery 5 with any ship",
+      "hidden": false
+    },
+    {
+      "id": "fullcast",
+      "apiName": "ACH_FULLCAST",
+      "displayName": "Curtain Call",
+      "description": "Defeat all six capital ships",
+      "hidden": false
+    },
+    {
+      "id": "facetius",
+      "apiName": "ACH_FACETIUS",
+      "displayName": "Everyone's a Critic",
+      "description": "Defeat Overlord Facetius in Overtime (he leaves you his crown)",
+      "hidden": true
+    },
+    {
+      "id": "heckler",
+      "apiName": "ACH_HECKLER",
+      "displayName": "Tough Crowd",
+      "description": "Make Overlord Facetius sulk twice in one run",
+      "hidden": true
+    },
+    {
+      "id": "digits",
+      "apiName": "ACH_DIGITS",
+      "displayName": "Too Many Digits",
+      "description": "Beat every score on the Fleet Board",
+      "hidden": false
+    },
+    {
+      "id": "curator",
+      "apiName": "ACH_CURATOR",
+      "displayName": "Curator",
+      "description": "Complete the Field Guide",
+      "hidden": false
+    },
+    {
+      "id": "encore",
+      "apiName": "ACH_ENCORE",
+      "displayName": "Encore",
+      "description": "Fire 100 ultimates in total",
+      "hidden": false
+    },
+    {
+      "id": "repo",
+      "apiName": "ACH_REPO",
+      "displayName": "Repossessed",
+      "description": "Catch 10 Loot Couriers",
+      "hidden": false
+    },
+    {
+      "id": "aftermarket",
+      "apiName": "ACH_AFTERMARKET",
+      "displayName": "Aftermarket Parts",
+      "description": "Fit six refits in one run",
+      "hidden": false
+    },
+    {
+      "id": "bettertogether",
+      "apiName": "ACH_BETTERTOGETHER",
+      "displayName": "Better Together",
+      "description": "Fuse two weapons",
+      "hidden": false
+    },
+    {
+      "id": "doubledate",
+      "apiName": "ACH_DOUBLEDATE",
+      "displayName": "Double Date",
+      "description": "Fuse two pairs of weapons in one run",
+      "hidden": false
+    },
+    {
+      "id": "allaboard",
+      "apiName": "ACH_ALLABOARD",
+      "displayName": "All Aboard",
+      "description": "Rescue all eight wingmates",
+      "hidden": false
+    },
+    {
+      "id": "bestfriends",
+      "apiName": "ACH_BESTFRIENDS",
+      "displayName": "Best Friends",
+      "description": "Reach three stars with a wingmate",
+      "hidden": false
+    },
+    {
+      "id": "harmony",
+      "apiName": "ACH_HARMONY",
+      "displayName": "In Harmony",
+      "description": "Set off 3 resonances in one run",
+      "hidden": false
+    },
+    {
+      "id": "volley",
+      "apiName": "ACH_VOLLEY",
+      "displayName": "Return to Sender",
+      "description": "Hit the same comet 3 times in a row",
+      "hidden": false
+    },
+    {
+      "id": "gerald",
+      "apiName": "ACH_GERALD",
+      "displayName": "Gerald Says Hello",
+      "description": "Flatten 20 aliens with one throw of the wrecking ball",
+      "hidden": false
+    },
+    {
+      "id": "goodcatch",
+      "apiName": "ACH_GOODCATCH",
+      "displayName": "Good Catch",
+      "description": "Catch your engine and still reach 10:00",
+      "hidden": false
+    },
+    {
+      "id": "ninelives",
+      "apiName": "ACH_NINELIVES",
+      "displayName": "Nine Lives",
+      "description": "Find all nine paw prints",
+      "hidden": false
+    },
+    {
+      "id": "forecast",
+      "apiName": "ACH_FORECAST",
+      "displayName": "Local Forecast",
+      "description": "Light a gas cloud, fly a slingshot and catch lightning in one run",
+      "hidden": false
+    },
+    {
+      "id": "names10",
+      "apiName": "ACH_NAMES10",
+      "displayName": "Name Dropper",
+      "description": "Fly under 10 different names",
+      "hidden": false
+    },
+    {
+      "id": "names40",
+      "apiName": "ACH_NAMES40",
+      "displayName": "Household Name",
+      "description": "Fly under 40 different names",
+      "hidden": false
+    },
+    {
+      "id": "jackpot",
+      "apiName": "ACH_JACKPOT",
+      "displayName": "Three of a Kind",
+      "description": "Open a cache with three picks inside",
+      "hidden": false
+    },
+    {
+      "id": "lifeofparty",
+      "apiName": "ACH_LIFEOFPARTY",
+      "displayName": "Life of the Party",
+      "description": "Win a party night against the crew",
+      "hidden": false
+    },
+    {
+      "id": "allrounder",
+      "apiName": "ACH_ALLROUNDER",
+      "displayName": "All-Rounder",
+      "description": "Win a round of every party game against the crew",
+      "hidden": false
+    },
+    {
+      "id": "mailorder",
+      "apiName": "ACH_MAILORDER",
+      "displayName": "Mail Order",
+      "description": "Put something from the catalogue on the bridge",
+      "hidden": false
+    },
+    {
+      "id": "furnished",
+      "apiName": "ACH_FURNISHED",
+      "displayName": "Home Sweet Ship",
+      "description": "Order something from every page of the catalogue",
+      "hidden": false
+    },
+    {
+      "id": "tagteam",
+      "apiName": "ACH_TAGTEAM",
+      "displayName": "Same Time!",
+      "description": "Fire two ultimates together in co-op",
       "hidden": false
     },
     {

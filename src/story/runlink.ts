@@ -14,7 +14,7 @@
  */
 import type { GameEvent } from '../game/types';
 import type { World } from '../game/world';
-import { bossIdFromName, type StoryDirector } from './director';
+import { bossIdFromName, type RunMemory, type StoryDirector } from './director';
 
 export interface RunLinkConfig {
   /** HP fraction below which a pilot counts as low (matches the HUD's red bar). */
@@ -26,7 +26,7 @@ export interface RunLinkConfig {
 export const DEFAULT_RUNLINK_CONFIG: RunLinkConfig = { lowHp: 0.3, rearm: 0.5 };
 
 /** The parts of the world the link reads (keeps unit tests light). */
-export type LinkWorld = Pick<World, 'players' | 'coop' | 'boss'>;
+export type LinkWorld = Pick<World, 'players' | 'coop' | 'boss'> & Partial<Pick<World, 'sector'>>;
 
 export type PickKind = 'weapon' | 'passive' | 'relic' | 'evolve' | 'bonus' | string;
 
@@ -44,16 +44,29 @@ export class StoryRunLink {
   }
 
   /** Starts the director's run for this world (queues the sector 0 opening). */
-  startRun(world: LinkWorld, opts: { daily?: boolean; local?: number } = {}): void {
+  startRun(world: LinkWorld, opts: { daily?: boolean; short?: boolean; row?: boolean; winter?: boolean; local?: number; memory?: RunMemory; back?: boolean; overtime?: boolean } = {}): void {
     this.low = world.players.map(() => false);
     this.bossEntity = -1;
     this.bossHalfSent = false;
     this.director.startRun({
       ships: world.players.map((p) => p.ship),
       daily: !!opts.daily,
+      short: !!opts.short,
+      row: opts.row,
+      winter: opts.winter,
       coop: world.coop,
       local: opts.local ?? 0,
+      memory: opts.memory,
+      back: opts.back ? world.sector ?? 0 : undefined,
+      overtime: opts.overtime,
     });
+    if (!opts.back) return;
+    // What has happened by now has been talked about.
+    this.low = world.players.map((p) => p.hp < p.stats.maxHp * this.config.rearm);
+    if (world.boss && !world.boss.dead) {
+      this.bossEntity = world.boss.id;
+      this.bossHalfSent = world.boss.hp <= world.boss.maxHp * 0.5;
+    }
   }
 
   /** Feeds one simulated frame. Call before the app clears world.events. */

@@ -22,7 +22,9 @@ npm run build:single       # dist-single/shardstorm.html (one self-contained fil
 npm run sim                # long balance simulations (slow)
 npm run qa:shots           # composed visual matrix + qa-shots/index.html
 npm run perf:bench         # alternating layer timings + qa-shots/perf.json
+npm run web:icons          # redraw the web build's home-screen icons (web/icons/)
 npm run store:assets       # native-size Steam art + store-assets/index.html
+npm run store:trailer      # a 51 s trailer of real storms with the game's own sound (needs ffmpeg; ~20 min)
 npm run desktop:smoke      # Electron smoke test (needs a display: xvfb-run on Linux)
 npm run steam:achievements # regenerate steam/achievements.json after changing achievements
 ```
@@ -30,14 +32,20 @@ npm run steam:achievements # regenerate steam/achievements.json after changing a
 Debug URL params: `?autoplay` (bot drives the title demo / runs), `?warp=N` (fast-forward N sim seconds),
 `?coop=N` (start N-pilot co-op; add autoplay to drive every pilot), `?bots` (lobby bot slots),
 `?seed=N` (repeatable unsigned 32-bit run and bot seeds; ignored by Daily), `?fx=0` (plain 2D), `?fxq=N`
-(pin post-processing quality 0–3; absent uses the auto ladder). `window.shardstorm` is the `App`
-(`app.world`, `app.renderer`, `app.ui`).
+(pin post-processing quality 0–3; absent uses the auto ladder), `?storm=N` (fly at that Storm Level whatever
+the save has open), `?trial=id` (start that Trial at once), `?house=ids` (comma-separated House Rules),
+`?party=id` (start a night of that party game at once). `window.shardstorm` is the `App` (`app.world`,
+`app.renderer`, `app.ui`).
 
 ## Architecture
 
 - `src/game/` deterministic fixed-step 60 Hz simulation. `World` (`world.ts`) holds the state; each tick
   pushes `GameEvent`s (`types.ts`) into `world.events`, which the renderer, audio and story consume.
   Seeded RNG streams in `src/core/rng.ts`. Content tables in `src/game/content/`. Bot in `bot.ts`.
+  `replay.ts` records a run's input and choices for the highlights and *Finish later*: anything else that changes the world
+  between ticks must be recorded there too.
+  `between.ts` shows a world part of the way between two ticks while a picture is drawn, and puts it back bit for bit. A new kind of
+  thing that moves belongs in its `visit` list, or it will judder next to everything else.
 - `src/render/` renderer (camera, draw order, `consume(events)`), sprites, particles, effects, background, HUD.
 - `src/app.ts` app state machine and loop; `src/ui/` DOM screens (`ui.ts`, `comms.ts`, `lobby.ts`, `crawl.ts`).
 - `src/meta/` saves, progression, achievements, missions, daily run. `src/story/` story script and director.

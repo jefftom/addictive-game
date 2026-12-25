@@ -58,23 +58,23 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
       s(22, 0.55, 3, 1, 600, 1, 1.1),
     ],
     levelText: ['+1 bolt', '+5 damage, bolts pierce 1 enemy', '−20% cooldown', '+1 bolt, +5 damage'],
-    evolved: s(26, 0.16, 2, 3, 760, 1.2, 1.0),
+    evolved: s(30, 0.16, 3, 4, 800, 1.4, 1.0),
   },
   orbit: {
     id: 'orbit', name: 'Orbit Blades', evolvedName: 'Halo Saw', color: '#a6ffef', icon: '✦',
     blurb: 'Blades circle your ship, slicing anything close.',
-    evolvedBlurb: 'A roaring ring of eight saw blades.',
+    evolvedBlurb: 'Two rings of saws that turn against each other.',
     evolvesWith: 'amp', unlockRank: 0,
     // speed = angular speed (rad/s), extra = orbit radius, area = blade size multiplier
     levels: [
-      s(9, 0.5, 2, 0, 3.2, 1, 0, 72),
-      s(9, 0.5, 3, 0, 3.2, 1, 0, 72),
-      s(13, 0.5, 3, 0, 3.4, 1.1, 0, 84),
-      s(13, 0.45, 4, 0, 3.8, 1.1, 0, 84),
-      s(17, 0.45, 5, 0, 3.9, 1.2, 0, 90),
+      s(11, 0.45, 3, 0, 3.4, 1.2, 0, 88),
+      s(11, 0.45, 4, 0, 3.4, 1.2, 0, 88),
+      s(15, 0.45, 4, 0, 3.6, 1.3, 0, 102),
+      s(15, 0.4, 5, 0, 4.0, 1.3, 0, 102),
+      s(21, 0.4, 6, 0, 4.1, 1.4, 0, 114),
     ],
-    levelText: ['+1 blade', '+4 damage, wider orbit', '+1 blade, spins faster', '+1 blade, +4 damage'],
-    evolved: s(28, 0.35, 8, 0, 4.6, 1.5, 0, 112),
+    levelText: ['+1 blade', '+4 damage, wider orbit', '+1 blade, spins faster', '+1 blade, +6 damage, wider orbit'],
+    evolved: s(64, 0.22, 8, 0, 5.4, 2.3, 0, 180),
   },
   nova: {
     id: 'nova', name: 'Nova', evolvedName: 'Supernova', color: '#6fd2ff', icon: '◎',
@@ -83,13 +83,13 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     evolvesWith: 'power', unlockRank: 0,
     // area = radius, duration = expansion time, extra = knockback
     levels: [
-      s(22, 3.0, 1, 0, 0, 140, 0.35, 260),
-      s(30, 3.0, 1, 0, 0, 140, 0.35, 260),
-      s(30, 3.0, 1, 0, 0, 170, 0.38, 280),
-      s(30, 2.4, 1, 0, 0, 170, 0.38, 280),
-      s(42, 2.4, 1, 0, 0, 200, 0.4, 300),
+      s(22, 2.5, 1, 0, 0, 165, 0.35, 240),
+      s(30, 2.5, 1, 0, 0, 165, 0.35, 240),
+      s(30, 2.5, 1, 0, 0, 195, 0.38, 260),
+      s(30, 2.0, 1, 0, 0, 195, 0.38, 260),
+      s(42, 2.0, 1, 0, 0, 220, 0.4, 280),
     ],
-    levelText: ['+8 damage', '+20% radius', '−20% cooldown', '+12 damage, +18% radius'],
+    levelText: ['+8 damage', '+18% radius', '−20% cooldown', '+12 damage, +13% radius'],
     evolved: s(70, 1.8, 2, 0, 0, 280, 0.45, 360),
   },
   arc: {
@@ -107,6 +107,22 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     ],
     levelText: ['+1 jump', '+8 damage', '−20% cooldown, +1 jump', '+1 arc, +8 damage'],
     evolved: s(40, 0.6, 2, 8, 0, 1, 0, 230),
+  },
+  disc: {
+    id: 'disc', name: 'Rebound Disc', evolvedName: 'Eternal Return', color: '#5fe0b0', icon: '⊚',
+    blurb: 'A cutting disc that flies out, turns, and slices its way home.',
+    evolvedBlurb: 'Great discs that grow with every hull they cut.',
+    evolvesWith: 'dashcoil', unlockRank: 0,
+    // area = disc radius, duration = outward flight time
+    levels: [
+      s(15, 1.7, 1, 0, 760, 13, 0.7),
+      s(22, 1.7, 1, 0, 760, 13, 0.7),
+      s(22, 1.7, 2, 0, 760, 14, 0.7),
+      s(22, 1.35, 2, 0, 820, 16, 0.72),
+      s(32, 1.35, 3, 0, 820, 16, 0.75),
+    ],
+    levelText: ['+7 damage', '+1 disc', '−20% cooldown, bigger and faster', '+1 disc, +10 damage'],
+    evolved: s(46, 1.0, 3, 0, 920, 21, 0.8),
   },
   seeker: {
     id: 'seeker', name: 'Seeker Swarm', evolvedName: 'Hive', color: '#ffb3f0', icon: '➤',
@@ -142,7 +158,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
   lance: {
     id: 'lance', name: 'Prism Lance', evolvedName: 'Comet Lance', color: '#fff4a8', icon: '⟋',
-    blurb: 'A piercing beam fired in the direction you move.',
+    blurb: 'A beam through the nearest enemy and everything behind it.',
     evolvedBlurb: 'Four rotating beams of solid light.',
     evolvesWith: 'thrusters', unlockRank: 5,
     // area = beam length, extra = beam width
@@ -155,6 +171,54 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     ],
     levelText: ['+12 damage', 'Longer, wider beam', '−23% cooldown', 'Fires front and back, +16 damage'],
     evolved: s(90, 1.2, 4, 0, 0, 650, 0.45, 30),
+  },
+  buoys: {
+    id: 'buoys', name: 'Sentry Buoys', evolvedName: 'Picket Line', color: '#8fb8ff', icon: '⌂',
+    blurb: 'Drops gun buoys that hold the ground you leave behind.',
+    evolvedBlurb: 'Buoys joined by cutting beams. Nothing crosses.',
+    evolvesWith: 'plating', unlockRank: 6,
+    // count = buoys at once, area = gun range, duration = battery life, extra = seconds between shots
+    levels: [
+      s(12, 3.0, 2, 0, 640, 330, 9, 0.75),
+      s(12, 3.0, 3, 0, 640, 330, 9, 0.75),
+      s(18, 3.0, 3, 0, 660, 360, 10, 0.75),
+      s(18, 2.6, 3, 0, 680, 360, 10, 0.56),
+      s(24, 2.4, 4, 1, 700, 380, 11, 0.56),
+    ],
+    levelText: ['+1 buoy', '+6 damage, more range', '+33% fire rate', '+1 buoy, +6 damage, shots pierce 1 enemy'],
+    evolved: s(32, 1.8, 5, 2, 760, 430, 14, 0.4),
+  },
+  wake: {
+    id: 'wake', name: 'Plasma Wake', evolvedName: 'Phoenix Wake', color: '#7dffcf', icon: '≋',
+    blurb: 'Your engines leave a burning trail. Keep moving.',
+    evolvedBlurb: 'A wide river of fire that jumps from enemy to enemy, and repairs you.',
+    evolvesWith: 'nanites', unlockRank: 8,
+    // cooldown = seconds between patches, area = patch radius, duration = burn time, extra = seconds between burns
+    levels: [
+      s(9, 0.18, 1, 0, 0, 27, 2.0, 0.4),
+      s(9, 0.18, 1, 0, 0, 27, 3.0, 0.4),
+      s(14, 0.18, 1, 0, 0, 33, 3.0, 0.4),
+      s(14, 0.18, 1, 0, 0, 33, 3.8, 0.32),
+      s(21, 0.18, 1, 0, 0, 41, 4.0, 0.32),
+    ],
+    levelText: ['Burns 50% longer', '+5 damage, wider trail', 'Burns 25% faster and longer', '+7 damage, wider trail'],
+    evolved: s(34, 0.18, 1, 0, 0, 56, 5.0, 0.3),
+  },
+  starfall: {
+    id: 'starfall', name: 'Starfall', evolvedName: 'Wishing Stars', color: '#b9a8ff', icon: '✶',
+    blurb: 'Stars drop on enemies all around you.',
+    evolvedBlurb: 'A sky full of stars. Now and then one pays out a core.',
+    evolvesWith: 'fortune', unlockRank: 9,
+    // area = blast radius, duration = time to land, extra = reach
+    levels: [
+      s(30, 1.6, 2, 0, 0, 54, 0.45, 460),
+      s(42, 1.6, 2, 0, 0, 54, 0.45, 460),
+      s(42, 1.6, 3, 0, 0, 60, 0.45, 480),
+      s(42, 1.2, 3, 0, 0, 60, 0.42, 480),
+      s(58, 1.2, 4, 0, 0, 66, 0.42, 500),
+    ],
+    levelText: ['+12 damage', '+1 star, bigger blasts', '−25% cooldown', '+1 star, +16 damage'],
+    evolved: s(84, 0.75, 6, 0, 0, 80, 0.36, 540),
   },
 };
 

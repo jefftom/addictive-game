@@ -1,7 +1,7 @@
 import { ease } from '../core/math';
 import { FONT_DISPLAY, FONT_MONO } from './palette';
 
-interface FloatText {
+export interface FloatText {
   x: number;
   y: number;
   vy: number;
@@ -18,14 +18,17 @@ export class FloatTexts {
   private budget = 0;
   compact = false;
 
-  add(x: number, y: number, text: string, color: string, size: number, life = 0.7, force = false): void {
+  /** Returns the text, so a newer one can take its place; null when there was no room for it. */
+  add(x: number, y: number, text: string, color: string, size: number, life = 0.7, force = false): FloatText | null {
     if (!force) {
-      if (this.budget <= 0) return;
-      if (this.compact && this.items.some(t => Math.abs(t.x - x) < 36 && Math.abs(t.y - y) < 24)) return;
+      if (this.budget <= 0) return null;
+      if (this.compact && this.items.some(t => Math.abs(t.x - x) < 36 && Math.abs(t.y - y) < 24)) return null;
       this.budget--;
     }
     if (this.items.length >= (this.compact ? 24 : 90)) this.items.shift();
-    this.items.push({ x: x + (Math.random() - 0.5) * 10, y, vy: -60 - Math.random() * 30, text, color, size, life, maxLife: life });
+    const item = { x: x + (Math.random() - 0.5) * 10, y, vy: -60 - Math.random() * 30, text, color, size, life, maxLife: life };
+    this.items.push(item);
+    return item;
   }
 
   update(dt: number): void {
@@ -71,14 +74,66 @@ interface Callout {
   life: number;
   maxLife: number;
   slot: number;
+  rank: number;
+}
+
+/** Most announcements on screen at once; past this the least important one makes room. */
+const MAX_CALLOUTS = 3;
+
+/** Seconds before a pick-up or a combo reward is worth a big announcement again. */
+const REPEAT = 45;
+
+/** 2 = act on it now, 1 = news about the run, 0 = applause. */
+function calloutRank(text: string): number {
+  if (/WARNING|BOSS|BELL IS HOME|LIGHT HOLDS|LAST CAPTAIN|DOWN$|BACK IN THE FIGHT|SECOND WIND/.test(text)) return 2;
+  return /^(PERFECT|CLOSE SHAVE( ×\d+)?|SHIELD|MAGNET|BOMB|SIGNAL LOST|×\d+)$|ELITE$/.test(text) ? 0 : 1;
 }
 
 /** Big screen-space announcements: combo tiers, PERFECT, LEVEL UP, warnings. */
 export class Callouts {
   items: Callout[] = [];
   compact = false;
+  /** Bottom edge of a crew message docked at the top of the screen (canvas px, 0 = none). */
+  floor = 0;
+  /** The floor in use: slides, so a call-out never jumps when a message comes or goes. */
+  private eased = 0;
+  /** When each call-out was last up, on this clock. */
+  private clock = 0;
+  private shownAt = new Map<string, number>();
+  private held: { args: [string, string, number, string, number]; wait: number } | null = null;
+  /** Seconds for which the one that is up has the screen to itself. */
+  private alone = 0;
+
+  /** News that can wait: shown once nothing else is up, and dropped if that takes too long. */
+  addLater(text: string, color: string, size: number, sub: string, life: number): void {
+    this.held = { args: [text, color, size, sub, life], wait: 4 };
+  }
+
+  /** Whether this one is news: true the first time, and again once it has been away for REPEAT seconds. */
+  news(text: string): boolean {
+    const last = this.shownAt.get(text);
+    this.shownAt.set(text, this.clock);
+    return last === undefined || this.clock - last > REPEAT;
+  }
+
+  /** Nothing up, and nothing waiting. */
+  get quiet(): boolean {
+    return this.items.length === 0 && !this.held && this.alone <= 0;
+  }
+
+  /** The biggest news there is: everything else goes, and nothing joins it. */
+  solo(text: string, color: string, size: number, sub: string, life: number): void {
+    this.items = [];
+    this.alone = 0;
+    this.add(text, color, size, sub, life);
+    this.alone = life;
+  }
 
   add(text: string, color: string, size = 1, sub = '', life = 1.1): void {
+    if (this.alone > 0) {
+      if (calloutRank(text) > 1) this.addLater(text, color, size, sub, life);
+      return;
+    }
     // Replace an identical callout instead of stacking duplicates.
     const existing = this.items.find((c) => c.text === text);
     if (existing) {
@@ -86,29 +141,49 @@ export class Callouts {
       existing.sub = sub;
       return;
     }
+    if (this.items.length >= MAX_CALLOUTS) {
+      // Items are in arrival order, so the first of the lowest rank is also the oldest.
+      const low = this.items.reduce((a, b) => (b.rank < a.rank ? b : a));
+      if (low.rank > calloutRank(text)) return;
+      this.items.splice(this.items.indexOf(low), 1);
+    }
     const used = new Set(this.items.map((c) => c.slot));
     let slot = 0;
     while (used.has(slot)) slot++;
-    this.items.push({ text, sub, color, size, life, maxLife: life, slot });
+    this.items.push({ text, sub, color, size, life, maxLife: life, slot, rank: calloutRank(text) });
+  }
+
+  /** Something bigger is coming: whatever is not a warning makes room. */
+  hush(): void {
+    for (const c of this.items) if (c.rank < 2) c.life = Math.min(c.life, 0.3);
   }
 
   update(dt: number): void {
+    this.clock += dt;
+    this.alone -= dt;
     for (const c of this.items) c.life -= dt;
     this.items = this.items.filter((c) => c.life > 0);
+    this.eased = this.items.length === 0 ? this.floor : this.eased + (this.floor - this.eased) * (1 - Math.exp(-10 * dt));
+    if (!this.held) return;
+    if (this.items.length === 0) this.add(...this.held.args);
+    else if ((this.held.wait -= dt) > 0) return;
+    this.held = null;
   }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, ui: number, top = h * 0.3): void {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // Boss/survival warnings take priority over score celebrations on a phone.
-    const major = (c: Callout) => /WARNING|BOSS|SURVIVED|LAST CAPTAIN|DOWN|SECOND WIND/.test(c.text) ? 1 : 0;
-    const visible = this.compact ? [...this.items].sort((a, b) => major(b) - major(a)).slice(0, 2) : this.items;
+    const visible = this.compact ? [...this.items].sort((a, b) => b.rank - a.rank).slice(0, 2) : this.items;
+    if (this.eased > 0) top = Math.max(top, this.eased + 30 * ui);
     for (const [index, c] of visible.entries()) {
       const age = c.maxLife - c.life;
       const inK = Math.min(1, age / 0.22);
       const outK = Math.min(1, c.life / 0.3);
       const s = ease.outBack(inK) * (1 + (1 - outK) * 0.15);
       const y = top + (this.compact ? index : c.slot) * 56 * ui;
+      // Pushed down by a message: the second line would sit on the ship.
+      if (this.compact && index > 0 && y > h * 0.43) break;
       const px = 40 * c.size * ui;
       ctx.save();
       ctx.globalAlpha = outK;
@@ -133,7 +208,11 @@ export class Callouts {
   }
 
   clear(): void {
+    this.alone = 0;
     this.items = [];
+    this.shownAt.clear();
+    this.held = null;
+    this.floor = this.eased = 0;
   }
 }
 

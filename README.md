@@ -6,7 +6,7 @@ You captain one small starship of the **Allied Beacon Fleet** against **the Shar
 
 - **Runs:** 2–10 minutes; restart in under a second
 - **Platforms:** any modern browser on desktop or mobile, with keyboard, mouse, touch or gamepad
-- **Web size:** about 240 KiB gzipped (604,572 bytes uncompressed / 246,144 gzip bytes for the verified standalone HTML), including bundled fonts; all art and audio are generated in code
+- **Web size:** about 460 KiB gzipped (1,265,516 bytes uncompressed / 471,297 gzip bytes for the standalone HTML), including bundled fonts; all art and audio are generated in code
 
 ## Play
 
@@ -21,12 +21,30 @@ Or build a single self-contained file you can open straight from disk:
 npm run build:single   # → dist-single/shardstorm.html
 ```
 
+### More ways to play
+
+The title screen opens these up over the first five runs:
+
+- **Coffee Break:** the whole storm, captains and all, in about four minutes
+- **Captains' Row:** all seven captains back to back, against the clock and your own best splits
+- **Co-op:** 2–4 captains on one screen, keyboards and gamepads in any mix
+- **Party Games:** six half-minute games on one ring for 1–4 captains; the crew takes the empty seats. Two people can play face to face on one phone or tablet, and **Pass It On** takes a single device round a table of two to eight
+- **Daily Run**, **Trials** with medals and a ghost of your best attempt, **Storm Levels** 0–10 and eighteen **House Rules** to mix
+- **Packed lunch:** three lunchboxes from the crew float beside your ship at launch. Fly into one and it shapes the whole run
+- **A name for every build:** the first weapon you evolve names your ship. *The Self-Cleaning Toaster* is one of 121 to collect
+- **Postcards:** take a picture of your best moment, signed by the crew or by the captain you just beat, and hang it on the fridge
+- **Who's flying?** Up to four captains share a device, each with their own progress, and everybody's best score is there for the others to beat
+- **A captain in a file:** save a copy of everything you have earned, or take it to another device. No account, nothing uploaded
+- **Dares:** send a friend your exact run as a message, and see whether they can beat it
+- **For every kind of eye:** *Danger marks* tell alien shots, beams and blasts by shape instead of colour, and flashes, shake and vibration can all be turned down
+- **On your phone's home screen:** the web build can be installed (Settings → Install), fills the screen and starts without a connection. Back pauses instead of closing the game
+
 ### Controls
 
 | Action | Keyboard / mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
 | Move | WASD / arrows, or hold left mouse | Left stick / d-pad | Drag anywhere |
-| Dash | Space / Shift / right-click | A / RB | DASH button or a second finger |
+| Dash | Space / Shift / right-click | A / RB | DASH button, a second finger, or lift your thumb and flick |
 | Pause | Esc / P | Start | ❚❚ button |
 | Pick upgrade | 1 / 2 / 3, or arrows + Enter | D-pad + A | Tap |
 | Reroll | R | X | Tap |
@@ -35,7 +53,9 @@ npm run build:single   # → dist-single/shardstorm.html
 
 ### Phone play
 
-Drag on the left to steer; tap the larger **DASH** control with your other thumb.
+Drag on the left to steer; tap the larger **DASH** control with your other thumb,
+or fly with one: lift it and flick to dash that way. Settings put the buttons on the left,
+and let you add your own keys on a keyboard.
 The floating stick has a small dead zone and smooth speed control. Rotating or
 leaving the browser releases touch input. Portrait scores sit below the timer.
 
@@ -93,6 +113,7 @@ There are also guardrails: no real money, ads, loot boxes or energy timers; stre
 | `npm run qa:phone` | Phone scene captures and submission timings in `output/playwright/phone`; optional `PHONE_BASELINE` points to an older `dist` directory |
 | `npm run perf:bench` | Three alternating runs per scenario, layer timings and heap in `qa-shots/perf.json` |
 | `npm run store:assets` | Steam capsules, gameplay screenshots and icons at native sizes in `store-assets/` |
+| `npm run store:trailer` | A 51-second trailer of real storms, with the game's own sound, as `store-assets/trailer.mp4` (needs `ffmpeg`) |
 | `npm run build` | Production build to `dist/` |
 | `npm run build:single` | Self-contained `dist-single/shardstorm.html` |
 | `npm run desktop:dev` | Build, then run the game in the Electron desktop shell |
@@ -131,29 +152,16 @@ The simulation in `src/game/` never touches the DOM or canvas. It runs at a fixe
 
 `npm run sim` prints survival, level pacing, enemy density, Warden/10:00 rates, and co-op fight durations. Fresh solo, 2P, 3P and 4P profiles share `SIM_SEED_BASE + i`; the default base is 1000. `SIM_RUNS`, `SIM_SKILL` and `SIM_ONLY` select the batch. Veteran profiles use base + 1000.
 
-Final confirmation: **48 runs per squad per block**, rank 1, skill 0.6, alternating Spark/Vanguard in co-op, 660-second ceiling. Only rows 3 and 4 were tuned; solo, 2P, revive rules and the golden master are unchanged.
-
-**Seeds 1000–1047**
+Latest measurement (2026-12-24): **48 runs per squad**, seeds 1000–1047, rank 1, skill 0.6, alternating Spark/Vanguard in co-op, 660-second ceiling.
 
 | Squad | Median survival (s) | Warden killed | Reached 10:00 | Level at 1:00 | Warden fight (s) | Downs / revives |
 |---|---|---|---|---|---|---|
-| 1P | 374.3 | 28/48 (58.3%) | 9/48 (18.8%) | 6 | 50.3 | 0 / 0 |
-| 2P | 402.1 | 37/48 (77.1%) | 14/48 (29.2%) | 5.5 | 63.2 | 2 / 1 |
-| 3P | 412.5 | 35/48 (72.9%) | 10/48 (20.8%) | 6 | 72.7 | 5 / 3.5 |
-| 4P | 435.8 | 34/48 (70.8%) | 12/48 (25.0%) | 6 | 93.2 | 9 / 6.5 |
+| 1P | 660 (the ceiling) | 47/48 (97.9%) | 30/48 (62.5%) | 6 | not measured | 0 / 0 |
+| 2P | 594 | 46/48 (95.8%) | 24/48 (50.0%) | 6 | 54.8 | 2 / 1 |
+| 3P | 598 | 47/48 (97.9%) | 24/48 (50.0%) | 6 | 62.0 | 4.5 / 3 |
+| 4P | 660 (the ceiling) | 47/48 (97.9%) | 27/48 (56.3%) | 7 | 65.4 | 6.5 / 5 |
 
-**Held-out seeds 5000–5047**
-
-| Squad | Median survival (s) | Warden killed | Reached 10:00 | Level at 1:00 | Warden fight (s) | Downs / revives |
-|---|---|---|---|---|---|---|
-| 1P | 343.6 | 20/48 (41.7%) | 8/48 (16.7%) | 6 | 32.3 | 0 / 0 |
-| 2P | 421.1 | 35/48 (72.9%) | 10/48 (20.8%) | 6 | 59.6 | 2 / 1 |
-| 3P | 398.8 | 30/48 (62.5%) | 4/48 (8.3%) | 6 | 77.6 | 5 / 3 |
-| 4P | 415.7 | 38/48 (79.2%) | 10/48 (20.8%) | 6 | 94.1 | 8 / 5 |
-
-The main quantitative bands pass. Held-out rate bands pass with the specified 5-point slack, but the 4P median Warden fight is 94.08 s versus a limit of 89.40 s (1.58× 2P). Outcome difficulty is not strictly monotone: 4P reaches 10:00 in 12/48 main seeds versus 3P's 10/48, and on held-out seeds 4P beats the Warden in 38/48 versus 3P's 30/48 and reaches 10:00 in 10/48 versus 4/48. Multiplier rows are monotone. The 4P hard total cap passes at 598 ≤ 600; scheduled bosses still exceed the regular-enemy row cap (also true in frozen solo/2P). These are disclosed balance acceptance gaps, not an all-bands pass. Trial 14 shortened fights but worsened the main 10:00 rate, so trial 13 is the documented playtest candidate; solo/2P and shared revive mechanics stay unchanged.
-
-The targets are 3P/4P Warden rates within 15 percentage points of 2P and 40–75%, 10:00 rates within 10 points, and median survival within 60 seconds; held-out rate bands allow 5 extra points. Fight duration should be at most 1.5× 2P. See the [full verification and iteration receipts](docs/verification/04-verify-and-ship.md). Outcomes are bimodal, so rates matter more than medians. Bots revive differently from people: a short real 3–4-player session remains necessary.
+Bots hardly ever miss the engine when it goes overboard, so the solo row is an upper bound; without that rule it is 43 Wardens and 21 finishes. Outcomes are bimodal, so rates matter more than medians, and bots revive differently from people: a short real 3–4-player session remains necessary. What the numbers mean and how they came about is in [the design document](docs/GAME_DESIGN.md#6-balance-targets); the original targets, tables and acceptance gaps are in the [task 4 verification](docs/verification/04-verify-and-ship.md).
 
 ## Deploying
 

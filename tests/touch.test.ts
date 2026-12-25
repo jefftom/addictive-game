@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dashLayout, TOUCH_RADIUS, touchVector } from '../src/core/touch';
 import { FloatTexts, Callouts } from '../src/render/effects';
+import { volleyAlpha } from '../src/render/entityfx';
 
 describe('phone controls', () => {
   it('suppresses thumb jitter, ramps continuously and retains full diagonal speed', () => {
@@ -44,5 +45,75 @@ describe('phone combat readability', () => {
     callouts.draw(ctx, 393, 851, 1);
     expect(drawn).toContain('WARNING');
     expect(drawn).toHaveLength(2);
+  });
+  it('leaves a normal volley alone and dims a thick one without hiding it', () => {
+    expect([volleyAlpha(0), volleyAlpha(20)]).toEqual([1, 1]);
+    expect(volleyAlpha(50)).toBeLessThan(1);
+    expect(volleyAlpha(500)).toBeCloseTo(0.55);
+  });
+  it('holds news that can wait until the others are done, and forgets it when that takes too long', () => {
+    const callouts = new Callouts();
+    const shown = () => callouts.items.map((c) => c.text);
+    callouts.add('SIGNAL ANSWERED', '#fff', 1, '', 1);
+    callouts.addLater('PASSED GASKET', '#fff', 1, '', 1);
+    callouts.update(0.5);
+    expect(shown()).toEqual(['SIGNAL ANSWERED']);
+    callouts.update(0.6);
+    expect(shown()).toEqual(['PASSED GASKET']);
+    callouts.addLater('PASSED THE WARDEN', '#fff', 1, '', 1);
+    for (let i = 0; i < 10; i++) {
+      callouts.add('WARNING', '#fff', 1, '', 9);
+      callouts.update(0.5);
+    }
+    callouts.clear();
+    callouts.update(0.1);
+    expect(shown()).toEqual([]);
+  });
+  it('takes a reward that keeps coming for news only once in a while', () => {
+    const callouts = new Callouts();
+    expect(callouts.news('MAGNET')).toBe(true);
+    expect(callouts.news('BOMB')).toBe(true);
+    // Every ten seconds, for as long as it likes: never big news again.
+    for (let i = 0; i < 12; i++) {
+      callouts.update(10);
+      expect(callouts.news('MAGNET')).toBe(false);
+    }
+    expect(callouts.news('BOMB')).toBe(true);
+    callouts.clear();
+    expect(callouts.news('MAGNET')).toBe(true);
+  });
+  it('keeps call-outs below a crew message at the top, and the second one off the ship', () => {
+    const callouts = new Callouts(); callouts.compact = true;
+    const rows = (): number[] => {
+      const ys: number[] = [];
+      const ctx = new Proxy({ translate: (_: number, y: number) => ys.push(y) }, { get: (obj, key: string) => obj[key as keyof typeof obj] ?? (() => {}) }) as unknown as CanvasRenderingContext2D;
+      callouts.draw(ctx, 412, 839, 1);
+      return ys;
+    };
+    callouts.add('WARNING', '#fff', 1, '', 9);
+    callouts.add('JACKPOT', '#fff', 1, '', 9);
+    callouts.update(0.3);
+    expect(rows()).toHaveLength(2);
+    callouts.floor = 330;
+    for (let i = 0; i < 60; i++) callouts.update(1 / 60);
+    const pushed = rows();
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toBeGreaterThan(330 + 20);
+    callouts.floor = 0;
+    for (let i = 0; i < 60; i++) callouts.update(1 / 60);
+    expect(rows()).toHaveLength(2);
+  });
+  it('never stacks more than three announcements, and applause makes room for news', () => {
+    const callouts = new Callouts();
+    const shown = () => callouts.items.map((c) => c.text);
+    for (const label of ['PERFECT', 'WARDED ELITE', 'JACKPOT', 'SURGE']) callouts.add(label, '#fff');
+    expect(shown()).toEqual(['WARDED ELITE', 'JACKPOT', 'SURGE']);
+    for (const label of ['WARNING', '● P2 DOWN', 'LAST CAPTAIN STANDING']) callouts.add(label, '#fff');
+    expect(shown()).toEqual(['WARNING', '● P2 DOWN', 'LAST CAPTAIN STANDING']);
+    callouts.add('×3', '#fff');
+    expect(shown()).not.toContain('×3');
+    callouts.add('● P2 BACK IN THE FIGHT', '#fff');
+    expect(shown()).toContain('● P2 BACK IN THE FIGHT');
+    expect(new Set(callouts.items.map((c) => c.slot)).size).toBe(3);
   });
 });

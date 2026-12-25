@@ -136,8 +136,15 @@ The local generator writes native-size capsules, a transparent library logo, nin
 screenshots, a background and community/app icons into the ignored `store-assets/` folder.
 Inspect `store-assets/index.html`; `captures.json` records every scenario and asserted dimension.
 It uses the game's own procedural art and bundled fonts, permits local requests only, and performs
-no upload. Optional achievement icons still require 46 files (23 unlocked + 23 locked).
+no upload. Optional achievement icons still require 130 files (65 unlocked + 65 locked).
 The generated `app_icon_1024.png` may be copied to `build/icon.png` before an owner release build.
+
+`npm run store:trailer` makes `store-assets/trailer.mp4`: 51 seconds at 1920 x 1080 and 60 frames a second. Thirteen scenes of
+real storms are filmed frame by frame, so a slow computer makes the same film as a fast one, and the game's own sound engine
+plays along, with every cut on a beat. It needs `ffmpeg` on the PATH (or `FFMPEG=path`) and about 20 minutes;
+`CHROMIUM=path` picks a browser other than Playwright's. `DRAFT=1 FPS=20` makes a quick draft with the same shots; `ONLY=ball,coop` films those scenes again and keeps the rest. The scenes, their
+captions and their music are the `SCENES` table at the top of `scripts/trailer.mjs`. After a gameplay change, watch it before
+using it: the same seed may tell another story.
 
 Sizes and text restrictions were checked against Valve's [standard assets](https://partner.steamgames.com/doc/store/assets/standard),
 [capsule rules](https://partner.steamgames.com/doc/store/assets/rules) and
@@ -167,9 +174,9 @@ Art sizes (2024-2025 Steam asset spec; the upload pages reject wrong sizes) **[c
 | Library hero | 3840 x 1240 | no text or logo; keep the centre ~860 x 380 clear |
 | Library logo | up to 1280 x 720 | transparent PNG, placed over the hero |
 | Screenshots | 1920 x 1080 (16:9), at least 5 | show co-op, bosses, the four sectors |
-| Trailer | 1920 x 1080 MP4, 5000+ kbps | optional but recommended |
+| Trailer | 1920 x 1080 MP4, 5000+ kbps | optional but recommended; `npm run store:trailer` |
 | Community icon | 184 x 184 | JPG |
-| Achievement icons | 256 x 256 | 2 per achievement (earned + grey): 46 files for 23 achievements |
+| Achievement icons | 256 x 256 | 2 per achievement (earned + grey): 130 files for 65 achievements |
 | App icons | `build/icon.png` 1024 x 1024, `build/icon.ico` (16/32/48/256), `build/icon.icns` | picked up by electron-builder automatically |
 
 ---
@@ -177,7 +184,7 @@ Art sizes (2024-2025 Steam asset spec; the upload pages reject wrong sizes) **[c
 ## 6. Achievements
 
 Steamworks > Stats & Achievements > Achievements. Create one entry per row of
-`steam/achievements.json` (23 entries: the 21 game achievements plus the co-op `ACH_SQUAD` and
+`steam/achievements.json` (65 entries, including the co-op `ACH_SQUAD` and
 `ACH_MEDIC`):
 
 - **API Name**: the `apiName` column, exactly (for example `ACH_FIRST_RUN`). The game unlocks by this name.
@@ -216,6 +223,9 @@ seconds, plus one on every mode change. With more than one local pilot it also s
 | The 10:00 victory screen | `#Status_Victory` | run keys |
 | Overtime | `#Status_Overtime` | run keys |
 | Results screen | `#Status_Results` | `ship`, `players` |
+| In a Trial | `#Status_Trial` | run keys |
+| Flying a friend's dare | `#Status_Dare` | run keys |
+| Party games | `#Status_Party` | run keys |
 
 `ship` is P1's ship in co-op. The final boss's token is worded without its name, so friends'
 lists do not spoil it (its achievement is hidden for the same reason).

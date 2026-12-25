@@ -1,5 +1,5 @@
 import { pow } from '../../core/dmath';
-import type { PassiveId, Rarity, RelicId, Stats } from '../types';
+import type { PassiveId, Rarity, RelicId, Stats, TuneId, WeaponId } from '../types';
 
 export interface PassiveDef {
   id: PassiveId;
@@ -9,6 +9,8 @@ export interface PassiveDef {
   /** Description of one level. */
   text: string;
   apply: (s: Stats, level: number) => void;
+  /** The weapons that feel it, where it is not all of them. It is not dealt to a ship without one. */
+  helps?: readonly WeaponId[];
 }
 
 export const MAX_PASSIVE_LEVEL = 5;
@@ -58,6 +60,7 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
   velocity: {
     id: 'velocity', name: 'Velocity Coil', icon: '⇉', color: '#ffb3f0',
     text: '+15% projectile speed, +10% duration',
+    helps: ['pulse', 'disc', 'seeker', 'mines', 'lance', 'buoys', 'wake'],
     apply: (s, l) => { s.projSpeed *= 1 + 0.15 * l; s.duration *= 1 + 0.1 * l; },
   },
   dashcoil: {
@@ -129,9 +132,95 @@ export const RELICS: Record<RelicId, RelicDef> = {
     text: '+25% cores from score and pickups; elites drop double cores',
     apply: (s) => { s.coreGain *= 1.25; },
   },
+  trophy: {
+    id: 'trophy', name: 'Trophy Wall', icon: '♛', rarity: 'rare',
+    text: '+1% damage for every 100 kills from here on, up to +40%',
+  },
+  pristine: {
+    id: 'pristine', name: 'Mint Condition', icon: '✦', rarity: 'rare',
+    text: '+25% damage while your hull is above 90%',
+  },
+  static: {
+    id: 'static', name: 'Static Hull', icon: 'ϟ', rarity: 'rare',
+    text: 'Dashing through an enemy arcs lightning to 3 more',
+  },
+  grudge: {
+    id: 'grudge', name: 'Grudge', icon: '◎', rarity: 'rare',
+    text: 'Every hit you take or block blasts back at the crowd',
+  },
+  medic: {
+    id: 'medic', name: 'Salvage Crew', icon: '✚', rarity: 'rare',
+    text: 'Elites and capital ships repair 20% of your hull when they fall',
+  },
+  fuse: {
+    id: 'fuse', name: 'Short Fuse', icon: '↯', rarity: 'rare',
+    text: 'Your ultimate charges 35% faster',
+    apply: (s) => { s.ultGain *= 1.35; },
+  },
+  loaded: {
+    id: 'loaded', name: 'Loaded Dice', icon: '⚄', rarity: 'rare',
+    text: '+2 rerolls right now, +30% luck',
+    apply: (s) => { s.luck *= 1.3; },
+  },
+  redalert: {
+    id: 'redalert', name: 'Red Alert', icon: '▼', rarity: 'epic',
+    text: 'The lower your hull, the harder you hit: up to +70% damage',
+  },
+  crowd: {
+    id: 'crowd', name: 'Crowd Pleaser', icon: '✺', rarity: 'epic',
+    text: '+5% damage for every combo tier you hold',
+  },
+  shrapnel: {
+    id: 'shrapnel', name: 'Critical Mass', icon: '✹', rarity: 'epic',
+    text: 'Enemies killed by a critical hit explode',
+  },
+  showoff: {
+    id: 'showoff', name: 'Showoff', icon: '★', rarity: 'epic',
+    text: 'Perfect dashes release a blast and charge your ultimate',
+  },
+  encore: {
+    id: 'encore', name: 'Encore', icon: '♫', rarity: 'epic',
+    text: 'For 6 s after your ultimate ends, weapons fire 60% faster',
+  },
+  greed: {
+    id: 'greed', name: 'Greed Engine', icon: '¤', rarity: 'epic',
+    text: '+45% XP and cores, but hits hurt 35% more',
+    apply: (s) => { s.xpGain *= 1.45; s.coreGain *= 1.45; },
+  },
+  echo: {
+    id: 'echo', name: 'Echo Chamber', icon: '◉', rarity: 'legendary',
+    text: 'Weapons have a 20% chance to fire twice',
+  },
+  split: {
+    id: 'split', name: 'Split Prism', icon: '⋔', rarity: 'legendary',
+    text: 'Every weapon gets one more: bolt, blade, missile, star, whatever it throws',
+    apply: (s) => { s.amount += 1; },
+  },
 };
 
 export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
+
+/** Relic slots per pilot. */
+export const MAX_RELICS = 8;
+
+export interface TuneDef {
+  id: TuneId;
+  name: string;
+  icon: string;
+  color: string;
+  /** What a card of this size (1, 2 or 4) adds. */
+  text: (n: number) => string;
+  apply: (s: Stats, n: number) => void;
+}
+
+/** Stackable without limit: what level-ups offer once there is nothing left to build. */
+export const TUNES: Record<TuneId, TuneDef> = {
+  guns: { id: 'guns', name: 'Hot Rounds', icon: '▲', color: '#ff7a7a', text: (n) => `+${4 * n}% damage. Stacks forever.`, apply: (s, n) => { s.damage *= 1 + 0.04 * n; } },
+  cycle: { id: 'cycle', name: 'Quick Cycle', icon: '⟳', color: '#7ff9ff', text: (n) => `−${2 * n}% weapon cooldown. Stacks forever.`, apply: (s, n) => { s.cooldown *= pow(0.98, n); } },
+  hull: { id: 'hull', name: 'Extra Plating', icon: '▣', color: '#9fb4ff', text: (n) => `+${8 * n} max HP, repaired on the spot. Stacks forever.`, apply: (s, n) => { s.maxHp += 8 * n; } },
+};
+
+export const TUNE_IDS = Object.keys(TUNES) as TuneId[];
 
 export const RARITY_WEIGHT: Record<Rarity, number> = {
   common: 10,

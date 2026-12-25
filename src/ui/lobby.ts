@@ -1,6 +1,6 @@
 import type { InputSlot, MenuAction } from '../core/bindings';
-import { MAX_PLAYERS } from '../game/content/coop';
-import type { ShipId } from '../game/types';
+import { ASSIST, MAX_PLAYERS } from '../game/content/coop';
+import type { Assist, RuleId, ShipId } from '../game/types';
 
 /** A co-op roster device: a real input slot, or a bot-driven pilot (testing / `?bots`). */
 export type RosterDevice = InputSlot | 'bot';
@@ -8,6 +8,10 @@ export type RosterDevice = InputSlot | 'bot';
 export interface RosterEntry {
   device: RosterDevice;
   ship: ShipId;
+  /** Helping hand; absent = off. */
+  assist?: Assist;
+  /** What everybody calls them; absent = their number. */
+  name?: string;
 }
 
 export interface LobbySlot extends RosterEntry {
@@ -28,8 +32,10 @@ export const MIN_COOP_PILOTS = 2;
  * - Default ship: the device's remembered ship (last roster), else `p1Ship`
  *   for the first slot, else the next unlocked ship nobody has picked yet
  *   (duplicates are allowed once every unlocked ship is taken).
- * - left / right cycle the unlocked ships while not ready; confirm readies;
- *   back un-readies, or leaves when not ready.
+ * - left / right cycle the unlocked ships while not ready, up / down step the
+ *   helping hand, jettison steps the name; confirm readies; back un-readies, or leaves when not ready.
+ * - Any joined pilot can switch between the whole storm and the shorter runs (for party
+ *   games: whether the crew fills the empty seats), ready or not. A running countdown starts over, so everybody sees it.
  * - With 2+ pilots joined and all ready, a 2 s countdown starts. Any change
  *   cancels it. When it runs out, update() returns 'start' once.
  */
@@ -37,17 +43,34 @@ export class CoopLobby {
   slots: (LobbySlot | null)[] = [null, null, null, null];
   /** Seconds left before launch; -1 = idle. */
   countdown = -1;
+  /** A Coffee Break or Captains' Row instead of the whole storm; only where the lobby offers the choice. */
+  shape: RuleId | null = null;
+  /** Party games: the crew takes the seats nobody sits in. */
+  crew = true;
   private started = false;
   private readonly unlocked: ShipId[];
   private readonly remembered = new Map<RosterDevice, ShipId>();
+  private readonly helped = new Map<RosterDevice, Assist>();
+  private readonly called = new Map<RosterDevice, string>();
 
   constructor(
     unlocked: readonly ShipId[],
     private readonly p1Ship: ShipId,
     prev: readonly RosterEntry[] = [],
+    readonly shapes: readonly RuleId[] = [],
+    /** Gathering for party games instead of a run. */
+    readonly party = false,
+    /** Names to pick from: the captains on this device, whoever is flying first, and then call-signs. */
+    private readonly names: readonly string[] = [],
+    /** Whether the first pilot is taken for whoever is flying. */
+    private readonly known = false,
   ) {
     this.unlocked = unlocked.length > 0 ? [...unlocked] : [p1Ship];
-    for (const r of prev) if (this.unlocked.includes(r.ship)) this.remembered.set(r.device, r.ship);
+    for (const r of prev) {
+      if (this.unlocked.includes(r.ship)) this.remembered.set(r.device, r.ship);
+      if (r.assist) this.helped.set(r.device, r.assist);
+      if (r.name) this.called.set(r.device, r.name);
+    }
   }
 
   /** Joined pilots in slot (= pid) order. */
@@ -67,7 +90,7 @@ export class CoopLobby {
 
   /** The roster to launch with (joined slots, packed, in pid order). */
   roster(): RosterEntry[] {
-    return this.joined().map((s) => ({ device: s.device, ship: s.ship }));
+    return this.joined().map((s) => ({ device: s.device, ship: s.ship, ...(s.assist ? { assist: s.assist } : {}), ...(s.name ? { name: s.name } : {}) }));
   }
 
   /** Applies a menu action from a device. Returns true if the lobby changed (re-render). */
@@ -91,6 +114,12 @@ export class CoopLobby {
       }
     } else if ((a === 'left' || a === 'right') && !s.ready) {
       changed = this.cycle(i, a === 'left' ? -1 : 1);
+    } else if (a === 'up' || a === 'down') {
+      changed = this.help(i, a === 'up' ? 1 : -1);
+    } else if (a === 'toss') {
+      changed = this.rename(i);
+    } else if (a === 'reroll') {
+      changed = this.party ? this.setCrew(!this.crew) : this.setShape(this.nextShape());
     }
     if (changed) this.touch();
     return changed;
@@ -103,7 +132,8 @@ export class CoopLobby {
     const free = this.slots.findIndex((s) => s === null);
     if (free < 0 || free >= MAX_PLAYERS) return false;
     const pick = ship && this.unlocked.includes(ship) ? ship : this.defaultShip(device, free);
-    this.slots[free] = { device, ship: pick, ready: device === 'bot' };
+    const name = device === 'bot' ? '' : this.called.get(device) ?? (free === 0 && this.known ? this.names[0] : '');
+    this.slots[free] = { device, ship: pick, ready: device === 'bot', assist: this.helped.get(device) ?? 0, ...(name && !this.taken(name) ? { name } : {}) };
     this.touch();
     return true;
   }
@@ -125,6 +155,57 @@ export class CoopLobby {
     const n = this.unlocked.length;
     s.ship = this.unlocked[(((k < 0 ? 0 : k) + dir) % n + n) % n]!;
     if (s.device !== 'bot') this.remembered.set(s.device, s.ship);
+    this.touch();
+    return true;
+  }
+
+  /** Steps the slot's helping hand: off, a little, a lot, and round again. */
+  help(i: number, dir: -1 | 1 = 1): boolean {
+    const s = this.slots[i];
+    if (!s || s.ready || s.device === 'bot') return false;
+    s.assist = (((s.assist ?? 0) + dir + ASSIST.length) % ASSIST.length) as Assist;
+    this.helped.set(s.device, s.assist);
+    this.touch();
+    return true;
+  }
+
+  private taken(name: string): boolean {
+    return this.slots.some((s) => s?.name === name);
+  }
+
+  /** The next name nobody else has, and after the last one back to a number. */
+  rename(i: number): boolean {
+    const name = this.slots[i]?.name;
+    const from = name ? this.names.indexOf(name) : -1;
+    return this.callThem(i, this.names.slice(from + 1).find((n) => !this.taken(n)) ?? '');
+  }
+
+  /** A name somebody typed. Empty: back to a number. */
+  callThem(i: number, name: string): boolean {
+    const s = this.slots[i];
+    if (!s || s.ready || s.device === 'bot' || name === (s.name ?? '') || (name && this.taken(name))) return false;
+    if (name) s.name = name;
+    else delete s.name;
+    this.called.set(s.device, name);
+    this.touch();
+    return true;
+  }
+
+  private nextShape(): RuleId | null {
+    const all = [null, ...this.shapes];
+    return all[(all.indexOf(this.shape) + 1) % all.length]!;
+  }
+
+  setShape(id: RuleId | null): boolean {
+    if (this.started || id === this.shape || (id && !this.shapes.includes(id))) return false;
+    this.shape = id;
+    this.touch();
+    return true;
+  }
+
+  setCrew(on: boolean): boolean {
+    if (this.started || !this.party || on === this.crew) return false;
+    this.crew = on;
     this.touch();
     return true;
   }

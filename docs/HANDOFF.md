@@ -2,7 +2,79 @@
 
 Read `AGENTS.md` first (commands and hard rules). This file is the task list.
 
-## Latest checkpoint — replayability (2026-10-18)
+## Latest checkpoint — variety and long-term goals (2026-12-24)
+
+Branch `claude/wonderful-brahmagupta-b7729o`, draft PR #2 on top of the PR #1 branch. The owner
+asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.md`; in short:
+
+| Batch | Where |
+|---|---|
+| Ultimates (Q / Y / gold ring) | `game/ultimates.ts`, `content/ults.ts`, `render/arenahud.ts` |
+| Elite twists, five signals, Loot Courier | `game/affixes.ts`, `game/signals.ts`, `render/fieldfx.ts` |
+| Four weapons with evolutions, relics, resonances, jackpots | `game/arsenal.ts`, `content/resonances.ts`, `render/arsenalfx.ts` |
+| Four specialist enemies, three understudy captains, boss armour | `game/specialists.ts`, `game/understudies.ts`, `render/latticefx.ts` |
+| Storm Levels 0–10, ship mastery, Field Guide | `content/storm.ts`, `meta/mastery.ts`, `meta/guide.ts`, `ui/goals.ts` |
+| Ten Trials with medals (thresholds come from bots and need a human playtest) | `content/trials.ts`, `game/trials.ts`, `meta/trials.ts`, `ui/trials.ts` |
+| Captains give chase, edge arrows, second-half moves for the Warden, Hydra and Void Heart | `game/enemyai.ts`, `game/captains.ts`, `render/latticefx.ts`, `render/arenahud.ts` |
+| Routes: two gates after each captain, eight sets of rules | `content/routes.ts`, `game/routes.ts`, `render/fieldfx.ts`, `render/arenahud.ts` |
+| The Everything Catalogue: eighteen things for the bridge, what cores are for in the long run | `meta/catalogue.ts`, `story/catalogue.ts`, `ui/catalogue.ts`; `thing` and `nextRecord` in `audio/audio.ts` |
+| Modules: twelve parts bought with cores, two bays | `content/modules.ts`, `meta/modules.ts`, `ui/modules.ts` |
+| Overlord Facetius: the finale at 11:00, and his crown | `game/facetius.ts`, `content/verses.ts`, `render/latticefx.ts`, `render/entityfx.ts` |
+| Fleet Board (crew high scores to overtake) and the pace line against your best run | `meta/board.ts`, `ui/board.ts`, `render/arenahud.ts` |
+| Refits (two new behaviours for every maxed weapon) and sized tuning cards | `content/refits.ts`, `game/refits.ts`, `upgrades.ts` |
+| Coffee Break: the whole storm in four minutes, on the storm's own clock (`world.age`) | `coffee` in `content/rules.ts` (`squad` for co-op), `isBreak` in `meta/house.ts`, the switch in `ui/lobby.ts` |
+| Captains' Row: all seven captains back to back, with splits against your best attempt | `game/row.ts`, `ROW` in `content/rules.ts`, `meta/row.ts`, `render/rowhud.ts`, `ui/row.ts` |
+| Engine overboard: the first defeat of a solo run is a chase for your own engine | `game/overboard.ts`, `render/overboardfx.ts`, `chase` in `game/bot.ts` and `ui/ui.ts` |
+| Ghosts: a race against your best attempt at a trial and at today's Daily | `meta/ghosts.ts`, `render/ghostfx.ts`, `trialPanel` in `render/arenahud.ts` |
+| Party Games: six short games on one ring for 1–4 captains, with crew in the empty seats | `content/party.ts`, `game/party.ts`, `game/partybot.ts`, `meta/party.ts`, `meta/partynight.ts`, `render/partyfx.ts`, `render/partyhud.ts`, `ui/party.ts`, `story/party.ts`; two at one phone: `core/table.ts`, `drawTableHud` |
+| Pass It On: one device, two to eight people, the same 45 seconds in turn | `meta/pass.ts`, `ui/pass.ts`, `story/pass.ts`, `RunConfig.turn`, `turnPanel` in `render/arenahud.ts` |
+| The title screen opens up over the first five runs | `meta/doors.ts` |
+| House Rules: eighteen twists in any mix, and the Daily's twist | `content/rules.ts`, `meta/house.ts`, `ui/house.ts`, `render/dark.ts` (Lights Out) |
+| Tag team: two ultimates fired together tie a rope between the ships | `TAG` in `content/ults.ts`, `game/tagteam.ts`, `render/tagfx.ts` |
+| Helping hand: softer hits per captain, solo setting and co-op lobby | `ASSIST` in `content/coop.ts`, `PlayerConfig.assist`, `ui/lobby.ts` |
+| Fusions: two finished weapons wired together, eight pairs | `content/fusions.ts`, `game/fusions.ts`, `render/fusionfx.ts`, `ui/evolution.ts` |
+| Smooth motion: pictures between two ticks, for fast screens and slow motion | `game/between.ts`, `advance` and `paint` in `app.ts` |
+| Big moments: an evolution or fusion, a captain's entrance, a cache turning its cards over, the light at 10:00 | `game/unveil.ts`, `render/unveilfx.ts`; `game/dawn.ts`, `render/dawnfx.ts`; `ENTRANCE` in `content/enemies.ts`, `render/entrance.ts`; `opening` in `ui/ui.ts` |
+| Finish later: a solo run that is left, or closed by the phone, carries on from the same moment | `game/replay.ts`, `meta/keep.ts` |
+| Who's flying? Up to four captains on one device, each with everything of their own and the others' best scores to beat | `meta/captains.ts`, `meta/seat.ts`, `ui/captains.ts`, `story/crewmates.ts` |
+| Two tabs or a full device never cost anybody their progress | `catchUp` in `app.ts`, `savedElsewhere` and `saveKept` in `meta/save.ts`, `finishRun` in `meta/keep.ts`, `e2e/tabs.spec.ts` |
+| Danger marks for colour-blind captains: a ring on every alien shot, hazard tape along whatever is about to hurt | `render/marksfx.ts`, `chargeLane` in `render/entityfx.ts`, `e2e/marks.spec.ts` |
+| Packed lunch: three boxes from the crew at launch, one goes with you for the whole run | `content/lunch.ts`, `game/lunch.ts`, `RunConfig.lunch`, `story/lunch.ts`, `lunchbox` in `render/fieldfx.ts`, `lunchLabels` in `render/arenahud.ts`, `tests/lunch.test.ts` |
+| The name on the hull: the first evolution names the ship, and a registry of 121 | `content/names.ts`, `christen` in `game/upgrades.ts`, `meta/registry.ts`, `story/hull.ts`, `ui/registry.ts`, `nameShips` in `app.ts`, `tests/registry.test.ts` |
+| At home on a phone: Back is Escape, the screen stays on, the web build can be installed and starts offline | `core/phone.ts`, `platform/home.ts`, `web/`, the `shardstorm-home-screen` plugin in `vite.config.ts`, `scripts/web-icons.mjs` |
+| Pilots go by name in co-op and at a party | `meta/names.ts`, `ui/lobby.ts` |
+| A captain in a file: a copy of all progress to keep or to take to another device | `meta/copy.ts`, `comeAboard` in `app.ts` |
+| Highlights: the run's best moments, replayed from its recording, and as a video file | `game/replay.ts`, `meta/moments.ts`, `meta/reel.ts`, `ui/reel.ts`, `ui/clip.ts` |
+| Postcards of a run's best moment, and the fridge in the Ship's Log that keeps them | `ui/postcard.ts`, `meta/postcard.ts`, `story/postcards.ts`, `meta/fridge.ts`, `photo` in `meta/reel.ts` |
+| Vibration on phones and gamepads | `core/haptics.ts`, `outlet` in `core/input.ts` |
+| Music that answers the run: a song per sector, players that join with the combo, drops | `audio/score.ts` (what is played), `audio/music.ts` (how), `follow` in `audio/audio.ts` |
+| The Wide Load, a seventh ship with a wrecking ball you swing by flying and throw by dashing | `game/ball.ts`, `render/ballfx.ts`, `BALL` in `content/ships.ts` |
+| Paw prints: nine riddles, and the secret sixth ship they unlock (nine lives, the Red Dot) | `meta/paws.ts`, `ui/paws.ts`, `render/pawfx.ts`, `carton` in `content/ships.ts` |
+| Local weather past the first gate: gas to light, sinkholes, lightning to catch | `content/weather.ts`, `game/weather.ts`, `render/weatherfx.ts` |
+| Stray comets: dash into one to bowl it through the swarm, volley it off a captain | `content/comets.ts`, `game/comets.ts`, `render/cometfx.ts` |
+| Parades: the first aliens of a run arrive in step, with a bonus for a whole one | `game/parade.ts`, `inStep` and `leaving` in `game/enemyai.ts` |
+| Close shaves: near misses charge the ultimate and hold the combo | `SHAVE` in `game/content/ults.ts`, `closeShave` in `game/world.ts` |
+| Dares: a run as a message, flown by a friend in the same ship and storm | `meta/dare.ts`, `meta/darecode.ts`, `ui/dares.ts` |
+| Co-op awards: one per captain on the results screen | `meta/awards.ts`, `ui/awards.ts` |
+| The crew and the captains remember past runs; three running stories; Ship's Log → Overheard | `story/scenes.ts`, `story/memory.ts`, `ui/heard.ts` |
+| Wingmates: eight friends to rescue from pods, with stars for time flown together | `content/mates.ts`, `game/mates.ts`, `meta/mates.ts`, `story/mates.ts`, `ui/mates.ts`, `render/matefx.ts` |
+| First-encounter lessons, copyable run card | `meta/lessons.ts`, `meta/runcard.ts` |
+| Readability cap, toasts wait for picks, co-op down/revive sounds | `render/effects.ts`, `render/entityfx.ts`, `ui/ui.ts`, `audio/audio.ts` |
+
+Things to know:
+
+- The golden runs were re-captured on purpose for the gameplay batches (see the header of
+  `tests/golden.solo.test.ts`). Storm Level 0 and everything after the enemy batch left them unchanged.
+- `tests/__snapshots__/hud.solo.log` has never been re-recorded. New HUD goes in `arenahud.ts`.
+- `world.time` is what the pilot's clock says, `world.age` how far along the storm is. Ask `age` for anything that
+  depends on the progress of a run; they differ on a Coffee Break and in
+  Captains' Row.
+- `World.queryBuf` is shared: never run a grid query while iterating another one's result.
+
+Still open, all needing people and not code: play the ladder by hand (its curve comes from 12–24
+bot runs per level), listen to the co-op sounds on a real couch, and try the late game on a phone.
+
+## Earlier checkpoint — replayability (2026-10-18)
 
 The owner authorized the recommended follow-up work in
 [spec 06](specs/06-replayability-and-monetization.md). 6a adds read-only evolution
@@ -249,7 +321,7 @@ failures are preserved and the original strict tests remain unchanged.
 
 ## 5. Store assets and docs — complete 2026-10-11
 
-- **Steam store assets:** `npm run store:assets` generates 22 native-size files with dimension and local-request checks. Capsules/library art, nine gameplay screenshots, two icons and event images are available in `store-assets/`; the transparent logo was checked. Optional achievement icons and the trailer remain outside this checkpoint. The generated app icon passed isolated ICO/ICNS conversion and Windows packaging; adopting it remains an owner choice.
+- **Steam store assets:** `npm run store:assets` generates 22 native-size files with dimension and local-request checks. Capsules/library art, nine gameplay screenshots, two icons and event images are available in `store-assets/`; the transparent logo was checked. Optional achievement icons remain outside this checkpoint. `npm run store:trailer` makes the trailer (docs/STEAM.md §5). The generated app icon passed isolated ICO/ICNS conversion and Windows packaging; adopting it remains an owner choice.
 - **Docs:** README, design, agent commands, Steam guide and verification records now describe the implemented behavior and measured results. Generated images are ignored by Git and shared in local archives.
 
 ## Known issues and owner acceptance

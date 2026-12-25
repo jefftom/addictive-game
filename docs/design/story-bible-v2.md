@@ -10,7 +10,7 @@ The tone is a cheesy, affectionate homage to classic TV bridge-crew adventure: c
 
 ## The two sides
 
-**The Allied Beacon Fleet.** Five small ships, five captains who give speeches, and one shared bridge crew that talks to you on every ship. The Workshop is the fleet shipyard and runs on cores. It rebuilds a destroyed ship in one second. The official explanation is "the fleet has spares, do not ask why".
+**The Allied Beacon Fleet.** Six small ships, six captains who give speeches (and a cat in a box), and one shared bridge crew that talks to you on every ship. The Workshop is the fleet shipyard and runs on cores. It rebuilds a destroyed ship in one second. The official explanation is "the fleet has spares, do not ask why".
 
 **The Resplendent Lattice (the Shardstorm).** A crystal armada made of the game's enemy shapes:
 - triangles (drones)
@@ -38,6 +38,8 @@ Gold-rimmed elites are the overlord's "Employee of the Month" and drop Caches. D
 
 **Captain Corvin Nocturne (phantom, id `nocturne`).** Captain of the Definitely Not Here. He whispers, so his lines are always lowercase. He believes nobody can see him. His "stealth field" is a light switch, though it also powers his double dash. The only witness to his best moves is the cat.
 
+**Captain Winifred Wallop (tug, id `wallop`).** Captain of the Wide Load, a salvage tug. Painfully polite. Tows a wrecking ball called Gerald, talks to him like a large dog, apologises to everything he hits and leaves a note with the fleet's insurance details. Cannot reverse without saying "beep".
+
 **The Warden (boss, 3:00, id `warden`).** Keeper of the First Gate, a cosmic velvet-rope doorman. "Name? ...Hm. You are not on the list." It reads the overlord's threats off cue cards in the tone of a fire-safety notice ("Abandon hope. Feeling attached. Moving on."). When it loses: "Tell them the Warden said it's cool."
 
 **The Hydra (boss, 6:00, id `hydra`).** A hunter-cruiser with three heads, Glim, Glam and Glom, that pass one sentence between them in em-dashed pieces ("We hunt— —in spirals— —oh no, I feel dizzy."). The heads never agree, which is why it hunts in spirals. One is always furious, one seasick and one asleep. Its sacred last word is "wheee".
@@ -61,6 +63,7 @@ Gold-rimmed elites are the overlord's "Employee of the Month" and drop Caches. D
 | tempest | Zephyr-class interceptor | the Already Gone | Hotwire | fastest and thinnest, arc lightning |
 | bastion | Citadel-class shield dreadnought | the Big Warm Hug | Rampart | dash shockwave, nova, cocoa |
 | phantom | Whisper-class stealth raider | the Definitely Not Here | Nocturne | two dashes, homing seekers, lights-off "stealth" |
+| tug | Trundle-class salvage tug | the Wide Load | Wallop | a wrecking ball called Gerald, apologies, notes |
 
 ## Sectors (galaxy backdrop changes after each boss)
 

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const VIEWS = { D: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 }, H: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }, M: devices['Pixel 7'], Dk: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 } };
 export const VARIANTS = { default: {}, '2d': { postfx: false }, reduced: { flashes: false }, 'shake0': { shake: 0 }, 'grid0': { gridMotion: 0 } };
-export const VETERAN = { rank: 8, tutorialDone: true, story: { introSeen: true }, achievements: { survive3: 1, combo150: 1, warden: 1, perfect10: 1 }, workshop: { hull: 3, might: 3, reach: 3, haste: 2, growth: 3, greed: 2, reflex: 2, recovery: 1, armor: 1, reroll: 1 } };
+export const VETERAN = { rank: 8, stats: { runs: 12 }, tutorialDone: true, story: { introSeen: true }, achievements: { survive3: 1, combo150: 1, warden: 1, perfect10: 1 }, workshop: { hull: 3, might: 3, reach: 3, haste: 2, growth: 3, greed: 2, reflex: 2, recovery: 1, armor: 1, reroll: 1 } };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
 export async function serve(dir = resolve(ROOT, 'dist')) {
@@ -27,8 +27,9 @@ export async function serve(dir = resolve(ROOT, 'dist')) {
   return { server, base: `http://127.0.0.1:${server.address().port}`, close: () => new Promise(r => server.close(r)) };
 }
 
+/** `CHROMIUM` names another browser than the one Playwright installs for itself. */
 export async function launch() {
-  return chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] });
+  return chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] });
 }
 
 const INIT = () => {
@@ -58,7 +59,7 @@ export async function openGame(browser, base, query = '', view = VIEWS.H, settin
     return route.continue();
   });
   await page.addInitScript(INIT);
-  await page.addInitScript(data => localStorage.setItem('shardstorm.save', JSON.stringify(data)), { ...VETERAN, ...save, settings: { master: 0, ...settings } });
+  await page.addInitScript(data => localStorage.setItem('shardstorm.save', JSON.stringify(data)), { ...VETERAN, ...save, settings: { master: 0, winter: 'off', ...settings } });
   await page.goto(`${base}${base.startsWith('file:') ? '' : '/'}${query}`);
   await page.waitForFunction(() => !!window.shardstorm, null, { timeout: 180000 });
   await page.addStyleTag({ content: '#toasts,#tutorial{display:none!important}' });

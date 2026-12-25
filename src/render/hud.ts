@@ -1,6 +1,7 @@
 import { COMBO_MULTS, COMBO_TIERS, comboMult, comboTier } from '../game/combo';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { SHIPS } from '../game/content/ships';
+import { paintBell } from './bell';
 import type { View } from './camera';
 import { drawPilotMark } from './pilots';
 import { ENEMIES } from '../game/content/enemies';
@@ -10,6 +11,7 @@ import type { EnemyKind, PassiveId } from '../game/types';
 import type { World } from '../game/world';
 import { TAU, clamp, formatNumber, formatTime } from '../core/math';
 import { FONT_BODY, FONT_DISPLAY, FONT_MONO, PAL } from './palette';
+import { shoutName } from '../meta/names';
 
 export interface HudState {
   /** Small passive ranks remain legible at the Deck's 1280×800 resolution. */
@@ -24,7 +26,11 @@ export interface HudState {
   view?: View;
   flashes?: boolean;
   comboBreak: { value: number; t: number } | null;
+  /** How far a captain's hull bar has filled up while it makes its entrance (absent = all the way). */
+  bossFill?: number;
   dashButton: { x: number; y: number; r: number };
+  /** The key that dashes, when it is one of the pilot's own. */
+  dashKey?: string;
   stickRadius?: number;
   stick: { active: boolean; ox: number; oy: number; x: number; y: number };
   /** Reserved space at the top-right for the DOM pause button (device px). */
@@ -53,9 +59,9 @@ export function drawHud(ctx: CanvasRenderingContext2D, world: World, w: number, 
 }
 
 function drawSoloHud(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState): void {
-  xpBar(ctx, world, w, ui, st);
+  if (!world.trial) xpBar(ctx, world, w, ui, st);
   soloStatus(ctx, world, ui, st);
-  topCentre(ctx, world, w, ui, !!st.stickRadius && w < h);
+  topCentre(ctx, world, w, ui, st, !!st.stickRadius && w < h);
   topRight(ctx, world, w, ui, st, !!st.stickRadius && w < h);
   touchControls(ctx, world, ui, st);
   fpsLine(ctx, world, ui, st, h - 8 * ui);
@@ -81,7 +87,7 @@ function soloStatus(ctx: CanvasRenderingContext2D, world: World, ui: number, st:
   ctx.textAlign = 'left';
   ctx.font = `800 ${13 * ui}px ${FONT_DISPLAY}`;
   ctx.fillStyle = PAL.xp;
-  ctx.fillText(`LV ${world.level}`, m, y);
+  ctx.fillText(world.trial ? world.trial.def.name.toUpperCase() : `LV ${world.level}`, m, y);
   y += 20 * ui;
 
   const hpW = 190 * ui;
@@ -132,7 +138,7 @@ function soloStatus(ctx: CanvasRenderingContext2D, world: World, ui: number, st:
   }
   ctx.font = `600 ${10 * ui}px ${FONT_BODY}`;
   ctx.fillStyle = PAL.textDim;
-  ctx.fillText(st.touch ? 'DASH' : 'SPACE  DASH', m + stats.dashCharges * pip * 2.6 + 4 * ui, y + pip * 0.45);
+  ctx.fillText(st.touch ? 'DASH' : `${st.dashKey ?? 'SPACE'}  DASH`, m + stats.dashCharges * pip * 2.6 + 4 * ui, y + pip * 0.45);
   if (world.hasRelic('shield', p.pid)) {
     ctx.fillStyle = p.shieldReady ? '#7ff9ff' : 'rgba(127,249,255,0.3)';
     ctx.fillText(p.shieldReady ? '⬡ SHIELD' : `⬡ ${Math.ceil(20 - p.shieldT)}s`, m + 110 * ui, y + pip * 0.45);
@@ -190,7 +196,15 @@ function soloStatus(ctx: CanvasRenderingContext2D, world: World, ui: number, st:
 
 }
 
-function topCentre(ctx: CanvasRenderingContext2D, world: World, w: number, ui: number, portrait = false): void {
+/** Marks whoever has the ship's bell, in front of their (centred) name. */
+function bellBeside(ctx: CanvasRenderingContext2D, text: string, cx: number, top: number, ui: number): void {
+  ctx.save();
+  ctx.translate(cx - ctx.measureText(text).width / 2 - 13 * ui, top);
+  paintBell(ctx, 8.5 * ui);
+  ctx.restore();
+}
+
+function topCentre(ctx: CanvasRenderingContext2D, world: World, w: number, ui: number, st: HudState, portrait = false): void {
   const xpH = 6 * ui;
   const cx = portrait ? (w + 200 * ui) / 2 : w / 2;
   // ── Top-centre: timer / boss ──
@@ -198,22 +212,29 @@ function topCentre(ctx: CanvasRenderingContext2D, world: World, w: number, ui: n
   ctx.textBaseline = 'top';
   ctx.font = `700 ${28 * ui}px ${FONT_MONO}`;
   ctx.fillStyle = world.victory ? PAL.gold : PAL.text;
-  ctx.fillText(formatTime(world.time), cx, xpH + 10 * ui);
+  // The Row is timed to its last captain, not to the end of the bow.
+  const row = world.director.row;
+  if (!world.trial) ctx.fillText(formatTime(row?.done ? row.falls.at(-1)! : world.time), cx, xpH + 10 * ui);
   const boss = world.boss;
   if (boss && !boss.dead) {
     const bw = Math.min(460 * ui, portrait ? w - 232 * ui : w * 0.5);
-    const by = xpH + 64 * ui;
+    // A trial keeps its medal track above the captain's hull.
+    const by = xpH + (world.trial ? 80 : 64) * ui;
     ctx.font = `800 ${12 * ui}px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#ff6b8a';
     ctx.fillText(nameOf(boss.kind).toUpperCase(), cx, by - 18 * ui);
-    bar(ctx, cx - bw / 2, by, bw, 9 * ui, boss.hp / boss.maxHp, '#ff2d55', 'rgba(255,45,85,0.15)', 14 * ui);
+    if (world.hasBell(boss)) bellBeside(ctx, nameOf(boss.kind).toUpperCase(), cx, by - 19 * ui, ui);
+    bar(ctx, cx - bw / 2, by, bw, 9 * ui, (boss.hp / boss.maxHp) * (st.bossFill ?? 1), '#ff2d55', 'rgba(255,45,85,0.15)', 14 * ui);
   } else {
     const next = world.nextBoss();
     if (next) {
       const left = next.at - world.time;
       ctx.font = `600 ${11 * ui}px ${FONT_MONO}`;
-      ctx.fillStyle = left < 20 ? '#ff6b8a' : PAL.textDim;
-      ctx.fillText(`${next.name.replace('The ', '').toUpperCase()} IN ${formatTime(left)}`, cx, xpH + 44 * ui);
+      const bell = world.hasBell(next);
+      const text = `${next.name.replace('The ', '').toUpperCase()} IN ${formatTime(left)}`;
+      ctx.fillStyle = left < 20 ? '#ff6b8a' : bell ? PAL.gold : PAL.textDim;
+      ctx.fillText(text, cx, xpH + 44 * ui);
+      if (bell) bellBeside(ctx, text, cx, xpH + 42 * ui, ui);
     }
   }
 
@@ -232,7 +253,7 @@ function topRight(ctx: CanvasRenderingContext2D, world: World, w: number, ui: nu
     ctx.shadowColor = PAL.gold;
     ctx.shadowBlur = 12 * ui;
   }
-  ctx.fillText(formatNumber(world.score), rx, xpH + 10 * ui);
+  if (!world.trial) ctx.fillText(formatNumber(world.score), rx, xpH + 10 * ui);
   ctx.shadowBlur = 0;
   ctx.font = `600 ${11 * ui}px ${FONT_MONO}`;
   if (st.bestScore > 0) {
@@ -279,7 +300,7 @@ function topRight(ctx: CanvasRenderingContext2D, world: World, w: number, ui: nu
 
 }
 
-function touchControls(ctx: CanvasRenderingContext2D, world: World, ui: number, st: HudState): void {
+export function touchControls(ctx: CanvasRenderingContext2D, world: World, ui: number, st: HudState): void {
   const p = world.players[0]!, stats = p.stats;
   // ── Touch controls ──
   if (st.touch) {
@@ -303,7 +324,7 @@ function touchControls(ctx: CanvasRenderingContext2D, world: World, ui: number, 
     ctx.textBaseline = 'middle';
     ctx.font = `800 ${st.stickRadius ? db.r * 0.34 : 13 * ui}px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('DASH', db.x, db.y);
+    ctx.fillText(world.party && !p.alive ? 'THROW' : 'DASH', db.x, db.y);
     if (st.stick.active) {
       ctx.beginPath();
       const radius = st.stickRadius ?? 56 * ui;
@@ -364,7 +385,7 @@ function drawCoopHud(ctx: CanvasRenderingContext2D, world: World, w: number, h: 
   const x = 24 * ui + ctx.measureText(level).width;
   ctx.font = `600 ${10 * ui}px ${FONT_MONO}`; ctx.fillStyle = PAL.textDim;
   ctx.fillText(`${world.players.length} CAPTAINS`, x, 20 * ui);
-  topCentre(ctx, world, w, ui);
+  topCentre(ctx, world, w, ui, st);
   topRight(ctx, world, w, ui, st);
   coopPanels(ctx, world, w, h, ui, st);
   fpsLine(ctx, world, ui, st, h - coopHudBand(ui) - 8 * ui);
@@ -392,7 +413,10 @@ function coopPanels(ctx: CanvasRenderingContext2D, world: World, w: number, h: n
     drawPilotMark(ctx, p.pid, left + 4 * ui, y + 12 * ui, 4.5 * ui, color);
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.font = `800 ${12 * ui}px ${FONT_DISPLAY}`; ctx.fillStyle = color;
-    ctx.fillText(`P${p.pid + 1}`, left + 13 * ui, y + 6 * ui);
+    const name = fitText(ctx, shoutName(p.pid), pw - (p.downed || p.pendingCaches > 0 ? 66 : 30) * ui);
+    ctx.fillText(name, left + 13 * ui, y + 6 * ui);
+    // Whatever comes behind a long name makes way for it.
+    const after = Math.max(38 * ui, 19 * ui + ctx.measureText(name).width);
     let headerRight = right;
     if (p.pendingCaches > 0) {
       ctx.textAlign = 'right'; ctx.font = `700 ${10 * ui}px ${FONT_MONO}`; ctx.fillStyle = PAL.gold;
@@ -402,10 +426,10 @@ function coopPanels(ctx: CanvasRenderingContext2D, world: World, w: number, h: n
     ctx.textAlign = 'left';
     if (p.downed) {
       ctx.font = `800 ${10 * ui}px ${FONT_DISPLAY}`; ctx.fillStyle = '#ff6b8a';
-      ctx.fillText('DOWN', left + 38 * ui, y + 8 * ui);
+      ctx.fillText('DOWN', left + after, y + 8 * ui);
     } else if (mode === 'full') {
       ctx.font = `600 ${10 * ui}px ${FONT_BODY}`; ctx.fillStyle = PAL.textDim;
-      ctx.fillText(fitText(ctx, SHIPS[p.ship].name.toUpperCase(), headerRight - left - 40 * ui), left + 40 * ui, y + 8 * ui);
+      ctx.fillText(fitText(ctx, SHIPS[p.ship].name.toUpperCase(), headerRight - left - after - 2 * ui), left + after + 2 * ui, y + 8 * ui);
     }
     const need = world.reviveNeed(p), ratio = p.hp / p.stats.maxHp;
     bar(ctx, left, y + 25 * ui, pw - 16 * ui, 10 * ui, p.downed ? p.reviveT / need : ratio,

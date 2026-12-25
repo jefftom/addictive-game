@@ -50,7 +50,7 @@ describe('Ship\'s Log presentation', () => {
   it('writes boss hints mid-sentence ("Defeat the Warden")', () => {
     const boss = STORY.logbook.filter((e) => e.unlock.kind === 'boss');
     expect(boss.length).toBeGreaterThan(0);
-    for (const e of boss) expect(logbookHint(e)).toMatch(/^Defeat the [A-Z]/);
+    for (const e of boss) expect(logbookHint(e)).toMatch(/^Defeat (the|Madame|Overlord) [A-Z]/);
   });
 
   it('starts a rank goal at an empty bar (rank starts at 1)', () => {

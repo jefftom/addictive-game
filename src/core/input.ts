@@ -1,6 +1,8 @@
 import type { ControlInput } from '../game/types';
-import { touchVector } from './touch';
-import { INPUT_SLOTS, PAD, PAD_DASH_BUTTONS, isPadSlot, moveFor, padIndex, slotForKey, type InputSlot, type MenuAction, type MenuContext } from './bindings';
+import type { Outlet } from './haptics';
+import { USUAL_KEYS, type KeyAction, type OwnKeys } from './keys';
+import { tapped, touchVector } from './touch';
+import { INPUT_SLOTS, PAD, PAD_DASH_BUTTONS, PAD_ULT_BUTTONS, isPadSlot, moveFor, padIndex, slotForKey, type InputSlot, type MenuAction, type MenuContext } from './bindings';
 
 export type Device = 'keyboard' | 'touch' | 'gamepad' | 'mouse';
 
@@ -15,8 +17,9 @@ const MOVE_KEYS: Record<string, [number, number]> = {
   KeyD: [1, 0],
   ArrowRight: [1, 0],
 };
-const DASH_KEYS = new Set(['Space', 'ShiftLeft', 'ShiftRight', 'KeyK', 'KeyJ']);
 const PAUSE_KEYS = new Set(['Escape', 'KeyP']);
+
+const OWN_MOVES: Partial<Record<KeyAction, [number, number]>> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 export interface StickState {
   active: boolean;
@@ -27,6 +30,13 @@ export interface StickState {
   y: number;
 }
 
+/** Where and when a finger came down. */
+interface Landing {
+  x: number;
+  y: number;
+  t: number;
+}
+
 export interface GamepadNav {
   up: boolean;
   down: boolean;
@@ -35,6 +45,7 @@ export interface GamepadNav {
   confirm: boolean;
   back: boolean;
   alt: boolean;
+  alt2: boolean;
 }
 
 /** Per-gamepad polling state (index = Gamepad.index, 0..3). */
@@ -45,7 +56,9 @@ interface PadState {
   navPrev: GamepadNav;
 }
 
-const noNav = (): GamepadNav => ({ up: false, down: false, left: false, right: false, confirm: false, back: false, alt: false });
+const noStick = (): StickState => ({ active: false, id: -1, ox: 0, oy: 0, x: 0, y: 0 });
+
+const noNav = (): GamepadNav => ({ up: false, down: false, left: false, right: false, confirm: false, back: false, alt: false, alt2: false });
 
 const NAV_ACTIONS: [keyof GamepadNav, MenuAction][] = [
   ['up', 'up'],
@@ -55,34 +68,47 @@ const NAV_ACTIONS: [keyof GamepadNav, MenuAction][] = [
   ['confirm', 'confirm'],
   ['back', 'back'],
   ['alt', 'reroll'],
+  ['alt2', 'toss'],
 ];
 
 const noSlots = (): Record<InputSlot, boolean> => ({ kbA: false, kbB: false, pad0: false, pad1: false, pad2: false, pad3: false });
 
 /**
- * Unified input: keyboard, mouse (hold to steer, right-click to dash),
- * touch (floating stick + dash button / second finger) and gamepad.
+ * Unified input: keyboard, mouse (hold to steer, right-click to dash, middle-click
+ * for the ultimate), touch (floating stick + dash and ultimate buttons / second
+ * finger / a tap or a flick) and gamepad.
  * Values from touch are in *device* pixels to match the canvas HUD.
  *
  * Solo mode (default, and always on touch): every device merges into P1 via
  * `read()`. Co-op mode: each pilot reads only their own device through
  * `readSlot()`; touch is ignored and the mouse steers kbA if kbA has joined.
+ * Table mode: two pilots share one touch screen, each with a stick and a dash
+ * button in their own half (`readSeat()`); nothing else steers.
  * While `menuMode` is set, keyboard and gamepad menu actions are routed per
  * device to `onMenu` (the co-op lobby and co-op level-up picks).
  */
 export class Input {
   private keys = new Set<string>();
   private dashQueued = false;
+  private ultQueued = false;
   private pauseQueued = false;
   lastDevice: Device = 'keyboard';
-  readonly stick: StickState = { active: false, id: -1, ox: 0, oy: 0, x: 0, y: 0 };
+  readonly stick: StickState = noStick();
+  /** Table mode: one stick per half of the screen. */
+  readonly sticks: readonly [StickState, StickState] = [noStick(), noStick()];
+  private seatDash = [false, false];
+  /** By stick: where its finger came down, and where a flick goes that no tick has read yet. */
+  private readonly landed = new Map<StickState, Landing>();
+  private readonly flicked = new Map<StickState, { mx: number; my: number }>();
+  /** The pilot's own keys, for a run on their own. What is in here does nothing else. */
+  private own: ReadonlyMap<string, KeyAction> = new Map();
   private mouseSteer = { active: false, x: 0, y: 0 };
   private padAxes = { x: 0, y: 0 };
   /** Fired for menu navigation edges from a gamepad (solo: the first pad; co-op: any pad). */
   onPadNav: ((nav: GamepadNav) => void) | null = null;
 
-  /** 'coop' while a co-op run is live (set by the app). */
-  mode: 'solo' | 'coop' = 'solo';
+  /** 'coop' while a co-op run is live, 'table' while two pilots share a touch screen (set by the app). */
+  mode: 'solo' | 'coop' | 'table' = 'solo';
   /** Devices that joined the co-op run, in pid order. */
   slots: InputSlot[] = [];
   /** Slot-routed menu currently open ('none' = normal DOM menus). */
@@ -96,13 +122,33 @@ export class Input {
   /** The set of connected gamepads changed (lobby hints). */
   onPadsChanged: (() => void) | null = null;
   private dashQueuedBy = noSlots();
+  private ultQueuedBy = noSlots();
   private readonly pads: PadState[] = [0, 1, 2, 3].map(() => ({ connected: false, prev: [], axes: { x: 0, y: 0 }, navPrev: noNav() }));
   /** Whether the game is consuming movement (disables page-level key handling). */
   gameActive = false;
   private canvas: HTMLCanvasElement | null = null;
   /** Hit test for the on-screen dash button (device px). */
   dashButtonHit: (x: number, y: number) => boolean = () => false;
+  /** Hit test for the on-screen ultimate button (device px). */
+  ultButtonHit: (x: number, y: number) => boolean = () => false;
+  /** Table mode: whose half this is, and whether it is on their dash button (device px). */
+  seatHit: (x: number, y: number) => { seat: 0 | 1; dash: boolean } = () => ({ seat: 0, dash: false });
   stickRadius = 56;
+
+  setKeys(keys: OwnKeys): void {
+    this.own = new Map(Object.entries(keys).map(([action, code]) => [code, action as KeyAction]));
+  }
+
+  /** Which way a key steers a captain who flies alone. */
+  private steers(code: string): [number, number] | undefined {
+    const own = this.own.get(code);
+    return own ? OWN_MOVES[own] : MOVE_KEYS[code];
+  }
+
+  private does(code: string, action: 'dash' | 'ult'): boolean {
+    const own = this.own.get(code);
+    return own ? own === action : USUAL_KEYS[action].includes(code);
+  }
 
   attach(canvas: HTMLCanvasElement): void {
     this.canvas = canvas;
@@ -110,7 +156,7 @@ export class Input {
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => {
       this.keys.clear();
-      this.stick.active = false;
+      this.dropSticks();
       this.mouseSteer.active = false;
       this.clearQueued();
     });
@@ -130,8 +176,8 @@ export class Input {
     const coopGame = this.mode === 'coop' && this.gameActive;
     if (e.repeat) {
       // Re-register held keys (they are cleared by releaseAll on pause/level-up) but skip edge actions.
-      if (MOVE_KEYS[e.code]) this.keys.add(e.code);
-      if (this.gameActive && (MOVE_KEYS[e.code] || DASH_KEYS.has(e.code))) e.preventDefault();
+      if (this.steers(e.code)) this.keys.add(e.code);
+      if (this.gameActive && (this.steers(e.code) || this.does(e.code, 'dash'))) e.preventDefault();
       if (b && (coopGame || this.menuMode !== 'none')) e.preventDefault();
       return;
     }
@@ -148,17 +194,23 @@ export class Input {
       if (b) {
         e.preventDefault();
         if (b.dash && this.slots.includes(b.slot)) this.dashQueuedBy[b.slot] = true;
+        if (b.ult && this.slots.includes(b.slot)) this.ultQueuedBy[b.slot] = true;
       } else if (e.code === 'ControlRight' || e.code === 'Tab') {
         e.preventDefault();
       }
     } else if (this.gameActive) {
-      if (DASH_KEYS.has(e.code)) {
+      if (this.does(e.code, 'dash')) {
         this.dashQueued = true;
         e.preventDefault();
       }
-      if (MOVE_KEYS[e.code]) e.preventDefault();
+      if (this.does(e.code, 'ult')) {
+        this.ultQueued = true;
+        e.preventDefault();
+      }
+      if (this.steers(e.code)) e.preventDefault();
     }
-    if (PAUSE_KEYS.has(e.code)) this.pauseQueued = true;
+    // In a menu these keys belong to the menu: Escape in Settings goes back to the pause, and not on into the fight.
+    if (this.gameActive && PAUSE_KEYS.has(e.code)) this.pauseQueued = true;
   }
 
   private devicePos(e: PointerEvent): [number, number] {
@@ -179,6 +231,10 @@ export class Input {
       if (e.button === 2) {
         if (this.mode === 'coop') this.dashQueuedBy.kbA = true;
         else this.dashQueued = true;
+      } else if (e.button === 1) {
+        e.preventDefault();
+        if (this.mode === 'coop') this.ultQueuedBy.kbA = true;
+        else this.ultQueued = true;
       } else if (e.button === 0) {
         this.mouseSteer = { active: true, x, y };
         this.canvas?.setPointerCapture(e.pointerId);
@@ -187,22 +243,42 @@ export class Input {
     }
     this.lastDevice = 'touch';
     e.preventDefault();
+    if (this.mode === 'table') {
+      const { seat, dash } = this.seatHit(x, y), stick = this.sticks[seat];
+      // As in solo: a second finger in the same half dashes too.
+      if (dash || stick.active) this.seatDash[seat] = true;
+      else this.grab(stick, e, x, y);
+      return;
+    }
     if (this.dashButtonHit(x, y)) {
       this.dashQueued = true;
       return;
     }
+    if (this.ultButtonHit(x, y)) {
+      this.ultQueued = true;
+      return;
+    }
     if (!this.stick.active) {
-      this.stick.active = true;
-      this.stick.id = e.pointerId;
-      this.stick.ox = x;
-      this.stick.oy = y;
-      this.stick.x = x;
-      this.stick.y = y;
-      this.canvas?.setPointerCapture(e.pointerId);
+      this.grab(this.stick, e, x, y);
     } else {
       // A second finger anywhere dashes.
       this.dashQueued = true;
     }
+  }
+
+  private grab(stick: StickState, e: PointerEvent, x: number, y: number): void {
+    Object.assign(stick, { active: true, id: e.pointerId, ox: x, oy: y, x, y });
+    this.landed.set(stick, { x, y, t: performance.now() });
+    this.canvas?.setPointerCapture(e.pointerId);
+  }
+
+  /** The stick this finger holds, if any. */
+  private held(e: PointerEvent): StickState | undefined {
+    return [this.stick, ...this.sticks].find((s) => s.active && s.id === e.pointerId);
+  }
+
+  private dropSticks(): void {
+    for (const s of [this.stick, ...this.sticks]) s.active = false;
   }
 
   private pointerMove(e: PointerEvent): void {
@@ -214,17 +290,18 @@ export class Input {
       }
       return;
     }
-    if (this.stick.active && e.pointerId === this.stick.id) {
-      this.stick.x = x;
-      this.stick.y = y;
+    const stick = this.held(e);
+    if (stick) {
+      stick.x = x;
+      stick.y = y;
       // Floating stick: drag the origin along when pulled far.
       const r = this.stickRadius;
-      const dx = x - this.stick.ox;
-      const dy = y - this.stick.oy;
+      const dx = x - stick.ox;
+      const dy = y - stick.oy;
       const d = Math.hypot(dx, dy);
       if (d > r) {
-        this.stick.ox = x - (dx / d) * r;
-        this.stick.oy = y - (dy / d) * r;
+        stick.ox = x - (dx / d) * r;
+        stick.oy = y - (dy / d) * r;
       }
     }
   }
@@ -234,10 +311,29 @@ export class Input {
       if (e.button === 0 || e.type !== 'pointerup') this.mouseSteer.active = false;
       return;
     }
-    if (this.stick.active && e.pointerId === this.stick.id) {
-      this.stick.active = false;
-      this.stick.id = -1;
+    const stick = this.held(e);
+    if (stick) {
+      stick.active = false;
+      stick.id = -1;
+      if (e.type === 'pointerup') this.tap(stick, ...this.devicePos(e));
     }
+  }
+
+  /** One thumb is enough: lift it, and a tap dashes on, a flick dashes that way. */
+  private tap(stick: StickState, x: number, y: number): void {
+    const from = this.landed.get(stick)!;
+    const flick = this.gameActive && tapped(x - from.x, y - from.y, performance.now() - from.t, this.stickRadius);
+    if (!flick) return;
+    if (stick === this.stick) this.dashQueued = true;
+    else this.seatDash[this.sticks.indexOf(stick)] = true;
+    if (flick.mx || flick.my) this.flicked.set(stick, flick);
+  }
+
+  /** Where this stick points: where it is held, or for one tick where it was flicked. */
+  private pointing(stick: StickState): { mx: number; my: number } {
+    const flick = this.flicked.get(stick);
+    this.flicked.delete(stick);
+    return flick ?? (stick.active ? touchVector(stick.x - stick.ox, stick.y - stick.oy, this.stickRadius) : { mx: 0, my: 0 });
   }
 
   /**
@@ -312,6 +408,13 @@ export class Input {
         this.dashQueuedBy[slot] = true;
       }
     }
+    if (this.gameActive && PAD_ULT_BUTTONS.some(edge)) {
+      if (!coop) {
+        if (isFirst) this.ultQueued = true;
+      } else if (this.slots.includes(slot)) {
+        this.ultQueuedBy[slot] = true;
+      }
+    }
     // Pause: the first pad in solo, any pad in co-op.
     if (edge(PAD.start) && (isFirst || coop)) this.pauseQueued = true;
 
@@ -323,6 +426,7 @@ export class Input {
       confirm: !!pressed[PAD.a],
       back: !!pressed[PAD.b],
       alt: !!pressed[PAD.x],
+      alt2: !!pressed[PAD.y],
     };
     const prev = st.navPrev;
     const navEdge: GamepadNav = {
@@ -333,6 +437,7 @@ export class Input {
       confirm: nav.confirm && !prev.confirm,
       back: nav.back && !prev.back,
       alt: nav.alt && !prev.alt,
+      alt2: nav.alt2 && !prev.alt2,
     };
     st.navPrev = nav;
     st.prev = pressed;
@@ -344,21 +449,24 @@ export class Input {
     }
   }
 
-  /** Reads the control state for one simulation tick (dash is edge-triggered). */
+  /** Whether somebody has pressed dash since the last tick that was read. */
+  get dashWaiting(): boolean {
+    return this.dashQueued || Object.values(this.dashQueuedBy).some(Boolean);
+  }
+
+  /** Reads the control state for one simulation tick (dash and ultimate are edge-triggered). */
   read(playerScreenX: number, playerScreenY: number): ControlInput {
     let mx = 0;
     let my = 0;
     for (const code of this.keys) {
-      const v = MOVE_KEYS[code];
+      const v = this.steers(code);
       if (v) {
         mx += v[0];
         my += v[1];
       }
     }
-    if (this.stick.active) {
-      const dx = this.stick.x - this.stick.ox;
-      const dy = this.stick.y - this.stick.oy;
-      const move = touchVector(dx, dy, this.stickRadius);
+    if (this.stick.active || this.flicked.has(this.stick)) {
+      const move = this.pointing(this.stick);
       mx += move.mx;
       my += move.my;
     } else if (this.mouseSteer.active) {
@@ -379,13 +487,15 @@ export class Input {
       my /= m;
     }
     const dash = this.dashQueued;
+    const ult = this.ultQueued;
     this.dashQueued = false;
-    return { mx, my, dash };
+    this.ultQueued = false;
+    return { mx, my, dash, ult };
   }
 
   /**
-   * Co-op: the control state of one pilot's device for one tick (dash is
-   * edge-triggered). The mouse steers kbA relative to that pilot's screen
+   * Co-op: the control state of one pilot's device for one tick (dash and
+   * ultimate are edge-triggered). The mouse steers kbA relative to that pilot's screen
    * position (device px).
    */
   readSlot(slot: InputSlot, playerScreenX: number, playerScreenY: number): ControlInput {
@@ -423,11 +533,20 @@ export class Input {
     }
     const dash = this.dashQueuedBy[slot];
     this.dashQueuedBy[slot] = false;
-    return { mx, my, dash };
+    const ult = this.ultQueuedBy[slot];
+    this.ultQueuedBy[slot] = false;
+    return { mx, my, dash, ult };
   }
 
-  /** Solo (every device is P1) or co-op with the joined devices in pid order. */
-  setMode(mode: 'solo' | 'coop', slots: readonly InputSlot[] = []): void {
+  /** Table mode: the control state of the pilot at the bottom (0) or the top (1) of the screen for one tick. */
+  readSeat(seat: 0 | 1): ControlInput {
+    const s = this.sticks[seat], dash = this.seatDash[seat]!;
+    this.seatDash[seat] = false;
+    return { ...this.pointing(s), dash };
+  }
+
+  /** Solo (every device is P1), co-op with the joined devices in pid order, or two pilots at one touch screen. */
+  setMode(mode: 'solo' | 'coop' | 'table', slots: readonly InputSlot[] = []): void {
     this.mode = mode;
     this.slots = mode === 'coop' ? [...slots] : [];
     this.releaseAll();
@@ -444,6 +563,17 @@ export class Input {
     return out;
   }
 
+  /** What a pilot is holding, for vibration. Solo goes by the device used last; the crew holds nothing. */
+  outlet(pid: number): Outlet {
+    if (this.mode === 'coop') {
+      const slot = this.slots[pid];
+      return slot && isPadSlot(slot) && this.padConnected(padIndex(slot)) ? padIndex(slot) : null;
+    }
+    if (pid > (this.mode === 'table' ? 1 : 0)) return null;
+    if (this.lastDevice === 'touch') return 'phone';
+    return this.lastDevice === 'gamepad' ? (this.connectedPads()[0] ?? null) : null;
+  }
+
   anyGamepad(): boolean {
     return this.pads.some((p) => p.connected);
   }
@@ -456,8 +586,12 @@ export class Input {
 
   clearQueued(): void {
     this.dashQueued = false;
+    this.ultQueued = false;
     this.pauseQueued = false;
+    this.flicked.clear();
+    this.seatDash = [false, false];
     this.dashQueuedBy = noSlots();
+    this.ultQueuedBy = noSlots();
   }
 
   /**
@@ -466,7 +600,7 @@ export class Input {
    * resumes keeps steering (they are cleared on window blur instead).
    */
   releaseAll(): void {
-    this.stick.active = false;
+    this.dropSticks();
     this.mouseSteer.active = false;
     this.clearQueued();
   }

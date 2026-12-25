@@ -4,6 +4,7 @@ import type { Player } from '../game/types';
 import type { World } from '../game/world';
 import type { View } from './camera';
 import { FONT_DISPLAY, FONT_MONO, PAL } from './palette';
+import { shoutName } from '../meta/names';
 
 export const EDGE_LEFT = 1, EDGE_RIGHT = 2, EDGE_TOP = 4, EDGE_BOTTOM = 8;
 
@@ -79,9 +80,10 @@ export class PilotOverlay {
       }
       ctx.globalAlpha = p.downed ? 0.6 : 1;
       const tagY = sy - (p.r + 16) * ps * k;
-      drawPilotMark(ctx, p.pid, sx - 10 * ui, tagY, 4.5 * ui, color);
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `800 ${10 * ui}px ${FONT_DISPLAY}`;
-      outlined(ctx, `P${p.pid + 1}`, sx - 2 * ui, tagY, color, ui);
+      const name = shoutName(p.pid), tagX = sx - ctx.measureText(name).width / 2 + 6 * ui;
+      drawPilotMark(ctx, p.pid, tagX - 8 * ui, tagY, 4.5 * ui, color);
+      outlined(ctx, name, tagX, tagY, color, ui);
       if (world.isUp(p) && p.hp < p.stats.maxHp) {
         const start = Math.PI / 6, angle = Math.PI * 2 / 3, radius = (p.r + 7) * ps * k;
         ctx.lineWidth = 2.5 * ui; ctx.strokeStyle = p.hp / p.stats.maxHp < 0.3 ? PAL.danger : PAL.hp;

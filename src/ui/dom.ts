@@ -1,3 +1,5 @@
+import type { CharacterDef } from '../story/script';
+
 export function esc(s: string | number): string {
   return String(s)
     .replace(/&/g, '&amp;')
@@ -18,9 +20,10 @@ export function $(root: ParentNode, sel: string): HTMLElement {
   return found;
 }
 
-export function pips(level: number, max: number, next = -1): string {
+/** `to`: the level a card would raise it to. */
+export function pips(level: number, max: number, to = level): string {
   let out = '<span class="pips">';
-  for (let i = 0; i < max; i++) out += `<i class="${i < level ? 'on' : ''}${i === next ? ' next' : ''}"></i>`;
+  for (let i = 0; i < max; i++) out += `<i class="${i < level ? 'on' : ''}${i >= level && i < to ? ' next' : ''}"></i>`;
   return `${out}</span>`;
 }
 
@@ -89,4 +92,28 @@ export function moveFocus(root: ParentNode, dx: number, dy: number): void {
     }
   }
   if (best) focus(best);
+}
+
+/** Copies plain text; false when the page has no way to (the caller then shows it instead). */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Local files and the desktop shell have no async clipboard: use the old command.
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.cssText = 'position:fixed;top:0;opacity:0';
+    const back = document.activeElement as HTMLElement | null;
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    back?.focus({ preventScroll: true });
+    return ok;
+  }
+}
+
+export function portrait(c: CharacterDef, size: 'sm' | 'md' | 'lg'): string {
+  return `<span class="portrait ${size}" style="--cc:${c.color}" aria-hidden="true">${esc(c.glyph)}</span>`;
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { MOMENTS, SERIALS } from '../src/story/scenes';
 import { STORY } from '../src/story/script';
 import { skipIntro } from './helpers';
 
@@ -48,14 +49,18 @@ test("the Ship's Log lists chapters, the cast and vessels, and replays the brief
   await page.locator('#screen-title [data-act="log"]').click();
   const log = page.locator('#screen-log');
   await expect(log).toBeVisible();
+  // With nothing to read yet it opens on the bridge.
+  await log.locator('[data-tab="entries"]').click();
   await expect(log.locator('.log-row')).toHaveCount(STORY.logbook.length);
   // A fresh save has everything locked, each with an unlock hint.
   await expect(log.locator('.log-row.locked')).toHaveCount(STORY.logbook.length);
   await expect(log.locator('.log-row').first().locator('.log-hint')).toHaveText('Finish your first run');
   await log.locator('[data-tab="cast"]').click();
-  await expect(log.locator('.cast-card')).toHaveCount(STORY.characters.length);
+  // One ship and its captain stay secret until they are found.
+  await expect(log.locator('.cast-card')).toHaveCount(STORY.characters.length - 1);
+  await expect(log).not.toContainText('Captain Biscuit');
   await log.locator('[data-tab="fleet"]').click();
-  await expect(log.locator('.vessel')).toHaveCount(Object.keys(STORY.vessels).length);
+  await expect(log.locator('.vessel')).toHaveCount(Object.keys(STORY.vessels).length - 1);
   await expect(log.locator('.vessel').first()).toContainText(STORY.vessels.spark.className);
   // Replay the briefing, then land back in the log.
   await log.locator('[data-act="intro"]').click();
@@ -206,6 +211,7 @@ test("one Escape leaves the Ship's Log after reading an entry on a wide screen",
   await skipIntro(page);
   await page.goto('/');
   await page.locator('#screen-title [data-act="log"]').click();
+  await page.locator('#screen-log [data-tab="entries"]').click();
   await page.locator('#screen-log [data-entry]').nth(2).click();
   await expect(page.locator('#screen-log .log-row').nth(2)).toHaveClass(/sel/);
   await page.keyboard.press('Escape');
@@ -224,8 +230,11 @@ test('dying in Overtime after a victory never shows the boss "you lost" taunt', 
   for (let i = 0; i < 40 && (await appState(page)) !== 'victory'; i++) {
     if ((await appState(page)) === 'levelup') await page.locator('#screen-levelup .offer').first().click();
     await page.evaluate(() => {
-      const w = (window as unknown as { shardstorm: { world: W | null } }).shardstorm.world;
-      if (w && w.time < 599) w.time = 599.8;
+      const w = (window as unknown as { shardstorm: { world: (W & { addXp(n: number): void }) | null } }).shardstorm.world;
+      if (!w || w.time >= 599) return;
+      // The light at 10:00 brings shards home, and a level-up would open right behind the victory screen.
+      w.addXp = () => {};
+      w.time = 599.8;
     });
     await page.waitForTimeout(250);
   }
@@ -234,7 +243,9 @@ test('dying in Overtime after a victory never shows the boss "you lost" taunt', 
   await page.locator('#screen-victory [data-act="continue"]').click();
   await expect.poll(() => appState(page)).toBe('playing');
   await page.evaluate(() => {
-    const w = (window as unknown as { shardstorm: { world: W } }).shardstorm.world;
+    const w = (window as unknown as { shardstorm: { world: W & { addXp(n: number): void } } }).shardstorm.world;
+    // A level gained just before the wipe would hold the results back behind the upgrade screen.
+    w.addXp = () => {};
     if (!w.boss) w.spawnEnemy('warden', w.player.x + 300, w.player.y);
   });
   expect(await page.evaluate(() => !!(window as unknown as { shardstorm: { world: W } }).shardstorm.world.boss)).toBe(true);
@@ -278,5 +289,42 @@ test('the comms panel fades while gameplay is under it, and never hides', async 
   await page.evaluate(() => { (window as unknown as { clearComms: boolean }).clearComms = true; });
   await expect(comms).not.toHaveClass(/under/, { timeout: 2000 });
   await expect(comms).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the crew brings up the last run, and the Ship\'s Log keeps what was said', async ({ page }) => {
+  const errors = trackErrors(page);
+  await skipIntro(page);
+  await page.goto('/');
+  await page.locator('#screen-title [data-act="log"]').click();
+  const log = page.locator('#screen-log');
+  await log.locator('[data-tab="heard"]').click();
+  await expect(log.locator('.heard')).toHaveCount(SERIALS.length);
+  await expect(log.locator('.heard').first()).toContainText('???');
+  await log.locator('[data-act="back"]').click();
+
+  await page.locator('#screen-title [data-act="play"]').click();
+  await expect.poll(() => appState(page)).toBe('playing');
+  await page.keyboard.press('Escape');
+  await page.locator('#screen-pause [data-act="quit"]').click();
+  await expect(page.locator('#screen-results')).toBeVisible();
+  expect((await savedJson(page)).story.last.end).toBe('left');
+  // The results screen ignores presses for a moment, so a held dash can't skip it.
+  await page.waitForTimeout(1000);
+  await page.locator('#screen-results [data-act="again"]').click();
+  // An idle ship levels up after some eight seconds, about when the second line ends, and the upgrade screen would hold the results back.
+  await page.evaluate(() => { (window as unknown as { shardstorm: { world: { addXp(n: number): void } } }).shardstorm.world.addXp = () => {}; });
+  const text = page.locator('#comms .comms-text');
+  await expect(text).toHaveText(MOMENTS.left[0]!.text);
+  await expect(text).toHaveText(MOMENTS.left[1]!.text, { timeout: 12_000 });
+
+  await wipe(page);
+  await expect(page.locator('#screen-results')).toBeVisible();
+  expect((await savedJson(page)).story.told).toEqual(['left']);
+  await page.locator('#screen-results [data-act="menu"]').click();
+  await page.locator('#screen-title [data-act="log"]').click();
+  await log.locator('[data-tab="heard"]').click();
+  await expect(log.locator('.heard-moments li')).toHaveCount(1);
+  await expect(log.locator('.heard-moments')).toContainText(MOMENTS.left[1]!.text);
   expect(errors).toEqual([]);
 });

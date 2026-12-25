@@ -26,7 +26,7 @@ it('reports an unfinished goal honestly, falls back to measurable missions, and 
 it('records actual contact and projectile collision paths, not the boss present', () => {
   for (const contact of [true, false]) {
     const w = new World(makeRunConfig({ seed: 77 })), p = w.players[0]!;
-    p.build.weapons = []; p.hp = 1; p.invuln = 0;
+    p.build.weapons = []; p.hp = 1; p.invuln = 0; w.engineSpent = true;
     w.spawnEnemy('warden', p.x + 500, p.y + 500);
     if (contact) { const e = w.spawnEnemy('drifter', p.x, p.y)!; e.spawnT = 0; }
     else w.fireBullet(p.x, p.y, 0, 0, 50);
@@ -35,6 +35,11 @@ it('records actual contact and projectile collision paths, not the boss present'
     expect(w.defeat?.cause).toEqual(contact ? { kind: 'contact', enemy: 'drifter' } : { kind: 'projectile' });
     expect(reviewRun(w, defaultSave(), null).cause).toContain(contact ? 'Drone' : 'hostile projectile');
     expect(reviewRun(w, defaultSave(), null).cause).not.toContain('Warden');
+    // A shot can be hard to see; whoever has the marks on knows about them.
+    const marked = defaultSave();
+    marked.settings.marks = true;
+    expect(reviewRun(w, defaultSave(), null).tip ?? '').toBe(contact ? '' : 'Hard to see? Try Danger marks in the settings.');
+    expect(reviewRun(w, marked, null).tip).toBeUndefined();
   }
 });
 

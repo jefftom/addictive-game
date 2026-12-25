@@ -17,6 +17,8 @@ export interface SaveStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  /** False when the latest write of `key` got no further than memory, for example because the device is full. */
+  kept?(key: string): boolean;
 }
 
 /** Must equal SAVE_KEY in src/meta/save.ts (a test checks it; importing it here would be circular). */
@@ -65,28 +67,32 @@ export function memoryStorage(): SaveStorage {
 /** Wraps a Storage so that exceptions (quota, privacy mode) fall back to memory instead of throwing. */
 export function safeStorage(primary: SaveStorage | null): SaveStorage {
   const mem = memoryStorage();
-  if (!primary) return mem;
+  if (!primary) return { ...mem, kept: () => false };
+  const lost = new Set<string>();
   return {
+    kept: (k) => !lost.has(k),
     getItem(k) {
-      // Memory first: it holds this session's latest write even when the primary write failed.
-      const m = mem.getItem(k);
-      if (m !== null) return m;
+      // Memory holds this session's latest write when the primary one failed. Otherwise another tab may know better.
+      if (lost.has(k)) return mem.getItem(k);
       try {
         return primary.getItem(k);
       } catch {
-        return null;
+        return mem.getItem(k);
       }
     },
     setItem(k, v) {
       mem.setItem(k, v);
       try {
         primary.setItem(k, v);
+        lost.delete(k);
       } catch {
-        /* memory copy keeps the session going */
+        // The memory copy keeps the session going.
+        lost.add(k);
       }
     },
     removeItem(k) {
       mem.removeItem(k);
+      lost.delete(k);
       try {
         primary.removeItem(k);
       } catch {
@@ -150,6 +156,7 @@ export function createMirroredStorage(
 
   return {
     getItem: (k) => store.getItem(k),
+    kept: (k) => store.kept?.(k) ?? true,
     setItem(k, v) {
       store.setItem(k, v);
       if (k === key) schedule(v);

@@ -379,6 +379,39 @@ function turret(ctx: CanvasRenderingContext2D, x: number, y: number, rad: number
   ctx.stroke();
 }
 
+/** A salvage tug: a wide blunt bumper, broad shoulders, and a winch where other ships keep their manners. */
+const TUG_HULL = mirrorHalf([11, 0, 11, -8.6, 8, -11.4, 3.4, -11.4, 1.4, -8.2, -3.6, -8.2, -6, -12.6, -12.4, -12.6, -14, -10.4, -14, -5.6, -10.8, -4.2, -10.8, 0]);
+
+/** A cardboard box, open at the front, flaps out. */
+const CARTON_HULL = mirrorHalf([10.5, 0, 10.5, -4.4, 17, -10.8, 13.6, -14.4, 9, -10.6, -12.6, -10.6, -12.6, 0]);
+
+/** The captain of the box, from above: two ears, two eyes, no apology. */
+function catHead(ctx: CanvasRenderingContext2D, color: string): void {
+  ctx.fillStyle = '#2a2018';
+  ctx.strokeStyle = mix(color, WHITE, 0.2);
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.ellipse(1.6, 0, 5.4, 6, 0, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(3.2, side * 6);
+    ctx.lineTo(9.4, side * 6.4);
+    ctx.lineTo(6.4, side * 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (const side of [-1, 1]) {
+    ctx.moveTo(5.8, side * 2.5);
+    ctx.ellipse(4.6, side * 2.5, 1.2, 1.2, 0, 0, TAU);
+  }
+  ctx.fill();
+}
+
 export const SHIP_ART: Record<ShipId, ShipArt> = {
   spark: {
     id: 'spark',
@@ -591,6 +624,66 @@ export const SHIP_ART: Record<ShipId, ShipArt> = {
     extent: 16,
     shieldR: 20,
   },
+  carton: {
+    id: 'carton',
+    klass: 'Box',
+    hull: CARTON_HULL,
+    extra: () => {},
+    details: (ctx, color) => {
+      // Corrugated card with a strip of packing tape, and somebody at home.
+      ctx.fillStyle = '#8a6a48';
+      ctx.fillRect(-11.6, -9.6, 20.8, 19.2);
+      ctx.fillStyle = '#6d5238';
+      ctx.fillRect(-9.6, -7.8, 17.4, 15.6);
+      strokeLines(ctx, [[-11.6, -4, -9.6, -4], [-11.6, 4, -9.6, 4], [10.4, -5.2, 15.6, -11.2], [10.4, 5.2, 15.6, 11.2]], '#c9a06c', 0.8, 0.7);
+      stripe(ctx, [[-11.6, 0, -9.6, 0]], color, 2.6);
+      catHead(ctx, color);
+    },
+    nozzles: [
+      { x: -12.8, y: -5.6, w: 2.6, len: 0.8 },
+      { x: -12.8, y: 5.6, w: 2.6, len: 0.8 },
+    ],
+    lights: [
+      { x: -11, y: -9.6, color: PORT, blink: 1 },
+      { x: -11, y: 9.6, color: STAR, blink: 1 },
+    ],
+    extent: 17.5,
+    shieldR: 21,
+  },
+  tug: {
+    id: 'tug',
+    klass: 'Salvage tug',
+    hull: TUG_HULL,
+    extra: () => {},
+    details: (ctx, color) => {
+      seams(ctx, [[8, -11.4, 8, 11.4], [-6, -8.2, -6, 8.2], [-6, -10.4, -13.4, -10.4], [-6, 10.4, -13.4, 10.4]]);
+      // Warning stripes along the bumper.
+      stripe(ctx, [-9, -5.4, -1.8, 1.8, 5.4, 9].map((y) => [8.7, y - 1.1, 10.3, y + 1.1]), color, 1.3);
+      // The winch: a drum across the stern, and the arm the chain runs out over.
+      ctx.fillStyle = '#26324a';
+      ctx.fillRect(-9.4, -4.6, 4.6, 9.2);
+      strokeLines(ctx, [[-8.2, -4.4, -8.2, 4.4], [-6.9, -4.4, -6.9, 4.4]], color, 0.8, 0.8);
+      strokeLines(ctx, [[-4.8, 0, -15.4, 0]], FLEET_RIM, 0.9, 1.5);
+      turret(ctx, -15.2, 0, 1.3, Math.PI, color);
+      // The cab sits to one side, with a beacon opposite.
+      canopy(ctx, [6.4, -6.6, 6.4, -1.4, 1.2, -1.4, 0, -4, 1.2, -6.6], color);
+      ctx.beginPath();
+      ctx.arc(3, 5, 2, 0, TAU);
+      ctx.fillStyle = mix(color, WHITE, 0.35);
+      ctx.fill();
+    },
+    nozzles: [
+      { x: -14, y: -8, w: 3.4, len: 0.85 },
+      { x: -14, y: 8, w: 3.4, len: 0.85 },
+    ],
+    lights: [
+      { x: -9, y: -12.4, color: PORT, blink: 1 },
+      { x: -9, y: 12.4, color: STAR, blink: 1 },
+      { x: 3, y: 5, color: STROBE, blink: 2 },
+    ],
+    extent: 17,
+    shieldR: 22,
+  },
 };
 
 // Design units → world units for everything the draw code places around the hull.
@@ -606,6 +699,34 @@ for (const a of Object.values(SHIP_ART)) {
   }
   a.extent *= SHIP_SCALE;
   a.shieldR = Math.round(a.shieldR * SHIP_SCALE);
+}
+
+/** Gerald: a ball of fleet alloy with a face somebody painted on by hand. `heat` (0..1) lights his rim. */
+export function paintBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, heat = 0): void {
+  // Lit from the upper left like every hull in the fleet.
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, '#6d7d9c');
+  g.addColorStop(0.55, '#2b3850');
+  g.addColorStop(1, '#141c2e');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+  ctx.lineWidth = Math.min(2, r * 0.12) + heat * 1.6;
+  ctx.strokeStyle = mix(color, WHITE, 0.15 + 0.6 * heat);
+  ctx.stroke();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = r * 0.17;
+  ctx.strokeStyle = rgba(color, 0.75);
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.56, 0.5, Math.PI - 0.5);
+  ctx.stroke();
+  ctx.fillStyle = rgba(color, 0.9);
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(x + s * r * 0.3, y - r * 0.2, r * 0.1, 0, TAU);
+    ctx.fill();
+  }
 }
 
 function paintShip(ctx: CanvasRenderingContext2D, art: ShipArt, color: string, o: PaintOpts): void {
@@ -673,6 +794,44 @@ export const ALIEN_ART: Record<EnemyKind, AlienArt> = {
   splitling: { outline: ngon(7, 1, 0.3, 0.78), cx: -0.06, cy: 0.05, core: { x: 0, y: 0, r: 0.3, sx: 1 }, extent: 1.05 },
   shooter: { outline: ngon(6, 1, Math.PI / 6), cx: -0.1, cy: 0.04, core: { x: 0, y: 0, r: 0.22, sx: 1 }, extent: 1.55 },
   brute: { outline: ngon(8, 0.98, Math.PI / 8), cx: 0, cy: 0, core: { x: 0.05, y: 0, r: 0.2, sx: 1 }, extent: 1.12 },
+  // Loot Courier: a fat faceted strongbox with a stubby prow and two swept tail fins.
+  courier: {
+    outline: mirrorHalf([1.12, 0, 0.74, -0.42, 0.12, -0.7, -0.5, -0.56, -1.06, -0.98, -0.84, -0.3, -0.96, 0]),
+    cx: 0.04,
+    cy: 0,
+    core: { x: 0.1, y: 0, r: 0.34, sx: 1.2 },
+    extent: 1.3,
+  },
+  // Fuse Pod: a studded ball that is nearly all core.
+  popper: { outline: ngon(16, 1, 0, 0.72), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.42, sx: 1 }, extent: 1.05 },
+  // Parasol: a scalloped canopy seen from above.
+  parasol: { outline: ngon(16, 1, Math.PI / 16, 0.86), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.18, sx: 1 }, extent: 1.05 },
+  // Needler: a crossbow, its bolt already loaded.
+  needler: {
+    outline: mirrorHalf([1.55, 0, 0.34, -0.13, 0.3, -0.62, 0.06, -1.12, -0.1, -0.5, -0.2, -0.2, -0.95, -0.3, -0.72, 0]),
+    cx: 0.05,
+    cy: 0,
+    core: { x: 0.1, y: 0, r: 0.2, sx: 1.6 },
+    extent: 1.6,
+  },
+  // Tether Twin: a clamp, open toward its other half.
+  tether: {
+    outline: mirrorHalf([0.2, 0, 0.42, -0.42, 1.1, -0.5, 0.5, -1.0, -0.42, -0.78, -0.95, 0]),
+    cx: -0.25,
+    cy: 0,
+    core: { x: 0.1, y: 0, r: 0.28, sx: 1 },
+    extent: 1.2,
+  },
+  loom: { outline: ngon(12, 0.98, 0, 0.84), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.12 },
+  magpie: {
+    outline: mirrorHalf([1.15, 0, 0.7, -0.16, 0.42, -0.3, 0.2, -0.95, -0.12, -1.4, -0.34, -0.9, -0.5, -0.24, -1.25, -0.42, -1.02, 0]),
+    cx: 0,
+    cy: 0,
+    core: { x: 0.1, y: 0, r: 0.2, sx: 1 },
+    extent: 1.45,
+  },
+  metronome: { outline: [-0.66, 0.86, -0.34, -0.9, 0.34, -0.9, 0.66, 0.86], cx: 0, cy: 0.1, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.12 },
+  facetius: { outline: [-0.56, -0.74, 0.56, -0.74, 1, -0.22, 0, 1.02, -1, -0.22], cx: 0, cy: -0.1, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.3 },
   warden: { outline: ngon(6, 1, 0), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.12 },
   hydra: { outline: ngon(12, 0.8, 0, 0.44), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.2, sx: 1 }, extent: 1.0 },
   voidheart: { outline: ngon(16, 1, 0, 0.8), cx: 0, cy: 0, core: { x: 0, y: 0, r: 0.25, sx: 1 }, extent: 1.12 },
@@ -747,6 +906,8 @@ export interface VesselPaint {
   hullAlpha?: number;
   hullVariant?: Variant;
   flameColor?: string;
+  /** Nothing comes out of the back: the engine is elsewhere. */
+  cold?: boolean;
 }
 
 /** Paints in the caller's local frame (+x forward), preserving transform and alpha. */
@@ -763,7 +924,7 @@ export function paintVessel(ctx: CanvasRenderingContext2D, art: VesselArt, ship:
   if (!o.ghost) {
     ctx.globalCompositeOperation = 'lighter';
     const flame = art.flame(o.flameColor ?? accent);
-    for (let i = 0; i < def.nozzles.length; i++) {
+    for (let i = 0; i < def.nozzles.length && !o.cold; i++) {
       const n = def.nozzles[i]!;
       const flick = 0.85 + 0.15 * Math.sin(t * 47 + i * 2.1) + 0.08 * Math.sin(t * 91 + i);
       const length = (6 + 15 * o.thrust) * n.len * flick;
@@ -771,7 +932,7 @@ export function paintVessel(ctx: CanvasRenderingContext2D, art: VesselArt, ship:
       ctx.globalAlpha = alpha * (0.7 + 0.3 * Math.min(1, o.thrust + 0.3));
       image(flame, n.x, n.y * bankY, length / 16, width / 8);
     }
-    for (const n of def.nozzles) {
+    for (const n of o.cold ? [] : def.nozzles) {
       ctx.globalAlpha = alpha * 0.75;
       image(art.glow(accent), n.x, n.y * bankY, n.w * 1.3 / 8);
       ctx.globalAlpha = alpha * 0.9;
@@ -804,6 +965,14 @@ export function paintVessel(ctx: CanvasRenderingContext2D, art: VesselArt, ship:
 export function vesselIcon(art: VesselArt, ship: ShipId, accent: string, px: number, opts: { locked?: boolean; angle?: number } = {}): HTMLCanvasElement {
   const canvas = makeCanvas(px, px), ctx = canvas.getContext('2d')!;
   const scale = px * 0.4 / SHIP_ART[ship].extent;
+  if (ship === 'tug') {
+    // Never seen without him.
+    ctx.globalAlpha = opts.locked ? 0.35 : 1;
+    strokeLines(ctx, [[px * 0.46, px * 0.7, px * 0.6, px * 0.86, px * 0.8, px * 0.8]], mix(accent, WHITE, 0.3), 0.8, Math.max(1, px * 0.018));
+    paintBall(ctx, px * 0.81, px * 0.76, px * 0.15, accent);
+    ctx.globalAlpha = 1;
+    ctx.translate(-px * 0.08, -px * 0.06);
+  }
   ctx.translate(px / 2, px / 2);
   ctx.rotate(opts.angle ?? -Math.PI / 2);
   ctx.scale(scale, scale);
@@ -832,16 +1001,27 @@ export type PartId =
   | 'hydraHead'
   | 'hydraSeg'
   | 'voidHull'
-  | 'voidSpires';
+  | 'voidSpires'
+  | 'loomWheel'
+  | 'loomHub'
+  | 'loomNeedle'
+  | 'magBody'
+  | 'magWing'
+  | 'metroCase'
+  | 'metroArm'
+  | 'facRuff'
+  | 'facGem'
+  | 'facCrown';
 
 /**
  * Bakes and caches every vessel sprite. Keys include colour, size and variant.
  * Cleared when the resolution changes (zoom / DPR change).
  */
-const KIND_IDX: Record<EnemyKind, number> = { drifter: 0, swarmling: 1, dasher: 2, splitter: 3, splitling: 4, shooter: 5, brute: 6, warden: 7, hydra: 8, voidheart: 9 };
+const KIND_IDX: Record<EnemyKind, number> = { drifter: 0, swarmling: 1, dasher: 2, splitter: 3, splitling: 4, shooter: 5, brute: 6, warden: 7, hydra: 8, voidheart: 9, courier: 10, popper: 11, parasol: 12, needler: 13, tether: 14, loom: 15, magpie: 16, metronome: 17, facetius: 18 };
 const VARIANT_IDX: Record<Variant, number> = { normal: 0, flash: 1, elite: 2, ghost: 3 };
 const PART_IDX: Record<PartId, number> = {
   splitRing: 0, shooterHex: 1, brutePlate: 2, bruteFrontPlate: 3, wardenHull: 4, wardenOuter: 5, wardenInner: 6, hydraBody: 7, hydraHead: 8, hydraSeg: 9, voidHull: 10, voidSpires: 11,
+  loomWheel: 12, loomHub: 13, loomNeedle: 14, magBody: 15, magWing: 16, metroCase: 17, metroArm: 18, facRuff: 19, facGem: 20, facCrown: 21,
 };
 
 export class VesselArt {
@@ -1059,6 +1239,122 @@ export class VesselArt {
               trace(ctx, ngon(6, cell * 0.85, Math.PI / 6).map((v, i) => v + (i % 2 === 0 ? x : y)));
               ctx.stroke();
             }
+          }
+        });
+      case 'loomWheel':
+        // A spinning wheel: twelve rim segments wound with thread.
+        return this.bake(key, r * 1.05 + pad, (ctx) => {
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * TAU;
+            const seg = arcSeg(r * 0.8, r * 0.98, a - 0.2, a + 0.2, r * 1.04);
+            const [sx, sy] = centroid(seg);
+            paintCrystal(ctx, seg, sx, sy, color, { ...o, glow: glow * 0.8 }, line * 0.9);
+          }
+          if (variant === 'flash') return;
+          ctx.strokeStyle = rgba(mix(color, WHITE, 0.5), 0.5);
+          ctx.lineWidth = line * 0.45;
+          ctx.beginPath();
+          for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * TAU;
+            const b = a + TAU * 0.36;
+            ctx.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8);
+            ctx.lineTo(Math.cos(b) * r * 0.8, Math.sin(b) * r * 0.8);
+          }
+          ctx.stroke();
+        });
+      case 'loomHub':
+        return this.bake(key, r * 0.45 + pad, (ctx) => {
+          paintCrystal(ctx, ngon(16, r * 0.42, 0, r * 0.33), 0, 0, mix(color, WHITE, 0.15), o, line);
+        });
+      case 'loomNeedle':
+        // Points along +x from the hub; the eye sits near the root.
+        return this.bake(key, r * 1.4 + pad, (ctx) => {
+          paintCrystal(ctx, [r * 1.36, 0, r * 0.5, -r * 0.075, r * 0.28, 0, r * 0.5, r * 0.075], r * 0.55, 0, mix(color, WHITE, 0.45), o, line * 0.9);
+          if (variant === 'flash') return;
+          ctx.fillStyle = VOID;
+          ctx.beginPath();
+          ctx.ellipse(r * 0.47, 0, r * 0.07, r * 0.025, 0, 0, TAU);
+          ctx.fill();
+        });
+      case 'magBody':
+        return this.bake(key, r * 1.3 + pad, (ctx) => {
+          const body = mirrorHalf([1.15 * r, 0, 0.72 * r, -0.13 * r, 0.46 * r, -0.29 * r, 0, -0.33 * r, -0.5 * r, -0.17 * r, -1.25 * r, -0.4 * r, -1.02 * r, 0]);
+          paintCrystal(ctx, body, 0.1 * r, 0, color, o, line);
+          if (variant === 'flash') return;
+          // Two bright eyes, always on the prize.
+          ctx.fillStyle = WHITE;
+          for (const s of [-1, 1]) {
+            ctx.beginPath();
+            ctx.arc(0.6 * r, s * 0.11 * r, 0.05 * r, 0, TAU);
+            ctx.fill();
+          }
+        });
+      case 'magWing':
+        // The wing on the -y side; the other one is this, mirrored.
+        return this.bake(key, r * 1.6 + pad, (ctx) => {
+          const wing: Poly = [0.34, -0.2, 0.24, -0.9, -0.1, -1.5, -0.3, -1.3, -0.28, -1.08, -0.56, -1.12, -0.48, -0.82, -0.74, -0.74, -0.42, -0.2].map((v) => v * r);
+          paintCrystal(ctx, wing, 0, -0.55 * r, mix(color, VOID, 0.12), o, line * 0.9);
+          if (variant === 'flash') return;
+          strokeLines(ctx, [[0.18 * r, -0.3 * r, -0.1 * r, -1.36 * r], [0, -0.3 * r, -0.44 * r, -1.0 * r]], WHITE, 0.35, line * 0.5);
+        });
+      case 'metroCase':
+        return this.bake(key, r * 1.15 + pad, (ctx) => {
+          const c: Poly = [-0.66, 0.8, -0.33, -0.92, 0.33, -0.92, 0.66, 0.8].map((v) => v * r);
+          paintCrystal(ctx, c, 0, 0.1 * r, color, o, line);
+          paintCrystal(ctx, [-0.8, 0.78, 0.8, 0.78, 0.86, 1, -0.86, 1].map((v) => v * r), 0, 0.9 * r, mix(color, WHITE, 0.2), { ...o, glow: glow * 0.6 }, line);
+          if (variant === 'flash') return;
+          // The scale behind the pendulum.
+          ctx.strokeStyle = rgba(WHITE, 0.5);
+          ctx.lineWidth = line * 0.6;
+          ctx.beginPath();
+          for (let i = 0; i < 9; i++) {
+            const y = (-0.72 + i * 0.14) * r;
+            const w = (i % 2 === 0 ? 0.16 : 0.09) * r;
+            ctx.moveTo(-w, y);
+            ctx.lineTo(w, y);
+          }
+          ctx.stroke();
+        });
+      case 'metroArm':
+        // Pivot at the origin, pointing along -y, with its sliding weight.
+        return this.bake(key, r * 1.5 + pad, (ctx) => {
+          strokeLines(ctx, [[0, 0, 0, -1.42 * r]], WHITE, 0.95, line * 1.1);
+          const w: Poly = [-0.17, -1.12, 0.17, -1.12, 0.12, -0.82, -0.12, -0.82].map((v) => v * r);
+          paintCrystal(ctx, w, 0, -0.97 * r, mix(color, WHITE, 0.4), o, line);
+        });
+      case 'facRuff':
+        // A theatrical collar: two rows of crystal pleats behind the gem.
+        return this.bake(key, r * 1.42 + pad, (ctx) => {
+          for (const [n, inner, outer, shade] of [[14, 0.7, 1.36, 0.3], [14, 0.6, 1.14, 0]] as const) {
+            for (let i = 0; i < n; i++) {
+              const a = ((i + (shade ? 0.5 : 0)) / n) * TAU;
+              const pleat = rotPoly([inner * r, -0.13 * r, outer * r, 0, inner * r, 0.13 * r], a);
+              paintCrystal(ctx, pleat, Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, mix(color, VOID, shade), { ...o, glow: glow * 0.5 }, line * 0.7);
+            }
+          }
+        });
+      case 'facGem':
+        // One very large brilliant-cut gem. The face is drawn live, over it.
+        return this.bake(key, r * 1.05 + pad, (ctx) => {
+          paintCrystal(ctx, scalePoly(ALIEN_ART.facetius.outline, r), 0, -0.1 * r, color, o, line, 1.5);
+          if (variant === 'flash') return;
+          strokeLines(ctx, [
+            [-r, -0.22 * r, r, -0.22 * r],
+            [-0.56 * r, -0.74 * r, -0.4 * r, -0.22 * r, 0, -0.74 * r, 0.4 * r, -0.22 * r, 0.56 * r, -0.74 * r],
+            [-0.4 * r, -0.22 * r, 0, 1.02 * r, 0.4 * r, -0.22 * r],
+          ], WHITE, 0.32, line * 0.5);
+        });
+      case 'facCrown':
+        // Stands on the origin.
+        return this.bake(key, r * 0.75 + pad, (ctx) => {
+          const c: Poly = [-0.5, 0, -0.62, -0.52, -0.28, -0.24, 0, -0.66, 0.28, -0.24, 0.62, -0.52, 0.5, 0].map((v) => v * r);
+          paintCrystal(ctx, c, 0, -0.16 * r, '#ffc93c', { ...o, glow: glow * 0.8 }, line * 0.9, 1.6);
+          if (variant === 'flash') return;
+          ctx.fillStyle = WHITE;
+          for (const [x, y] of [[-0.62, -0.52], [0, -0.66], [0.62, -0.52]] as const) {
+            ctx.beginPath();
+            ctx.arc(x * r, y * r, 0.055 * r, 0, TAU);
+            ctx.fill();
           }
         });
       case 'voidSpires':

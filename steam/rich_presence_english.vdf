@@ -5,7 +5,7 @@
 	{
 		// Upload in Steamworks > Community > Rich Presence. Keys come from desktop/validate.cjs:
 		// steam_display (one of the #Status tokens), sector (1-4), ship (ship id), players (1-4), time (m:ss),
-		// boss (warden, hydra or voidheart; #Status_Boss only).
+		// boss (a capital ship's id, listed below; #Status_Boss only).
 		"#Status_Menu"      "On the bridge, pretending to read the manual"
 		"#Status_Hangar"    "In the fleet shipyard"
 		"#Status_Run"       "{#Sector_%sector%} · %time% · {#Ship_%ship%} · %players% pilot(s)"
@@ -13,6 +13,9 @@
 		"#Status_Victory"   "Survived the Shardstorm! Shields at 20%."
 		"#Status_Overtime"  "Overtime in the Gilded Throne ({#Ship_%ship%})"
 		"#Status_Results"   "Filing the after-action report"
+		"#Status_Trial"     "Trying for gold in a Trial"
+		"#Status_Dare"      "Answering a dare in {#Ship_%ship%} · %time%"
+		"#Status_Party"     "Party games: shoving colleagues off a ring"
 
 		"#Sector_1"         "The Turquoise Whorl"
 		"#Sector_2"         "The Garnet Nebula"
@@ -22,11 +25,17 @@
 		"#Boss_warden"      "Crashing the Warden's gate"
 		"#Boss_hydra"       "Dodging the Hydra's spirals"
 		"#Boss_voidheart"   "At the heart of the storm"
+		"#Boss_loom"        "Being measured by Madame Loom"
+		"#Boss_magpie"      "Outbidding the Magpie"
+		"#Boss_metronome"   "Keeping time with the Metronome"
+		"#Boss_facetius"    "Interrupting a poetry reading"
 
 		"#Ship_spark"       "the Glimmer of Hope"
 		"#Ship_vanguard"    "the Immovable Object"
 		"#Ship_tempest"     "the Already Gone"
 		"#Ship_bastion"     "the Big Warm Hug"
 		"#Ship_phantom"     "the Definitely Not Here"
+		"#Ship_carton"      "a cardboard box"
+		"#Ship_tug"         "the Wide Load"
 	}
 }

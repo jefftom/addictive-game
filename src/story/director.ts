@@ -11,6 +11,8 @@
  * and reads consumeShown() (messages that started since the last call) or `current`.
  */
 import { hashString, type Rng } from '../core/rng';
+import { STRIKE } from '../game/content/comets';
+import { FLASHOVER } from '../game/content/weather';
 import type { GameEvent, ShipId } from '../game/types';
 import { BOSS_IDS, STORY, type BarkTrigger, type BossId, type CharacterDef, type Line, type Speaker } from './script';
 
@@ -122,6 +124,8 @@ export interface CommsMessage {
    * the speaker in co-op: two pilots may fly the same ship.
    */
   player: number | null;
+  /** On a scene's last line: the id of the scene, now told in full. */
+  tells?: string;
 }
 
 export interface TriggerRule {
@@ -130,6 +134,8 @@ export interface TriggerRule {
   chance: number;
   /** Seconds before the same trigger may bark again. */
   cooldown: number;
+  /** Happens all the time: said on the spot after a quiet spell, or not at all. It never waits in line. */
+  banter?: boolean;
 }
 
 const C = PRIORITY.common;
@@ -140,26 +146,60 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   run_start: { priority: S, chance: 1, cooldown: 0 },
   daily_start: { priority: S, chance: 1, cooldown: 0 },
   coop_start: { priority: S, chance: 1, cooldown: 0 },
+  coffee_start: { priority: S, chance: 1, cooldown: 0 },
+  back: { priority: S, chance: 1, cooldown: 0 },
+  lantern_start: { priority: S, chance: 1, cooldown: 0 },
+  row_start: { priority: S, chance: 1, cooldown: 0 },
   first_kill: { priority: C, chance: 1, cooldown: 0 },
   levelup: { priority: C, chance: 0.5, cooldown: 10 },
   evolve: { priority: R, chance: 1, cooldown: 3 },
-  relic: { priority: R, chance: 1, cooldown: 3 },
-  cache: { priority: R, chance: 1, cooldown: 6 },
+  relic: { priority: R, chance: 1, cooldown: 60, banter: true },
+  cache: { priority: R, chance: 1, cooldown: 90, banter: true },
   combo_x2: { priority: C, chance: 0.7, cooldown: 30 },
-  combo_x5: { priority: R, chance: 1, cooldown: 20 },
-  combo_x10: { priority: R, chance: 1, cooldown: 30 },
-  milestone: { priority: R, chance: 1, cooldown: 15 },
-  overdrive: { priority: R, chance: 1, cooldown: 20 },
+  combo_x5: { priority: R, chance: 1, cooldown: 45, banter: true },
+  combo_x10: { priority: R, chance: 1, cooldown: 60, banter: true },
+  milestone: { priority: R, chance: 1, cooldown: 120, banter: true },
+  overdrive: { priority: R, chance: 1, cooldown: 120, banter: true },
   perfect: { priority: C, chance: 0.6, cooldown: 8 },
   low_hp: { priority: R, chance: 1, cooldown: 25 },
   heal: { priority: C, chance: 0.35, cooldown: 20 },
   shield_break: { priority: C, chance: 0.7, cooldown: 15 },
-  elite: { priority: R, chance: 0.8, cooldown: 20 },
-  surge: { priority: R, chance: 1, cooldown: 20 },
+  elite: { priority: R, chance: 0.8, cooldown: 90, banter: true },
+  surge: { priority: R, chance: 1, cooldown: 120, banter: true },
+  rout: { priority: R, chance: 0.8, cooldown: 90, banter: true },
+  sig_beacon: { priority: R, chance: 1, cooldown: 0 },
+  sig_hunt: { priority: R, chance: 1, cooldown: 0 },
+  sig_meteors: { priority: R, chance: 1, cooldown: 0 },
+  sig_slipstream: { priority: R, chance: 1, cooldown: 0 },
+  sig_courier: { priority: R, chance: 1, cooldown: 0 },
+  sig_pod: { priority: R, chance: 1, cooldown: 0 },
+  sig_won: { priority: R, chance: 0.6, cooldown: 20, banter: true },
+  jackpot: { priority: R, chance: 0.7, cooldown: 90, banter: true },
+  resonance: { priority: R, chance: 1, cooldown: 10 },
+  fusion: { priority: R, chance: 1, cooldown: 10 },
+  tag: { priority: R, chance: 0.7, cooldown: 30 },
+  grown: { priority: R, chance: 1, cooldown: 30 },
+  thrown: { priority: R, chance: 0.6, cooldown: 60 },
+  route: { priority: R, chance: 1, cooldown: 0 },
+  sulk: { priority: R, chance: 1, cooldown: 6 },
+  strike: { priority: R, chance: 0.6, cooldown: 120, banter: true },
+  parade: { priority: R, chance: 0.35, cooldown: 120, banter: true },
+  volley: { priority: R, chance: 1, cooldown: 90, banter: true },
+  paw: { priority: R, chance: 1, cooldown: 0 },
+  wx_gas: { priority: R, chance: 1, cooldown: 600 },
+  wx_sinkhole: { priority: R, chance: 1, cooldown: 600 },
+  wx_thunder: { priority: R, chance: 1, cooldown: 600 },
+  flashover: { priority: R, chance: 0.6, cooldown: 90, banter: true },
+  charged: { priority: R, chance: 0.5, cooldown: 90, banter: true },
+  sig_lost: { priority: C, chance: 0.8, cooldown: 20 },
   boss_half: { priority: R, chance: 1, cooldown: 0 },
   new_best: { priority: R, chance: 1, cooldown: 0 },
   revive: { priority: R, chance: 1, cooldown: 0 },
+  overboard: { priority: R, chance: 1, cooldown: 0 },
+  caught: { priority: R, chance: 1, cooldown: 0 },
+  bell: { priority: S, chance: 1, cooldown: 0 },
   idle: { priority: C, chance: 1, cooldown: 30 },
+  lastcall: { priority: R, chance: 1, cooldown: 120 },
   overtime: { priority: C, chance: 1, cooldown: 0 },
   coop_down: { priority: R, chance: 1, cooldown: 4 },
   coop_revive: { priority: R, chance: 1, cooldown: 4 },
@@ -169,6 +209,8 @@ export interface DirectorConfig {
   /** Gap (s) after any shown line before the next common bark may start. */
   commonGapMin: number;
   commonGapMax: number;
+  /** Silence (s) after a line ends before common barks and banter may speak up. */
+  breath: number;
   /** Chance a trigger with a captain entry uses the captain's own line. */
   pilotMix: number;
   /** Seconds without a kill before the idle bark. */
@@ -186,6 +228,7 @@ export interface DirectorConfig {
 export const DEFAULT_DIRECTOR_CONFIG: DirectorConfig = {
   commonGapMin: 4,
   commonGapMax: 6,
+  breath: 8,
   pilotMix: 0.5,
   idleAfter: 12,
   overtimeBarkEvery: 75,
@@ -194,16 +237,47 @@ export const DEFAULT_DIRECTOR_CONFIG: DirectorConfig = {
   firstKillWindow: 40,
 };
 
+/** A short exchange with an id the save can remember. */
+export interface Scene {
+  id: string;
+  lines: readonly Line[];
+}
+
+/** What the crew and the capital ships know about earlier runs (./memory.ts). */
+export interface RunMemory {
+  /** Nobody has flown here before: the full arrival, and nothing to bring up. */
+  fresh: boolean;
+  /** Said at launch in place of the opening bark; null = just that bark. */
+  scene: Scene | null;
+  /** Sectors seen before, by index: one line out of this pool. Null = the full arrival. */
+  returns: readonly (readonly Line[] | null)[];
+  /** What a capital ship opens with when it has met you. Absent = its usual speech. */
+  captains: Partial<Record<BossId, Scene>>;
+}
+
 export interface RunStartOptions {
   /** Ship of each player; index = player index. Solo: one entry. */
   ships: readonly ShipId[];
   /** Index of the local player (whose captain voices generic '@pilot' lines). Default 0. */
   local?: number;
   daily?: boolean;
+  /** A Coffee Break. */
+  short?: boolean;
+  /** Captains' Row: there is a queue, so nobody gets more than a line. */
+  row?: boolean;
+  /** The fleet has its lanterns up. */
+  winter?: boolean;
   /** Defaults to ships.length > 1. */
   coop?: boolean;
   /** Queue the sector 0 arrival + opening bark. Default true. */
   opening?: boolean;
+  /** Absent: everything is told as if for the first time. */
+  memory?: RunMemory;
+  /** A run that was left open and goes on now: one word of welcome, and nothing that has been said before.
+   *  The sector it has got to. */
+  back?: number;
+  /** It had gone into Overtime. */
+  overtime?: boolean;
 }
 
 /** App-level moments the simulation does not emit as GameEvents. */
@@ -211,13 +285,19 @@ export type StorySignal =
   | { kind: 'evolve'; player?: number }
   | { kind: 'relic'; player?: number }
   | { kind: 'cache'; player?: number }
+  /** A paw print was found. */
+  | { kind: 'paw' }
   /** HP crossed below the low threshold (send once per crossing). */
   | { kind: 'lowHp'; player?: number }
   /** Boss HP crossed 50%. Defaults to the boss announced by the last 'boss' event. */
   | { kind: 'bossHalf'; boss?: BossId }
   /** Galaxy backdrop changed to sector `index` (0-3). Index 0 is covered by startRun. */
   | { kind: 'sector'; index: number }
+  /** Half a minute until the light holds. */
+  | { kind: 'lastCall' }
   | { kind: 'overtime' }
+  /** A line of their own: a rival just overtaken on the Fleet Board, news of a wingmate, what goes on the hull, or what is for lunch. */
+  | { kind: 'rival' | 'mate' | 'named' | 'lunch'; speaker: Speaker; text: string }
   /** Force an idle bark attempt (the director also detects idle time itself). */
   | { kind: 'idle' }
   /** Co-op: `player` went down; `by` = the ally expected to help (optional). */
@@ -262,6 +342,8 @@ export class StoryDirector {
   private shown: CommsMessage[] = [];
   private seq = 0;
   private nextCommonAt = 0;
+  /** Everyday lines hold their tongue until then. */
+  private quietUntil = 0;
   private cooldownUntil = new Map<BarkTrigger, number>();
   private bags = new Map<string, ShuffleBag>();
 
@@ -274,6 +356,8 @@ export class StoryDirector {
   private bossHalfSeen = new Set<BossId>();
   private bossDefeatSeen = new Set<BossId>();
   private sectorsSeen = new Set<number>();
+  private row = false;
+  private memory: RunMemory | null = null;
 
   constructor(
     private readonly rng: Rng,
@@ -324,12 +408,26 @@ export class StoryDirector {
     this.local = Math.min(Math.max(0, opts.local ?? 0), this.players.length - 1);
     this.coop = opts.coop ?? this.players.length > 1;
     this.runTime = 0;
+    this.memory = opts.memory ?? null;
     if (opts.opening === false) {
       this.sectorsSeen.add(0);
       return;
     }
-    const opener: BarkTrigger = opts.daily ? 'daily_start' : this.coop ? 'coop_start' : 'run_start';
-    this.queueSector(0);
+    // Every other run in Lantern Week opens with it; the rest have their own things to say.
+    this.row = !!opts.row;
+    const back = opts.back !== undefined;
+    if (back) this.firstKillDone = true;
+    this.overtimeActive = !!opts.overtime;
+    const opener: BarkTrigger = back ? 'back' : this.row ? 'row_start' : opts.winter && this.rng.chance(0.5) ? 'lantern_start' : opts.daily ? 'daily_start' : opts.short ? 'coffee_start' : this.coop ? 'coop_start' : 'run_start';
+    STORY.sectors.forEach((_, i) => {
+      if (this.row || (back && i <= opts.back!)) this.sectorsSeen.add(i);
+    });
+    if (this.row || back || (this.memory && !this.memory.fresh)) this.sectorsSeen.add(0);
+    else this.queueSector(0);
+    if (this.memory?.scene) {
+      this.queueScene(this.memory.scene);
+      return;
+    }
     const [line, voice] = this.pickBark(opener, this.ctx());
     this.enqueue(this.message(line, opener, PRIORITY.story, voice));
   }
@@ -342,6 +440,7 @@ export class StoryDirector {
     this.shown = [];
     this.cooldownUntil.clear();
     this.nextCommonAt = this.time;
+    this.quietUntil = this.time;
     this.idleT = 0;
     this.overtimeActive = false;
     this.overtimeT = 0;
@@ -351,11 +450,14 @@ export class StoryDirector {
     this.bossHalfSeen.clear();
     this.bossDefeatSeen.clear();
     this.sectorsSeen.clear();
+    this.memory = null;
   }
 
   /** Dismisses the current message (e.g. the player tapped it). */
   skipCurrent(): void {
     if (!this.cur) return;
+    // A line the chatter setting filters out was never heard.
+    if (this.time > this.curStart) this.quietUntil = this.time + this.config.breath;
     this.cur = null;
     this.advance();
   }
@@ -372,7 +474,10 @@ export class StoryDirector {
         if (this.overtimeT >= this.config.overtimeBarkEvery && this.bark('overtime', this.ctx())) this.overtimeT = 0;
       }
     }
-    if (this.cur && this.time >= this.curStart + this.cur.duration) this.cur = null;
+    if (this.cur && this.time >= this.curStart + this.cur.duration) {
+      this.cur = null;
+      this.quietUntil = this.time + this.config.breath;
+    }
     if (!this.cur && this.queue.length > 0) this.advance();
   }
 
@@ -419,6 +524,56 @@ export class StoryDirector {
       case 'surge':
         this.bark('surge', ctx);
         break;
+      case 'rout':
+        if (ev.n >= 3) this.bark('rout', ctx);
+        break;
+      case 'signal':
+        this.bark(`sig_${ev.id}`, ctx);
+        break;
+      case 'signalend':
+        // Whoever was in the pod gets a line of their own.
+        if (!(ev.ok && ev.id === 'pod')) this.bark(ev.ok ? 'sig_won' : 'sig_lost', ctx);
+        break;
+      case 'jackpot':
+        this.bark('jackpot', ctx);
+        break;
+      case 'resonance':
+        this.bark('resonance', ctx);
+        break;
+      case 'fusion':
+        this.bark('fusion', ctx);
+        break;
+      case 'tagteam':
+        this.bark('tag', ctx);
+        break;
+      case 'thrown':
+        if (ev.n >= 12) this.bark('thrown', ctx);
+        break;
+      case 'grown':
+        this.bark('grown', ctx);
+        break;
+      case 'route':
+        this.bark('route', ctx);
+        break;
+      case 'cometend':
+        if (ev.n >= 3) this.bark('volley', ctx);
+        else if (ev.kills >= STRIKE) this.bark('strike', ctx);
+        break;
+      case 'parade':
+        this.bark('parade', ctx);
+        break;
+      case 'weather':
+        this.bark(`wx_${ev.id}`, ctx);
+        break;
+      case 'gasend':
+        if (ev.kills >= FLASHOVER) this.bark('flashover', ctx);
+        break;
+      case 'charged':
+        this.bark('charged', ctx);
+        break;
+      case 'heckle':
+        if (ev.sulk) this.bark('sulk', ctx);
+        break;
       case 'pickup':
         if (ev.kind === 'cache') this.bark('cache', ctx);
         break;
@@ -427,6 +582,10 @@ export class StoryDirector {
         break;
       case 'revive':
         this.bark('revive', ctx);
+        break;
+      case 'overboard':
+      case 'caught':
+        this.cutIn(ev.t, ctx);
         break;
       case 'boss': {
         const id = bossIdFromName(ev.name);
@@ -438,10 +597,11 @@ export class StoryDirector {
         if (id) this.bossDefeat(id);
         break;
       }
+      case 'bell':
+        this.bark('bell', ctx);
+        break;
       case 'victory':
-        // The ending card takes over: drop chatter, keep any story line already playing.
-        this.queue = this.queue.filter((q) => q.msg.priority === PRIORITY.story);
-        if (this.cur && this.cur.priority !== PRIORITY.story) this.skipCurrent();
+        if (!this.row) this.hush(); // the ending card takes over
         break;
       default:
         break;
@@ -456,14 +616,25 @@ export class StoryDirector {
       case 'cache':
         this.bark(s.kind, this.ctx(s.player));
         break;
+      case 'paw':
+        this.bark('paw', this.ctx());
+        break;
       case 'lowHp':
         this.bark('low_hp', this.ctx(s.player));
+        break;
+      case 'rival':
+      case 'named':
+      case 'lunch':
+        if (!this.rareBlocked()) this.enqueue(this.message(resolveLine(s, this.shipOf(), `${s.kind}.${s.speaker}`), s.kind, PRIORITY.rare, this.local));
+        break;
+      case 'mate':
+        this.enqueue(this.message(resolveLine(s, this.shipOf(), `mate.${s.speaker}`), 'mate', PRIORITY.story, this.local));
         break;
       case 'bossHalf': {
         const id = s.boss ?? this.currentBoss;
         if (!id) {
           this.bark('boss_half', this.ctx());
-        } else if (!this.bossHalfSeen.has(id)) {
+        } else if (!this.row && !this.bossHalfSeen.has(id)) {
           this.bossHalfSeen.add(id);
           this.queueSequence(STORY.bosses[id].half, `bosses.${id}.half`, `boss_half:${id}`, this.shipOf());
         } else {
@@ -473,6 +644,9 @@ export class StoryDirector {
       }
       case 'sector':
         this.queueSector(s.index);
+        break;
+      case 'lastCall':
+        this.bark('lastcall', this.ctx());
         break;
       case 'overtime':
         if (this.overtimeActive) break;
@@ -500,34 +674,52 @@ export class StoryDirector {
 
   private bossIntro(id: BossId): void {
     this.currentBoss = id;
-    if (!this.bossIntroSeen.has(id)) {
+    if (!this.row && !this.bossIntroSeen.has(id)) {
       this.bossIntroSeen.add(id);
+      const known = this.memory?.captains[id];
+      if (known) {
+        this.queueScene(known, `boss_intro:${id}`);
+        return;
+      }
       this.queueSequence(STORY.bosses[id].intro, `bosses.${id}.intro`, `boss_intro:${id}`, this.shipOf());
       return;
     }
-    // Overtime rematch: a single line from the boss itself.
+    // Overtime rematch, or next in line: a single line from the boss itself.
     this.queueOneOf(STORY.bosses[id].intro, `bosses.${id}.intro`, `boss_intro:${id}`, (l) => l.speaker === id);
   }
 
   private bossDefeat(id: BossId): void {
     if (this.currentBoss === id) this.currentBoss = null;
-    if (!this.bossDefeatSeen.has(id)) {
+    if (!this.row && !this.bossDefeatSeen.has(id)) {
       this.bossDefeatSeen.add(id);
       this.queueSequence(STORY.bosses[id].defeat, `bosses.${id}.defeat`, `boss_defeat:${id}`, this.shipOf());
       return;
     }
-    this.queueOneOf(STORY.bosses[id].defeat, `bosses.${id}.defeat`, `boss_defeat:${id}`, () => true);
+    this.queueOneOf(STORY.bosses[id].defeat, `bosses.${id}.defeat`, `boss_defeat:${id}`, (l) => !this.row || l.speaker === id);
   }
 
   private queueSector(index: number): void {
     const sector = STORY.sectors[index];
     if (!sector || this.sectorsSeen.has(index)) return;
     this.sectorsSeen.add(index);
+    const known = this.memory?.returns[index];
+    if (known) {
+      this.queueOneOf(known, `returns.${index}`, `sector:${index}`, () => true);
+      return;
+    }
     this.queueSequence(sector.arrival, `sectors.${index}.arrival`, `sector:${index}`, this.shipOf());
   }
 
   private queueSequence(lines: readonly Line[], keyBase: string, source: string, ship: ShipId): void {
     lines.forEach((line, i) => this.enqueue(this.message(resolveLine(line, ship, `${keyBase}.${i}`), source, PRIORITY.story, this.local)));
+  }
+
+  private queueScene(scene: Scene, source = 'scene'): void {
+    scene.lines.forEach((line, i) => {
+      const msg = this.message(resolveLine(line, this.shipOf(), `scene.${scene.id}.${i}`), source, PRIORITY.story, this.local);
+      if (i === scene.lines.length - 1) msg.tells = scene.id;
+      this.enqueue(msg);
+    });
   }
 
   private queueOneOf(lines: readonly Line[], keyBase: string, source: string, filter: (l: Line) => boolean): void {
@@ -584,7 +776,24 @@ export class StoryDirector {
   }
 
   private canShowCommon(): boolean {
-    return !this.cur && this.queue.length === 0 && this.time >= this.nextCommonAt;
+    return !this.cur && this.queue.length === 0 && this.time >= Math.max(this.nextCommonAt, this.quietUntil);
+  }
+
+  /** Drops chatter; any story line already playing is kept. */
+  private hush(): void {
+    this.queue = this.queue.filter((q) => q.msg.priority === PRIORITY.story);
+    if (this.cur && this.cur.priority !== PRIORITY.story) this.skipCurrent();
+  }
+
+  /** For what is over in seconds: said at once, even over the story, which then takes its line from the top. */
+  private cutIn(trigger: BarkTrigger, ctx: BarkContext): void {
+    this.hush();
+    const rest = this.queue;
+    if (this.cur) rest.unshift({ msg: { ...this.cur, id: `c${++this.seq}` }, expiresAt: Infinity });
+    this.queue = [];
+    this.cur = null;
+    this.bark(trigger, ctx);
+    this.queue.push(...rest);
   }
 
   /** Tries to play a bark for `trigger`. Returns true when a line was shown or queued. */
@@ -592,6 +801,7 @@ export class StoryDirector {
     const rule = TRIGGER_RULES[trigger];
     if (this.time < (this.cooldownUntil.get(trigger) ?? -Infinity)) return false;
     if (rule.priority === PRIORITY.common && !this.canShowCommon()) return false;
+    if (rule.banter && (this.cur || this.queue.length > 0 || this.time < this.quietUntil)) return false;
     if (rule.priority === PRIORITY.rare && this.rareBlocked()) return false;
     if (rule.chance < 1 && !this.rng.chance(rule.chance)) return false;
     const [line, voice] = this.pickBark(trigger, ctx);

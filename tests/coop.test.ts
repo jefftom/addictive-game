@@ -4,9 +4,10 @@ import { Rng } from '../src/core/rng';
 import { botInput, botResolvePending } from '../src/game/bot';
 import { COOP_SCALING, REVIVE_HP, SPAWN_CLEARANCE, ZOOM_MAX } from '../src/game/content/coop';
 import { Director } from '../src/game/director';
-import { makeRunConfig } from '../src/game/runconfig';
+import { TRIALS } from '../src/game/content/trials';
+import { makeRunConfig, makeTrialConfig } from '../src/game/runconfig';
 import { xpForLevel } from '../src/game/stats';
-import type { ControlInput, GameEvent, ShipId } from '../src/game/types';
+import type { ControlInput, GameEvent, ShipId, TrialId } from '../src/game/types';
 import { applyOffer, generateOffers, offerKey } from '../src/game/upgrades';
 import { World } from '../src/game/world';
 import { simulateRun } from './helpers';
@@ -39,6 +40,7 @@ function quiet(w: World): void {
   d.budget = -1e9;
   d.bossIdx = 99;
   d.nextOvertimeBoss = 1e9;
+  w.parades.update = () => {};
 }
 
 /** Ticks `n` times with per-pid inputs, returning every event emitted. */
@@ -78,6 +80,31 @@ describe('co-op config', () => {
     expect(w.players.map((p) => p.x)).toEqual([-70, 0, 70]);
     expect(w.maxEnemies).toBe(COOP_SCALING[3].maxEnemies);
     expect(w.xpNext).toBe(Math.round(xpForLevel(1) * COOP_SCALING[3].xpReq));
+  });
+});
+
+describe('the helping hand', () => {
+  const lost = (w: World, pid: number): number => {
+    const p = w.players[pid]!;
+    p.stats.armor = 0;
+    p.invuln = 0;
+    const hp = p.hp;
+    w.hurtPlayer(20, p.x + 1, p.y, pid);
+    return hp - p.hp;
+  };
+
+  it('softens hits for the captain who asked for it and nobody else', () => {
+    const w = new World(makeRunConfig({ seed: 1, players: [{ ship: 'spark' }, { ship: 'vanguard', assist: 1 }, { ship: 'tempest', assist: 2 }] }));
+    quiet(w);
+    expect([0, 1, 2].map((pid) => Math.round(lost(w, pid)))).toEqual([20, 12, 6]);
+  });
+
+  it('stays out of the Daily Run, Trials, and any run that did not ask', () => {
+    expect(makeRunConfig({ seed: 1, assist: 2 }).players).toEqual([{ ship: 'spark', assist: 2 }]);
+    expect(makeRunConfig({ seed: 1, assist: 0 }).players).toEqual([{ ship: 'spark' }]);
+    expect(makeRunConfig({ seed: 1, assist: 2, daily: 'swarm' }).players).toEqual([{ ship: 'spark' }]);
+    expect(makeRunConfig({ seed: 1, assist: 7 as never }).players).toEqual([{ ship: 'spark' }]);
+    for (const id of Object.keys(TRIALS) as TrialId[]) expect(makeTrialConfig(id).players[0]!.assist).toBeUndefined();
   });
 });
 
@@ -518,15 +545,25 @@ describe('kill credit and relic scope', () => {
 describe('difficulty scaling', () => {
   const base = {
     rate: (t: number) => 1.2 + 0.03 * t + 0.45 * pow(t / 60, 2),
-    hp: (t: number) => 1 + t / 100 + pow(t / 220, 2.4),
+    hp: (t: number) => 1 + t / 75 + pow(t / 180, 2.5),
   };
 
-  it('solo multipliers are exactly the old formulas', () => {
+  it('solo multipliers are exactly the documented formulas', () => {
     const d = new Director(makeRunConfig({ seed: 1 }));
     for (const t of [0, 13.7, 60, 299.5, 720]) {
       expect(d.rate(t)).toBe(base.rate(t));
-      if (t <= 600) expect(d.hpMult(t)).toBe(base.hp(t));
+      if (t <= 330) expect(d.hpMult(t)).toBe(base.hp(t));
     }
+    // Refits: hulls thicken from 5:30 to 80% more at 10:00.
+    expect(d.hpMult(330)).toBe(base.hp(330));
+    expect(d.hpMult(465)).toBeCloseTo(base.hp(465) * 1.4, 9);
+    expect(d.hpMult(600)).toBeCloseTo(base.hp(600) * 1.8, 9);
+    // Overtime: hulls double every 100 s on top.
+    expect(d.hpMult(700)).toBeCloseTo(base.hp(700) * 1.8 * 2, 9);
+    expect(d.hpMult(900)).toBeCloseTo(base.hp(900) * 1.8 * 8, 9);
+    // From 15:00 on so do hits, every 180 s: nobody repairs that for ever.
+    expect(d.dmgMult(900)).toBeCloseTo(1 + 900 / 300 + 300 / 120, 9);
+    expect(d.dmgMult(1260)).toBeCloseTo((1 + 1260 / 300 + 660 / 120) * 4, 9);
     expect(d.bossHpMult()).toBe(1);
   });
 
@@ -686,7 +723,7 @@ describe('combat between pilots', () => {
     const w = coopWorld(['spark', 'spark']);
     quiet(w);
     const [p1, p2] = w.players;
-    p2!.build.weapons = [{ id: 'lance', level: 1, evolved: true, timer: 0, phase: 0 }];
+    p2!.build.weapons = [{ id: 'lance', level: 1, evolved: true, refits: [], timer: 0, phase: 0 }];
     const e = w.spawnEnemy('brute', p2!.x + 200, 0)!;
     e.hp = e.maxHp = 1e9;
     e.speed = 0;
@@ -793,6 +830,7 @@ describe('bots in co-op', () => {
     expect(r.builds).toHaveLength(2);
     expect(r.kills).toBeGreaterThan(50);
     const solo = simulateRun({ seed: 77, rank: 1 }, 45);
-    expect([solo.score, solo.kills, solo.level]).toEqual([2395, 94, 5]);
+    // The 45 s checkpoint of golden seed 77.
+    expect([solo.score, solo.kills, solo.level]).toEqual([5505, 145, 6]);
   });
 });
