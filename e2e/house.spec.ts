@@ -156,7 +156,8 @@ test('Coffee Break: four minutes from the title, and the rank moves', async ({ p
     world.time = 239.8;
   });
   const won = page.locator('#screen-victory');
-  await expect(won).toContainText('04:00 survived');
+  // The light rolls out first.
+  await expect(won).toContainText('04:00 survived', { timeout: 20_000 });
   await expect(won).toContainText('The Kettle Whistles');
   await page.waitForTimeout(1200);
   await won.locator('[data-act="cashout"]').click();
@@ -273,7 +274,8 @@ test('Coffee Break for a squad: switched on in the lobby, and the lobby is one p
     world.time = 239.8;
   });
   const won = page.locator('#screen-victory');
-  await expect(won).toContainText('04:00 survived');
+  // The light rolls out first.
+  await expect(won).toContainText('04:00 survived', { timeout: 20_000 });
   await page.waitForTimeout(1200);
   await won.locator('[data-act="cashout"]').click();
   const s = page.locator('#screen-results');

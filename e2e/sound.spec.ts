@@ -7,7 +7,8 @@ import { expect, test } from '@playwright/test';
 interface Engine {
   unlock(): void;
   consume(events: readonly object[]): void;
-  follow(w: { boss: null; sector: number; combo: number }, intensity: number): void;
+  /** `age` is the storm's clock: the last ten seconds before the light holds are counted down out loud. */
+  follow(w: { boss: null; sector: number; combo: number; age: number; pace: number; director: { row: null } }, intensity: number): void;
   music: { start(m: 'game' | 'menu'): void; stop?(): void; fill(until: number): void };
   setVolumes(master: number, music: number, sfx: number): void;
 }
@@ -37,7 +38,7 @@ test('the music can be heard, a big fight stays in its place, and a hit cuts thr
     };
     const FRAME = 1 / 60;
     /** Plays it at the volumes a new player starts with. */
-    const render = async (mode: 'game' | 'menu', combo: number, each: (frame: number) => object[], music = 0.6): Promise<Float32Array> => {
+    const render = async (mode: 'game' | 'menu', combo: number, each: (frame: number) => object[], music = 0.6, age = 60): Promise<Float32Array> => {
       const ctx = new OfflineAudioContext(1, RATE * SECONDS, RATE);
       const real = window.AudioContext;
       window.AudioContext = function () { return ctx; } as unknown as typeof AudioContext;
@@ -46,16 +47,18 @@ test('the music can be heard, a big fight stays in its place, and a hit cuts thr
       e.unlock();
       window.AudioContext = real;
       e.music.start(mode);
+      let broke: unknown = null;
       for (let i = 1; i < SECONDS / FRAME - 1; i++) {
         void ctx.suspend(i * FRAME).then(() => {
-          if (mode === 'game') e.follow({ boss: null, sector: 0, combo }, combo > 0 ? 1 : 0.1);
+          if (mode === 'game') e.follow({ boss: null, sector: 0, combo, age: age + i * FRAME, pace: 1, director: { row: null } }, combo > 0 ? 1 : 0.1);
           const events = each(i);
           if (events.length > 0) e.consume(events);
           e.music.fill(i * FRAME + 0.12);
-          void ctx.resume();
-        });
+        }).catch((err: unknown) => (broke = err)).finally(() => ctx.resume());
       }
-      return (await ctx.startRendering()).getChannelData(0);
+      const buffer = await ctx.startRendering();
+      if (broke) throw broke;
+      return buffer.getChannelData(0);
     };
     const at = { x: 0, y: 0, pid: 0 };
     const crowd = (n: number): object[] => Array.from({ length: n }, (_, i) => [{ t: 'kill', ...at, r: 14, color: '#fff' }, { t: 'pickup', ...at, kind: 'xp' }, { t: 'hit', ...at, crit: i % 3 === 0 }, { t: 'explode', ...at, r: 90 }][i % 4]!);
@@ -66,9 +69,13 @@ test('the music can be heard, a big fight stays in its place, and a hit cuts thr
     const skirmish = await render('game', 0, (i) => (i % 40 === 0 ? crowd(1) : []), 0);
     const alone = await render('game', 900, () => crowd(12), 0);
     const hit = await render('game', 900, (i) => (i === 240 ? [{ t: 'hurt', ...at, dmg: 12 }, ...crowd(12)] : crowd(12)), 0);
+    // Three seconds to go, counted, and then the light: it comes at second 3. And the same count over a big fight.
+    const dawn = await render('game', 900, (i) => (i === 180 ? [{ t: 'victory' }] : []), 0, 597);
+    const last = await render('game', 900, () => crowd(12), 0, 594);
     return {
+      count: loud(last, 4, 4.2) - loud(alone, 4, 4.2), light: loud(dawn, 3, 6),
       menu: loud(menu, 2, 6), song: loud(song, 1, 6), band: loud(band, 1, 6), fight: loud(fight, 1, 6), kill: loud(skirmish, 1, 6), crowd: loud(alone, 1, 6),
-      peak: Math.max(...[menu, song, band, fight, alone, hit].map(peak)),
+      peak: Math.max(...[menu, song, band, fight, alone, hit, dawn, last].map(peak)),
       cut: loud(hit, 4, 4.2) - loud(alone, 4, 4.2),
     };
   });
@@ -83,4 +90,8 @@ test('the music can be heard, a big fight stays in its place, and a hit cuts thr
   expect(heard.crowd).toBeGreaterThan(heard.kill);
   expect(heard.crowd - heard.kill).toBeLessThan(18);
   expect(heard.cut).toBeGreaterThan(1.5);
+  // The countdown cuts through as a hit does, and the light is a big moment without being the loudest thing there is.
+  expect(heard.count).toBeGreaterThan(1.5);
+  expect(heard.light).toBeGreaterThan(heard.band);
+  expect(heard.light).toBeLessThan(-12);
 });

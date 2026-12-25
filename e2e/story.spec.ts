@@ -230,8 +230,11 @@ test('dying in Overtime after a victory never shows the boss "you lost" taunt', 
   for (let i = 0; i < 40 && (await appState(page)) !== 'victory'; i++) {
     if ((await appState(page)) === 'levelup') await page.locator('#screen-levelup .offer').first().click();
     await page.evaluate(() => {
-      const w = (window as unknown as { shardstorm: { world: W | null } }).shardstorm.world;
-      if (w && w.time < 599) w.time = 599.8;
+      const w = (window as unknown as { shardstorm: { world: (W & { addXp(n: number): void }) | null } }).shardstorm.world;
+      if (!w || w.time >= 599) return;
+      // The light at 10:00 brings shards home, and a level-up would open right behind the victory screen.
+      w.addXp = () => {};
+      w.time = 599.8;
     });
     await page.waitForTimeout(250);
   }

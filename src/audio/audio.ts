@@ -476,10 +476,11 @@ export class AudioEngine {
     this.left = n;
     if (!this.ctx || n >= was || n > DAWN.count || n < 1) return;
     const last = n <= 3;
+    this.to = this.sfx;
     this.stepAside(0.6, 0.25);
-    this.tone(last ? 784 : 523, last ? 0.3 : 0.14, { type: 'square', vol: last ? 0.09 : 0.06 });
-    this.tone(last ? 392 : 262, 0.2, { type: 'triangle', vol: 0.12 });
-    this.tone(96, 0.22, { type: 'sine', vol: 0.3, to: 42 });
+    this.tone(last ? 784 : 523, last ? 0.34 : 0.18, { type: 'square', vol: last ? 0.17 : 0.12 });
+    this.tone(last ? 392 : 262, 0.26, { type: 'triangle', vol: 0.24 });
+    this.tone(96, 0.24, { type: 'sine', vol: 0.36, to: 42 });
     // Something is coming up behind the horizon.
     if (n === 3) this.noiseBurst(3, { type: 'bandpass', freq: 220, to: 5200, q: 1.2, vol: 0.2 });
   }

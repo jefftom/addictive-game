@@ -9,7 +9,8 @@ interface Game {
   renderer: { settings: { crown: boolean } };
   world: {
     time: number; boss: Foe | null; enemies: Foe[]; players: Pilot[]; runStats: { sulks: number };
-    director: { bossIdx: number }; 
+    director: { bossIdx: number };
+    addXp(v: number): void;
     damageEnemy(e: Foe, dmg: number, crit: boolean, dx: number, dy: number, knock: number): void;
   };
 }
@@ -32,6 +33,8 @@ test('the Overlord comes in Overtime, reads, sulks when heckled, and leaves his 
   await page.evaluate(() => {
     const { world: w } = (window as unknown as { shardstorm: Game }).shardstorm;
     w.director.bossIdx = 3;
+    // What the light at 10:00 brings home would open a level-up first.
+    w.addXp = () => {};
     w.time = 659;
     for (const p of w.players) p.stats.maxHp = p.hp = 1e7;
   });
