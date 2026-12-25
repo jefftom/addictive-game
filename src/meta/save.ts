@@ -474,6 +474,7 @@ export interface Storage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  kept?(key: string): boolean;
 }
 
 /**
@@ -485,9 +486,12 @@ function storage(): Storage | null {
   return platform().storage;
 }
 
+/** The save as this tab last read or wrote it. */
+let known: string | null = null;
+
 export function loadSave(store: Storage | null = storage()): SaveData {
   try {
-    const text = store?.getItem(SAVE_KEY);
+    const text = known = store?.getItem(SAVE_KEY) ?? null;
     if (!text) return defaultSave();
     return migrate(JSON.parse(text));
   } catch {
@@ -495,16 +499,28 @@ export function loadSave(store: Storage | null = storage()): SaveData {
   }
 }
 
+/** False when it got no further than this tab's memory. */
 export function writeSave(save: SaveData, store: Storage | null = storage()): boolean {
   try {
-    store?.setItem(SAVE_KEY, JSON.stringify(save));
-    return true;
+    known = JSON.stringify(save);
+    store?.setItem(SAVE_KEY, known);
+    return store?.kept?.(SAVE_KEY) ?? true;
   } catch {
     return false;
   }
 }
 
+/** False when the save lives in this tab's memory and nowhere else: a private window, or a device that is full. */
+export const saveKept = (store: Storage | null = storage()): boolean => store?.kept?.(SAVE_KEY) ?? true;
+
+/** Whether the game has written the save in another tab since. What this one holds is out of date then. */
+export function savedElsewhere(store: Storage | null = storage()): boolean {
+  const text = saveKept(store) ? store?.getItem(SAVE_KEY) : null;
+  return !!text && text !== known;
+}
+
 export function clearSave(store: Storage | null = storage()): void {
+  known = null;
   try {
     store?.removeItem(SAVE_KEY);
   } catch {

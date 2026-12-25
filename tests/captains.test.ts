@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { Chase, RIVALS, applyBoard } from '../src/meta/board';
-import { CALL_SIGNS, NAME_MAX, cleanName, everyone, freeName, freeSeat, isMate, ladder, mateClose, mates, nameOf, overtakenBy, swapChairs } from '../src/meta/captains';
+import { CALL_SIGNS, NAME_MAX, cleanName, everyone, freeName, freeSeat, freshlyPassed, isMate, ladder, mateClose, mates, nameOf, overtakenBy, swapChairs } from '../src/meta/captains';
 import { FRIDGE_ROOM, fridge, pin } from '../src/meta/fridge';
+import { applyRun } from '../src/meta/progression';
+import type { RunResult } from '../src/meta/result';
 import { defaultSave, migrate, type SaveData } from '../src/meta/save';
 import { atSeat, seatKey, takeSeat } from '../src/meta/seat';
 import { memoryStorage } from '../src/platform/storage';
@@ -21,6 +23,32 @@ function household(mine: number, ...others: number[]): SaveData {
   const save = somebody('Waffle', 0, mine);
   save.crew = others.map((best, i) => somebody(['Pickle', 'Moose', 'Nova'][i]!, i + 1, best));
   return save;
+}
+
+function flown(over: Partial<RunResult>): RunResult {
+  return {
+    score: 12000,
+    time: 150,
+    level: 10,
+    kills: 400,
+    elites: 2,
+    bossesKilled: [],
+    dashKills: 20,
+    perfects: 4,
+    gems: 380,
+    maxCombo: 80,
+    evolutions: 0,
+    coresCollected: 6,
+    hitsTaken: 9,
+    longestNoHit: 40,
+    maxWeapons: 2,
+    victory: false,
+    daily: false,
+    ship: 'spark',
+    hard: false,
+    coreGain: 1,
+    ...over,
+  };
 }
 
 describe('captains who share a device', () => {
@@ -149,16 +177,37 @@ describe("the others' best scores", () => {
     expect(boardGoal(mate)).toContain('101 more beats Pickle');
   });
 
+  it('are beaten in the Daily by a Daily, and alone', () => {
+    const day = '2026-12-25', save = household(20_000, 50_000);
+    save.crew[0]!.daily.best[day] = 3000;
+    const sum = applyRun(save, flown({ score: 8000, daily: true, dailyDate: day }), new Rng(1), day);
+    expect(sum.among).toEqual({ was: 0, day });
+    expect(freshlyPassed(save, 8000, sum.among!).map((m) => m.name)).toEqual(['Pickle']);
+    const html = boardResultHtml(sum.board, save, sum.among);
+    expect(html).toMatch(/mate beaten.*best in this Daily.*3,000/);
+    expect(html).not.toContain('42,001 to go');
+    expect(mateClose(save, 2900, day)).toBeNull(); // beaten a moment ago
+    save.daily.best = {};
+    expect(mateClose(save, 2900, day)).toBe('101 points short of beating Pickle.');
+
+    // A squad's best is no measure for somebody who flew alone.
+    const squad = household(5000, 45_000);
+    squad.board.best = 44_000;
+    expect(boardGoal(squad)).toContain('16,001 more beats Lt. Prudence Gauge');
+    squad.crew[0]!.stats.bestScore = 5400;
+    expect(boardGoal(squad)).toContain('5,401 on your own beats Pickle');
+  });
+
   it('are news on the results screen only on the run that beat them', () => {
     const save = household(1000, 7000, 90_000);
-    const first = boardResultHtml(applyBoard(save, 8000), false, save, 1000);
+    const first = boardResultHtml(applyBoard(save, 8000), save, { was: 1000, day: null });
     expect(first).toContain('<b>Pickle</b>');
     expect(first).toMatch(/mate beaten.*Beaten!/);
     expect(first).toContain('82,001 to go');
-    const again = boardResultHtml(applyBoard(save, 8000), false, save, 8000);
+    const again = boardResultHtml(applyBoard(save, 8000), save, { was: 8000, day: null });
     expect(again).not.toContain('Pickle');
     // Moose is in the squad, for all the board knows.
-    expect(boardResultHtml(applyBoard(save, 8000), true, save)).not.toMatch(/Pickle|Moose/);
+    expect(boardResultHtml(applyBoard(save, 8000), save)).not.toMatch(/Pickle|Moose/);
   });
 });
 

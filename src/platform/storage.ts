@@ -72,13 +72,12 @@ export function safeStorage(primary: SaveStorage | null): SaveStorage {
   return {
     kept: (k) => !lost.has(k),
     getItem(k) {
-      // Memory first: it holds this session's latest write even when the primary write failed.
-      const m = mem.getItem(k);
-      if (m !== null) return m;
+      // Memory holds this session's latest write when the primary one failed. Otherwise another tab may know better.
+      if (lost.has(k)) return mem.getItem(k);
       try {
         return primary.getItem(k);
       } catch {
-        return null;
+        return mem.getItem(k);
       }
     },
     setItem(k, v) {

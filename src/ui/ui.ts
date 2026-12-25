@@ -31,7 +31,7 @@ import { marksLabel, type MinuteMark } from '../meta/runcard';
 import { MAX_MEDALS, medalCount, trailOpen, type TrialSummary } from '../meta/trials';
 import { moduleNames, modulesHtml } from './modules';
 import { trialEndHtml, trialsHtml, trialsMeta } from './trials';
-import type { ChatterMode, SaveData, Settings, TrailId } from '../meta/save';
+import { saveKept, type ChatterMode, type SaveData, type Settings, type TrailId } from '../meta/save';
 import { decodeTransmission, SIGNAL_LETTERS, SIGNAL_MESSAGE } from '../meta/transmission';
 import { VesselArt, vesselIcon } from '../render/vessels';
 import { WINTER_MODES, type WinterMode } from '../meta/winter';
@@ -246,6 +246,8 @@ export interface UiCallbacks {
   callSign(not: string): string;
   /** The Daily Run's date. */
   today(): string;
+  /** How far the run is that somebody left open, by chair. */
+  openRun(seat: number): number | null;
   toTitle(): void;
   pause(): void;
   /** Story state in the save changed (log, intro or transmission): persist it. */
@@ -1468,7 +1470,7 @@ export class UI {
     // Somebody who is about to be one of several needs a name, and can still change it.
     if (!save.captain.name) this.cb.callMe(this.cb.callSign(''));
     s.className = 'screen scrim-heavy';
-    s.innerHTML = captainsHtml({ save, today: this.cb.today(), browser: !this.desktop, ...ask }, this.cb.callSign(save.captain.name));
+    s.innerHTML = captainsHtml({ save, today: this.cb.today(), browser: !this.desktop, kept: saveKept(), open: ask.bye === undefined ? null : this.cb.openRun(ask.bye), ...ask }, this.cb.callSign(save.captain.name));
     for (const c of everyone(save)) $(s, `[data-art="${c.captain.seat}"]`).appendChild(this.shipArt(c.ship, paintOf(c.ship, wornPaint(c, c.ship)).color));
 
     this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
@@ -1945,7 +1947,7 @@ export class UI {
     const killedBoss = r.bossesKilled.map((k) => ENEMIES[k].name).join(', ');
     const head = r.victory ? (coop ? 'Squad victory' : 'Victory') : story.retreat ? 'Retreated' : coop ? 'Squad down' : 'Ship lost';
     // The best of the captains on this device who were passed for the first time.
-    const past = house || coop ? undefined : freshlyPassed(save, r.score, sum.prevBest.score).at(-1);
+    const past = house || !sum.among ? undefined : freshlyPassed(save, r.score, sum.among).at(-1);
     const stamps = [
       sum.row?.best && sum.row.before ? (r.victory ? 'NEW BEST TIME' : 'FURTHEST YET') : '',
       sum.newBest.score && !sum.row ? (coop ? 'NEW SQUAD BEST' : 'NEW BEST SCORE') : '',
@@ -2019,12 +2021,12 @@ export class UI {
       ${reelBoxHtml(card?.moments ?? [])}
       ${sum.mates.some((m) => m.first) ? mateResultHtml(sum.mates, save) : ''}
       ${unlocks ? `<div class="res-news">${unlocks}</div>` : ''}
-      ${coop || house ? '' : boardResultHtml(sum.board, false, save, sum.prevBest.score)}
+      ${coop || house ? '' : boardResultHtml(sum.board, save, sum.among)}
       ${sum.mates.some((m) => m.first) ? '' : mateResultHtml(sum.mates, save)}
       ${!coop && !r.daily && save.transmission?.unlocked ? '<div class="panel signal-invite"><span>A transmission is available. Decode it now or come back from the title screen.</span><button class="btn" data-act="transmission">Transmission · Optional</button></div>' : ''}
       ${story.taunt ? `<div class="res-taunt" style="--cc:${story.taunt.speaker.color}">${portrait(story.taunt.speaker, 'md')}<div><div class="res-taunt-name">${esc(story.taunt.speaker.name)}</div><q>${esc(story.taunt.text)}</q></div></div>` : ''}
       ${!story.taunt && story.quip ? `<div class="res-quip" style="--cc:${story.quip.speaker.color}">${portrait(story.quip.speaker, 'sm')}<div><span class="res-quip-name">${esc(story.quip.speaker.name)}</span><q>${esc(story.quip.text)}</q></div></div>` : ''}
-      ${coop ? this.coopTable(r) + (house ? '' : boardResultHtml(sum.board, true, save)) : ''}
+      ${coop ? this.coopTable(r) + (house ? '' : boardResultHtml(sum.board, save)) : ''}
       <div class="results-grid">
         <div class="panel">
           <div class="kpis">

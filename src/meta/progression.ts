@@ -12,7 +12,7 @@ import { checkAchievements, type AchievementDef } from './achievements';
 import { BELL_CORES, applyBell, type BellNews } from './bell';
 import { trophyNews, type TrophyNews } from './bridge';
 import { applyBoard, boardClose, type BoardResult } from './board';
-import { mateClose } from './captains';
+import { mateClose, type Among } from './captains';
 import { recordDaily, dailyBonus } from './daily';
 import { applyGuide, type GuideEntry } from './guide';
 import { applyMates, type MateGain } from './mates';
@@ -47,6 +47,8 @@ export interface RunSummary {
   rankUps: RankUp[];
   newBest: { score: boolean; time: boolean; combo: boolean };
   prevBest: { score: number; time: number; combo: number };
+  /** Among the captains on this device; only where they are compared. */
+  among?: Among;
   nearMiss: string | null;
   daily: { streak: number; first: boolean; best: boolean; bonus: number } | null;
   /** Storm Level flown, whether this was its first win, and the level that win opened. */
@@ -119,6 +121,9 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
     combo: coop ? 0 : save.stats.bestCombo,
   };
 
+  const day = r.daily && !coop ? r.dailyDate ?? today : null;
+  const among: Among = { was: day ? save.daily.best[day] ?? 0 : save.stats.bestScore, day };
+
   const st = save.stats;
   addTotals(save, r);
   if (r.victory) st.victories++;
@@ -156,8 +161,8 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
   if (storm.first) rewards.push({ label: `First win on Storm Level ${flown}`, amount: stormPrize(flown) });
 
   let daily: RunSummary['daily'] = null;
-  if (r.daily && !coop) {
-    const d = recordDaily(save, r.score, r.dailyDate ?? today);
+  if (day) {
+    const d = recordDaily(save, r.score, day);
     const bonus = d.first ? dailyBonus(d.streak) : 0;
     daily = { ...d, bonus };
     if (bonus > 0) rewards.push({ label: `Daily streak ×${d.streak}`, amount: bonus });
@@ -204,7 +209,8 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
     ...learned,
     newBest,
     prevBest,
-    nearMiss: nearMiss(save, r, prevBest),
+    among: coop ? undefined : among,
+    nearMiss: nearMiss(save, r, prevBest, day),
     bell,
     trophies: trophyNews(save, r.finds),
     daily,
@@ -288,7 +294,7 @@ export function offersHelp({ result: r }: RunSummary, save: SaveData): boolean {
 }
 
 /** The one honest reason to go again that is closest at hand, or nothing. Never a reproach. */
-export function nearMiss(save: SaveData, r: RunResult, prevBest: { score: number; time: number }): string | null {
+export function nearMiss(save: SaveData, r: RunResult, prevBest: { score: number; time: number }, day: string | null = null): string | null {
   if (r.facing && !r.victory && r.facing.left <= 0.3) {
     return `${r.facing.name} had ${Math.max(1, Math.round(r.facing.left * 100))}% of its hull left.`;
   }
@@ -296,7 +302,7 @@ export function nearMiss(save: SaveData, r: RunResult, prevBest: { score: number
     return `${Math.ceil(VICTORY_TIME - r.time)} seconds from ten minutes.`;
   }
   // Nobody is closer at hand than whoever sits in the same chair.
-  const mate = isCoopResult(r) ? null : mateClose(save, r.score);
+  const mate = isCoopResult(r) ? null : mateClose(save, r.score, day);
   if (mate) return mate;
   if (prevBest.score > 0 && r.score < prevBest.score && r.score >= prevBest.score * 0.7) {
     const whose = isCoopResult(r) ? `your squad's best ${pilotCount(r)}-pilot score` : 'your best score';

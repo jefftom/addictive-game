@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACHIEVEMENTS, achievementDef } from '../src/meta/achievements';
-import { SAVE_KEY, defaultSave, loadSave, writeSave } from '../src/meta/save';
+import { SAVE_KEY, defaultSave, loadSave, saveKept, savedElsewhere, writeSave } from '../src/meta/save';
 import {
   COOP_ACHIEVEMENTS,
   STEAM_ACHIEVEMENTS,
@@ -157,6 +157,28 @@ describe('save storage adapter', () => {
     none.setItem('k', 'v');
     expect(none.getItem('k')).toBe('v');
     expect(none.kept!('k')).toBe(false);
+  });
+
+  it('knows when another tab has written the save, and reads theirs', () => {
+    const device = memoryStorage(), here = safeStorage(device), there = safeStorage(device);
+    const ann = { ...defaultSave(), rank: 14 };
+    expect(writeSave(defaultSave(), here)).toBe(true);
+    expect(savedElsewhere(here)).toBe(false);
+    there.setItem(SAVE_KEY, JSON.stringify(ann));
+    expect(savedElsewhere(here)).toBe(true);
+    expect(loadSave(here).rank).toBe(14);
+    expect(savedElsewhere(here)).toBe(false);
+    // A save that was cleared away is no reason to forget what is known here.
+    device.removeItem(SAVE_KEY);
+    expect(savedElsewhere(here)).toBe(false);
+  });
+
+  it('says so when a save stays in memory, and holds on to it', () => {
+    const inner = memoryStorage(), full = safeStorage({ ...inner, setItem: () => { throw new Error('full'); } });
+    inner.setItem(SAVE_KEY, JSON.stringify(defaultSave()));
+    expect(saveKept(full)).toBe(true);
+    expect(writeSave({ ...defaultSave(), rank: 9 }, full)).toBe(false);
+    expect([saveKept(full), savedElsewhere(full), loadSave(full).rank]).toEqual([false, false, 9]);
   });
 
   it('debounces save-key writes to the file and ignores other keys', async () => {

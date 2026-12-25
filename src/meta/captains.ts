@@ -104,10 +104,10 @@ export function mates(save: SaveData, day: string | null = null): Mate[] {
 /** Everybody there is to overtake in a run. */
 export const ladder = (save: SaveData, day: string | null = null): Rival[] => [...RIVALS, ...mates(save, day)].sort((a, b) => a.score - b.score);
 
-/** How far a run was from another captain's best, when it was not much and you have never beaten it. */
-export function mateClose(save: SaveData, score: number): string | null {
-  const m = mates(save).find((r) => r.score >= score);
-  if (!m || save.stats.bestScore > m.score || score < m.score * 0.85) return null;
+/** How far a run was from another captain's best, when it was not much and you have never beaten it. `day`: in that day's Daily. */
+export function mateClose(save: SaveData, score: number, day: string | null = null): string | null {
+  const m = mates(save, day).find((r) => r.score >= score);
+  if (!m || (day ? save.daily.best[day] ?? 0 : save.stats.bestScore) > m.score || score < m.score * 0.85) return null;
   const n = m.score - Math.floor(score) + 1;
   return `${formatNumber(n)} ${n === 1 ? 'point' : 'points'} short of beating ${m.name}.`;
 }
@@ -116,5 +116,11 @@ export function mateClose(save: SaveData, score: number): string | null {
 export const overtakenBy = (save: SaveData): Mate[] =>
   save.stats.bestScore > 0 ? mates(save).filter((m) => m.score > save.stats.bestScore && (save.captain.saw[m.captain.captain.id] ?? 0) <= save.stats.bestScore) : [];
 
-/** The others a solo run was the first to pass, lowest first. `was`: the best score before it. */
-export const freshlyPassed = (save: SaveData, score: number, was: number): Mate[] => mates(save).filter((m) => m.score < score && m.score >= was);
+/** What a solo run is measured by among the captains: the best score before it, and the day if that is a day's Daily. */
+export interface Among {
+  was: number;
+  day: string | null;
+}
+
+/** The others a solo run was the first to pass, lowest first. */
+export const freshlyPassed = (save: SaveData, score: number, { was, day }: Among): Mate[] => mates(save, day).filter((m) => m.score < score && m.score >= was);

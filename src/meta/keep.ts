@@ -24,6 +24,8 @@ export const KEEP_EVERY = 15;
 const HEAVIEST = 1_200_000;
 
 export interface KeptRun {
+  /** Whose it is (captain.id). Nobody else in the same chair carries on with it. */
+  by?: string;
   /** The packed recording (game/replay.ts). */
   log: string;
   /** For the title screen. */

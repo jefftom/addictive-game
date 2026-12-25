@@ -358,6 +358,16 @@ account and nothing is uploaded.
 - **Files come from anywhere.** A damaged or foreign file is refused, as is one from a newer version of the game. Text loses anything
   that could be markup, and numbers that are not numbers go back to what a new captain has. It is not protected against
   somebody who wants to cheat: the only people it could fool are in the same room.
+- **A run that is still open** is not in a copy. It stays in the chair when a file takes the place of the same captain, and the
+  goodbye says that it goes too.
+
+### Two tabs, full devices
+
+- **The game may be open twice.** A tab that hears or notices that another one has written the save takes that one over (`catchUp` in
+  `app.ts`), so nobody's progress is undone by a window left open in the morning. A run in progress goes on, and is booked to whoever
+  set out on it, even if somebody else has sat down in the other tab since.
+- **A browser that keeps nothing says so** (a private window, a full device): once on the title screen after the first run, and on the
+  captains' screen, where a copy can still be saved.
 
 ### The ship's bell
 

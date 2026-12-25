@@ -57,7 +57,7 @@ import { applyTrial, trialOpen } from './meta/trials';
 import { bookNight, bookRound, gamesOn, toggleGame } from './meta/party';
 import { PartyNight } from './meta/partynight';
 import { resultFromWorld, type RunResult } from './meta/result';
-import { clearSave, defaultSave, loadSave, writeSave, type SaveData, type Settings } from './meta/save';
+import { clearSave, defaultSave, loadSave, saveKept, savedElsewhere, writeSave, type SaveData, type Settings } from './meta/save';
 import { PlatformLink, type PresenceSnapshot } from './platform/link';
 import { platform as currentPlatform, type Platform } from './platform/platform';
 import type { GalaxyEvent } from './render/galaxy';
@@ -167,6 +167,8 @@ export class App {
   /** When the run being flown was last copied to the device. */
   private keptAt = 0;
   private pets = 0;
+  /** Said that nothing is being kept. */
+  private warned = false;
   private reel: Reel | null = null;
   private reelPaint: string | null = null;
   /** The highlights are on screen. */
@@ -227,12 +229,13 @@ export class App {
     };
     this.save = loadSave();
     takeSeat(this.save.captain.seat);
-    this.save.captain.id ||= newId(this.metaRng);
+    const nobody = !this.save.captain.id;
+    if (nobody) this.save.captain.id = newId(this.metaRng);
     if (this.save.missions.length < 3) refillMissions(this.save, this.metaRng);
     if (!isShipUnlocked(this.save, this.save.ship)) this.save.ship = 'spark';
     this.applySettings(this.save.settings);
     // Saves from before the Ship's Log (or progress made outside a run) unlock their entries quietly.
-    if (checkLogbook(this.save).length > 0) writeSave(this.save);
+    if (checkLogbook(this.save).length > 0 || nobody) writeSave(this.save);
     // Steam: re-sync what this save has already earned (offline play, pre-Steam saves).
     this.link.syncAchievements(Object.keys(this.save.achievements));
 
@@ -398,8 +401,11 @@ export class App {
           clearFridge();
           dropRun();
         });
+        // Nor are they on the list of who there is to pass in the run that is still open.
+        this.back = null;
         writeSave(this.save);
       },
+      openRun: (seat) => atSeat(seat, () => keptRun()?.at.time ?? null),
       callMe: (name) => {
         this.save.captain.name = cleanName(name);
         writeSave(this.save);
@@ -448,7 +454,9 @@ export class App {
     window.addEventListener('pointerdown', unlock, { capture: true });
     window.addEventListener('keydown', unlock, { capture: true });
 
+    window.addEventListener('storage', () => this.catchUp());
     document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) this.catchUp();
       if (document.hidden) {
         if (this.state === 'playing') this.pause();
         else this.keep();
@@ -781,8 +789,14 @@ export class App {
 
   /** The title screen, with the run that was left open if there is one. */
   private title(): void {
+    const by = keptRun()?.by;
+    if (by && by !== this.save.captain.id) dropRun();
     if (keptRun()?.over) this.bookKept();
     const run = keptRun();
+    if (!saveKept() && !this.warned && this.save.stats.runs > 0) {
+      this.warned = true;
+      this.ui.toast('This browser is not keeping your progress. Save a copy of your captain before you close the game', '⚠', false, true);
+    }
     this.returning = false;
     if (!run) this.back = null;
     else if (this.back?.run.run.log !== run.log) {
@@ -802,13 +816,33 @@ export class App {
 
   /** Everything from here on is `who`'s. */
   private takeOver(who: SaveData): void {
+    this.adopt(who);
+    refillMissions(who, this.metaRng);
+    // Written once the title has been drawn from it: a captain whom the game cannot show must not be there on the next start.
+    this.toTitle();
+    writeSave(who);
+  }
+
+  private adopt(who: SaveData): void {
     takeSeat(who.captain.seat);
     this.save = who;
     this.back = null;
-    refillMissions(who, this.metaRng);
-    writeSave(who);
+    this.pets = 0;
     this.applySettings(who.settings);
-    this.toTitle();
+  }
+
+  /** The game is open in another tab as well, and has written the save there: from here on that is the one that counts. */
+  private catchUp(): void {
+    if (!savedElsewhere()) return;
+    const id = this.save.captain.id, now = loadSave(), mine = everyone(now).find((c) => c.captain.id === id);
+    if (!mine || this.state === 'title' || this.state === 'results' || this.state === 'lobby') {
+      this.adopt(now);
+      this.toTitle();
+      return;
+    }
+    // A run goes on under whoever set out on it.
+    this.adopt(mine === now ? now : swapChairs(now, mine));
+    if (this.state === 'paused' && this.world) this.ui.showPause(this.world, this.save);
   }
 
   /** Another captain on this device takes the chair, and hears who has been at their score. */
@@ -830,6 +864,11 @@ export class App {
     who.captain = { id: newId(this.metaRng), name: cleanName(name), seat, saw: {} };
     // How loud and how bright it is they will hardly want to set again.
     who.settings = { ...this.save.settings, trail: who.settings.trail, crown: who.settings.crown, assist: who.settings.assist };
+    // Whatever somebody before them may have left there.
+    atSeat(seat, () => {
+      clearFridge();
+      dropRun();
+    });
     this.takeOver(swapChairs(this.save, who));
     this.audio.fanfare();
     this.ui.toast(`Welcome aboard, ${nameOf(who)}`, '★', true);
@@ -845,7 +884,8 @@ export class App {
     // How loud and how bright it is belongs to the device; what they wear comes along.
     who.settings = { ...this.save.settings, trail: who.settings.trail, crown: who.settings.crown, assist: who.settings.assist };
     const room = atSeat(seat, () => {
-      dropRun();
+      // A run they left open here is theirs in either version.
+      if (!here) dropRun();
       return fillFridge(cards);
     });
     if (here === this.save) who.crew = this.save.crew;
@@ -868,6 +908,7 @@ export class App {
     if (this.state !== 'playing' && this.state !== 'paused' && this.state !== 'levelup' && this.state !== 'victory' && this.state !== 'dying') return false;
     this.keptAt = performance.now();
     return keepRun({
+      by: this.save.captain.id,
       log: over ? '' : log.pack(w),
       at: { time: w.time, level: w.level, score: w.score, ship: w.cfg.ship },
       daily: this.dailyRun ? this.dailyDate : null,
@@ -882,7 +923,7 @@ export class App {
   private finishLater(): void {
     if (this.state !== 'paused') return;
     if (this.keep()) this.toTitle();
-    else this.ui.toast('There is no room on this device to keep the run.', '✕');
+    else this.ui.toast(keptRun()?.over ? 'This run has grown too long to pick up again later.' : 'There is no room on this device to keep the run.', '✕');
   }
 
   /** The captain is back and wants their run, or has thought better of it. */

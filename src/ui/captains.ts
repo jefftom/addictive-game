@@ -1,5 +1,5 @@
 /** Markup for "Who's flying?": everybody who shares this device, a chair for somebody new, and the way in and out in a file. */
-import { formatNumber } from '../core/math';
+import { formatNumber, formatTime } from '../core/math';
 import { PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
 import { NAME_MAX, everyone, freeSeat, nameOf } from '../meta/captains';
 import type { Captain } from '../meta/copy';
@@ -12,8 +12,12 @@ export interface CaptainsView {
   today: string;
   /** Kept by a browser, which can lose it. */
   browser: boolean;
+  /** Not kept at all, but for as long as the game is open. */
+  kept?: boolean;
   /** The chair somebody was asked to leave. */
   bye?: number | null;
+  /** How far the run is that they left open. */
+  open?: number | null;
   /** A copy of somebody who is here already. */
   guest?: Captain | null;
 }
@@ -23,11 +27,11 @@ export const flown = ({ rank, stats }: SaveData): string => `Rank ${rank} · ${s
 const nameBox = (label: string, value: string): string =>
   `<div class="name-box"><input type="text" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="${label}" value="${esc(value)}" /><button class="btn btn-sm" data-act="dice" type="button" aria-label="Another name">🎲</button></div>`;
 
-function captainCard(c: SaveData, { save, today, bye }: CaptainsView): string {
+function captainCard(c: SaveData, { save, today, bye, open }: CaptainsView): string {
   const me = c === save, seat = c.captain.seat, daily = c.daily.best[today] ?? 0;
   const facts = `<p class="captain-facts">${flown(c)}<br />${c.stats.bestScore > 0 ? `Best <b class="num">${formatNumber(c.stats.bestScore)}</b>` : 'No score yet'}${daily > 0 ? `<br />Today's Daily <b class="num">${formatNumber(daily)}</b>` : ''}</p>`;
   const foot = bye === seat
-    ? `<p class="captain-bye">Everything ${esc(nameOf(c))} has earned leaves with them, for good.</p>
+    ? `<p class="captain-bye">Everything ${esc(nameOf(c))} has earned leaves with them, for good.${open ? ` So does the run they left open at ${formatTime(open)}, and it is not in a copy.` : ''}</p>
       <div class="row"><button class="btn btn-sm" data-act="copy" data-seat="${seat}">Save a copy</button><button class="btn btn-sm btn-rose" data-act="farewell" data-seat="${seat}">Goodbye</button><button class="btn btn-sm" data-act="stay">Stay</button></div>`
     : me
       ? nameBox('Your name', c.captain.name)
@@ -40,7 +44,7 @@ function captainCard(c: SaveData, { save, today, bye }: CaptainsView): string {
 }
 
 export function captainsHtml(v: CaptainsView, callSign: string): string {
-  const { save, browser, guest } = v;
+  const { save, browser, guest, kept = true } = v;
   const seat = freeSeat(save), all = everyone(save), me = esc(nameOf(save));
   const here = guest && all.find((c) => c.captain.id === guest.save.captain.id);
   return `<div class="sub">
@@ -59,7 +63,7 @@ export function captainsHtml(v: CaptainsView, callSign: string): string {
       here
         ? `<p><b>${esc(nameOf(here))}</b> is here already. In the file: ${flown(guest.save)}, best ${formatNumber(guest.save.stats.bestScore)}. In the chair: ${flown(here)}, best ${formatNumber(here.stats.bestScore)}.</p>
           <div class="row"><button class="btn btn-sm btn-gold" data-act="take">Take the one in the file</button><button class="btn btn-sm" data-act="keep">Keep the one in the chair</button></div>`
-        : `<p>${browser ? `Everything ${me} has earned is kept in this browser and nowhere else. Save a copy to be safe, or to take to another device.` : `Save a copy of everything ${me} has earned, to be safe or to take to another device.`}</p>
+        : `<p>${!kept ? `This browser is not keeping what ${me} earns: it is a private window, or it is full. Save a copy before you close the game.` : browser ? `Everything ${me} has earned is kept in this browser and nowhere else. Save a copy to be safe, or to take to another device.` : `Save a copy of everything ${me} has earned, to be safe or to take to another device.`}</p>
           <div class="row"><button class="btn btn-sm" data-act="copy" data-seat="${save.captain.seat}">Save a copy</button><button class="btn btn-sm" data-act="bring">Bring one in</button></div>`
     }<input type="file" accept=".txt,.json,text/plain" hidden /></div>
   </div>`;

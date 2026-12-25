@@ -1,4 +1,5 @@
 import type { Pinned } from './fridge';
+import { rankXpNeeded } from './rank';
 import { SAVE_VERSION, defaultSave, migrate, type SaveData } from './save';
 
 /**
@@ -34,6 +35,12 @@ function plain(v: unknown): unknown {
   return Object.fromEntries(Object.entries(v).filter(([k]) => k !== '__proto__').map(([k, x]) => [plain(k), plain(x)]));
 }
 
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+const numbers = (v: object | null): Record<string, number> => Object.fromEntries(Object.entries(v ?? {}).filter((e): e is [string, number] => isNumber(e[1])));
+
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
+
 /** Numbers that are not numbers would stop the game on every start: what a new captain has goes in their place. */
 function sound(save: SaveData): SaveData {
   const fresh = defaultSave();
@@ -47,8 +54,16 @@ function sound(save: SaveData): SaveData {
   mend(save.stats, fresh.stats);
   mend(save.daily, fresh.daily);
   mend(save.settings, fresh.settings);
-  save.history = save.history.filter((r) => Number.isFinite(r?.score) && Number.isFinite(r.time));
-  save.missions = save.missions.filter((m) => typeof m?.def === 'string');
+  save.workshop = numbers(save.workshop);
+  save.achievements = numbers(save.achievements);
+  save.missionTiers = numbers(save.missionTiers);
+  save.daily.best = numbers(save.daily.best);
+  if (!isDay(save.daily.last)) save.daily.last = null;
+  // Nobody is owed more than the next rank.
+  save.rank = Math.min(999, Math.floor(save.rank));
+  save.rankXp = Math.max(0, Math.min(rankXpNeeded(save.rank), save.rankXp));
+  save.history = save.history.filter((r) => isNumber(r?.score) && isNumber(r.time) && isDay(r.date));
+  save.missions = save.missions.filter((m) => typeof m?.def === 'string' && isNumber(m.tier) && isNumber(m.target) && isNumber(m.progress));
   return save;
 }
 

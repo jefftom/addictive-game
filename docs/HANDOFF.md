@@ -36,6 +36,8 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Big moments: an evolution or fusion, a captain's entrance, a cache turning its cards over, the light at 10:00 | `game/unveil.ts`, `render/unveilfx.ts`; `game/dawn.ts`, `render/dawnfx.ts`; `ENTRANCE` in `content/enemies.ts`, `render/entrance.ts`; `opening` in `ui/ui.ts` |
 | Finish later: a solo run that is left, or closed by the phone, carries on from the same moment | `game/replay.ts`, `meta/keep.ts` |
 | Who's flying? Up to four captains on one device, each with everything of their own and the others' best scores to beat | `meta/captains.ts`, `meta/seat.ts`, `ui/captains.ts`, `story/crewmates.ts` |
+| Two tabs or a full device never cost anybody their progress | `catchUp` in `app.ts`, `savedElsewhere` and `saveKept` in `meta/save.ts`, `e2e/tabs.spec.ts` |
+| Pilots go by name in co-op and at a party | `meta/names.ts`, `ui/lobby.ts` |
 | A captain in a file: a copy of all progress to keep or to take to another device | `meta/copy.ts`, `comeAboard` in `app.ts` |
 | Highlights: the run's best moments, replayed from its recording, and as a video file | `game/replay.ts`, `meta/moments.ts`, `meta/reel.ts`, `ui/reel.ts`, `ui/clip.ts` |
 | Postcards of a run's best moment, and the fridge in the Ship's Log that keeps them | `ui/postcard.ts`, `meta/postcard.ts`, `story/postcards.ts`, `meta/fridge.ts`, `photo` in `meta/reel.ts` |

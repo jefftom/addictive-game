@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { packCaptain, unpackCaptain, type Captain } from '../src/meta/copy';
+import { currentStreak } from '../src/meta/daily';
 import { fillFridge, fridge } from '../src/meta/fridge';
+import { rankXpNeeded } from '../src/meta/rank';
 import { defaultSave, type SaveData } from '../src/meta/save';
 import { memoryStorage, safeStorage } from '../src/platform/storage';
 
@@ -58,6 +60,26 @@ describe('a captain in a file', () => {
     expect(out.save.missions).toEqual([]);
   });
 
+  it('is mended where the title screen would trip over it', () => {
+    const out = unpackCaptain(forged((s) => {
+      s['daily'] = { last: 7, streak: 3, best: null };
+      s['rank'] = 3;
+      s['rankXp'] = 1e300;
+      s['workshop'] = { hull: 'max', guns: 2 };
+      s['history'] = [{ score: 5, time: 60, date: 12, daily: true }, { score: 5, time: 60, date: '2026-10-01', daily: true }];
+      s['missions'] = [{ def: 'kills', tier: 'x', target: 5, progress: null, done: false }, { def: 'kills', tier: 1, target: 5, progress: 2, done: false }];
+    })) as Captain;
+    expect(out.save.daily).toEqual({ last: null, streak: 3, best: {} });
+    expect(currentStreak(out.save, '2026-12-25')).toBe(0);
+    expect(out.save.rankXp).toBe(rankXpNeeded(3));
+    expect(out.save.workshop).toEqual({ guns: 2 });
+    expect([out.save.history.length, out.save.missions.length]).toEqual([1, 1]);
+    expect(JSON.stringify(out.save)).not.toContain('null,"streak":null');
+    // An honest one with an open streak keeps it.
+    const honest = unpackCaptain(forged((s) => { s['daily'] = { last: '2026-12-24', streak: 3, best: { '2026-12-24': 900 } }; })) as Captain;
+    expect(honest.save.daily).toEqual({ last: '2026-12-24', streak: 3, best: { '2026-12-24': 900 } });
+  });
+
   it('leaves the others on the device where they are', () => {
     const { save, cards } = captain();
     save.captain = { id: 'abc', name: 'Waffle', seat: 2, saw: { def: 5 } };
@@ -79,5 +101,7 @@ describe('a captain in a file', () => {
     const at = safeStorage({ ...inner, setItem: (k, v) => { if (v.length > 60_000) throw new Error('full'); inner.setItem(k, v); } });
     expect(fillFridge([{ ...CARD, img: `${CARD.img}${'A'.repeat(90_000)}` }], at)).toBe(false);
     expect(fridge(at)).toEqual([]);
+    // Whoever has none does not miss any.
+    expect(fillFridge([], safeStorage(null))).toBe(true);
   });
 });
