@@ -4681,6 +4681,21 @@ button.mate-seat.on:focus-visible {
   overflow: hidden;
 }
 
+/* Under the buttons of a Trial or a dare. */
+.res-reel.slim {
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.res-reel.slim .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
 .res-reel[hidden] {
   display: none;
 }
@@ -4844,6 +4859,196 @@ button.mate-seat.on:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .reel-caption.in {
+    animation: none;
+  }
+}
+
+/* ───────── The camera, and what comes out of it ───────── */
+.finder {
+  position: absolute;
+  inset: max(84px, 12vh) max(var(--edge), 11vw) max(150px, 22vh);
+  pointer-events: none;
+}
+
+.finder i {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border: 2px solid rgba(234, 242, 255, 0.72);
+}
+
+.finder i:nth-child(1) { inset: 0 auto auto 0; border-right: 0; border-bottom: 0; }
+.finder i:nth-child(2) { inset: 0 0 auto auto; border-left: 0; border-bottom: 0; }
+.finder i:nth-child(3) { inset: auto auto 0 0; border-right: 0; border-top: 0; }
+.finder i:nth-child(4) { inset: auto 0 0 auto; border-left: 0; border-top: 0; }
+
+.photo .reel-top {
+  justify-content: space-between;
+}
+
+.photo-foot {
+  position: absolute;
+  inset: auto var(--edge) max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  text-shadow: 0 2px 10px rgba(4, 3, 12, 0.95);
+}
+
+.photo-foot p {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+}
+
+.photo-foot b {
+  font: 800 clamp(21px, 4.4vmin, 40px) / 1.05 var(--font-display);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.shutter {
+  flex: none;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 4px solid var(--text);
+  background: var(--rose);
+  box-shadow: inset 0 0 0 5px var(--void);
+  cursor: pointer;
+}
+
+.shutter:active {
+  transform: scale(0.92);
+}
+
+.card-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 26px;
+}
+
+.card-view {
+  margin: 0;
+  max-width: 100%;
+  transform: rotate(-1.4deg);
+  animation: card-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.card-view img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(100%, 980px);
+  max-height: calc(100dvh - 210px);
+  background: #f6efdd;
+  border-radius: 6px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.card-hint {
+  margin: 0 8px 0 0;
+  color: var(--text);
+}
+
+/* The door of the BIG fridge: enamel, with a magnet on every card. */
+.fridge {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 30px clamp(16px, 3vw, 34px) 36px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(130px, 20%), 1fr));
+  gap: 34px clamp(14px, 2vw, 26px);
+  align-items: center;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: linear-gradient(105deg, #aeb9cc, #dfe6f1 34%, #c3ccdc 70%, #9aa6bb);
+  box-shadow: inset 0 0 0 6px rgba(255, 255, 255, 0.22), 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.fridge li {
+  --c: var(--rose);
+  position: relative;
+  transform: rotate(calc((var(--n) - 2) * 1.15deg));
+}
+
+.fridge li:nth-child(4n + 2) { --c: #3aa8ff; }
+.fridge li:nth-child(4n + 3) { --c: #ffb52e; }
+.fridge li:nth-child(4n) { --c: #35c98f; }
+
+.fridge li::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: -9px;
+  left: calc(50% - 13px);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.85), transparent 34%), var(--c);
+  box-shadow: 0 3px 6px rgba(10, 8, 30, 0.5);
+  pointer-events: none;
+}
+
+.fridge button {
+  appearance: none;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.16s ease-out;
+}
+
+.fridge img {
+  display: block;
+  width: 100%;
+  max-height: 330px;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 9px rgba(10, 8, 30, 0.45));
+}
+
+.fridge button:hover,
+.fridge button:focus-visible {
+  transform: scale(1.05);
+}
+
+.fridge button:focus-visible {
+  outline: 3px solid var(--void);
+  outline-offset: 5px;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-40px) rotate(5deg);
+  }
+}
+
+@media (max-width: 560px) {
+  .card-view img {
+    max-height: calc(100dvh - 300px);
+  }
+
+  .card-actions .btn-primary {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-view {
     animation: none;
   }
 }

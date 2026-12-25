@@ -13,7 +13,7 @@ import { RunLog } from './game/replay';
 import { makeTrialConfig, makeRunConfig } from './game/runconfig';
 import { RULES, SHAPES } from './game/content/rules';
 import { SHIPS, SHIP_IDS } from './game/content/ships';
-import { TRIALS, TRIAL_IDS } from './game/content/trials';
+import { MEDAL_NAMES, TRIALS, TRIAL_IDS } from './game/content/trials';
 import type { Trial } from './game/trials';
 import { PARTY_IDS } from './game/content/party';
 import type { ControlInput, GameEvent, ModuleId, PartyCue, PartyId, Player, RuleId, TrialId } from './game/types';
@@ -32,13 +32,16 @@ import { TRAILS } from './meta/rank';
 import { LESSON, Lessons } from './meta/lessons';
 import { Chase, RIVALS, type PaceLine } from './meta/board';
 import { applyHouse, houseBest, isBreak, surprise, tidyRules, toggleRule } from './meta/house';
-import { isRow } from './meta/row';
+import { isRow, rowClock } from './meta/row';
 import { applyDare, dareConfig, dareFrom, dareLink, dareRival, dareText, keepDare } from './meta/dare';
 import { decodeDare, encodeDare, type Dare } from './meta/darecode';
-import { MomentTape } from './meta/moments';
+import { MomentTape, type Moment } from './meta/moments';
 import { GhostRace, GhostTape, dailyPace, ghostFlies, trialGhost } from './meta/ghosts';
 import { PAW, PAWS, PawTracker, findPaw, pawsFound, type PawId } from './meta/paws';
+import { PLAYER_COLORS } from './game/content/coop';
 import { Reel, ReelPlayer } from './meta/reel';
+import { clearFridge } from './meta/fridge';
+import { pictureOrder, postcardLines } from './meta/postcard';
 import { SquadTape, squadAwards } from './meta/awards';
 import { RunTape, markStrip, runCard, type MinuteMark } from './meta/runcard';
 import { applyTrial, trialOpen } from './meta/trials';
@@ -62,7 +65,8 @@ import { CoopLobby, type RosterDevice, type RosterEntry } from './ui/lobby';
 import { reviewRun } from './ui/runreview';
 import { earnTransmission } from './meta/transmission';
 import { isWinter } from './meta/winter';
-import { ClipRecorder, clipType, saveClip } from './ui/clip';
+import { ClipRecorder, clipType, saveFile } from './ui/clip';
+import { Postcard, takePicture } from './ui/postcard';
 import { UI, pilotLabel, type DesktopUi, type LobbyMouseAction, type ResultsStory } from './ui/ui';
 
 export const DT = 1 / 60;
@@ -148,6 +152,14 @@ export class App {
   /** Recording them, and the video that came out of it. */
   private recorder: ClipRecorder | null = null;
   private clip: Blob | null = null;
+  /** The moments worth a picture, best first, and which of them the camera is on. */
+  private pictures: number[] = [];
+  private pictureAt = 0;
+  /** What the postcard may boast about. */
+  private proud = '';
+  /** The picture at the beat, kept in case nobody presses the button, and the press itself. */
+  private atBeat: HTMLCanvasElement | null = null;
+  private snap = false;
   private squadTape = new SquadTape();
   /** The climb up the Fleet Board; none in a Trial. */
   private chase: Chase | null = null;
@@ -284,7 +296,10 @@ export class App {
       },
       continueOvertime: () => this.continueOvertime(),
       watchReel: (record) => this.watchReel(record),
-      saveClip: () => (this.clip ? saveClip(this.clip, `shardstorm-${formatTime(this.world?.time ?? 0).replace(':', '-')}`) : null),
+      saveClip: () => (this.clip ? saveFile(this.clip, `shardstorm-${formatTime(this.world?.time ?? 0).replace(':', '-')}`) : null),
+      photograph: (by) => this.photograph(by),
+      snap: () => { this.snap = true; },
+      closePhoto: () => this.closePhoto(),
       // A video is made in one go.
       cutReel: (by) => { if (!this.recorder) this.cutReel((this.showing?.index ?? 0) + by); },
       closeReel: () => this.closeReel(),
@@ -320,6 +335,7 @@ export class App {
       },
       resetSave: () => {
         clearSave();
+        clearFridge();
         this.save = defaultSave();
         refillMissions(this.save, this.metaRng);
         writeSave(this.save);
@@ -714,7 +730,8 @@ export class App {
     this.audio.music?.start('menu');
     this.attract = this.newAttractWorld();
     const answer = summary.beaten ? this.dareMessage(w, line, this.tape.marks(w.time, w.gameOver && !w.victory)) : null;
-    this.ui.showDareEnd(summary, answer, this.isTouch());
+    this.proud = summary.beaten ? 'DARE BEATEN' : '';
+    this.ui.showDareEnd(summary, answer, this.cutHighlights(w), this.isTouch());
   }
 
   private openTrials(): void {
@@ -734,7 +751,8 @@ export class App {
     this.ui.tutorial(null);
     this.audio.music?.start('menu');
     this.attract = this.newAttractWorld();
-    this.ui.showTrialEnd(summary, this.save, this.isTouch());
+    this.proud = summary.medal > 0 ? `${TRIALS[summary.id].name} · ${MEDAL_NAMES[summary.medal]}`.toUpperCase() : '';
+    this.ui.showTrialEnd(summary, this.save, this.cutHighlights(this.world!), this.isTouch());
   }
 
   // ───────────────────────── party games ─────────────────────────
@@ -1085,13 +1103,8 @@ export class App {
     this.audio.music?.start('menu');
     this.attract = this.newAttractWorld();
     const review = reviewRun(w, this.save, this.ui.runGoal);
-    const log = this.log!;
-    log.close(w);
-    this.log = null;
-    const moments = this.moments.reel(log.ticks, w.gameOver ? review.cause ?? '' : null);
-    this.reel = moments.length > 0 ? new Reel(log, moments) : null;
-    this.clip = null;
-    this.reelPaint = w.coop ? null : paintOf(w.cfg.ship, wornPaint(this.save, w.cfg.ship)).color;
+    const moments = this.cutHighlights(w, review.cause ?? '');
+    this.proud = result.victory ? (w.director.row ? `ALL SEVEN IN ${rowClock(result.time)}` : `${w.pace > 1 ? '4:00' : '10:00'} SURVIVED`) : summary.newBest.score && !result.house ? (w.coop ? 'NEW SQUAD BEST' : 'NEW BEST SCORE') : '';
     this.ui.showResults(summary, this.save, this.isTouch(), story, review, { marks, moments, text: runCard(result, marks), dare: this.chase ? this.dareMessage(w, { at: this.chase.tape.at, time: w.time, score: w.score }, marks) : null });
     if (this.save.settings.breakReminder && this.sessionPlay >= this.nextBreak) {
       this.nextBreak = this.sessionPlay + 3600;
@@ -1467,6 +1480,21 @@ export class App {
     if (w.gameOver || w.time > 150) this.attract = this.newAttractWorld();
   }
 
+  /** Picks the best moments of the run just flown and starts on its reel. `cause`: what took the hull, if known. */
+  private cutHighlights(w: World, cause = ''): Moment[] {
+    const log = this.log!;
+    log.close(w);
+    this.log = null;
+    // A Trial out of time and a finished Row are over too, with the ship in one piece.
+    const moments = this.moments.reel(log.ticks, w.players.some((p) => p.alive) ? null : cause);
+    this.reel = moments.length > 0 ? new Reel(log, moments) : null;
+    this.clip = null;
+    this.pictures = pictureOrder(moments);
+    this.pictureAt = 0;
+    this.reelPaint = w.coop ? null : paintOf(w.cfg.ship, wornPaint(this.save, w.cfg.ship)).color;
+    return moments;
+  }
+
   /** The run just flown is put together again while the results are read. */
   private buildReel(): void {
     const { reel } = this;
@@ -1520,10 +1548,58 @@ export class App {
     this.ui.backToResults();
   }
 
+  /** Takes the camera out: 0 stays with the moment it was on, 1 goes to the next. */
+  private photograph(by: number): void {
+    if (this.state !== 'results' || this.showing || this.reel?.state !== 'ready') return;
+    this.pictureAt = (this.pictureAt + by) % this.pictures.length;
+    const s = new ReelPlayer(this.reel, true);
+    s.cut(this.pictures[this.pictureAt]!);
+    this.showing = s;
+    this.atBeat = null;
+    this.snap = false;
+    this.audio.music?.start('game');
+    this.renderer.setPaint(this.reelPaint);
+    this.renderer.reset(s.world);
+    this.ui.showPhoto(s.moment, this.isTouch());
+  }
+
+  private closePhoto(): void {
+    this.showing = this.atBeat = null;
+    this.audio.music?.start('menu');
+    this.attract = this.newAttractWorld();
+    this.ui.backToResults('[data-act="postcard"]');
+  }
+
+  /** After a frame with the camera out: takes the picture when somebody presses, or keeps the one at the beat. */
+  private stepPhoto(s: ReelPlayer): void {
+    const w = s.world;
+    const take = (): HTMLCanvasElement => {
+      const up = w.players.filter((p) => w.isUp(p));
+      const seen = up.length > 0 ? up : w.players;
+      let x = seen.reduce((n, p) => n + p.x, 0) / seen.length, y = seen.reduce((n, p) => n + p.y, 0) / seen.length;
+      // Not only who did it: some of what was done, too.
+      const { spot } = s.moment;
+      if (spot) [x, y] = [x + (spot.x - x) * 0.55, y + (spot.y - y) * 0.55];
+      const [cx, cy] = this.renderer.worldToScreen(x, y);
+      const k = this.renderer.layers[0]!.width / window.innerWidth;
+      return takePicture(this.renderer.layers, { x: cx * k, y: cy * k });
+    };
+    if (s.ripe) this.atBeat ??= take();
+    if (!this.snap && !s.over) return;
+    const shot = this.snap || !this.atBeat ? take() : this.atBeat;
+    const pilots = w.players.map((p) => ({ ship: p.ship, color: w.coop ? PLAYER_COLORS[p.pid]! : this.reelPaint ?? PLAYER_COLORS[0]! }));
+    this.showing = this.atBeat = null;
+    this.audio.shutter();
+    this.audio.music?.start('menu');
+    this.attract = this.newAttractWorld();
+    const day = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase();
+    this.ui.showPostcard(new Postcard(shot, { moment: s.moment, sector: w.sector, time: s.time, pilots, lines: postcardLines(s.moment, w.players[0]!.ship), proud: this.proud }, this.ui.art, day), this.pictures.length > 1, this.isTouch());
+  }
+
   /** The last run's highlights are of no more use. */
   private dropReel(): void {
     if (this.recorder) void this.recorder.finish().then(() => this.audio.untap());
-    this.reel = this.showing = this.recorder = this.clip = null;
+    this.reel = this.showing = this.recorder = this.clip = this.atBeat = null;
   }
 
   private stepReel(s: ReelPlayer, realDt: number): void {
@@ -1535,6 +1611,10 @@ export class App {
     this.audio.consume(w.events);
     w.events.length = 0;
     this.renderer.draw(w, dt, { attract: true, realDt });
+    if (s.photo) {
+      this.stepPhoto(s);
+      return;
+    }
     this.recorder?.frame(this.renderer.layers, s.moment, s.time, s.age);
     this.ui.reelAt(s.progress);
     if (s.over) this.cutReel(s.index + 1);
@@ -1673,7 +1753,8 @@ export class App {
       this.ui.showVictory(w);
       return;
     }
-    if (w.hasPendingPicks()) this.openLevelUp();
+    // Nothing is left to build for once the last captain of the row is down.
+    if (w.hasPendingPicks() && !w.director.row?.done) this.openLevelUp();
   }
 
   /** One tick of co-op input, in pid order: each device drives only its own pilot. */

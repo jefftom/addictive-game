@@ -109,9 +109,16 @@ export class ClipRecorder {
   }
 }
 
-/** Hands the file over: the share sheet on phones, a download everywhere else. */
-export async function saveClip(clip: Blob, name: string): Promise<'shared' | 'saved' | 'cancelled'> {
-  const file = new File([clip], `${name}.${clip.type === 'video/mp4' ? 'mp4' : 'webm'}`, { type: clip.type });
+/** A picture out of a `data:` address. */
+export function pictureOf(data: string): Blob {
+  return new Blob([Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), (c) => c.charCodeAt(0))], { type: 'image/jpeg' });
+}
+
+const ENDINGS: Record<string, string> = { 'video/mp4': 'mp4', 'image/jpeg': 'jpg' };
+
+/** Hands a video or a picture over: the share sheet on phones, a download everywhere else. */
+export async function saveFile(blob: Blob, name: string): Promise<'shared' | 'saved' | 'cancelled'> {
+  const file = new File([blob], `${name}.${ENDINGS[blob.type] ?? 'webm'}`, { type: blob.type });
   if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });

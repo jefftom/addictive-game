@@ -4,14 +4,16 @@ import type { Reel } from '../meta/reel';
 import { clipType } from './clip';
 import { $, esc } from './dom';
 
-/** The results screen's box. It is there from the start, so nothing moves when the highlights are ready. */
-export function reelBoxHtml(moments: readonly Moment[]): string {
+/** The results screen's box. It is there from the start, so nothing moves when the highlights are ready. `slim`: just the buttons, for a Trial or a dare. */
+export function reelBoxHtml(moments: readonly Moment[], slim = false): string {
+  if (moments.length === 0) return '';
   // Inside somebody else's page a file may have nowhere to go.
   const own = window.top === window;
-  return `<div class="panel res-reel" style="--k:0">
+  return `<div class="${slim ? 'slim' : 'panel'} res-reel" style="--k:0">
     <button class="btn btn-violet" data-act="reel" disabled><i class="play" aria-hidden="true"></i><span>Highlights</span></button>
     ${clipType() === null || !own ? '' : '<button class="btn" data-act="clip" disabled>Make a video</button>'}
-    <p>${moments.map((m) => `<span>${esc(m.title)}</span>`).join(' · ')}</p>
+    <button class="btn" data-act="postcard" disabled>Postcard</button>
+    ${slim ? '' : `<p>${moments.map((m) => `<span>${esc(m.title)}</span>`).join(' · ')}</p>`}
   </div>`;
 }
 

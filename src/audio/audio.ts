@@ -184,6 +184,14 @@ export class AudioEngine {
     this.tone(1976, 0.3, { type: 'sine', vol: 0.1, delay: 0.14 });
   }
 
+  /** A camera: the blind opens, and closes. */
+  shutter(): void {
+    this.noiseBurst(0.035, { type: 'highpass', freq: 2600, vol: 0.16 });
+    this.tone(1900, 0.03, { type: 'square', vol: 0.05, to: 900 });
+    this.noiseBurst(0.06, { type: 'bandpass', freq: 1500, q: 1.4, vol: 0.2, delay: 0.085 });
+    this.tone(700, 0.05, { type: 'square', vol: 0.05, to: 320, delay: 0.085 });
+  }
+
   uiDeny(): void {
     this.tone(220, 0.15, { type: 'square', vol: 0.06, to: 180 });
   }

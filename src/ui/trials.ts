@@ -82,7 +82,8 @@ export function keepShip(save: SaveData, id: TrialId): string {
   return `Want to keep the ${def.name}? ${def.unlockText}${prog ? ` (${formatNumber(prog[0])}/${formatNumber(prog[1])})` : ''}.`;
 }
 
-export function trialEndHtml(r: TrialSummary, save: SaveData, touch: boolean): string {
+/** `reel`: the box with the highlights. */
+export function trialEndHtml(r: TrialSummary, save: SaveData, touch: boolean, reel = ''): string {
   const def = TRIALS[r.id];
   const following = followingTrial(save, r.id);
   const missed = def.goal === 'fastest' && !r.done;
@@ -110,5 +111,6 @@ export function trialEndHtml(r: TrialSummary, save: SaveData, touch: boolean): s
       ${following ? `<button class="btn" data-act="next" data-next="${following}">Next: ${esc(TRIALS[following].name)}</button>` : ''}
       <button class="btn" data-act="list">All trials${touch ? '' : ' <span class="key">ESC</span>'}</button>
     </div>
+    ${reel}
   </div>`;
 }

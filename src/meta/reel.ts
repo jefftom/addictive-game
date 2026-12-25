@@ -59,6 +59,11 @@ const SLOW = 0.35;
 /** Seconds the picture lingers after the ship is lost. */
 const AFTERGLOW = 1.4;
 
+/** Seconds of the run in front of a picture, and how slowly its beat goes by: long enough to press a button. */
+export const PHOTO = { lead: 1.6, tail: 0.6, slow: 0.24, beat: 20 };
+/** Ticks after the beat at which a picture looks best, where that is not at once: a big bang whites everything out first. */
+const BLOOM: Partial<Record<Moment['kind'], number>> = { captain: 18, flash: 8, tag: 8, end: 10 };
+
 /** Plays a reel, one moment after another. */
 export class ReelPlayer {
   index = 0;
@@ -66,7 +71,8 @@ export class ReelPlayer {
   private acc = 0;
   private after = 0;
 
-  constructor(readonly reel: Reel) {
+  /** `photo`: for taking a picture. It starts shortly before the beat, crawls past it and ends soon after. */
+  constructor(readonly reel: Reel, readonly photo = false) {
     this.replay = reel.starts[0]!.fork();
   }
 
@@ -92,9 +98,21 @@ export class ReelPlayer {
     return Math.min(1, (this.replay.tick - from) / Math.max(1, to - from));
   }
 
+  /** Now is when the picture looks best. */
+  get ripe(): boolean {
+    const { at, kind } = this.moment;
+    const wait = BLOOM[kind] ?? 0;
+    return this.replay.tick + this.after / DT >= at + wait;
+  }
+
+  private get last(): number {
+    const { at, to } = this.moment;
+    return this.photo ? Math.min(to, at + PHOTO.tail / DT) : to;
+  }
+
   /** The moment has been shown to its end. */
   get over(): boolean {
-    return this.replay.tick >= this.moment.to && (this.moment.kind !== 'end' || this.after >= AFTERGLOW);
+    return this.replay.tick >= this.last && (this.moment.kind !== 'end' || this.after >= AFTERGLOW);
   }
 
   /** Shows moment `i` from its start. False when there is no such moment. */
@@ -103,13 +121,22 @@ export class ReelPlayer {
     this.index = i;
     this.replay = this.reel.starts[i]!.fork();
     this.acc = this.after = this.age = 0;
+    if (this.photo) {
+      const { world } = this.replay;
+      while (this.replay.tick < this.moment.at - PHOTO.lead / DT) {
+        this.replay.step();
+        world.events.length = 0;
+        world.hitstop = world.slowmoT = 0;
+      }
+    }
     return true;
   }
 
   /** Advances by a frame and returns the seconds of the run it covered. Leaves the events for the caller. */
   frame(realDt: number): number {
     const w = this.replay.world;
-    const { at, to } = this.moment;
+    const { at } = this.moment;
+    const to = this.last;
     this.age += realDt;
     if (this.replay.tick >= to) {
       this.after += realDt;
@@ -119,7 +146,7 @@ export class ReelPlayer {
       w.hitstop -= realDt;
       return 0;
     }
-    let scale = Math.abs(this.replay.tick - at) < BEAT ? SLOW : 1;
+    let scale = Math.abs(this.replay.tick - at) < (this.photo ? PHOTO.beat : BEAT) ? (this.photo ? PHOTO.slow : SLOW) : 1;
     if (w.slowmoT > 0) {
       scale = Math.min(scale, w.slowmoScale);
       w.slowmoT -= realDt;

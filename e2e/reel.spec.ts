@@ -78,3 +78,85 @@ test('a run flown by hand, with picks, a reroll and a new window size, is rebuil
   await on(page, (a) => a.endRun());
   await expect.poll(() => on(page, (a) => a.reel?.state), { timeout: 60_000 }).toBe('ready');
 });
+
+test('a postcard of the best moment: taken, signed by somebody else, saved, and hung on the fridge', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await fly(page, 'warp=185&seed=3');
+  await on(page, (a) => a.endRun());
+  const button = page.locator('#screen-results [data-act="postcard"]');
+  await expect(button).toBeEnabled({ timeout: 30_000 });
+  await page.waitForTimeout(1000);
+  await button.click();
+  const camera = page.locator('#screen-photo');
+  await expect(camera).toContainText('gone in a blink');
+  await camera.locator('[data-act="shutter"]').click();
+
+  const card = page.locator('#screen-postcard');
+  const img = card.locator('img');
+  await expect(img).toHaveAttribute('alt', /greetings from the Turquoise Whorl\. \d+ gone in a blink\./);
+  await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth * e.naturalHeight)).toBe(1_500_000);
+  expect(await card.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true);
+  await page.waitForTimeout(600);
+  const before = await img.getAttribute('alt');
+  await card.locator('[data-act="line"]').click();
+  await expect(img).not.toHaveAttribute('alt', before!);
+  const [file] = await Promise.all([page.waitForEvent('download'), card.locator('[data-act="save"]').click()]);
+  expect(file.suggestedFilename()).toMatch(/^shardstorm-postcard-0[0-3]-\d\d\.jpg$/);
+
+  // Nobody presses the button: the camera chooses.
+  await card.locator('[data-act="retake"]').click();
+  await expect(camera).toBeVisible();
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(600);
+  await card.locator('[data-act="pin"]').click();
+  await expect(card.locator('[data-act="pin"]')).toHaveText(/On the fridge/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#screen-results')).toBeVisible();
+
+  await page.reload();
+  await page.locator('#screen-title [data-act="log"]').click();
+  await page.locator('[data-tab="fridge"]').click();
+  const hung = page.locator('.fridge [data-pinned]');
+  await expect(hung).toHaveCount(1);
+  await hung.click();
+  await expect(img).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(hung).toBeFocused();
+  await hung.click();
+  await card.locator('[data-act="unpin"]').click();
+  await card.locator('[data-act="unpin"]').click();
+  await expect(page.locator('#screen-log')).toBeVisible();
+  await expect(page.locator('[data-tab="fridge"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+for (const [name, query, sticker] of [
+  ['Trial', 'trial=derby&autoplay&warp=52&seed=4', /DEMOLITION DERBY · (BRONZE|SILVER|GOLD)\./],
+  ['dare', 'dare=SHD-ANw_ty6mAOsAAAAEQRgCQA8AAAABwgGUjiGlbjx3S9x5Pr_J-H9A&warp=100', /DARE BEATEN\./],
+] as const) {
+  test(`the end of a ${name} has highlights, and a postcard that says how it went`, async ({ page }) => {
+    await skipIntro(page);
+    await page.addInitScript(() => localStorage.setItem('shardstorm.save', JSON.stringify({ version: 2, tutorialDone: true, story: { introSeen: true } })));
+    await page.goto(`/?fx=0&${query}`);
+    if (name === 'dare') {
+      await page.locator('#screen-dare [data-act="accept"]').click();
+      await expect.poll(() => on(page, (a) => a.state)).toBe('playing');
+      await on(page, (a) => a.endRun());
+    }
+    const end = page.locator('#screen-trialend');
+    await expect(end).toBeVisible({ timeout: 40_000 });
+    const button = end.locator('[data-act="postcard"]');
+    await expect(button).toBeEnabled({ timeout: 30_000 });
+    // Time ran out, or the pilot went home: nobody was shot down.
+    expect(await on(page, (a) => a.reel!.moments.map((m) => m.title))).not.toContain('How it ended');
+    await page.waitForTimeout(600);
+    await button.click();
+    await expect(page.locator('#screen-photo')).toBeVisible();
+    await expect(page.locator('#screen-postcard img')).toHaveAttribute('alt', sticker, { timeout: 30_000 });
+    await page.waitForTimeout(600);
+    await page.keyboard.press('Escape');
+    await expect(end).toBeVisible();
+    await expect(button).toBeFocused();
+  });
+}

@@ -36,6 +36,7 @@ import {
   storyState,
   unseenLogCount,
 } from '../src/story/logbook';
+import { POSTCARDS, POSTCARDS_ANY, POSTCARDS_BOSS, POSTCARDS_CAPTAIN } from '../src/story/postcards';
 import { BOSS_IDS, STORY, type BarkTrigger, type Line } from '../src/story/script';
 
 const SHIPS: ShipId[] = ['spark', 'vanguard', 'tempest', 'bastion', 'phantom', 'carton', 'tug'];
@@ -64,6 +65,8 @@ function allLines(): { where: string; line: Line; max: number }[] {
   for (const [cap, pools] of Object.entries(STORY.pilotBarks)) {
     for (const [t, lines] of Object.entries(pools)) lines!.forEach((line) => out.push({ where: `pilot.${cap}.${t}`, line, max: 72 }));
   }
+  const cards = { ...POSTCARDS, boss: Object.values(POSTCARDS_BOSS), captain_of: Object.values(POSTCARDS_CAPTAIN), any: POSTCARDS_ANY };
+  for (const [kind, lines] of Object.entries(cards)) lines.forEach((line) => out.push({ where: `postcard.${kind}`, line, max: 72 }));
   STORY.gameOver.forEach((line) => out.push({ where: 'gameOver', line, max: 90 }));
   STORY.overtime.forEach((line) => out.push({ where: 'overtime', line, max: 90 }));
   return out;

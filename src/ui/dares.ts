@@ -84,7 +84,8 @@ export function dareVerdict(r: DareSummary): string {
 }
 
 /** `answer`: the player's own run can be sent back. */
-export function dareEndHtml(r: DareSummary, answer: boolean, touch: boolean): string {
+/** `reel`: the box with the highlights. */
+export function dareEndHtml(r: DareSummary, answer: boolean, touch: boolean, reel = ''): string {
   const again = `<button class="btn${r.beaten && answer ? '' : ' btn-primary'}" data-act="retry">Fly it again${touch ? '' : ' <span class="key">R</span>'}</button>`;
   return `<div class="panel modal-box trial-end dare${r.beaten ? ' won' : ''}">
     <div><div class="eyebrow">Dare · ${esc(SHIPS[r.dare.ship].name)}${r.tries > 1 ? ` · Attempt ${r.tries}` : ''}</div><h2>${r.beaten ? 'Dare beaten!' : 'The dare stands'}</h2></div>
@@ -101,5 +102,6 @@ export function dareEndHtml(r: DareSummary, answer: boolean, touch: boolean): st
       ${again}
       <button class="btn" data-act="list">All dares${touch ? '' : ' <span class="key">ESC</span>'}</button>
     </div>
+    ${reel}
   </div>`;
 }

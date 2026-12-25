@@ -4,7 +4,7 @@ import { makeRunConfig } from '../src/game/runconfig';
 import type { GameEvent } from '../src/game/types';
 import { World } from '../src/game/world';
 import { MomentTape, REEL_CLIPS, type Moment } from '../src/meta/moments';
-import { Reel, ReelPlayer } from '../src/meta/reel';
+import { PHOTO, Reel, ReelPlayer } from '../src/meta/reel';
 import { cover } from '../src/ui/clip';
 
 const S = 60;
@@ -131,6 +131,25 @@ describe('reel', () => {
     for (let i = 0; i < 2000 && !p.over; i++) p.frame(1 / 60);
     expect(p.over).toBe(true);
     expect(p.cut(2)).toBe(false);
+  });
+
+  it('with the camera out, starts shortly before the beat, crawls past it and ends soon after', () => {
+    const { log } = idle(20);
+    const reel = new Reel(log, [moment(200, 600, 900)]);
+    reel.build(1e9, () => 0);
+    const p = new ReelPlayer(reel, true);
+    p.cut(0);
+    expect(p.time).toBeCloseTo((600 - PHOTO.lead * 60) / 60, 1);
+    let frames = 0, ripe = 0;
+    for (; !p.over && frames < 2000; frames++) {
+      p.frame(1 / 60);
+      if (!p.ripe) ripe = frames + 1;
+    }
+    // Time enough to press, and no more than a few seconds of waiting.
+    expect(frames / 60).toBeGreaterThan(3);
+    expect(frames / 60).toBeLessThan(6);
+    expect(ripe).toBeLessThan(frames);
+    expect(p.time).toBeCloseTo((600 + PHOTO.tail * 60) / 60, 1);
   });
 
   it('shows nothing rather than something that did not happen', () => {

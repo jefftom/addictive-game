@@ -207,6 +207,12 @@ test("Captains' Row: from the Trials, seven in a row, and straight back to the f
       else if (world.boss) world.killEnemy(world.boss);
     };
   });
+  // A card earned by the very last captain is not dealt any more.
+  await page.waitForFunction(() => {
+    const { world } = (window as unknown as Probe).shardstorm;
+    if (world?.director.row?.done) world.pendingLevelUps = 1;
+    return world?.director.row?.done;
+  });
   const s = page.locator('#screen-results');
   await expect(s).toBeVisible({ timeout: 30000 });
   await expect(page.locator('#screen-victory')).toBeHidden();

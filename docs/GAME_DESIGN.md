@@ -273,6 +273,26 @@ clip is always how it ended. A tap or → moves on, ← goes back, Esc returns t
   sound. The browser does the recording and the file goes to the player's own share sheet or downloads. Nothing is
   uploaded.
 
+
+### Postcards and the BIG fridge
+
+**Postcard**, next to Highlights, takes a picture of the run's best moment and makes a card of it.
+
+- **The camera.** The moment plays again from a second and a half before its beat, crawls past the beat and ends about four seconds later.
+  One button takes the picture. If nobody presses it, the camera keeps the frame that looks best: a captain's end is
+  taken a third of a second late, once the white-out has cleared. Captains and big kills are offered first, how it ended last.
+- **The card.** The photo, greetings from the sector in its own colours, a stamp with every ship that was there, a postmark
+  with the time of the moment, and a line from somebody aboard. A beaten captain writes the first line themselves.
+  *Another line* passes the pen round (`story/postcards.ts`, 72 characters at most, same voices as everywhere else).
+- **Something to boast about** goes on a yellow sticker: a beaten dare, a Trial's medal, a new best score, 10:00 survived, all seven of
+  Captains' Row and their time. No sticker otherwise, and never one about losing.
+- **Trials and dares** have Highlights and Postcard under their own buttons. *How it ended* is only offered when a ship was lost,
+  not when a Trial ran out of time or the last captain of the Row fell.
+- **Sending it.** The share sheet on phones, a file everywhere else. The game uploads nothing, and the card names nobody but the crew.
+- **The BIG fridge**, a running joke of Captain Rampart's, is a tab of the Ship's Log from the first card on. It has twelve magnets
+  and never drops a card itself: when it is full, the player picks which one comes down. The pictures stay on the device, next to the save
+  and not in it (`meta/fridge.ts`), so they do not travel with a cloud save. Resetting progress clears them.
+
 ### Dares
 
 **Dare a friend** on the results screen of any normal solo run of a minute or more turns the run into a message

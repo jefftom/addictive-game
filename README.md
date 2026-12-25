@@ -30,6 +30,7 @@ The title screen opens these up over the first five runs:
 - **Co-op:** 2–4 captains on one screen, keyboards and gamepads in any mix
 - **Party Games:** six half-minute games on one ring for 1–4 captains; the crew takes the empty seats. Two people can play face to face on one phone or tablet
 - **Daily Run**, **Trials** with medals and a ghost of your best attempt, **Storm Levels** 0–10 and eighteen **House Rules** to mix
+- **Postcards:** take a picture of your best moment, signed by the crew or by the captain you just beat, and hang it on the fridge
 - **Dares:** send a friend your exact run as a message, and see whether they can beat it
 
 ### Controls

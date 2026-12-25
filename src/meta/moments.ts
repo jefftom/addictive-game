@@ -17,6 +17,10 @@ export interface Moment {
   to: number;
   title: string;
   sub: string;
+  /** The enemy captain in it. */
+  who?: string;
+  /** Where in the arena it happened, when that is not where the ship was. */
+  spot?: { x: number; y: number };
 }
 
 const SECOND = 60;
@@ -71,13 +75,13 @@ export class MomentTape {
     for (const ev of w.events) {
       if (ev.t === 'kill') n++;
       else if (ev.t === 'ult') this.ult = { at: tick, name: ULTS[ev.id].name };
-      else if (ev.t === 'bossdead') this.found.push(clip('captain', tick, `${ev.name} falls`, this.standing(w), 100 + this.found.length));
+      else if (ev.t === 'bossdead') this.found.push({ ...clip('captain', tick, `${ev.name} falls`, this.standing(w), 100 + this.found.length), who: ev.name, spot: { x: ev.x, y: ev.y } });
       else if (ev.t === 'victory') this.found.push(clip('won', tick, w.director.row ? 'Nobody left in the queue.' : `${w.pace > 1 ? 'Four' : 'Ten'} minutes. Still flying.`, w.director.row ? `All seven, in ${rowClock(w.time)}` : '', 95, 2.5, 2));
       else if (ev.t === 'revived') this.found.push(clip('back', tick, `P${ev.pid + 1} back in the fight`, `Pulled out by P${ev.by + 1}`, 60));
       else if (ev.t === 'overboard') this.lostAt = tick;
       else if (ev.t === 'caught') this.found.push(clip('catch', tick, 'Engine overboard', `Caught with ${ev.left.toFixed(1)} s to spare`, 97, (tick - this.lostAt) / SECOND + 1.2, 1.8));
-      else if (ev.t === 'cometend') this.bowled(tick, ev.kills, ev.n);
-      else if (ev.t === 'gasend') this.flashover(tick, ev.kills);
+      else if (ev.t === 'cometend') this.bowled(tick, ev);
+      else if (ev.t === 'gasend') this.flashover(tick, ev);
       else if (ev.t === 'fusion') this.wired(tick, ev.id);
       else if (ev.t === 'tagend') this.roped(w, tick, ev.kills);
       else if (ev.t === 'thrown') this.flattened(tick, ev.n);
@@ -106,16 +110,16 @@ export class MomentTape {
     this.burst = { kind: 'burst', from: Math.max(0, start - 1.5 * SECOND), at: start + (tick - start) / 2, to: tick + SECOND, title: `${this.recent} gone in a blink`, sub: by, score: 90 };
   }
 
-  private bowled(tick: number, kills: number, hits: number): void {
+  private bowled(tick: number, { x, y, kills, n: hits }: { x: number; y: number; kills: number; n: number }): void {
     const score = 40 + kills * 1.5 + (hits > 1 ? hits * 8 : 0);
     if ((kills < STRIKE && hits < 3) || score <= (this.comet?.score ?? 0)) return;
-    this.comet = clip('comet', tick, hits > 2 ? `A volley of ${hits}` : `Strike: ${kills} with one comet`, hits > 2 ? `And ${kills} bowled over` : '', Math.min(94, score), hits > 2 ? 4.5 : 3, 1.2);
+    this.comet = { ...clip('comet', tick, hits > 2 ? `A volley of ${hits}` : `Strike: ${kills} with one comet`, hits > 2 ? `And ${kills} bowled over` : '', Math.min(94, score), hits > 2 ? 4.5 : 3, 1.2), spot: { x, y } };
   }
 
-  private flashover(tick: number, kills: number): void {
+  private flashover(tick: number, { x, y, kills }: { x: number; y: number; kills: number }): void {
     const score = 42 + kills * 1.5;
     if (kills < FLASHOVER || score <= (this.flash?.score ?? 0)) return;
-    this.flash = clip('flash', tick, `${kills} in one cloud`, 'The forecast was right', Math.min(93, score), 2.5, 1.2);
+    this.flash = { ...clip('flash', tick, `${kills} in one cloud`, 'The forecast was right', Math.min(93, score), 2.5, 1.2), spot: { x, y } };
   }
 
   /** The first one of a run, and long enough to see it at work. */

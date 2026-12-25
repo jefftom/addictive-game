@@ -32,6 +32,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Helping hand: softer hits per captain, solo setting and co-op lobby | `ASSIST` in `content/coop.ts`, `PlayerConfig.assist`, `ui/lobby.ts` |
 | Fusions: two finished weapons wired together, eight pairs | `content/fusions.ts`, `game/fusions.ts`, `render/fusionfx.ts`, `ui/evolution.ts` |
 | Highlights: the run's best moments, replayed from its recording, and as a video file | `game/replay.ts`, `meta/moments.ts`, `meta/reel.ts`, `ui/reel.ts`, `ui/clip.ts` |
+| Postcards of a run's best moment, and the fridge in the Ship's Log that keeps them | `ui/postcard.ts`, `meta/postcard.ts`, `story/postcards.ts`, `meta/fridge.ts`, `photo` in `meta/reel.ts` |
 | Vibration on phones and gamepads | `core/haptics.ts`, `outlet` in `core/input.ts` |
 | Music that answers the run: a song per sector, players that join with the combo, drops | `audio/score.ts` (what is played), `audio/music.ts` (how), `follow` in `audio/audio.ts` |
 | The Wide Load, a seventh ship with a wrecking ball you swing by flying and throw by dashing | `game/ball.ts`, `render/ballfx.ts`, `BALL` in `content/ships.ts` |

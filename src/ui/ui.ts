@@ -45,6 +45,10 @@ import { $, copyText, el, esc, focusables, moveFocus, pips, portrait } from './d
 import { awardHtml } from './awards';
 import { dareEndHtml, dareHtml, daresHtml } from './dares';
 import { paintReel, paintReelBox, reelBoxHtml, reelHtml } from './reel';
+import { pictureOf, saveFile } from './clip';
+import { photoHtml, postcardHtml, type Postcard } from './postcard';
+import { FRIDGE_ROOM, fridge, pin, unpin } from '../meta/fridge';
+import { fridgeHtml, pinnedHtml } from './fridge';
 import type { Moment } from '../meta/moments';
 import type { Reel } from '../meta/reel';
 import { heardCount, heardHtml } from './heard';
@@ -60,7 +64,7 @@ import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
 
-export type ScreenId = 'title' | 'hangar' | 'storm' | 'house' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'party' | 'board' | 'hud';
+export type ScreenId = 'title' | 'hangar' | 'storm' | 'house' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'photo' | 'postcard' | 'party' | 'board' | 'hud';
 
 /** Mouse/touch actions on a lobby slot card. */
 export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'help' | 'leave';
@@ -130,7 +134,7 @@ export interface ResultsStory {
 /** A toast on screen for less than this has probably not been read yet. */
 const TOAST_READ_MS = 2000;
 
-type LogTab = 'entries' | 'heard' | 'guide' | 'board' | 'paws' | 'cast' | 'fleet';
+type LogTab = 'entries' | 'heard' | 'guide' | 'board' | 'paws' | 'fridge' | 'cast' | 'fleet';
 
 /** Desktop (Electron) build extras; the web build passes null and shows neither. */
 export interface DesktopUi {
@@ -190,6 +194,10 @@ export interface UiCallbacks {
   /** Moves on (or back) by a number of moments. */
   cutReel(by: number): void;
   closeReel(): void;
+  /** Takes the camera out for the moment it was on last, or `by` further. */
+  photograph(by: number): void;
+  snap(): void;
+  closePhoto(): void;
   cashOut(): void;
   buy(id: string): boolean;
   module(id: ModuleId): 'bought' | 'moved' | null;
@@ -229,6 +237,9 @@ export class UI {
   private coopAvailable = false;
   private offers: Offer[] = [];
   private vessels = new VesselArt();
+  /** Where to go from a postcard. */
+  private leaveCard = (): void => {};
+  private reelHome: 'results' | 'trialend' = 'results';
   private pauseBtn: HTMLButtonElement;
   private topbar: HTMLElement;
   private toasts: HTMLElement;
@@ -269,7 +280,7 @@ export class UI {
       const dare = decodeDare(e.clipboardData?.getData('text') ?? '');
       if (dare) this.cb.openDare(dare);
     });
-    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel', 'party', 'board'];
+    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel', 'photo', 'postcard', 'party', 'board'];
     for (const id of ids) {
       const s = el(`<section class="screen" id="screen-${id}" hidden></section>`);
       this.screens.set(id, s);
@@ -366,7 +377,7 @@ export class UI {
    * mashed key/button cannot pick a card or skip the results by accident.
    */
   private inGrace(): boolean {
-    const grace = this.current === 'levelup' ? 350 : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'board' ? this.boardGrace : this.current === 'pause' ? this.pauseGrace : 0;
+    const grace = this.current === 'levelup' ? 350 : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'postcard' ? 500 : this.current === 'board' ? this.boardGrace : this.current === 'pause' ? this.pauseGrace : 0;
     return performance.now() - this.shownAt < grace;
   }
 
@@ -401,11 +412,18 @@ export class UI {
       else if (e.code === 'Escape' && !e.repeat) this.cb.closeReel();
       return;
     }
+    if (id === 'photo') {
+      if (activates && document.activeElement?.matches('[data-act="photo-close"]')) return;
+      if (activates) e.preventDefault();
+      if (activates && !e.repeat) this.cb.snap();
+      else if (e.code === 'Escape' && !e.repeat) this.cb.closePhoto();
+      return;
+    }
     if ((id === 'levelup' || id === 'results' || id === 'trialend') && (e.code === 'Space' || (activates && (e.repeat || this.inGrace())))) {
       e.preventDefault();
       return;
     }
-    if ((id === 'pause' || id === 'board') && activates && this.inGrace()) {
+    if ((id === 'pause' || id === 'board' || id === 'postcard') && activates && this.inGrace()) {
       e.preventDefault();
       return;
     }
@@ -467,6 +485,7 @@ export class UI {
     if (e.code === 'Escape' || (e.code === 'KeyP' && id === 'pause')) {
       if (id === 'transmission') { e.preventDefault(); this.closeTransmission(); return; }
       if (id === 'pause') this.cb.resume();
+      else if (id === 'postcard') this.leaveCard();
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
       else if (id === 'trialend') this.cb.openTrials();
@@ -532,6 +551,11 @@ export class UI {
       else if (nav.left) this.cb.cutReel(-1);
       return;
     }
+    if (id === 'photo') {
+      if (nav.back) this.cb.closePhoto();
+      else if (nav.confirm) this.cb.snap();
+      return;
+    }
     const s = this.screen(id as ScreenId);
     if (nav.up) moveFocus(s, 0, -1);
     if (nav.down) moveFocus(s, 0, 1);
@@ -547,6 +571,7 @@ export class UI {
     if (nav.back && !this.inGrace()) {
       if (id === 'transmission') { this.closeTransmission(); return; }
       if (id === 'pause') this.cb.resume();
+      else if (id === 'postcard') this.leaveCard();
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
       else if (id === 'trialend') this.cb.openTrials();
@@ -773,10 +798,11 @@ export class UI {
   }
 
   /** `answer`: the message that dares them back, if the run was worth one. */
-  showDareEnd(r: DareSummary, answer: string | null, touch: boolean): void {
+  showDareEnd(r: DareSummary, answer: string | null, moments: readonly Moment[], touch: boolean): void {
     const s = this.screen('trialend');
     s.className = 'screen modal scrim-heavy';
-    s.innerHTML = dareEndHtml(r, !!answer, touch);
+    s.innerHTML = dareEndHtml(r, !!answer, touch, reelBoxHtml(moments, true));
+    this.bindReel('trialend');
     this.bind(s, '[data-act="retry"]', () => this.cb.flyDare(r.dare));
     this.bind(s, '[data-act="dare-back"]', (b) => void this.sendDare(answer!, b));
     this.bind(s, '[data-act="list"]', () => this.cb.openTrials());
@@ -785,10 +811,11 @@ export class UI {
     if (r.beaten) this.cb.sfx.fanfare();
   }
 
-  showTrialEnd(r: TrialSummary, save: SaveData, touch: boolean): void {
+  showTrialEnd(r: TrialSummary, save: SaveData, moments: readonly Moment[], touch: boolean): void {
     const s = this.screen('trialend');
     s.className = 'screen modal scrim-heavy';
-    s.innerHTML = trialEndHtml(r, save, touch);
+    s.innerHTML = trialEndHtml(r, save, touch, reelBoxHtml(moments, true));
+    this.bindReel('trialend');
     this.bind(s, '[data-act="retry"]', () => this.cb.startTrial(r.id));
     this.bind(s, '[data-act="next"]', (b) => this.cb.startTrial(b.dataset.next as TrialId));
     this.bind(s, '[data-act="list"]', () => this.cb.openTrials());
@@ -1771,7 +1798,7 @@ export class UI {
         <button class="btn" data-act="menu">Return to title</button>
       </div>
       ${rowResult(sum)}
-      ${card?.moments.length ? reelBoxHtml(card.moments) : ''}
+      ${reelBoxHtml(card?.moments ?? [])}
       ${sum.mates.some((m) => m.first) ? mateResultHtml(sum.mates, save) : ''}
       ${coop || house ? '' : boardResultHtml(sum.board, false)}
       ${review && !coop ? `<div class="panel res-review"><h3>Final build</h3><p>${review.weapons.map(esc).join(' · ')}</p>${review.equipment.length ? `<p class="dim">${review.equipment.map(esc).join(' · ')}</p>` : ''}${review.routes.length ? `<p class="dim">Route: ${review.routes.map(esc).join(' → ')}</p>` : ''}${review.modules.length ? `<p class="dim">Modules: ${review.modules.map(esc).join(' + ')}</p>` : ''}${review.goal ? `<div class="res-goal"><h3>${esc(review.goal.title)}</h3><p>${esc(review.goal.detail)}</p></div>` : ''}</div>` : ''}
@@ -1844,12 +1871,7 @@ export class UI {
     });
     this.bind(s, '[data-act="guide"]', () => this.showLog(save, { tab: 'guide' }));
     this.bind(s, '[data-act="board"]', () => this.showLog(save, { tab: 'board' }));
-    this.bind(s, '[data-act="reel"]', () => { if (!this.inGrace()) this.cb.watchReel(false); });
-    this.bind(s, '[data-act="clip"]', (b) => {
-      const saved = this.cb.saveClip();
-      if (!saved && !this.inGrace()) this.cb.watchReel(true);
-      else void saved?.then((how) => { if (how === 'saved') b.textContent = 'Saved. Save again'; });
-    });
+    this.bindReel('results');
     this.bind(s, '[data-act="copy-card"]', (b) => {
       if (card) void this.copyCard(card.text, b);
     });
@@ -1890,9 +1912,22 @@ export class UI {
     );
   }
 
+  /** Which screen the highlights belong to: the results of a run, or the end of a Trial or a dare. */
+  private bindReel(home: 'results' | 'trialend'): void {
+    const s = this.screen(home);
+    this.reelHome = home;
+    this.bind(s, '[data-act="reel"]', () => { if (!this.inGrace()) this.cb.watchReel(false); });
+    this.bind(s, '[data-act="postcard"]', () => { if (!this.inGrace()) this.cb.photograph(0); });
+    this.bind(s, '[data-act="clip"]', (b) => {
+      const saved = this.cb.saveClip();
+      if (!saved && !this.inGrace()) this.cb.watchReel(true);
+      else void saved?.then((how) => { if (how === 'saved') b.textContent = 'Saved. Save again'; });
+    });
+  }
+
   /** The results screen's box: how far the highlights are, then the button to watch them. */
   reelProgress(reel: Reel): void {
-    const box = this.screen('results').querySelector<HTMLElement>('.res-reel');
+    const box = this.screen(this.reelHome).querySelector<HTMLElement>('.res-reel');
     if (box) paintReelBox(box, reel);
   }
 
@@ -1915,18 +1950,82 @@ export class UI {
     this.screen('reel').style.setProperty('--k', k.toFixed(3));
   }
 
-  backToResults(): void {
-    this.show('results');
-    this.focusFirst('results', '[data-act="reel"]');
+  backToResults(button = '[data-act="reel"]'): void {
+    this.show(this.reelHome);
+    this.focusFirst(this.reelHome, button);
+  }
+
+  /** For the ships on a stamp. */
+  get art(): VesselArt {
+    return this.vessels;
+  }
+
+  /** The camera is out: the moment plays underneath. */
+  showPhoto(m: Moment, touch: boolean): void {
+    const s = this.screen('photo');
+    s.className = 'screen reel photo';
+    s.innerHTML = photoHtml(m, touch);
+    this.bind(s, '[data-act="photo-close"]', () => this.cb.closePhoto());
+    s.onclick = (e) => { if (!(e.target as HTMLElement).closest('[data-act="photo-close"]')) this.cb.snap(); };
+    this.show('photo');
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    this.announce(m.title);
+  }
+
+  showPostcard(card: Postcard, more: boolean, touch: boolean): void {
+    const s = this.screen('postcard');
+    const own = window.top === window;
+    s.className = 'screen modal scrim-heavy postcard';
+    s.innerHTML = postcardHtml(more, touch, own);
+    const img = s.querySelector('img')!;
+    const develop = (): void => {
+      paintPin();
+      img.src = card.data;
+      img.alt = card.text;
+    };
+    const pinBtn = s.querySelector<HTMLButtonElement>('[data-act="pin"]')!;
+    const paintPin = (): void => {
+      const full = fridge().length >= FRIDGE_ROOM;
+      pinBtn.disabled = full;
+      pinBtn.textContent = full ? 'The fridge is full' : 'Put it on the fridge';
+      pinBtn.title = full ? "Take a card down in the Ship's Log to make room" : '';
+    };
+    paintPin();
+    this.leaveCard = () => this.backToResults('[data-act="postcard"]');
+    img.width = card.canvas.width;
+    img.height = card.canvas.height;
+    develop();
+    this.bind(s, '[data-act="pin"]', () => {
+      if (this.inGrace()) return;
+      const hung = pin({ img: card.print(), text: card.text });
+      pinBtn.disabled = true;
+      pinBtn.textContent = hung ? "On the fridge, in the Ship's Log" : 'The magnet would not hold';
+      if (hung) this.announce(pinBtn.textContent);
+      this.focusFirst('postcard', '[data-act="back"]');
+    });
+    this.bind(s, '[data-act="save"]', (b) => {
+      if (this.inGrace()) return;
+      void saveFile(pictureOf(img.src), `shardstorm-postcard-${formatTime(card.info.time).replace(':', '-')}`).then((how) => { if (how === 'saved') b.textContent = 'Saved. Save again'; });
+    });
+    this.bind(s, '[data-act="line"]', () => {
+      card.turn();
+      develop();
+      this.announce(card.line.text);
+    });
+    this.bind(s, '[data-act="retake"]', () => { if (!this.inGrace()) this.cb.photograph(0); });
+    this.bind(s, '[data-act="next"]', () => { if (!this.inGrace()) this.cb.photograph(1); });
+    this.bind(s, '[data-act="back"]', () => { if (!this.inGrace()) this.leaveCard(); });
+    this.show('postcard');
+    this.focusFirst('postcard');
   }
 
   /** The video is done: the button that made it now saves it. */
   clipReady(bytes: number): void {
-    const b = this.screen('results').querySelector<HTMLButtonElement>('[data-act="clip"]');
+    const b = this.screen(this.reelHome).querySelector<HTMLButtonElement>('[data-act="clip"]');
     if (!b) return;
     b.textContent = `Save video · ${(bytes / 1e6).toFixed(1)} MB`;
     b.classList.add('btn-gold');
-    if (this.current === 'results') b.focus({ preventScroll: true });
+    if (this.current === this.reelHome) b.focus({ preventScroll: true });
   }
 
   /** Phones have a share sheet; everywhere else the message goes on the clipboard. */
@@ -2024,7 +2123,7 @@ export class UI {
     return true;
   }
 
-  showLog(save: SaveData, opts: { tab?: LogTab; entry?: string; read?: boolean } = {}): void {
+  showLog(save: SaveData, opts: { tab?: LogTab; entry?: string; read?: boolean; focus?: string } = {}): void {
     if (opts.tab) this.logTab = opts.tab;
     if (opts.entry) {
       this.logTab = 'entries';
@@ -2048,12 +2147,16 @@ export class UI {
       this.cb.storyChanged();
     }
 
+    const cards = fridge();
+    if (this.logTab === 'fridge' && cards.length === 0) this.logTab = 'entries';
     const tabs: [LogTab, string, string][] = [
       ['entries', 'Entries', `${unlockedCount}/${rows.length}`],
       ['heard', 'Overheard', String(heardCount(save))],
       ['guide', 'Field Guide', `${guideFound(save)}/${GUIDE.length}`],
       ['board', 'Fleet Board', save.board.best > 0 ? ordinal(boardPlace(save.board.best)) : '–'],
       ['paws', 'Paw prints', `${pawsFound(save)}/${PAWS.length}`],
+      // The door is only worth opening once something hangs on it.
+      ...(cards.length > 0 ? [['fridge', 'Fridge', String(cards.length)] as [LogTab, string, string]] : []),
       ['cast', 'Crew & cast', String(STORY.characters.length - SHIP_IDS.length + knownShips(save).length)],
       ['fleet', 'Vessels', String(knownShips(save).length)],
     ];
@@ -2072,6 +2175,7 @@ export class UI {
     else if (this.logTab === 'guide') body = guideHtml(save);
     else if (this.logTab === 'board') body = boardHtml(save);
     else if (this.logTab === 'paws') body = pawsHtml(save);
+    else if (this.logTab === 'fridge') body = fridgeHtml(cards);
     else if (this.logTab === 'cast') body = this.castHtml(save);
     else body = this.fleetHtml(save);
 
@@ -2095,6 +2199,7 @@ export class UI {
       const reader = this.narrow() ? s.querySelector<HTMLElement>('[data-act="close-reader"]') : s.querySelector<HTMLElement>(`[data-entry="${this.logEntry}"]`);
       reader?.focus({ preventScroll: true });
     });
+    this.bind(s, '[data-pinned]', (b) => this.showPinned(save, Number(b.dataset.pinned)));
     this.bind(s, '[data-act="close-reader"]', () => this.closeLogReader());
     this.bind(s, '[data-act="pet"]', (b) => {
       this.cb.pet();
@@ -2109,7 +2214,36 @@ export class UI {
     this.renderTopbar(save);
     const wasLog = this.current === 'log';
     this.show('log');
-    if (!wasLog) this.focusFirst('log', opts.entry ? `[data-entry="${opts.entry}"]` : `[data-tab="${this.logTab}"]`);
+    // Phones show only some of the tabs at a time.
+    const strip = $(s, '.tabs'), on = $(s, '.tab.on');
+    strip.scrollLeft = on.offsetLeft - strip.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
+    if (!wasLog) this.focusFirst('log', opts.focus ?? (opts.entry ? `[data-entry="${opts.entry}"]` : `[data-tab="${this.logTab}"]`));
+  }
+
+  /** One card off the fridge. */
+  private showPinned(save: SaveData, i: number): void {
+    const card = fridge()[i];
+    if (!card) return;
+    const s = this.screen('postcard');
+    s.className = 'screen modal scrim-heavy postcard';
+    s.innerHTML = pinnedHtml(card, window.matchMedia('(pointer: coarse)').matches, window.top === window);
+    const back = (): void => this.showLog(save, { tab: 'fridge', focus: `[data-pinned="${i}"]` });
+    this.leaveCard = back;
+    this.bind(s, '[data-act="save"]', (b) => {
+      void saveFile(pictureOf(card.img), 'shardstorm-postcard').then((how) => { if (how === 'saved') b.textContent = 'Saved. Save again'; });
+    });
+    this.bind(s, '[data-act="unpin"]', (b) => {
+      if (!b.classList.contains('sure')) {
+        b.classList.add('sure');
+        b.textContent = 'Take it down for good?';
+        return;
+      }
+      unpin(i);
+      this.showLog(save, { tab: 'fridge' });
+    });
+    this.bind(s, '[data-act="back"]', back);
+    this.show('postcard');
+    this.focusFirst('postcard', '[data-act="back"]');
   }
 
   private logEntriesHtml(rows: ReturnType<typeof logbookView>, reading: boolean): string {
