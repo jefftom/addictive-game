@@ -161,7 +161,7 @@ Captains' Row have none, and on a Coffee Break only the first two fit in before 
 
 A first visit asks one question: Play, Co-op, Ship's Log and Settings, and nothing about ranks or missions yet. The
 first runs then bring the rest (`src/meta/doors.ts`): Coffee Break, the Daily Run, Hangar, Workshop and Records after one,
-Trials after two, Party Games and the Storm Levels (still locked, as something to aim for) after three, House Rules after four. The
+Trials and packed lunches after two, Party Games and the Storm Levels (still locked, as something to aim for) after three, House Rules after four. The
 results screen says what is new. A door opens early for whoever already has something behind it, such as a dare from a
 friend, and none ever shuts again. A dare can also be pasted straight onto the title screen.
 
@@ -194,7 +194,7 @@ Level 2 pays cores, level 3 lets any ship fit its ultimate, level 4 opens a raci
 level 5 the white one. Paints are solo-only (co-op hulls keep their P1–P4 colours) and always
 cool, because warm hulls belong to the Lattice.
 
-**Field Guide** (Ship's Log): one entry per enemy, captain, twist, signal, wingmate, weapon,
+**Field Guide** (Ship's Log): one entry per enemy, captain, twist, signal, wingmate, packed lunch, route, weapon,
 evolution, refit, fusion, relic and resonance. Entries stay "?" with a hint on how to find them; pay-outs come at 25, 50,
 75 and 100%.
 
@@ -400,6 +400,40 @@ it is won back: a second cache for every pilot, and 0.7 s later somebody rings i
   storm for everybody, and Trials, Party Games, Captains' Row and other house rules have casts of their own, so there
   is no bell in them. A dare carries it along (`cfg.bell`).
 - Each captain has a few words about it (`HAS_BELL` in `src/story/scenes.ts`), every other time they won.
+
+### Packed lunch
+
+From the third run on, three lunchboxes float left, above and right of the ship at launch (`src/game/content/lunch.ts`,
+`src/game/lunch.ts`). Each says what is in it. Flying into one opens it for the whole run, and the other two go back.
+
+| Lunch | From | Does |
+|---|---|---|
+| Gasket's Stew | Gasket | the ship's first weapon starts on level 3 |
+| Regulation Sandwich | Gauge | 3 more rerolls, 2 jettisons |
+| Mystery Tin | W.I.N.K. | a relic, once relics are open (rank 3) |
+| Fan Mail Cake | Static | a cache, right now |
+| Half a Fish | Biscuit | shards come from twice as far |
+| Dramatic Peppers | Starling | 25% more damage, a fifth less hull |
+| Cocoa for Later | Rampart | 30 more hull, and it mends by half a point a second |
+| Mabel's Old Battery | Gasket | half an ultimate now, and they charge 40% faster |
+| Cold Espresso | Hotwire | dashes recharge 30% faster |
+| Fruit Basket | Facetius | shards worth 15% more, 25% more aliens |
+
+- **The point** is a first decision within three seconds, made by flying and not in a menu, so that no two runs open the same way. "Peppers
+  or the fish?" is a reason to launch again.
+- Two more boxes than captains, one each. A captain who wants none flies on, and after 30 seconds they are gone.
+- They open 1.6 seconds in, when the call-out has made room for the labels: whoever launches with a key held down does not
+  take one by accident.
+- For a squad the ring goes all the way round, flattened at the bottom so that no box ends up behind the captains' own panels.
+- They come from a random stream of their own, so the same seed always has the same three: everybody who flies the Daily Run
+  gets the same choice, and a dare carries the boxes with it (dares from before have none). None in Trials, Party Games
+  or Captains' Row.
+- Whoever packed it has something to say about it (`src/story/lunch.ts`). All ten are in the Field Guide.
+
+None is the right answer. Flown by a bot at a new captain's level, 40 runs each, 35 were won without any lunch and 32 (peppers) to
+37 (stew, tin, cake, battery) with one, which is within chance. The basket was not flown at that level. A strong bot on Storm Level 8, 30 runs each,
+won 17 without, 18 with whatever was nearest, 16 on peppers and 20 on the basket, which also scored about a third more. At first the basket
+paid 30% per shard and gave far more levels than anything else; it pays 15% now.
 
 ### The name on the hull
 
@@ -623,7 +657,7 @@ one after the other.
 | Technique | Where it shows up | Psychology |
 | --- | --- | --- |
 | **Short sessions + instant restart** | < 1 s from results to new run | Lowers the cost of "just one more" |
-| **Variable rewards** | card offers, relic rarity, caches, elite drops | Unpredictable rewards are more compelling than fixed ones |
+| **Variable rewards** | card offers, relic rarity, caches, elite drops, three lunchboxes out of ten at launch | Unpredictable rewards are more compelling than fixed ones |
 | **Near-miss framing** | one line under the score, the closest true thing: "The Hydra had 8% of its hull left", "30 seconds from ten minutes", "312 short of your best", "One upgrade short of a fusion: Thunderhead", "201 points short of beating Pickle" for another captain on the device, "11 points short of beating Biscuit on the Fleet Board", a mission at 271/300. Never a reproach | A near miss motivates a retry more than a clear loss does |
 | **Unfinished business** | the ship's bell: the captain who beat you has it, and is at their gate next time | A goal with a face pulls harder than a number, and an open loop is easy to come back to |
 | **Goal gradient** | XP bar, rank bar, the next rival on the Fleet Board, "need 12 more cores" for the next upgrade | Effort speeds up as a goal gets closer |

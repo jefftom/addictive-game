@@ -27,6 +27,7 @@ export function dareFrom(cfg: RunConfig, line: PaceLine): Dare | null {
     rank: Math.min(63, cfg.rank),
     storm: cfg.storm,
     ...(cfg.bell ? { bell: cfg.bell } : {}),
+    ...(cfg.lunch ? { lunch: true } : {}),
     line: { at: [...line.at], time: Math.floor(line.time), score: Math.floor(line.score) },
   };
 }

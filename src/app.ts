@@ -12,6 +12,7 @@ import { botInput, botPick, botResolvePending } from './game/bot';
 import { MAX_PLAYERS } from './game/content/coop';
 import { VICTORY_TIME } from './game/content/enemies';
 import { DAWN, untilDawn } from './game/dawn';
+import { LUNCHES, lunchText } from './game/content/lunch';
 import { MATES } from './game/content/mates';
 import { ULTS } from './game/content/ults';
 import { RunLog } from './game/replay';
@@ -76,6 +77,7 @@ import { checkLogbook, markIntroSeen, recordQuip } from './story/logbook';
 import { endingOf, headToHead, markTold, recall, rememberRun } from './story/memory';
 import { StoryRunLink } from './story/runlink';
 import { hullLine } from './story/hull';
+import { lunchLine } from './story/lunch';
 import { MATE_STORY } from './story/mates';
 import type { BossId } from './story/script';
 import { CommsPanel, chatterAllows, gameplayUnder } from './ui/comms';
@@ -721,6 +723,7 @@ export class App {
       daily: daily ? info.modifier.id : null,
       house: this.debug.house ?? (daily ? [] : [...this.house]),
       storm: this.debug.storm ?? this.save.storm.level,
+      lunch: doorOpen(this.save, 'lunch'),
     });
     this.dailyRun = daily;
     const house = daily ? [] : cfg.rules;
@@ -1872,6 +1875,16 @@ export class App {
     }
   }
 
+  /** The lid comes off, and whoever packed it has something to say. */
+  private lunchtime(events: readonly GameEvent[]): void {
+    for (const ev of events) {
+      if (ev.t === 'lunches') this.ui.announce(`Packed lunch. Fly into one: ${ev.ids.map((id) => `${LUNCHES[id].name}, ${lunchText(id)}`).join(' ')}`);
+      if (ev.t !== 'lunch') continue;
+      this.story.signal({ kind: 'lunch', ...lunchLine(ev.id, this.storyRng) });
+      this.ui.announce(`${this.world!.coop ? `${pilotName(ev.pid)}: ` : ''}${LUNCHES[ev.id].name}. ${lunchText(ev.id)}`);
+    }
+  }
+
   /** Whether this run's names go into the registry. */
   private registers(w: World): boolean {
     return !w.trial && !this.dare && (!forFun(w) || isBreak(w.cfg.rules));
@@ -2229,6 +2242,7 @@ export class App {
     if (this.coop) this.announceCoop(w.events);
     else if (w.events.some((ev) => ev.t === 'overboard')) this.ui.announce('Your engine is overboard. Follow the arrows and catch it.');
     this.hailMates(w.events);
+    this.lunchtime(w.events);
     this.nameShips(w, simDt);
     if (w.events.some((ev) => ev.t === 'bell')) this.ui.announce('The bell is home.');
     const left = untilDawn(w);

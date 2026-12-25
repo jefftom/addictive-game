@@ -21,6 +21,7 @@ import { rowClock } from '../meta/row';
 import { STRIKE } from '../game/content/comets';
 import { FLASHOVER, WEATHER } from '../game/content/weather';
 import { MATES } from '../game/content/mates';
+import { LUNCH, LUNCHES } from '../game/content/lunch';
 import { ROUTES } from '../game/content/routes';
 import { GATES, SIGNALS } from '../game/content/signals';
 import { ULT_COLOR, drawArenaHud, type ArenaHudState } from './arenahud';
@@ -1076,6 +1077,21 @@ export class Renderer {
           this.wave(ev.x, ev.y, 700, 30, 0.8, 0.25, 60);
           break;
         }
+        case 'lunches':
+          this.callouts.add('PACKED LUNCH', PAL.text, 0.75, world.coop ? 'One each, for the whole run: fly into it' : 'Fly into one. It lasts the whole run', LUNCH.ready + 0.1);
+          break;
+        case 'lunch': {
+          const def = LUNCHES[ev.id];
+          // In a squad the others are still reading the labels.
+          if (world.coop) this.texts.add(ev.x, ev.y - 38, def.name.toUpperCase(), def.color, 17, 1.4, true);
+          else this.callouts.add(def.name.toUpperCase(), def.color, 0.9, `${def.pay}.${def.price ? ` ${def.price}.` : ''}`, 2.4);
+          P.confetti(ev.x, ev.y, [def.color, '#ffffff'], 30);
+          this.wave(ev.x, ev.y, 260, 12, 0.5, 0.15, 30);
+          break;
+        }
+        case 'lunchover':
+          for (const b of ev.left) P.burst(b.x, b.y, LUNCHES[b.id].color, 10, 120, 0.5, 2.5);
+          break;
         case 'mate': {
           const def = MATES[ev.id];
           this.callouts.add(`${def.name.toUpperCase()} JOINS YOU`, def.color, 0.9, def.text, 2.6);

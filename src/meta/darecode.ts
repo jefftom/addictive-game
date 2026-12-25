@@ -24,6 +24,8 @@ export interface Dare {
   storm: number;
   /** The captain who had the ship's bell, when one did. */
   bell?: EnemyKind;
+  /** The crew had packed lunch. */
+  lunch?: true;
   line: PaceLine;
 }
 
@@ -37,6 +39,8 @@ const THIN = 2;
 const FINE = 1023;
 /** In the place of a Storm Level: a captain with the ship's bell comes first, and the level after that. */
 const BELL = 15;
+/** The same, before any bell: there were lunchboxes at launch. */
+const LUNCH = 14;
 const ULT_IDS = Object.keys(ULTS) as UltId[];
 
 class Bits {
@@ -101,6 +105,7 @@ export function encodeDare(d: Dare): string {
   putMate(b, d.mate);
   putMate(b, d.rescue);
   b.put(d.rank, 6);
+  if (d.lunch) b.put(LUNCH, 4);
   if (d.bell) {
     b.put(BELL, 4);
     b.put(GATEKEEPERS.indexOf(d.bell), 3);
@@ -152,6 +157,8 @@ function readCode(sum: string, body: string): Dare | null {
   const rescue = takeMate(b);
   const rank = b.take(6);
   let storm = b.take(4);
+  const lunch = storm === LUNCH;
+  if (lunch) storm = b.take(4);
   let bell: EnemyKind | undefined;
   if (storm === BELL) {
     bell = GATEKEEPERS[b.take(3)];
@@ -168,7 +175,7 @@ function readCode(sum: string, body: string): Dare | null {
   // The samples left out sat between their neighbours, on the curve and not on the straight line.
   const line: number[] = [];
   marks.forEach((v, i) => line.push(Math.expm1((Math.log1p(marks[i - 1] ?? 0) + Math.log1p(v)) / 2), v));
-  return { seed, ship, ult, workshop, modules, mate, rescue, rank, storm, ...(bell ? { bell } : {}), line: { at: line, time, score } };
+  return { seed, ship, ult, workshop, modules, mate, rescue, rank, storm, ...(bell ? { bell } : {}), ...(lunch ? { lunch } : {}), line: { at: line, time, score } };
 }
 
 // ───────────────────────────── the ones you were sent ─────────────────────────────

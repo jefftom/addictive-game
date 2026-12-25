@@ -2,11 +2,11 @@ import { mixesFlown } from './house';
 import { rowBest } from './row';
 import type { SaveData } from './save';
 
-/** What the title screen can lead to besides a run, the squad, the log and the settings, which are always there. */
-export type DoorId = 'break' | 'daily' | 'hangar' | 'workshop' | 'records' | 'trials' | 'storm' | 'party' | 'house' | 'row';
+/** What the title screen can lead to besides a run, the squad, the log and the settings, which are always there; and packed lunches, which wait at launch. */
+export type DoorId = 'lunch' | 'break' | 'daily' | 'hangar' | 'workshop' | 'records' | 'trials' | 'storm' | 'party' | 'house' | 'row';
 
 /** Runs flown before each one shows: the first visit asks a single question, and every early run brings something new. */
-export const DOORS: Record<DoorId, number> = { break: 1, daily: 1, hangar: 1, workshop: 1, records: 1, trials: 2, storm: 3, party: 3, house: 4, row: 5 };
+export const DOORS: Record<DoorId, number> = { lunch: 2, break: 1, daily: 1, hangar: 1, workshop: 1, records: 1, trials: 2, storm: 3, party: 3, house: 4, row: 5 };
 
 const NEWS: Record<number, { name: string; text: string }> = {
   1: { name: 'NEW ON THE TITLE SCREEN', text: 'Coffee Break, the whole storm in four minutes. The Daily Run. A Hangar, a Workshop, and a wall for your records.' },

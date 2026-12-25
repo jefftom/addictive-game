@@ -964,6 +964,15 @@ export class AudioEngine {
           this.noiseBurst(0.7, { type: 'bandpass', freq: 300, to: 4200, q: 2, vol: 0.18 });
           [392, 523, 659, 1047].forEach((n, i) => this.tone(n, 0.3, { type: 'triangle', vol: 0.12, delay: 0.12 + i * 0.07 }));
           break;
+        case 'lunches':
+          // The galley bell.
+          for (let i = 0; i < 2; i++) this.tone(1568, 0.5, { type: 'sine', vol: 0.1, delay: i * 0.16 });
+          break;
+        case 'lunch':
+          // The clasps, the lid, and a happy little chord.
+          for (let i = 0; i < 2; i++) this.noiseBurst(0.05, { type: 'highpass', freq: 4200, q: 1, vol: 0.14, delay: i * 0.07 });
+          [523, 784, 988, 1319].forEach((n, i) => this.tone(n, 0.26, { type: 'triangle', vol: 0.12, delay: 0.16 + i * 0.06 }));
+          break;
         case 'signal':
           // Three radio pips, then the channel opens.
           for (let i = 0; i < 3; i++) this.tone(1175, 0.08, { type: 'square', vol: 0.09, delay: i * 0.11 });

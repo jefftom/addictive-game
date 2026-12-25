@@ -1,11 +1,12 @@
 import { pow } from '../core/dmath';
+import { LUNCHES } from './content/lunch';
 import { MODULES } from './content/modules';
 import { PASSIVES, RELICS, TUNES } from './content/passives';
 import { RULE } from './content/rules';
 import { SHIPS } from './content/ships';
 import { TRIALS } from './content/trials';
 import { WORKSHOP } from './content/workshop';
-import type { PassiveId, RelicId, RunConfig, ShipId, Stats, TuneId } from './types';
+import type { LunchId, PassiveId, RelicId, RunConfig, ShipId, Stats, TuneId } from './types';
 
 export function baseStats(): Stats {
   return {
@@ -45,6 +46,7 @@ export function computeStats(
   relics: readonly RelicId[],
   ship: ShipId = cfg.ship,
   tunes: Partial<Record<TuneId, number>> = {},
+  lunch: LunchId | null = null,
 ): Stats {
   const s = baseStats();
   SHIPS[ship].apply(s);
@@ -62,6 +64,7 @@ export function computeStats(
   for (const id of Object.keys(tunes) as TuneId[]) TUNES[id].apply(s, tunes[id] ?? 0);
 
   for (const id of cfg.modules) MODULES[id].tune?.(s);
+  if (lunch) LUNCHES[lunch].tune?.(s);
 
   if (cfg.trial) {
     // No ultimates: a trial is about one skill at a time.

@@ -45,6 +45,7 @@ import { breakWave, openParcel, swim } from './fusions';
 import { bankShot, chill, crawl, popSparks, scorch } from './refits';
 import { breakDawn, updateDawn } from './dawn';
 import { OVERBOARD, throwEngine, updateEngine, type LooseEngine } from './overboard';
+import { Lunches } from './lunch';
 import { Routes } from './routes';
 import { Signals } from './signals';
 import { computeStats, xpForLevel } from './stats';
@@ -63,6 +64,7 @@ import type {
   EnemyKind,
   GameEvent,
   Hazard,
+  LunchId,
   Mate,
   MateConfig,
   Mine,
@@ -164,6 +166,8 @@ export interface PlayerState extends Player {
   jettisons: number;
   /** Upgrade cards (`offerKey`) thrown out for the rest of the run. */
   jettisoned: string[];
+  /** The packed lunch this pilot flew into. */
+  lunch: LunchId | null;
   pendingCaches: number;
   /** Picks the last cache held (2 or 3 = jackpot). */
   cacheHaul: number;
@@ -271,6 +275,7 @@ export class World {
   readonly signals: Signals;
   /** The gates that open when a captain falls, and the rules of the one flown. */
   readonly routes: Routes;
+  readonly lunches: Lunches;
   /** Old ice drifting by, for dashing into (its own seeded stream). */
   readonly comets: Comets;
   readonly parades: Parades;
@@ -373,6 +378,7 @@ export class World {
     this.brisk = this.pace > 1 ? RULE.coffee.events : 1;
     this.signals = new Signals(root.fork(5));
     this.routes = new Routes(root.fork(6), cfg.routes, cfg.modules);
+    this.lunches = new Lunches(root.fork(12), cfg.lunch);
     this.comets = new Comets(root.fork(7), cfg.rules.includes('comets'), this.pace);
     this.weather = new Weather(root.fork(8), cfg.rules.includes('front'));
     this.parades = new Parades(root.fork(11), !cfg.trial && !cfg.party && !this.director.row);
@@ -476,6 +482,7 @@ export class World {
       rerolls: 0,
       jettisons: 0,
       jettisoned: [],
+      lunch: null,
       pendingCaches: 0,
       cacheHaul: 1,
       run: {
@@ -679,7 +686,7 @@ export class World {
   refreshStats(pid = 0): void {
     const p = this.players[pid]!;
     const prev = p.stats;
-    p.stats = computeStats(this.cfg, p.build.passives, p.build.relics, p.ship, p.build.tunes);
+    p.stats = computeStats(this.cfg, p.build.passives, p.build.relics, p.ship, p.build.tunes, p.lunch);
     const hpGain = p.stats.maxHp - prev.maxHp;
     if (hpGain > 0 && !p.downed) p.hp += hpGain;
     const chargeGain = p.stats.dashCharges - prev.dashCharges;
@@ -731,6 +738,7 @@ export class World {
         this.director.update(this, dt);
         if (!this.director.row) this.signals.update(this, dt);
         this.routes.update(this, dt);
+        this.lunches.update(this, dt);
       }
       if (this.ringing && (this.ringing.left -= dt) <= 0) this.ringBell(this.ringing);
     }

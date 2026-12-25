@@ -39,6 +39,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Who's flying? Up to four captains on one device, each with everything of their own and the others' best scores to beat | `meta/captains.ts`, `meta/seat.ts`, `ui/captains.ts`, `story/crewmates.ts` |
 | Two tabs or a full device never cost anybody their progress | `catchUp` in `app.ts`, `savedElsewhere` and `saveKept` in `meta/save.ts`, `finishRun` in `meta/keep.ts`, `e2e/tabs.spec.ts` |
 | Danger marks for colour-blind captains: a ring on every alien shot, hazard tape along whatever is about to hurt | `render/marksfx.ts`, `chargeLane` in `render/entityfx.ts`, `e2e/marks.spec.ts` |
+| Packed lunch: three boxes from the crew at launch, one goes with you for the whole run | `content/lunch.ts`, `game/lunch.ts`, `RunConfig.lunch`, `story/lunch.ts`, `lunchbox` in `render/fieldfx.ts`, `lunchLabels` in `render/arenahud.ts`, `tests/lunch.test.ts` |
 | The name on the hull: the first evolution names the ship, and a registry of 121 | `content/names.ts`, `christen` in `game/upgrades.ts`, `meta/registry.ts`, `story/hull.ts`, `ui/registry.ts`, `nameShips` in `app.ts`, `tests/registry.test.ts` |
 | At home on a phone: Back is Escape, the screen stays on, the web build can be installed and starts offline | `core/phone.ts`, `platform/home.ts`, `web/`, the `shardstorm-home-screen` plugin in `vite.config.ts`, `scripts/web-icons.mjs` |
 | Pilots go by name in co-op and at a party | `meta/names.ts`, `ui/lobby.ts` |

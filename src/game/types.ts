@@ -78,6 +78,7 @@ export type TrialId = 'rings' | 'contact' | 'ceasefire' | 'chain' | 'bowl' | 'de
 /** Ways on after a captain falls (content/routes.ts). */
 /** Parts bolted on before launch: one gain, one catch. */
 export type ModuleId = 'grabby' | 'tank' | 'canopy' | 'ram' | 'drum' | 'salvage' | 'breakfast' | 'speaker' | 'dice' | 'amp' | 'guns' | 'shelf';
+export type LunchId = 'stew' | 'sandwich' | 'tin' | 'cake' | 'fish' | 'peppers' | 'cocoa' | 'battery' | 'espresso' | 'basket';
 export type RouteId = 'rubble' | 'rush' | 'thinice' | 'tailwind' | 'mess' | 'yard' | 'quiet' | 'livewire';
 /** Optional mid-run objectives. */
 export type SignalId = 'beacon' | 'hunt' | 'meteors' | 'slipstream' | 'courier' | 'pod';
@@ -252,6 +253,13 @@ export interface Hazard {
 /** An open jump gate. */
 export interface RouteGate {
   id: RouteId;
+  x: number;
+  y: number;
+}
+
+/** A lunchbox somebody in the crew packed. */
+export interface LunchBox {
+  id: LunchId;
   x: number;
   y: number;
 }
@@ -695,6 +703,8 @@ export interface RunConfig {
   rescue: MateConfig | null;
   /** Gates open when a captain falls. Off where every pilot must meet the same storm. */
   routes: boolean;
+  /** Lunchboxes from the crew float round the ships at launch. */
+  lunch: boolean;
   /** A trial instead of a run. */
   trial: TrialId | null;
   /** A trial that is passed round a table: this many seconds for everybody, and no medals. */
@@ -885,6 +895,11 @@ export type GameEvent =
   /** Two gates have opened, and one of them has been flown. */
   | { t: 'routes'; ids: RouteId[] }
   | { t: 'route'; id: RouteId; x: number; y: number; pid: number }
+  /** Lunchboxes are out, and somebody flew into one. */
+  | { t: 'lunches'; ids: LunchId[] }
+  | { t: 'lunch'; id: LunchId; x: number; y: number; pid: number }
+  /** What nobody took goes back to the galley. */
+  | { t: 'lunchover'; left: LunchBox[] }
   /** The Void Heart starts to breathe in. */
   | { t: 'inhale'; x: number; y: number }
   /** Overlord Facetius: a reading starts, a line leaves, a pilot dashes through one, nobody stopped him. */

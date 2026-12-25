@@ -1,9 +1,10 @@
 import { TAU, clamp } from '../core/math';
 import { AFFIXES, COMMANDER, HOARDER } from '../game/content/affixes';
+import { LUNCH, LUNCHES } from '../game/content/lunch';
 import { GATEWAY, ROUTES } from '../game/content/routes';
 import { GATES, SIGNALS } from '../game/content/signals';
 import { ULTS } from '../game/content/ults';
-import type { Enemy, Hazard, RouteGate, Signal } from '../game/types';
+import type { Enemy, Hazard, LunchBox, RouteGate, Signal } from '../game/types';
 import { HUG_RADIUS, ultReady } from '../game/ultimates';
 import type { PlayerState, World } from '../game/world';
 import { ULT_COLOR } from './arenahud';
@@ -38,6 +39,7 @@ export class FieldFx {
       ctx.fillRect(view.x, view.y, view.w, view.h);
     }
     for (const h of world.hazards) if (seen(view, h.x, h.y, h.r)) this.hazard(ctx, h);
+    for (const b of world.lunches.boxes) if (seen(view, b.x, b.y, LUNCH.radius)) this.lunchbox(ctx, b, world.lunches.t, time);
     ctx.globalCompositeOperation = 'lighter';
     const s = world.signals.active;
     if (s?.id === 'beacon') {
@@ -335,6 +337,44 @@ export class FieldFx {
     ctx.beginPath();
     ctx.arc(g.x, g.y, R * 1.3, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(1 - t / GATEWAY.stay, 0, 1));
     ctx.stroke();
+  }
+
+  /** A tin with a handle, in its cook's colour, turning over in the void. */
+  private lunchbox(ctx: CanvasRenderingContext2D, b: LunchBox, t: number, time: number): void {
+    const def = LUNCHES[b.id];
+    const k = clamp(t / 0.5, 0, 1);
+    const pop = 1 + 0.35 * Math.sin(k * Math.PI);
+    ctx.save();
+    ctx.globalAlpha = k * clamp((LUNCH.stay - t) / 1.5, 0, 1);
+    ctx.translate(b.x, b.y + 3 * Math.sin(time * 1.8 + b.x));
+    // Room to fly into, drawn as wide as it is.
+    ctx.strokeStyle = ctx.fillStyle = def.color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([7, 6]);
+    ctx.lineDashOffset = -time * 9;
+    ring(ctx, 0, 0, LUNCH.radius);
+    ctx.setLineDash([]);
+    ctx.rotate(0.12 * Math.sin(time * 1.3 + b.y));
+    ctx.scale(pop * k, pop * k);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, -12, 7, Math.PI, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-20, -12, 40, 27, 6);
+    ctx.fillStyle = '#12102c';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = def.color;
+    ctx.fillRect(-20, -5, 40, 2);
+    ctx.fillRect(-4, -7, 8, 6);
+    ctx.font = `800 14px ${FONT_BODY}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(def.icon, 0, 6);
+    ctx.restore();
   }
 
   private slipWake(ctx: CanvasRenderingContext2D, p: PlayerState, time: number): void {

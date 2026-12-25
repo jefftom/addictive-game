@@ -4,6 +4,7 @@ import { formatNumber, formatTime } from '../core/math';
 import { ASSIST, PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
 import { ENEMIES, VICTORY_TIME } from '../game/content/enemies';
 import { shipName } from '../game/content/names';
+import { LUNCHES, lunchText } from '../game/content/lunch';
 import { MAX_RELICS, PASSIVES, RARITY_COLOR, RELICS } from '../game/content/passives';
 import { activeResonances, wouldResonate } from '../game/content/resonances';
 import { FUSIONS } from '../game/content/fusions';
@@ -1965,6 +1966,7 @@ export class UI {
             (p) => `<div class="pilot-build" style="--pc:${pilotColor(p.pid)}">
               <div class="pb-head">${this.pilotTag(p.pid, p.ship)}${p.downed ? '<span class="pb-down">DOWN</span>' : `<span class="dim num">${Math.ceil(p.hp)}/${Math.round(p.stats.maxHp)} HP</span>`}</div>
               ${p.run.name ? hullPauseHtml(p.run, null) : ''}
+              ${p.lunch ? `<p class="dim">Packed lunch: ${esc(LUNCHES[p.lunch].name)}. ${esc(lunchText(p.lunch))}</p>` : ''}
               <div class="build-list">${this.buildChips(world, p.pid)}</div>
             </div>`,
           )
@@ -1979,6 +1981,7 @@ export class UI {
       ${party || trial || world.coop ? '' : hullPauseHtml(world.players[0]!.run, strongestPassive(world.players[0]!.build))}
       ${party ? '' : build}
       ${world.cfg.modules.length ? `<p class="dim">Modules: ${esc(moduleNames(world.cfg.modules))}</p>` : ''}
+      ${!world.coop && world.players[0]!.lunch ? `<p class="dim">Packed lunch: ${esc(LUNCHES[world.players[0]!.lunch].name)}. ${esc(lunchText(world.players[0]!.lunch))}</p>` : ''}
       ${world.mates.length ? `<p class="dim">Flying along: ${esc(mateNames(world))}</p>` : ''}
       ${world.coop || trial ? '' : this.evolutionGuide(world, 0, true, 'pause')}
       <div class="modal-actions">

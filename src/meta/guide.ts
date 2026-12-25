@@ -3,6 +3,7 @@ import { AFFIXES, AFFIX_IDS } from '../game/content/affixes';
 import { BOSS_KINDS, BOSS_SCHEDULE, ENEMIES } from '../game/content/enemies';
 import { OVERLORD_AT } from '../game/facetius';
 import { COMET } from '../game/content/comets';
+import { LUNCHES, LUNCH_IDS, lunchText } from '../game/content/lunch';
 import { MATES, MATE_IDS } from '../game/content/mates';
 import { PASSIVES, RELICS, RELIC_IDS } from '../game/content/passives';
 import { FUSIONS, FUSION_COLOR, FUSION_IDS } from '../game/content/fusions';
@@ -17,7 +18,7 @@ import type { EnemyKind, WeatherId } from '../game/types';
 import type { World } from '../game/world';
 import type { SaveData } from './save';
 
-export type GuideGroup = 'enemy' | 'captain' | 'twist' | 'signal' | 'mate' | 'route' | 'weapon' | 'evolution' | 'refit' | 'fusion' | 'relic' | 'resonance';
+export type GuideGroup = 'enemy' | 'captain' | 'twist' | 'signal' | 'mate' | 'lunch' | 'route' | 'weapon' | 'evolution' | 'refit' | 'fusion' | 'relic' | 'resonance';
 
 export interface GuideEntry {
   /** `group:id`; also the key in `save.guide`. */
@@ -84,6 +85,7 @@ export const GUIDE: readonly GuideEntry[] = [
   { key: 'signal:comet', group: 'signal', ...pickDef(COMET), text: `${COMET.text}.`, hint: 'Drifts past now and then, from the second minute on' },
   ...(Object.keys(WEATHER) as WeatherId[]).map((id): GuideEntry => ({ key: `weather:${id}`, group: 'signal', ...pickDef(WEATHER[id]), text: `${WEATHER[id].text}.`, hint: WEATHER[id].hint })),
   ...MATE_IDS.map((id): GuideEntry => ({ key: `mate:${id}`, group: 'mate', ...pickDef({ ...MATES[id], text: `${MATES[id].role}. ${MATES[id].text}.` }), hint: 'Stuck in a crystal pod, somewhere in the storm' })),
+  ...LUNCH_IDS.map((id): GuideEntry => ({ key: `lunch:${id}`, group: 'lunch', ...pickDef({ ...LUNCHES[id], text: lunchText(id) }), hint: 'In one of the lunchboxes at launch, from your third run on' })),
   ...ROUTE_IDS.map((id): GuideEntry => ({ key: `route:${id}`, group: 'route', ...pickDef({ ...ROUTES[id], text: `${ROUTES[id].pay}. ${ROUTES[id].price}.` }), hint: 'One of the gates that open when a captain falls' })),
   ...WEAPON_IDS.map((id): GuideEntry => {
     const w = WEAPONS[id];
@@ -119,6 +121,7 @@ export const GUIDE_GROUPS: readonly { id: GuideGroup; title: string }[] = [
   { id: 'twist', title: 'Elite twists' },
   { id: 'signal', title: 'Signals, strays and weather' },
   { id: 'mate', title: 'Wingmates' },
+  { id: 'lunch', title: 'Packed lunches' },
   { id: 'route', title: 'Routes' },
   { id: 'weapon', title: 'Weapons' },
   { id: 'evolution', title: 'Evolutions' },
@@ -156,6 +159,7 @@ export function guideFinds(world: World): Record<string, number> {
   for (const m of world.mates) out[`mate:${m.id}`] = 1;
   for (const id of world.routes.flown) out[`route:${id}`] = 1;
   for (const p of world.players) {
+    if (p.lunch) out[`lunch:${p.lunch}`] = 1;
     for (const w of p.build.weapons) {
       out[`weapon:${w.id}`] = 1;
       if (w.evolved) out[`evolution:${w.id}`] = 1;

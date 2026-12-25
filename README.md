@@ -30,6 +30,7 @@ The title screen opens these up over the first five runs:
 - **Co-op:** 2–4 captains on one screen, keyboards and gamepads in any mix
 - **Party Games:** six half-minute games on one ring for 1–4 captains; the crew takes the empty seats. Two people can play face to face on one phone or tablet, and **Pass It On** takes a single device round a table of two to eight
 - **Daily Run**, **Trials** with medals and a ghost of your best attempt, **Storm Levels** 0–10 and eighteen **House Rules** to mix
+- **Packed lunch:** three lunchboxes from the crew float beside your ship at launch. Fly into one and it shapes the whole run
 - **A name for every build:** the first weapon you evolve names your ship. *The Self-Cleaning Toaster* is one of 121 to collect
 - **Postcards:** take a picture of your best moment, signed by the crew or by the captain you just beat, and hang it on the fridge
 - **Who's flying?** Up to four captains share a device, each with their own progress, and everybody's best score is there for the others to beat

@@ -30,8 +30,8 @@ export class Routes {
   private rockT = 0;
   private bag: RouteId[] = [];
   /** The rules off and on each route, with the fitted modules worked in. */
-  private readonly open: Readonly<RouteMods>;
-  private readonly rules: Record<RouteId, Readonly<RouteMods>>;
+  private open: Readonly<RouteMods>;
+  private rules: Record<RouteId, Readonly<RouteMods>>;
 
   constructor(private readonly rng: Rng, private readonly on: boolean, modules: readonly ModuleId[] = []) {
     const extra = modules.flatMap((id) => MODULES[id].mods ?? []);
@@ -42,6 +42,12 @@ export class Routes {
 
   get mods(): Readonly<RouteMods> {
     return this.active ? this.rules[this.active] : this.open;
+  }
+
+  /** Something that goes for the whole run, on every route and off them. */
+  pack(mods: Partial<RouteMods>): void {
+    this.open = together(this.open, mods);
+    this.rules = Object.fromEntries(ROUTE_IDS.map((id) => [id, together(this.rules[id], mods)])) as Record<RouteId, Readonly<RouteMods>>;
   }
 
   /** The last captain in the sky is gone: its road ends here. */

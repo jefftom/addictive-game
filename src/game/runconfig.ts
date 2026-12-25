@@ -29,6 +29,8 @@ export interface RunConfigInput {
   hardMode?: boolean;
   /** Storm Level; the Daily Run and house rules ignore it. */
   storm?: number;
+  /** Packed lunches at launch. Captains' Row starts without. */
+  lunch?: boolean;
   /** Co-op roster (1..4 pilots). Absent = solo with `ship`. */
   players?: PlayerConfig[];
 }
@@ -67,6 +69,7 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
     mate: daily ? null : (input.mate ?? null),
     rescue: rules.length > 0 ? null : (input.rescue ?? null),
     routes: !daily && shape !== 'row',
+    lunch: !!input.lunch && shape !== 'row',
     trial: null,
     party: null,
   };

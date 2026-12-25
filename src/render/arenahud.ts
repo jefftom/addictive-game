@@ -3,6 +3,7 @@ import { COMET } from '../game/content/comets';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { BOSS_KINDS, ENEMIES } from '../game/content/enemies';
 import { FUSIONS, FUSION_COLOR } from '../game/content/fusions';
+import { LUNCH, LUNCHES } from '../game/content/lunch';
 import { GATEWAY, ROUTES } from '../game/content/routes';
 import { SHIPS, livesLeft } from '../game/content/ships';
 import { SIGNALS } from '../game/content/signals';
@@ -192,30 +193,50 @@ function gateLabels(ctx: CanvasRenderingContext2D, world: World, w: number, h: n
     ctx.font = `800 ${R * 0.62}px ${FONT_BODY}`;
     ctx.fillStyle = '#ffffff';
     ctx.fillText(def.icon, sx, sy);
-    const rows: [text: string, font: string, color: string][] = [
-      [def.name.toUpperCase(), `800 ${15 * ui}px ${FONT_DISPLAY}`, def.color],
-      [def.pay, `700 ${13 * ui}px ${FONT_BODY}`, '#ffffff'],
-      [def.price, `600 ${12 * ui}px ${FONT_BODY}`, '#ffb3a0'],
-    ];
-    let bw = 0;
-    for (const [text, font] of rows) {
-      ctx.font = font;
-      bw = Math.max(bw, ctx.measureText(text).width);
-    }
-    bw += 20 * ui;
-    const bh = 58 * ui;
-    const x = clamp(sx, bw / 2 + 6 * ui, w - bw / 2 - 6 * ui);
-    // Under the gate, or over it when there is no room below.
-    const y = sy + R + bh + 8 * ui > h ? sy - R - bh - 6 * ui : sy + R + 6 * ui;
-    ctx.fillStyle = 'rgba(8,7,26,0.78)';
-    ctx.fillRect(x - bw / 2, y, bw, bh);
-    ctx.fillStyle = def.color;
-    ctx.fillRect(x - bw / 2, y, bw, 2 * ui);
-    rows.forEach(([text, font, color], i) => {
-      ctx.font = font;
-      ctx.fillStyle = color;
-      ctx.fillText(text, x, y + (14 + i * 17) * ui);
-    });
+    sign(ctx, def, sx, sy, R, w, h, ui);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Name, pay and price under something to fly into, or over it when there is no room below. */
+function sign(ctx: CanvasRenderingContext2D, def: { name: string; color: string; pay: string; price?: string }, sx: number, sy: number, R: number, w: number, h: number, ui: number): void {
+  const rows: [text: string, font: string, color: string][] = [
+    [def.name.toUpperCase(), `800 ${15 * ui}px ${FONT_DISPLAY}`, def.color],
+    [def.pay, `700 ${13 * ui}px ${FONT_BODY}`, '#ffffff'],
+  ];
+  if (def.price) rows.push([def.price, `600 ${12 * ui}px ${FONT_BODY}`, '#ffb3a0']);
+  let bw = 0;
+  for (const [text, font] of rows) {
+    ctx.font = font;
+    bw = Math.max(bw, ctx.measureText(text).width);
+  }
+  bw += 20 * ui;
+  const bh = (7 + rows.length * 17) * ui;
+  const x = clamp(sx, bw / 2 + 6 * ui, w - bw / 2 - 6 * ui);
+  const y = sy + R + bh + 8 * ui > h ? sy - R - bh - 6 * ui : sy + R + 6 * ui;
+  ctx.fillStyle = 'rgba(8,7,26,0.78)';
+  ctx.fillRect(x - bw / 2, y, bw, bh);
+  ctx.fillStyle = def.color;
+  ctx.fillRect(x - bw / 2, y, bw, 2 * ui);
+  rows.forEach(([text, font, color], i) => {
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y + (14 + i * 17) * ui);
+  });
+}
+
+/** What is in each lunchbox, once the call-out has made room. */
+function lunchLabels(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState): void {
+  if (!st.view) return;
+  const { k: zk, ox, oy } = st.view;
+  const { boxes, t } = world.lunches;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.globalAlpha = clamp((t - LUNCH.ready) / 0.3, 0, 1) * clamp((LUNCH.stay - t) / 1.5, 0, 1);
+  for (const b of boxes) {
+    const sx = b.x * zk + ox, sy = b.y * zk + oy;
+    const R = LUNCH.radius * zk;
+    if (sx > -R && sx < w + R && sy > -R && sy < h + R) sign(ctx, LUNCHES[b.id], sx, sy, R, w, h, ui);
   }
   ctx.globalAlpha = 1;
 }
@@ -495,6 +516,7 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
   drawRow(ctx, world, w, h, ui, st, stripTop(world, !!st.stickRadius && w < h) * ui, arena.row);
   if (world.engine) edgeArrow(ctx, world.engine, { icon: '⚙\uFE0E', color: '#7ff9ff' }, w, h, ui, st);
   gateLabels(ctx, world, w, h, ui, st);
+  lunchLabels(ctx, world, w, h, ui, st);
   routeTab(ctx, world, w, h, ui, st);
   for (const e of world.enemies) {
     if (e.boss && !e.dead) edgeArrow(ctx, e, { icon: '♛', color: ENEMIES[e.kind].color }, w, h, ui, st);

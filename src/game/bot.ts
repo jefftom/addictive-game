@@ -185,6 +185,14 @@ export function botInput(world: World, rng: Rng, opts: BotOptions = { skill: 0.6
     fx += dx * (1 + opts.skill);
     fy += dy * (1 + opts.skill);
   }
+  // A packed lunch: whichever is nearest.
+  if (!p.lunch && world.lunches.boxes.length > 0 && pressure < 1.2 + 2.4 * opts.skill && !reviving) {
+    const box = world.lunches.boxes.reduce((a, b) => (hypot(b.x - p.x, b.y - p.y) < hypot(a.x - p.x, a.y - p.y) ? b : a));
+    const d = hypot(box.x - p.x, box.y - p.y) || 1;
+    onSignal = true;
+    fx += ((box.x - p.x) / d) * (1 + opts.skill);
+    fy += ((box.y - p.y) / d) * (1 + opts.skill);
+  }
   if (pressure < 1.2 && !reviving && !onSignal) {
     // Safe: go collect shards.
     let best = Infinity;
