@@ -44,7 +44,7 @@ export class StoryRunLink {
   }
 
   /** Starts the director's run for this world (queues the sector 0 opening). */
-  startRun(world: LinkWorld, opts: { daily?: boolean; short?: boolean; row?: boolean; winter?: boolean; local?: number; memory?: RunMemory; back?: boolean } = {}): void {
+  startRun(world: LinkWorld, opts: { daily?: boolean; short?: boolean; row?: boolean; winter?: boolean; local?: number; memory?: RunMemory; back?: boolean; overtime?: boolean } = {}): void {
     this.low = world.players.map(() => false);
     this.bossEntity = -1;
     this.bossHalfSent = false;
@@ -58,6 +58,7 @@ export class StoryRunLink {
       local: opts.local ?? 0,
       memory: opts.memory,
       back: opts.back ? world.sector ?? 0 : undefined,
+      overtime: opts.overtime,
     });
     if (!opts.back) return;
     // What has happened by now has been talked about.

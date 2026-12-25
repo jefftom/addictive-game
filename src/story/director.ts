@@ -274,6 +274,8 @@ export interface RunStartOptions {
   /** A run that was left open and goes on now: one word of welcome, and nothing that has been said before.
    *  The sector it has got to. */
   back?: number;
+  /** It had gone into Overtime. */
+  overtime?: boolean;
 }
 
 /** App-level moments the simulation does not emit as GameEvents. */
@@ -411,6 +413,7 @@ export class StoryDirector {
     this.row = !!opts.row;
     const back = opts.back !== undefined;
     if (back) this.firstKillDone = true;
+    this.overtimeActive = !!opts.overtime;
     const opener: BarkTrigger = back ? 'back' : this.row ? 'row_start' : opts.winter && this.rng.chance(0.5) ? 'lantern_start' : opts.daily ? 'daily_start' : opts.short ? 'coffee_start' : this.coop ? 'coop_start' : 'run_start';
     STORY.sectors.forEach((_, i) => {
       if (this.row || (back && i <= opts.back!)) this.sectorsSeen.add(i);

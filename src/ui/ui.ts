@@ -393,7 +393,7 @@ export class UI {
    * mashed key/button cannot pick a card or skip the results by accident.
    */
   private inGrace(): boolean {
-    const grace = this.current === 'levelup' ? 350 : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'postcard' ? 500 : this.current === 'board' ? this.boardGrace : this.current === 'pause' ? this.pauseGrace : 0;
+    const grace = this.current === 'levelup' ? 350 : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'postcard' || this.current === 'return' ? 500 : this.current === 'board' ? this.boardGrace : this.current === 'pause' ? this.pauseGrace : 0;
     return performance.now() - this.shownAt < grace;
   }
 
@@ -445,7 +445,7 @@ export class UI {
       e.preventDefault();
       return;
     }
-    if ((id === 'pause' || id === 'board' || id === 'postcard') && activates && this.inGrace()) {
+    if ((id === 'pause' || id === 'board' || id === 'postcard' || id === 'return') && activates && this.inGrace()) {
       e.preventDefault();
       return;
     }
@@ -1644,15 +1644,18 @@ export class UI {
     this.bind(s, '[data-act="resume"]', () => this.cb.resume());
     this.bind(s, '[data-act="settings"]', () => this.showSettings(save, 'pause'));
     // A pause the game opened by itself (a controller dropped) ignores mashed confirm presses for a moment.
-    if (note && !noteOk) {
-      this.pauseGrace = 700;
-      this.shownAt = performance.now();
-    }
+    if (note && !noteOk) this.settle();
     this.bind(s, '[data-act="retry"]', () => (trial ? this.cb.startTrial(trial.def.id) : this.cb.flyDare(this.dare!)));
     this.bind(s, '[data-act="later"]', () => this.cb.finishLater());
     this.bind(s, '[data-act="quit"]', () => this.cb.quitRun());
     this.show('pause');
     this.focusFirst('pause', '[data-act="resume"]');
+  }
+
+  /** The pause menu ignores confirm presses for a moment: the one that led here may still be bouncing. */
+  settle(): void {
+    this.pauseGrace = 700;
+    this.shownAt = performance.now();
   }
 
   /** The run that was left open is being put back together: how far along that is, 0 to 1. */

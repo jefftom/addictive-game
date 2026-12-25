@@ -50,7 +50,7 @@ export interface RunResult {
   facing?: { name: string; left: number };
   /** The captain in whose fight the ship went down: they keep the bell. And whether it was won back before that. */
   fellTo?: EnemyKind;
-  bellBack?: true;
+  bellBack?: EnemyKind;
   /** Solo: a fusion this build was one or two upgrades away from. */
   unfused?: { name: string; steps: number };
   /** Captains' Row: when each captain fell, and who was in line (two names where two came together). */
@@ -174,7 +174,7 @@ export function resultFromWorld(world: World): RunResult {
     const left = e.hp / e.maxHp;
     if (e.boss && !e.dead && left < (out.facing?.left ?? 2)) out.facing = { name: ENEMIES[e.kind].name, left };
   }
-  if (world.bellBack) out.bellBack = true;
+  if (world.bellBack && world.cfg.bell) out.bellBack = world.cfg.bell;
   const { boss } = world;
   if (!world.victory && boss && !boss.dead && GATEKEEPERS.includes(boss.kind) && world.players.every((p) => !p.alive)) out.fellTo = boss.kind;
   if (!world.coop) {

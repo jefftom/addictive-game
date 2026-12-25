@@ -45,7 +45,8 @@ export function applyBell(save: SaveData, r: Pick<RunResult, 'bellBack' | 'fellT
   const { bell } = save;
   const news: BellNews = { back: null, taken: null, from: null };
   if (r.bellBack && bell.by) {
-    news.back = ENEMIES[bell.by].name;
+    // Whoever wore it in this run. If another captain got hold of it while the run was left open, it is home all the same.
+    news.back = ENEMIES[r.bellBack].name;
     bell.by = null;
     bell.won++;
   }

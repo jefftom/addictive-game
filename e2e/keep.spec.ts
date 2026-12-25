@@ -4,7 +4,7 @@ import type { SaveData } from '../src/meta/save';
 import type { UI } from '../src/ui/ui';
 import { skipIntro } from './helpers';
 
-type Probe = Window & { shardstorm: { world: World; ui: UI; save: SaveData; state: string; dailyRun: boolean; chase: { hud: { next: { name: string } | null } } | null; back: { run: { state: string } } | null; pause(): void } };
+type Probe = Window & { shardstorm: { world: World; ui: UI; save: SaveData; state: string; dailyRun: boolean; chase: { hud: { next: { name: string } | null } } | null; back: { run: { state: string } } | null; pause(): void; resume(): void; debug: { autoplay: boolean }; story: { onEvent(e: unknown): void; cur: { text: string } | null; queue: { text: string }[]; overtimeActive: boolean } } };
 
 /** Everything a captain would notice if it were not where they left it. */
 const look = (page: Page): Promise<unknown[]> =>
@@ -107,4 +107,73 @@ test('a Daily that was left open is still the Daily', async ({ page }) => {
   await page.locator('#screen-pause [data-act="quit"]').click();
   await expect(page.locator('#screen-results')).toBeVisible();
   expect(await page.evaluate(() => Object.keys((window as unknown as Probe).shardstorm.save.daily.best).length)).toBe(1);
+});
+
+test('closing the page does not undo losing the ship', async ({ page }) => {
+  await skipIntro(page, 12);
+  await fly(page);
+  const over = await page.evaluate(() => {
+    const a = (window as unknown as Probe).shardstorm;
+    a.debug.autoplay = false;
+    a.resume();
+    // No second chance for this one.
+    a.world.update = () => { a.world.gameOver = true; a.world.players[0]!.alive = false; };
+    return a.world.time;
+  });
+  await expect.poll(() => state(page), { intervals: [20] }).toBe('dying');
+  await page.reload();
+  await expect(page.locator('.toast').filter({ hasText: 'The run that ended at 01:2' })).toContainText('◈');
+  await expect(page.locator('#screen-title [data-act="play"]')).toContainText('Play');
+  await expect(page.locator('#screen-title [data-act="carry"]')).toHaveCount(0);
+  const s = await page.evaluate(() => { const { save } = (window as unknown as Probe).shardstorm; return { runs: save.stats.runs, last: save.story!.last, kept: localStorage.getItem('shardstorm.run') }; });
+  expect(s).toMatchObject({ runs: 13, last: { end: 'lost', time: Math.round(over) }, kept: null });
+});
+
+test('a second press on "Carry on" does not start the storm', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'keys');
+  await skipIntro(page, 12);
+  await fly(page);
+  await page.goto('/?fx=0');
+  await expect.poll(() => page.evaluate(() => (window as unknown as Probe).shardstorm.back?.run.state), { timeout: 20_000 }).toBe('ready');
+  await page.locator('#screen-title [data-act="carry"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#screen-pause')).toBeVisible();
+  await page.keyboard.press('Enter');
+  expect(await state(page)).toBe('paused');
+  await page.waitForTimeout(750);
+  await page.keyboard.press('Enter');
+  expect(await state(page)).toBe('playing');
+});
+
+test('the captains still know you after a break', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('shardstorm.save')) localStorage.setItem('shardstorm.save', JSON.stringify({ story: { introSeen: true, duels: { warden: { lost: 1, last: 'won' } } }, stats: { runs: 12 }, guide: { seen: { 'captain:warden': 1 } } }));
+  });
+  await fly(page);
+  const greeting = () => page.evaluate(() => {
+    const { story } = (window as unknown as Probe).shardstorm;
+    story.queue.length = 0;
+    story.cur = null;
+    story.onEvent({ t: 'boss', kind: 'warden', name: 'The Warden', title: '' });
+    return [story.cur, ...story.queue].flatMap((m) => (m ? [(m as { text: string }).text] : []));
+  });
+  const before = await greeting();
+  expect(before.length).toBeGreaterThan(0);
+  await page.goto('/?fx=0');
+  await page.locator('#screen-title [data-act="carry"]').click();
+  await expect(page.locator('#screen-pause')).toBeVisible({ timeout: 20_000 });
+  expect(await greeting()).toEqual(before);
+});
+
+test('a first run that was interrupted still gets its last lesson', async ({ page }) => {
+  await skipIntro(page);
+  await page.goto('/?fx=0&autoplay&warp=30&seed=9');
+  await page.locator('#screen-title [data-act="play"]').click();
+  await expect.poll(() => page.evaluate(() => { const a = (window as unknown as Probe).shardstorm; a.pause(); return a.state; })).toBe('paused');
+  await page.goto('/?fx=0');
+  await page.locator('#screen-title [data-act="carry"]').click();
+  await expect(page.locator('#screen-pause')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => { const { world: w } = (window as unknown as Probe).shardstorm; w.addXp = () => {}; w.players[0]!.ultCharge = 1; });
+  await page.locator('#screen-pause [data-act="resume"]').click();
+  await expect(page.locator('#tutorial')).toContainText(/FOR YOUR ULTIMATE|GOLD RING/);
 });

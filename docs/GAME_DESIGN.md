@@ -283,8 +283,11 @@ crew says hello.
 
 - What is kept is the run's recording (`src/game/replay.ts`, about 15 KB for each minute), beside the save on the same device
   (`src/meta/keep.ts`). It is copied at every pause, when the page is hidden, and at a pick if the last copy is more
-  than 15 seconds old. The title screen flies it again in the background, which takes a second or two.
+  than 15 seconds old. The title screen flies it again in the background, which takes a few seconds at most.
 - Closed in the middle of a pick, it deals the same cards again.
+- A lost ship stays lost. The moment it goes down, the kept run becomes one that is over, so closing the page before
+  the results cannot undo it: the title screen books it instead.
+- The crew and the captains know what they knew at the launch, and advice that was given is not given again.
 - There is one place for a run. Starting another solo run books the one that was left as it stood, with all it had
   earned. Nothing runs out, and nobody is told to hurry back. Trials, Party Games and co-op are not kept.
 - A new version of the game may not play an old recording to the same end. The checksums notice, and the run is
@@ -1091,6 +1094,17 @@ read, `src/audio/music.ts` plays it.
 Reduced flashing also freezes decorative galaxy motion and limits the warp
 punch to 0.09 alpha. Screen shake 0 disables warp shake. Warp and card clocks
 freeze under pause, level-up and victory dialogs, but continue through hitstop.
+
+**How loud it is** was measured, not guessed: `e2e/sound.spec.ts` renders the real engine without a speaker and
+checks the numbers (loudness in LUFS, at the volumes a new player starts with).
+
+- Menu and quiet songs sit around -26, the full band around -22, the heaviest fight around -18. Nothing clips: a limiter
+  sits behind everything.
+- **The crowd.** Shots, hits, kills, pickups and small blasts share one compressed channel. A single shot is lifted
+  by it, and seven hundred a second are held down, so the end of a run is not a wall of noise.
+- **What has to be heard makes room for itself.** A hit on the hull, a lost shield, an ultimate, a level or a captain's
+  arrival (`CUES` in `src/audio/audio.ts`) pushes the crowd back for a fifth of a second up to two seconds. Losing hull in the
+  busiest second of a run stands about 10 dB above it; before, it was drowned by 7.
 
 **Vibration** (`src/core/haptics.ts`, a slider in the settings) goes to whatever a pilot is holding: the phone, or
 their own gamepad in co-op. It marks what a pilot does, takes or must not miss: dashes, perfect dashes, comets, hits,

@@ -9,6 +9,7 @@ import { resultFromWorld } from '../src/meta/result';
 import { RunTape } from '../src/meta/runcard';
 import { SAVE_KEY } from '../src/meta/save';
 import { memoryStorage, type SaveStorage } from '../src/platform/storage';
+import { endingOf } from '../src/story/memory';
 
 /** The first few seconds of a run, before there are any cards to choose. */
 function fly(): { w: World; tape: RunTape; kept: KeptRun } {
@@ -21,7 +22,7 @@ function fly(): { w: World; tape: RunTape; kept: KeptRun } {
     w.events.length = 0;
   }
   expect(w.hasPendingPicks()).toBe(false);
-  return { w, tape, kept: { log: log.pack(w), at: { time: w.time, level: w.level, score: w.score, ship: 'spark' }, daily: null, dare: null, goal: 'pulse', result: resultFromWorld(w) } };
+  return { w, tape, kept: { log: log.pack(w), at: { time: w.time, level: w.level, score: w.score, ship: 'spark' }, daily: null, dare: null, goal: 'pulse', result: resultFromWorld(w), ending: endingOf(w, true) } };
 }
 
 describe('a run that is kept for later', () => {
@@ -48,7 +49,7 @@ describe('a run that is kept for later', () => {
   });
 
   it('is not made out of anything else', () => {
-    for (const junk of ['', 'null', '[]', '{}', '{"log":"x"}', '{"log":"x","at":{"time":9},"result":{}}']) {
+    for (const junk of ['', 'null', '[]', '{}', '{"log":"x"}', '{"log":"x","at":{"time":9},"result":{}}', '{"log":"x","at":{"time":9},"result":{"bossesKilled":[]}}']) {
       const at = memoryStorage();
       at.setItem(KEEP_KEY, junk);
       expect(keptRun(at)).toBeNull();

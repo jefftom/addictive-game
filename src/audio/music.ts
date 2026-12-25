@@ -192,9 +192,9 @@ export class Music {
     const menu = song === 'menu';
     const captain = song === 'gate' || song === 'waltz' || song === 'poem';
     const set = (g: GainNode, v: number): void => void g.gain.setTargetAtTime(v, t, 0.25);
-    set(this.bus.pad, menu ? 0.5 : 0.3 - heat * 0.1);
-    set(this.bus.bass, menu ? 0.18 : 0.44 + i * 0.12);
-    set(this.bus.arp, menu ? 0.22 : 0.17 + heat * 0.14);
+    set(this.bus.pad, menu ? 1.2 : 0.3 - heat * 0.1);
+    set(this.bus.bass, menu ? 0.45 : 0.44 + i * 0.12);
+    set(this.bus.arp, menu ? 0.5 : 0.17 + heat * 0.14);
     set(this.bus.stab, 0.2 + heat * 0.12);
     set(this.bus.lead, menu ? 0 : 0.3);
     set(this.bus.drums, menu ? 0 : 0.34 + i * 0.16 + (captain ? 0.08 : heat * 0.08));

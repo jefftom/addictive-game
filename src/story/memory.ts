@@ -9,7 +9,7 @@ import { daysBetween } from '../core/rng';
 import { BOSS_SCHEDULE } from '../game/content/enemies';
 import type { EnemyKind, MateId, ShipId } from '../game/types';
 import type { DamageCause, World } from '../game/world';
-import type { SaveData } from '../meta/save';
+import type { SaveData, StoryState } from '../meta/save';
 import type { RunMemory, Scene } from './director';
 import { storyState } from './logbook';
 import { BOARDING, HAS_BELL, LOST_TO, LOST_TO_CAPTAIN, MOMENTS, ON_THE_LIST, REMATCH, RETURN_TO, SERIALS, WING, type Culprit, type MomentId } from './scenes';
@@ -51,17 +51,33 @@ function culprit(cause: DamageCause | undefined): Culprit | null {
   }
 }
 
-/** Books the run that just ended. `left`: the player quit from the pause menu. */
-export function rememberRun(save: SaveData, w: World, left: boolean): void {
-  const st = storyState(save);
+/** What the crew takes away from a run. Plain data, because a run that was left open is only booked later. */
+export interface Ending {
+  beaten: BossId[];
+  lostTo: BossId | null;
+  last: NonNullable<StoryState['last']>;
+}
+
+/** `left`: the player quit from the pause menu. */
+export function endingOf(w: World, left: boolean): Ending {
   const boss = w.boss && !w.boss.dead ? w.boss.kind : null;
-  for (const id of w.runStats.bossesKilled) if (isBoss(id)) st.duels[id] = { lost: st.duels[id]?.lost ?? 0, last: 'won' };
-  if (w.gameOver && isBoss(boss)) st.duels[boss] = { lost: (st.duels[boss]?.lost ?? 0) + 1, last: 'lost' };
-  st.last = {
-    end: w.victory ? 'won' : left ? 'left' : 'lost',
-    to: left || w.victory ? null : boss ?? culprit(w.defeat?.cause),
-    time: Math.round(w.time),
+  return {
+    beaten: w.runStats.bossesKilled.filter(isBoss),
+    lostTo: w.gameOver && isBoss(boss) ? boss : null,
+    last: {
+      end: w.victory ? 'won' : left ? 'left' : 'lost',
+      to: left || w.victory ? null : boss ?? culprit(w.defeat?.cause),
+      time: Math.round(w.time),
+    },
   };
+}
+
+/** Books the run that just ended. */
+export function rememberRun(save: SaveData, e: Ending): void {
+  const st = storyState(save);
+  for (const id of e.beaten) st.duels[id] = { lost: st.duels[id]?.lost ?? 0, last: 'won' };
+  if (e.lostTo) st.duels[e.lostTo] = { lost: (st.duels[e.lostTo]?.lost ?? 0) + 1, last: 'lost' };
+  st.last = e.last;
 }
 
 export function markTold(save: SaveData, id: string): void {

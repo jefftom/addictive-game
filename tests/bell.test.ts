@@ -11,7 +11,7 @@ import { applyHouse } from '../src/meta/house';
 import { applyRun } from '../src/meta/progression';
 import { resultFromWorld, type RunResult } from '../src/meta/result';
 import { defaultSave, migrate } from '../src/meta/save';
-import { recall, rememberRun, type LaunchFacts } from '../src/story/memory';
+import { endingOf, recall, rememberRun, type LaunchFacts } from '../src/story/memory';
 import { HAS_BELL, REMATCH } from '../src/story/scenes';
 import { bellCall, bellResultHtml } from '../src/ui/bell';
 
@@ -141,7 +141,7 @@ describe('who has the bell', () => {
     // Beaten by the same captain again: nothing new to tell.
     expect(applyRun(save, run({ fellTo: 'warden' }), new Rng(1)).bell).toBeNull();
 
-    const home = applyRun(save, run({ bellBack: true, bossesKilled: ['warden'] }), new Rng(1));
+    const home = applyRun(save, run({ bellBack: 'warden', bossesKilled: ['warden'] }), new Rng(1));
     expect(home.bell).toEqual({ back: 'The Warden', taken: null, from: null });
     expect(home.rewards).toContainEqual({ label: 'The bell is home', amount: BELL_CORES });
     expect(home.achievements.map((a) => a.id)).toContain('bell');
@@ -151,10 +151,14 @@ describe('who has the bell', () => {
   it('can be won back and lost again in one run, and changes hands between captains', () => {
     const save = defaultSave();
     save.bell.by = 'warden';
-    expect(applyBell(save, { bellBack: true, fellTo: 'loom' })).toEqual({ back: 'The Warden', taken: 'Madame Loom', from: null });
+    expect(applyBell(save, { bellBack: 'warden', fellTo: 'loom' })).toEqual({ back: 'The Warden', taken: 'Madame Loom', from: null });
     expect(save.bell).toEqual({ by: 'loom', won: 1 });
     expect(applyBell(save, { fellTo: 'voidheart' })).toMatchObject({ back: null, from: 'Madame Loom' });
     expect(save.bell).toEqual({ by: 'voidheart', won: 1 });
+    // A run that was left open: by the time the Warden loses it, the Void Heart has long had it off him at cards.
+    expect(applyBell(save, { bellBack: 'warden' })).toEqual({ back: 'The Warden', taken: null, from: null });
+    expect(save.bell).toEqual({ by: null, won: 2 });
+    expect(applyBell(save, { bellBack: 'warden' })).toBeNull();
   });
 
   it('counts on a Coffee Break, but not in the Daily or with other house rules', () => {
@@ -163,7 +167,7 @@ describe('who has the bell', () => {
     expect(applyHouse(save, run({ house: ['dark'], fellTo: 'hydra' })).bell).toBeNull();
     expect(save.bell.by).toBeNull();
     expect(applyHouse(save, run({ house: ['coffee'], fellTo: 'hydra' })).bell!.taken).toBe('The Hydra');
-    expect(applyHouse(save, run({ house: ['coffee'], bellBack: true })).rewards).toContainEqual({ label: 'The bell is home', amount: BELL_CORES });
+    expect(applyHouse(save, run({ house: ['coffee'], bellBack: 'hydra' })).rewards).toContainEqual({ label: 'The bell is home', amount: BELL_CORES });
     expect(save.bell).toEqual({ by: null, won: 1 });
   });
 
@@ -183,7 +187,7 @@ describe('the bell on screen and in a dare', () => {
     const taken = applyBell(save, { fellTo: 'hydra' });
     expect(bellCall(save)).toBe('The Hydra has your bell');
     expect(bellResultHtml(taken, save)).toContain('at the second gate on your next run');
-    const both = applyBell(save, { bellBack: true, fellTo: 'loom' });
+    const both = applyBell(save, { bellBack: 'hydra', fellTo: 'loom' });
     expect(bellCall(save)).toBe('Madame Loom has your bell');
     expect(bellResultHtml(both, save)).toMatch(/You won it back from the Hydra.*Madame Loom took it straight back/s);
   });
@@ -203,7 +207,7 @@ describe('what a captain says with the bell on', () => {
   const facts: LaunchFacts = { ship: 'spark', mate: null, storm: 0, coop: false, daily: false, hour: 14, today: '2026-06-01' };
   const beat = (save: ReturnType<typeof defaultSave>, kind: string): void => {
     const w = Object.assign(new World(makeRunConfig({ seed: 5 })), { gameOver: true, boss: { kind, dead: false } });
-    rememberRun(save, w, false);
+    rememberRun(save, endingOf(w, false));
   };
 
   it('brings up the bell first and every other time, and only while wearing it', () => {

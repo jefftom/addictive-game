@@ -14,8 +14,24 @@ const PICKUP_SCALE = [880, 1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 263
 
 type Wave = OscillatorType;
 
+/** Both faders all the way up. Measured, not guessed: see "How loud it is" in docs/GAME_DESIGN.md. */
+const SFX_LEVEL = 0.9;
+const MUSIC_LEVEL = 1.5;
+/** How far the crowd stands back when nothing else is going on. */
+const CROWD_LEVEL = 0.6;
+
 /** Semitones of a major pentatonic scale. */
 const SHAVE_SCALE = [0, 2, 4, 7, 9] as const;
+
+/** What a fight is made of. All of it together shares one place in the mix, however much of it there is. */
+const CROWD: ReadonlySet<GameEvent['t']> = new Set(['shoot', 'enemyshoot', 'hit', 'kill', 'pickup', 'arc', 'swat', 'explode', 'blast', 'ring', 'cometkill', 'domebreak', 'needle', 'thunder', 'clang', 'swallow']);
+/** What has to be heard over it: how far the crowd steps back (1 = not at all), and for how many seconds. */
+const CUES: Partial<Record<GameEvent['t'], readonly [number, number]>> = {
+  hurt: [0.2, 0.22], shieldbreak: [0.35, 0.2], overboard: [0.15, 0.9], cooling: [0.35, 0.15], caught: [0.3, 0.5], death: [0.25, 1.2], revive: [0.3, 0.5],
+  downed: [0.2, 0.6], revived: [0.35, 0.4], laststand: [0.35, 2], dash: [0.6, 0.12], perfect: [0.35, 0.35], ult: [0.35, 0.5], ultready: [0.45, 0.35],
+  levelup: [0.4, 0.4], milestone: [0.45, 0.4], fusion: [0.25, 1], boss: [0.4, 1.6], bell: [0.3, 1.2], signal: [0.4, 0.5], heckle: [0.5, 0.4], inhale: [0.5, 1.2],
+};
+const crowded = (e: GameEvent): boolean => CROWD.has(e.t) && !(e.t === 'kill' && (e.boss || e.elite)) && !(e.t === 'pickup' && e.kind !== 'xp');
 
 /**
  * Procedural sound effects: every sound is synthesised with WebAudio, so
@@ -29,6 +45,11 @@ export class AudioEngine {
   private tapNode: MediaStreamAudioDestinationNode | null = null;
   private master!: GainNode;
   private sfx!: GainNode;
+  /** Where the sound being made goes: straight to `sfx`, or into the crowd. */
+  private to!: AudioNode;
+  private crowd!: AudioNode;
+  /** Steps back for a moment when something matters more. */
+  private aside!: GainNode;
   private musicBus!: GainNode;
   private noise!: AudioBuffer;
   private last = new Map<string, number>();
@@ -54,12 +75,33 @@ export class AudioEngine {
     comp.ratio.value = 4;
     comp.attack.value = 0.003;
     comp.release.value = 0.2;
-    comp.connect(ctx.destination);
-    this.out = comp;
+    // Whatever gets past that stops here, so that nothing crackles.
+    const wall = ctx.createDynamicsCompressor();
+    wall.threshold.value = -4;
+    wall.knee.value = 0;
+    wall.ratio.value = 20;
+    wall.attack.value = 0.001;
+    wall.release.value = 0.08;
+    comp.connect(wall);
+    wall.connect(ctx.destination);
+    this.out = wall;
     this.master = ctx.createGain();
     this.master.connect(comp);
     this.sfx = ctx.createGain();
     this.sfx.connect(this.master);
+    this.to = this.sfx;
+    // One shot is lifted by this, and a thousand are held down.
+    const press = ctx.createDynamicsCompressor();
+    press.threshold.value = -30;
+    press.knee.value = 12;
+    press.ratio.value = 8;
+    press.attack.value = 0.002;
+    press.release.value = 0.12;
+    this.crowd = press;
+    this.aside = ctx.createGain();
+    this.aside.gain.value = CROWD_LEVEL;
+    press.connect(this.aside);
+    this.aside.connect(this.sfx);
     this.musicBus = ctx.createGain();
     this.musicBus.connect(this.master);
     const len = ctx.sampleRate;
@@ -91,8 +133,21 @@ export class AudioEngine {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.volumes.master, t, 0.02);
-    this.sfx.gain.setTargetAtTime(this.volumes.sfx * 0.9, t, 0.02);
-    this.musicBus.gain.setTargetAtTime(this.volumes.music * 0.55, t, 0.02);
+    this.sfx.gain.setTargetAtTime(this.volumes.sfx * SFX_LEVEL, t, 0.02);
+    this.musicBus.gain.setTargetAtTime(this.volumes.music * MUSIC_LEVEL, t, 0.02);
+  }
+
+  private asideTo = 1;
+  private asideUntil = 0;
+
+  private stepAside(to: number, hold: number): void {
+    const t = this.ctx!.currentTime, g = this.aside.gain;
+    // A dash in the middle of a hit does not bring everybody back early.
+    this.asideTo = t < this.asideUntil ? Math.min(to, this.asideTo) : to;
+    this.asideUntil = Math.max(this.asideUntil, t + hold);
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(CROWD_LEVEL * this.asideTo, t, 0.012);
+    g.setTargetAtTime(CROWD_LEVEL, this.asideUntil, 0.14);
   }
 
   suspend(): void {
@@ -132,7 +187,7 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(vol, t + atk);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(g);
-    g.connect(this.sfx);
+    g.connect(this.to);
     osc.start(t);
     osc.stop(t + dur + 0.05);
   }
@@ -168,7 +223,7 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f);
     f.connect(g);
-    g.connect(this.sfx);
+    g.connect(this.to);
     src.start(t, Math.random() * 0.5);
     src.stop(t + dur + 0.05);
   }
@@ -176,12 +231,12 @@ export class AudioEngine {
   // ───────────── Named sounds ─────────────
 
   uiHover(): void {
-    if (this.ok('hover', 0.03)) this.tone(1800, 0.04, { type: 'triangle', vol: 0.04 });
+    if (this.ok('hover', 0.03)) this.tone(1800, 0.05, { type: 'triangle', vol: 0.08 });
   }
 
   uiClick(): void {
     if (this.ok('click', 0.03)) {
-      this.tone(1200, 0.06, { type: 'triangle', vol: 0.1, to: 1600 });
+      this.tone(1200, 0.08, { type: 'triangle', vol: 0.2, to: 1600 });
     }
   }
 
@@ -200,7 +255,7 @@ export class AudioEngine {
   }
 
   uiDeny(): void {
-    this.tone(220, 0.15, { type: 'square', vol: 0.06, to: 180 });
+    this.tone(220, 0.18, { type: 'square', vol: 0.13, to: 180 });
   }
 
   /** A place gained on the Fleet Board; brighter the first time. */
@@ -212,7 +267,7 @@ export class AudioEngine {
 
   /** A short "tick" used while results count up. */
   tick(pitch = 1): void {
-    if (this.ok('tick', 0.025)) this.tone(1400 * pitch, 0.03, { type: 'square', vol: 0.035 });
+    if (this.ok('tick', 0.025)) this.tone(1400 * pitch, 0.04, { type: 'square', vol: 0.06 });
   }
 
   pick(rarity: string): void {
@@ -235,7 +290,7 @@ export class AudioEngine {
   }
 
   countUp(pitch: number): void {
-    if (this.ok('count', 0.04)) this.tone(600 + pitch * 900, 0.05, { type: 'triangle', vol: 0.06 });
+    if (this.ok('count', 0.04)) this.tone(600 + pitch * 900, 0.06, { type: 'triangle', vol: 0.13 });
   }
 
   private partyCue(e: PartyCue, n: number): void {
@@ -402,6 +457,9 @@ export class AudioEngine {
     if (!this.ctx) return;
     this.killsThisFrame = 0;
     for (const ev of events) {
+      this.to = crowded(ev) ? this.crowd : this.sfx;
+      const cue = CUES[ev.t];
+      if (cue) this.stepAside(...cue);
       switch (ev.t) {
         case 'shoot':
           if (ev.weapon === 'pulse' && this.ok('pulse', 0.07)) this.tone(1320, 0.05, { type: 'square', vol: 0.025, to: 880 });
@@ -505,10 +563,12 @@ export class AudioEngine {
           this.tone(1568, 0.4, { type: 'sine', vol: 0.08, delay: 0.22 });
           break;
         case 'dash':
-          this.noiseBurst(0.18, { type: 'bandpass', freq: 500, to: 2600, q: 1.5, vol: 0.25 });
+          // Swells for a moment before it goes, or it would only be a tick.
+          this.noiseBurst(0.42, { type: 'bandpass', freq: 420, to: 3000, q: 1, vol: 0.42, attack: 0.05 });
+          this.tone(210, 0.2, { type: 'triangle', vol: 0.16, to: 70 });
           break;
         case 'dashready':
-          this.tone(1760, 0.06, { type: 'sine', vol: 0.05 });
+          this.tone(1760, 0.09, { type: 'sine', vol: 0.11 });
           break;
         case 'perfect':
           this.tone(1318, 0.5, { type: 'sine', vol: 0.16 });
@@ -598,7 +658,7 @@ export class AudioEngine {
           if (ev.kills >= STRIKE) [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.24, { type: 'square', vol: 0.045, delay: 0.1 + i * 0.07 }));
           break;
         case 'ultready':
-          [784, 1175, 1568].forEach((n, i) => this.tone(n, 0.35, { type: 'triangle', vol: 0.1, delay: i * 0.07 }));
+          [784, 1175, 1568].forEach((n, i) => this.tone(n, 0.4, { type: 'triangle', vol: 0.14, delay: i * 0.07 }));
           break;
         case 'ult':
           this.music?.drop();
@@ -620,12 +680,13 @@ export class AudioEngine {
           } else if (ev.id === 'timeout') this.tone(220, 0.35, { type: 'triangle', vol: 0.12, to: 880 });
           break;
         case 'hurt':
-          this.tone(140, 0.25, { type: 'sawtooth', vol: 0.22, to: 50 });
-          this.noiseBurst(0.18, { freq: 900, vol: 0.3 });
+          this.tone(150, 0.5, { type: 'sine', vol: 0.4, to: 42 });
+          this.tone(196, 0.45, { type: 'sawtooth', vol: 0.2, to: 62 });
+          this.noiseBurst(0.4, { freq: 1500, to: 200, vol: 0.32 });
           break;
         case 'shieldbreak':
-          this.tone(1200, 0.3, { type: 'triangle', vol: 0.12, to: 300 });
-          this.noiseBurst(0.2, { type: 'highpass', freq: 2000, vol: 0.12 });
+          this.tone(1200, 0.4, { type: 'triangle', vol: 0.2, to: 300 });
+          this.noiseBurst(0.3, { type: 'highpass', freq: 2000, vol: 0.18 });
           break;
         case 'combo': {
           // Three steps of the pickup scale, one higher for every tier.
@@ -637,7 +698,7 @@ export class AudioEngine {
         }
         case 'combobreak':
           if (ev.combo >= 40) this.music?.fall();
-          if (ev.combo >= 10) this.tone(440, 0.3, { type: 'triangle', vol: 0.07, to: 220 });
+          if (ev.combo >= 10) this.tone(440, 0.4, { type: 'triangle', vol: 0.16, to: 220 });
           break;
         case 'milestone':
           this.tone(220, 0.6, { type: 'sawtooth', vol: 0.08, to: 880 });
@@ -645,8 +706,8 @@ export class AudioEngine {
           break;
         case 'boss':
           for (let i = 0; i < 3; i++) {
-            this.tone(440, 0.28, { type: 'sawtooth', vol: 0.09, delay: i * 0.6 });
-            this.tone(330, 0.28, { type: 'sawtooth', vol: 0.09, delay: i * 0.6 + 0.3 });
+            this.tone(440, 0.32, { type: 'sawtooth', vol: 0.15, delay: i * 0.6 });
+            this.tone(330, 0.32, { type: 'sawtooth', vol: 0.15, delay: i * 0.6 + 0.3 });
           }
           if (ev.bell) this.toll(392, 0.07, 1.9);
           break;
@@ -751,7 +812,7 @@ export class AudioEngine {
         }
         case 'heckle':
           if (ev.sulk) [311, 294, 277, 262].forEach((n, i) => this.tone(n, i === 3 ? 0.7 : 0.26, { type: 'sawtooth', vol: 0.1, delay: i * 0.24, to: i === 3 ? 233 : n }));
-          else this.tone(150, 0.35, { type: 'sawtooth', vol: 0.12, to: 95 });
+          else this.tone(150, 0.45, { type: 'sawtooth', vol: 0.2, to: 95 });
           break;
         case 'applause':
           for (let i = 0; i < 14; i++) this.noiseBurst(0.05, { type: 'bandpass', freq: 1400 + (i % 4) * 350, q: 1.2, vol: 0.1, delay: i * 0.07 + (i % 3) * 0.018 });
@@ -777,8 +838,8 @@ export class AudioEngine {
           break;
         case 'signal':
           // Three radio pips, then the channel opens.
-          for (let i = 0; i < 3; i++) this.tone(1175, 0.06, { type: 'square', vol: 0.05, delay: i * 0.11 });
-          this.tone(1568, 0.3, { type: 'triangle', vol: 0.1, delay: 0.36 });
+          for (let i = 0; i < 3; i++) this.tone(1175, 0.08, { type: 'square', vol: 0.09, delay: i * 0.11 });
+          this.tone(1568, 0.4, { type: 'triangle', vol: 0.18, delay: 0.36 });
           break;
         case 'mate':
           // A hatch, a chord, and whatever the new friend says first.
@@ -838,5 +899,6 @@ export class AudioEngine {
           break;
       }
     }
+    this.to = this.sfx;
   }
 }

@@ -57,7 +57,7 @@ import type { GalaxyEvent } from './render/galaxy';
 import { Renderer } from './render/renderer';
 import { StoryDirector, bossIdFromName, pickBossVictoryTaunt, pickGameOverQuip, sectorInfo } from './story/director';
 import { checkLogbook, markIntroSeen, recordQuip } from './story/logbook';
-import { markTold, recall, rememberRun } from './story/memory';
+import { endingOf, markTold, recall, rememberRun } from './story/memory';
 import { StoryRunLink } from './story/runlink';
 import { MATE_STORY } from './story/mates';
 import type { BossId } from './story/script';
@@ -146,8 +146,8 @@ export class App {
   private log: RunLog | null = null;
   private moments = new MomentTape();
   private paws = new PawTracker();
-  /** The run that was left open, being put back together behind the title screen, and the climb that goes with it. */
-  private back: { run: Comeback; chase: Chase | null } | null = null;
+  /** The run that was left open, being put back together behind the title screen, with the climb and the lessons that go with it. */
+  private back: { run: Comeback; chase: Chase | null; lessons: Lessons | null } | null = null;
   /** Its captain is waiting for it. */
   private returning = false;
   /** When the run being flown was last copied to the device. */
@@ -610,7 +610,7 @@ export class App {
     this.race = ghost && new GhostRace(ghost);
     this.chase = back ? back.chase : trial ? null : this.newChase(house, daily ? info.date : null, dare, cfg.players.length);
     this.renderer.arena.chase = this.chase?.hud ?? null;
-    this.lessons = trial || squad || house.length > 0 ? null : new Lessons(this.save);
+    this.lessons = back ? back.lessons : trial || squad || house.length > 0 ? null : new Lessons(this.save);
     this.lessonT = -1;
     this.renderer.hud.bestScore = best;
     this.renderer.arena.race = this.race;
@@ -640,14 +640,17 @@ export class App {
     if (!trial) {
       const now = new Date();
       const { ship, mate, storm } = this.world.cfg;
+      // A borrowed ship has no history with this crew, and a run for fun does not use one up.
+      const memory = dare || house.length > 0 ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, bell: cfg.bell, hour: now.getHours(), today: dateKey(now) });
       this.storyLink.startRun(this.world, {
         daily,
         short: isBreak(house),
         row: cfg.rules.includes('row') || undefined,
         back: !!back,
+        overtime: this.victoryShown,
         winter: isWinter(this.save.settings, now),
-        // A borrowed ship has no history with this crew, and a run for fun does not use one up.
-        memory: back || dare || house.length > 0 ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, bell: cfg.bell, hour: now.getHours(), today: dateKey(now) }),
+        // The scene was for the launch. What the captains remember is still to come.
+        memory: memory && back ? { ...memory, scene: null } : memory,
       });
     }
     if (back) {
@@ -655,9 +658,11 @@ export class App {
       w.slowmoScale = 1;
       for (const m of missionsSatisfiedLive(this.save, this.resultOf(w))) this.announced.add(`${m.def}:${m.tier}`);
       this.ui.runGoal = back.run.run.goal as typeof this.ui.runGoal;
-      this.tutorialStage = 0;
+      // A first run may still be owed its last lesson, the ultimate.
+      this.tutorialStage = this.save.tutorialDone || w.players[0]!.run.ults > 0 ? 0 : 3;
       this.ui.tutorial(null);
       this.pause();
+      this.ui.settle();
       return;
     }
     if (trial) {
@@ -718,13 +723,21 @@ export class App {
 
   /** The title screen, with the run that was left open if there is one. */
   private title(): void {
+    if (keptRun()?.over) this.bookKept();
     const run = keptRun();
     this.returning = false;
     if (!run) this.back = null;
     else if (this.back?.run.run.log !== run.log) {
       const dare = run.dare ? decodeDare(run.dare) : null;
-      const chase = this.newChase(run.result.house ?? [], run.daily, dare, 1);
-      this.back = { run: new Comeback(run, (w) => chase?.frame(w.time, w.score, DT)), chase };
+      const house = run.result.house ?? [];
+      const chase = this.newChase(house, run.daily, dare, 1);
+      // Advice that was given is not given again.
+      const lessons = house.length > 0 ? null : new Lessons(this.save);
+      const watch = (w: World): void => {
+        chase?.frame(w.time, w.score, DT);
+        lessons?.next(w, DT);
+      };
+      this.back = { run: new Comeback(run, watch), chase, lessons };
     }
     this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable(), run);
   }
@@ -732,16 +745,21 @@ export class App {
   /** Copies the run being flown to the device. False when it is not one to keep, or there is no room for it. */
   private keep(): boolean {
     const w = this.world, log = this.log;
-    if (!w || !log || w.coop || w.trial || w.gameOver || w.director.row?.done || w.time < KEEP_FROM) return false;
-    if (this.state !== 'playing' && this.state !== 'paused' && this.state !== 'levelup' && this.state !== 'victory') return false;
+    if (!w || !log || w.coop || w.trial) return false;
+    // From the moment the ship is lost there is no way back, not even by closing the page before the results.
+    const over = w.gameOver || !!w.director.row?.done;
+    if (!over && w.time < KEEP_FROM) return false;
+    if (this.state !== 'playing' && this.state !== 'paused' && this.state !== 'levelup' && this.state !== 'victory' && this.state !== 'dying') return false;
     this.keptAt = performance.now();
     return keepRun({
-      log: log.pack(w),
+      log: over ? '' : log.pack(w),
       at: { time: w.time, level: w.level, score: w.score, ship: w.cfg.ship },
       daily: this.dailyRun ? this.dailyDate : null,
       dare: this.dare ? encodeDare(this.dare) : null,
       goal: this.ui.runGoal,
       result: this.resultOf(w),
+      ending: endingOf(w, !over && !w.victory),
+      over: over || undefined,
     });
   }
 
@@ -792,14 +810,15 @@ export class App {
     let cores: number, ships: ShipId[] = [];
     if (dare) cores = applyDare(this.save, dare, { at: r.pace ?? [], time: r.time, score: r.score }).cores;
     else {
-      const sum = this.book(r, r.victory);
+      const sum = this.book(r, r.victory || !!run.over);
+      if (!r.house) rememberRun(this.save, run.ending);
       checkLogbook(this.save);
       this.link.unlocked(sum.achievements);
       cores = sum.totalCores;
       ships = sum.unlockedShips;
     }
     writeSave(this.save);
-    this.ui.toast(`${why || `The run you left at ${formatTime(r.time)} is in the books`}: +${cores.toLocaleString('en-US')} ◈`, '✓', true);
+    this.ui.toast(`${why || `The run ${run.over ? 'that ended' : 'you left'} at ${formatTime(r.time)} is in the books`}: +${cores.toLocaleString('en-US')} ◈`, '✓', true);
     for (const id of ships) this.ui.toast(`New ship: ${SHIPS[id].name}. It is waiting in the Hangar`, '✦', true);
   }
 
@@ -1232,7 +1251,7 @@ export class App {
     const marks = this.tape.marks(result.time, w.gameOver && !result.victory);
     const left = !w.gameOver && !result.victory;
     const story = this.resultsStory(w, result.victory, left);
-    if (!result.house) rememberRun(this.save, w, left);
+    if (!result.house) rememberRun(this.save, endingOf(w, left));
     writeSave(this.save);
     this.link.unlocked(summary.achievements);
     this.link.runEnded();
@@ -1892,6 +1911,7 @@ export class App {
     if (w.gameOver) {
       this.killedBy = w.boss && !w.boss.dead ? bossIdFromName(w.boss.kind) : null;
       this.state = 'dying';
+      this.keep();
 
       this.dyingT = w.director.row?.done ? 0 : w.trial ? 1 : 1.3;
       this.input.gameActive = false;

@@ -3,6 +3,7 @@ import type { ShipId } from '../game/types';
 import type { World } from '../game/world';
 import { platform } from '../platform/platform';
 import type { SaveStorage } from '../platform/storage';
+import type { Ending } from '../story/memory';
 import { MomentTape } from './moments';
 import { PawTracker } from './paws';
 import type { RunResult } from './result';
@@ -31,8 +32,11 @@ export interface KeptRun {
   dare: string | null;
   /** The evolution pinned in the upgrade guide. */
   goal: string | null;
-  /** What it was worth when it was left. */
+  /** What it was worth when it was left, and what the crew will have to say about it. */
   result: RunResult;
+  ending: Ending;
+  /** The ship was lost, and only the results were still to come. There is nothing to carry on, just a run to book. */
+  over?: true;
 }
 
 const store = (): SaveStorage => platform().storage;
@@ -52,7 +56,7 @@ export const dropRun = (at: SaveStorage = store()): void => at.removeItem(KEEP_K
 export function keptRun(at: SaveStorage = store()): KeptRun | null {
   try {
     const run = JSON.parse(at.getItem(KEEP_KEY) ?? 'null') as KeptRun | null;
-    return run && typeof run.log === 'string' && run.at.time > 0 && Array.isArray(run.result.bossesKilled) ? run : null;
+    return run && typeof run.log === 'string' && run.at.time > 0 && Array.isArray(run.result.bossesKilled) && run.ending ? run : null;
   } catch {
     return null;
   }

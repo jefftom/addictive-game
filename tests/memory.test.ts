@@ -7,7 +7,7 @@ import { World } from '../src/game/world';
 import { defaultSave, migrate, type SaveData } from '../src/meta/save';
 import { StoryDirector, resolveSpeaker, type CommsMessage } from '../src/story/director';
 import { storyState } from '../src/story/logbook';
-import { SCENE_IDS, markTold, partsTold, recall, rememberRun, sceneLines, type LaunchFacts } from '../src/story/memory';
+import { SCENE_IDS, endingOf, markTold, partsTold, recall, rememberRun, sceneLines, type LaunchFacts } from '../src/story/memory';
 import { LOST_TO, MOMENTS, REMATCH, RETURN_TO, SERIALS, WING } from '../src/story/scenes';
 import { BOSS_IDS, STORY, type Line } from '../src/story/script';
 import { heardCount, heardHtml } from '../src/ui/heard';
@@ -188,21 +188,21 @@ describe('what is remembered of a run', () => {
     ];
     for (const [defeat, to] of cases) {
       const save = pilot();
-      rememberRun(save, finished({ defeat }), false);
+      rememberRun(save, endingOf(finished({ defeat }), false));
       expect(save.story!.last).toEqual({ end: 'lost', to, time: 200 });
     }
   });
 
   it('a capital ship that was still there takes the credit, and says so next time', () => {
     const save = pilot();
-    rememberRun(save, finished({ boss: boss('warden'), defeat: { pid: 0, cause: { kind: 'projectile' } } }), false);
+    rememberRun(save, endingOf(finished({ boss: boss('warden'), defeat: { pid: 0, cause: { kind: 'projectile' } } }), false));
     expect(save.story!.last!.to).toBe('warden');
     expect(save.story!.duels.warden).toEqual({ lost: 1, last: 'lost' });
     expect(recall(save, FACTS).captains.warden!.lines).toBe(REMATCH.warden.lost[0]);
     // Beating it changes the subject.
     const w = finished();
     w.runStats.bossesKilled.push('warden');
-    rememberRun(save, w, false);
+    rememberRun(save, endingOf(w, false));
     save.guide.seen['captain:warden'] = 1;
     expect(save.story!.duels.warden).toEqual({ lost: 1, last: 'won' });
     expect(recall(save, FACTS).captains.warden!.lines).toBe(REMATCH.warden.won[0]);
@@ -210,7 +210,7 @@ describe('what is remembered of a run', () => {
 
   it('quitting in the middle of a fight settles nothing', () => {
     const save = pilot();
-    rememberRun(save, finished({ gameOver: false, boss: boss('hydra') }), true);
+    rememberRun(save, endingOf(finished({ gameOver: false, boss: boss('hydra') }), true));
     expect(save.story!.last).toEqual({ end: 'left', to: null, time: 200 });
     expect(save.story!.duels).toEqual({});
   });
