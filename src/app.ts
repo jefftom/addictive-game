@@ -28,6 +28,7 @@ import { dailyInfo } from './meta/daily';
 import { doorOpen } from './meta/doors';
 import { isFound, mateAboard, setMate, strandedMate } from './meta/mates';
 import { missionReward, missionText, missionsSatisfiedLive, refillMissions } from './meta/missions';
+import { buyThing } from './meta/catalogue';
 import { buyModule, toggleModule } from './meta/modules';
 import { applyRun, buyUpgrade, coopBest, isShipUnlocked, unlockedShips, type RunSummary } from './meta/progression';
 import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
@@ -379,6 +380,9 @@ export class App {
         this.audio.toll(523, 0.17);
         this.haptics.feel({ deep: 0.2, fine: 0.8, ms: 160 });
       },
+      order: (id) => this.settle(buyThing(this.save, id)),
+      thing: (id) => (id === 'jukebox' ? this.audio.nextRecord() : this.audio.thing(id)),
+      quiet: () => this.audio.stopRecord(),
       sfx: {
         hover: () => this.audio.uiHover(),
         click: () => this.audio.uiClick(),

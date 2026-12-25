@@ -1,3 +1,4 @@
+import { THINGS } from './catalogue';
 import { formatTime } from '../core/math';
 import { GATEKEEPERS, VICTORY_TIME } from '../game/content/enemies';
 import { RULE } from '../game/content/rules';
@@ -105,6 +106,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'jackpot', name: 'Three of a Kind', text: 'Open a cache with three picks inside', check: (_s, r) => has(r, (x) => (x.bestHaul ?? 1) >= 3) },
   { id: 'lifeofparty', name: 'Life of the Party', text: 'Win a party night against the crew', check: (s) => s.party.wins >= 1 },
   { id: 'allrounder', name: 'All-Rounder', text: 'Win a round of every party game against the crew', check: (s) => roundsWon(s.party) >= PARTY_IDS.length, progress: (s) => [roundsWon(s.party), PARTY_IDS.length] },
+  { id: 'mailorder', name: 'Mail Order', text: 'Put something from the catalogue on the bridge', check: (s) => s.things.length >= 1 },
+  { id: 'furnished', name: 'Home Sweet Ship', text: 'Order something from every page of the catalogue', check: (s) => s.things.length >= THINGS.length, progress: (s) => [s.things.length, THINGS.length] },
   // Co-op (ids match the Steam names ACH_SQUAD / ACH_MEDIC in src/platform/achievements.ts).
   { id: 'tagteam', name: 'Same Time!', text: 'Fire two ultimates together in co-op', check: (_s, r) => has(r, (x) => (x.tags ?? 0) >= 1) },
   { id: 'squad', name: 'Squad Goals', text: 'Win a co-op run', check: (s) => s.coop.victories >= 1 },

@@ -14,51 +14,51 @@ export interface WorkshopDef {
 
 export const WORKSHOP: WorkshopDef[] = [
   {
-    id: 'hull', name: 'Reinforced Hull', icon: '▣', text: '+10 max HP', maxLevel: 5, baseCost: 35, growth: 1.6,
+    id: 'hull', name: 'Reinforced Hull', icon: '▣', text: '+10 max HP', maxLevel: 5, baseCost: 35, growth: 1.9,
     apply: (s, l) => { s.maxHp += 10 * l; },
   },
   {
-    id: 'might', name: 'Might', icon: '▲', text: '+5% damage', maxLevel: 5, baseCost: 50, growth: 1.6,
+    id: 'might', name: 'Might', icon: '▲', text: '+5% damage', maxLevel: 5, baseCost: 50, growth: 1.9,
     apply: (s, l) => { s.damage *= 1 + 0.05 * l; },
   },
   {
-    id: 'reach', name: 'Reach', icon: '∪', text: '+12% pickup radius', maxLevel: 5, baseCost: 30, growth: 1.55,
+    id: 'reach', name: 'Reach', icon: '∪', text: '+12% pickup radius', maxLevel: 5, baseCost: 30, growth: 1.9,
     apply: (s, l) => { s.magnet *= 1 + 0.12 * l; },
   },
   {
-    id: 'haste', name: 'Haste', icon: '»', text: '+4% move speed', maxLevel: 5, baseCost: 40, growth: 1.6,
+    id: 'haste', name: 'Haste', icon: '»', text: '+4% move speed', maxLevel: 5, baseCost: 40, growth: 1.9,
     apply: (s, l) => { s.speed *= 1 + 0.04 * l; },
   },
   {
-    id: 'growth', name: 'Growth', icon: '✧', text: '+6% XP', maxLevel: 5, baseCost: 50, growth: 1.6,
+    id: 'growth', name: 'Growth', icon: '✧', text: '+6% XP', maxLevel: 5, baseCost: 50, growth: 1.9,
     apply: (s, l) => { s.xpGain *= 1 + 0.06 * l; },
   },
   {
-    id: 'greed', name: 'Greed', icon: '$', text: '+10% cores from score and pickups', maxLevel: 5, baseCost: 55, growth: 1.65,
+    id: 'greed', name: 'Greed', icon: '$', text: '+10% cores from score and pickups', maxLevel: 5, baseCost: 55, growth: 1.95,
     apply: (s, l) => { s.coreGain *= 1 + 0.1 * l; },
   },
   {
-    id: 'reflex', name: 'Reflex', icon: '⚡', text: '−6% dash cooldown', maxLevel: 3, baseCost: 70, growth: 1.8,
+    id: 'reflex', name: 'Reflex', icon: '⚡', text: '−6% dash cooldown', maxLevel: 3, baseCost: 70, growth: 2.2,
     apply: (s, l) => { s.dashCooldown *= pow(0.94, l); },
   },
   {
-    id: 'recovery', name: 'Recovery', icon: '✚', text: '+0.15 HP regenerated per second', maxLevel: 3, baseCost: 85, growth: 1.8,
+    id: 'recovery', name: 'Recovery', icon: '✚', text: '+0.15 HP regenerated per second', maxLevel: 3, baseCost: 85, growth: 2.2,
     apply: (s, l) => { s.regen += 0.15 * l; },
   },
   {
-    id: 'armor', name: 'Armor', icon: '⬡', text: '+1 armor', maxLevel: 3, baseCost: 100, growth: 1.9,
+    id: 'armor', name: 'Armor', icon: '⬡', text: '+1 armor', maxLevel: 3, baseCost: 100, growth: 2.3,
     apply: (s, l) => { s.armor += l; },
   },
   {
-    id: 'reroll', name: 'Reroll', icon: '⟳', text: '+1 reroll per run', maxLevel: 3, baseCost: 70, growth: 2,
+    id: 'reroll', name: 'Reroll', icon: '⟳', text: '+1 reroll per run', maxLevel: 3, baseCost: 70, growth: 2.4,
     apply: (s, l) => { s.rerolls += l; },
   },
   {
-    id: 'airlock', name: 'Airlock', icon: '⏏', text: '+1 card to jettison per run', maxLevel: 2, baseCost: 90, growth: 2,
+    id: 'airlock', name: 'Airlock', icon: '⏏', text: '+1 card to jettison per run', maxLevel: 2, baseCost: 90, growth: 2.4,
     apply: (s, l) => { s.jettisons += l; },
   },
   {
-    id: 'revival', name: 'Revival', icon: '❤', text: '+1 revive per run', maxLevel: 1, baseCost: 600, growth: 1,
+    id: 'revival', name: 'Revival', icon: '❤', text: '+1 revive per run', maxLevel: 1, baseCost: 1200, growth: 1,
     apply: (s, l) => { s.revives += l; },
   },
 ];

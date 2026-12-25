@@ -67,7 +67,7 @@ export const boardPlace = (score: number): number => RIVALS.length + 1 - passedB
 export const nextRival = (score: number): Rival | null => RIVALS[passedBy(score)] ?? null;
 
 /** Cores for passing rival number `i` for the first time. */
-export const rivalCores = (i: number): number => 20 + i * 10;
+export const rivalCores = (i: number): number => 10 + i * 5;
 
 export function normalizeBoard(raw: unknown, save: Pick<SaveData, 'stats' | 'coop'>): BoardState {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof BoardState, unknown>>;

@@ -23,7 +23,7 @@ import { doorNews, doorOpen, type DoorId } from '../meta/doors';
 import { GUIDE, guideFound } from '../meta/guide';
 import { missionDef, missionReward, missionText } from '../meta/missions';
 import { PAWS, pawsFound } from '../meta/paws';
-import { affordableUpgrades, coopBest, isShipUnlocked, knownShips, nextCost, nextWorkshopGoal, offersHelp, workshopLevel, type RunSummary } from '../meta/progression';
+import { affordableUpgrades, coopBest, isShipUnlocked, knownShips, nextCost, nextWorkshopGoal, offersHelp, outfitted, workshopLevel, type RunSummary } from '../meta/progression';
 import { fittedUlt, paintOf, wornPaint } from '../meta/mastery';
 import type { PaintId } from '../meta/paint';
 import { TRAILS, rankXpNeeded } from '../meta/rank';
@@ -40,6 +40,9 @@ import { logbookFraction, logbookHint, logbookView, markLogSeen, unseenLogCount 
 import { BOSS_IDS, STORY, type BossId, type CharacterDef, type LogbookEntry } from '../story/script';
 import { awayHtml, bridgeHtml, emptySpotHtml, lineHtml, trophyNote, trophyUnlocks } from './bridge';
 import { TROPHY_KINDS, trophiesWon } from '../meta/bridge';
+import { THINGS, type ThingId } from '../meta/catalogue';
+import { WISHES } from '../story/catalogue';
+import { burst, catalogueHtml } from './catalogue';
 import { KEEP_FROM, type KeptRun } from '../meta/keep';
 import { BELL_RUNG, CAT_PETTED, FRIDGE_EMPTY, TROPHIES } from '../story/bridge';
 import { bellCall, bellResultHtml } from './bell';
@@ -234,6 +237,12 @@ export interface UiCallbacks {
   pet(): void;
   /** Somebody rang the bell. */
   ring(): void;
+  /** Orders something for the bridge. */
+  order(id: ThingId): boolean;
+  /** Somebody touched one of the things on the bridge. Returns the name of the song, if that is what it did. */
+  thing(id: ThingId): string | null;
+  /** The bridge is left: the jukebox stops. */
+  quiet(): void;
   sfx: {
     hover(): void;
     click(): void;
@@ -338,6 +347,7 @@ export class UI {
   // ───────────────────────── plumbing ─────────────────────────
 
   private show(id: ScreenId | 'hud'): void {
+    if (this.current === 'log' && id !== 'log') this.cb.quiet();
     for (const [sid, s] of this.screens) s.hidden = sid !== id;
     if (this.current !== id) this.shownAt = performance.now();
     this.current = id;
@@ -1170,8 +1180,8 @@ export class UI {
 
   // ───────────────────────── Workshop ─────────────────────────
 
-  /** `focus`: the button to land on after a purchase. */
-  showWorkshop(save: SaveData, focus?: string): void {
+  /** `focus`: the button to land on after a purchase. `bought`: what has just been ordered for the bridge. */
+  showWorkshop(save: SaveData, focus?: string, bought: ThingId | null = null): void {
     const s = this.screen('workshop');
     const y = focus ? s.scrollTop : 0;
     s.className = 'screen scrim-heavy';
@@ -1190,14 +1200,16 @@ export class UI {
     }).join('');
     const goal = nextWorkshopGoal(save);
     // Whatever can still be bought comes first.
-    const sold = WORKSHOP.every((def) => nextCost(save, def) === null);
+    const sold = WORKSHOP.every((def) => nextCost(save, def) === null), done = outfitted(save);
     s.innerHTML = `<div class="sub">
       <div class="sub-head"><div><div class="eyebrow">Permanent upgrades</div><h2>Workshop</h2></div>
         <div style="display:flex;gap:12px;align-items:center"><span class="cores" style="font-size:22px">${formatNumber(save.cores)}</span><button class="btn btn-sm" data-act="back">Back <span class="key">ESC</span></button></div></div>
       ${goal ? `<p class="dim">Next goal: <b>${esc(goal.def.name)}</b>, ${formatNumber(goal.missing)} more cores.</p>` : ''}
+      ${done ? catalogueHtml(save, bought) : ''}
       ${sold ? modulesHtml(save) : ''}
       <div class="grid-cards">${cards}</div>
       ${sold ? '' : modulesHtml(save)}
+      ${done ? '' : catalogueHtml(save, bought)}
     </div>`;
     this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
     s.querySelectorAll<HTMLElement>('[data-module]').forEach((b) =>
@@ -1223,10 +1235,22 @@ export class UI {
         }
       }),
     );
+    this.bind(s, '[data-order]', (b) => {
+      const id = b.dataset.order as ThingId;
+      if (this.cb.order(id)) {
+        this.cb.sfx.buy();
+        this.showWorkshop(save, '.page-news [data-act="bridge"]', id);
+      } else {
+        this.cb.sfx.deny();
+      }
+    });
+    this.bind(s, '[data-act="bridge"]', () => this.showLog(save, { tab: 'bridge', focus: `[data-thing="${bought}"]` }));
     this.renderTopbar(save);
     this.show('workshop');
     this.focusFirst('workshop', focus);
-    s.scrollTop = y;
+    // Coming from the bridge it opens on the catalogue; after a purchase it stays where it was.
+    if (focus === '.pages .btn') s.querySelector('.pages')?.scrollIntoView({ block: 'start' });
+    else s.scrollTop = y;
   }
 
   // ───────────────────────── Records ─────────────────────────
@@ -2411,6 +2435,16 @@ export class UI {
     this.bind(s, '[data-act="fridge"]', () => {
       if (cards > 0) this.showLog(save, { tab: 'fridge', focus: '[data-pinned="0"]' });
       else says.innerHTML = lineHtml(FRIDGE_EMPTY, save);
+    });
+    this.bind(s, '[data-act="catalogue"]', () => this.showWorkshop(save, '.pages .btn'));
+    this.bind(s, '[data-thing]', (b) => {
+      const id = b.dataset.thing as ThingId;
+      const song = this.cb.thing(id);
+      again(b, 'picked');
+      if (id === 'disco') $(s, '.bridge').classList.toggle('dancing');
+      if (id === 'cannon') burst(b, ['#ff5a72', '#ffc93c', '#7dffb2', '#7ff9ff', '#ff8fb8'], 40);
+      if (id === 'popcorn') burst(b, ['#fff6d8', '#ffe08a'], 14);
+      says.innerHTML = lineHtml(next(id, WISHES[id].lines), save, THINGS.find((t) => t.id === id)!.name, song ? `Now playing: ${song}.` : '');
     });
     this.bind(s, '[data-trophy]', (b) => {
       const kind = b.dataset.trophy as BossId;

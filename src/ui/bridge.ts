@@ -11,6 +11,7 @@ import { BRIDGE_QUIET, TROPHIES, type BridgeLine } from '../story/bridge';
 import { resolveSpeaker } from '../story/director';
 import type { BossId } from '../story/script';
 import { BELL_ICON, gateOf } from './bell';
+import { deckHtml, windowThings } from './catalogue';
 import { esc, portrait } from './dom';
 
 const svg = (body: string, box = '0 0 64 64'): string => `<svg viewBox="${box}" aria-hidden="true">${body}</svg>`;
@@ -73,10 +74,12 @@ export function bridgeHtml(save: SaveData, cards: readonly Pinned[], visit: numb
     <div class="bridge-window sector${windowSector(save)}">
       <i class="far"></i><i class="world"></i>
       ${mates.map((id, i) => `<span class="visitor" data-mate-art="${id}" style="left:${4 + i * 11.5}%;top:${VISIT[i % VISIT.length]}%;--n:${i}"></span>`).join('')}
+      ${windowThings(save)}
       <button class="bridge-cat" data-act="stroke" aria-label="Biscuit, asleep on the window sill">${CAT}</button>
     </div>
     <button class="bridge-bell${away ? ' away' : ''}" data-act="ring" aria-label="${away ? 'An empty hook with a note on it' : "The ship's bell"}"><i class="hook"></i>${away ? '<span class="note">BACK SOON</span>' : BELL_ICON}</button>
     <button class="bridge-fridge" data-act="fridge" aria-label="${cards.length > 0 ? `The BIG fridge, ${cards.length} of ${FRIDGE_ROOM} postcards` : 'The BIG fridge, nothing on it'}">${cards.slice(0, 3).map((c, i) => `<img src="${esc(c.img)}" alt="" style="--n:${i}" />`).join('')}</button>
+    ${deckHtml(save)}
     <div class="bridge-shelf" role="group" aria-label="${trophiesWon(save)} of ${TROPHY_KINDS.length} trophies">${TROPHY_KINDS.map((k) => spot(save, k)).join('')}</div>
     <div class="bridge-says" aria-live="polite">${lineHtml(BRIDGE_QUIET[visit % BRIDGE_QUIET.length]!, save)}</div>
   </div>`;

@@ -133,8 +133,8 @@ earns *Good Catch*.
 
 | System            | Fills up from                    | Pays out                                   |
 | ----------------- | -------------------------------- | ------------------------------------------ |
-| **Cores**         | score, bosses, missions, streak  | Workshop upgrades (permanent stat boosts), then ship modules |
-| **Rank**          | every run's score + time         | new weapons/relics into the pool, cores    |
+| **Cores**         | score, bosses, missions, streak  | Workshop upgrades (permanent stat boosts), then ship modules, then things for the bridge |
+| **Rank**          | every run's score + time         | new weapons/relics into the pool, cores, pages of the catalogue |
 | **Missions** (3)  | specific goals, tiered           | cores; replaced with harder ones           |
 | **Achievements**  | milestones                       | unlock new ships                           |
 | **Storm Levels**  | winning at the highest open one  | the next level, score and cores, ship marks |
@@ -344,9 +344,32 @@ The first tab of the Ship's Log is a place rather than a list (`src/ui/bridge.ts
 - **The window** shows the furthest sector a captain let the ship into, with every rescued wingmate outside.
 - **The bell** rings, unless a captain has it: then the hook has a note on it. **The fridge** has the last postcards on it and
   opens. **The cat** can be stroked, and that counts towards the paw print about it.
+- **The deck** is where things from [the catalogue](#the-everything-catalogue) stand, next to the catalogue itself.
 - The results say when something is new on the shelf or moves to a better stand, with a button that goes there.
 - Captains beaten on a Coffee Break count here and in the Field Guide. Other house rules, Trials and the Row do not.
 - The log opens on the bridge unless there is an entry nobody has read yet.
+
+### The Everything Catalogue
+
+What cores are for once the ship has everything (`src/meta/catalogue.ts`, lines in `src/story/catalogue.ts`, markup in
+`src/ui/catalogue.ts`). Eighteen things for the bridge, a page each, sold at the end of the Workshop.
+
+- **Somebody has been asking for each of them**, and says so on the page: Gauge wants a plastic plant that does not need her,
+  Biscuit has already sat on the bigger box, and Facetius wants his organ back. When it arrives they say thank you, and *Go and
+  look* leads to it. It stands on the deck or hangs in the window, and answers to a touch with a sound, a movement and one of
+  three lines. The jukebox plays the game's eight songs by name, the mirror ball turns the lights on, the cannon is full of paper.
+- **Nothing in it makes anybody stronger**, and the page says so. Nothing is random, runs out or goes away, and there is no
+  other way to pay than with cores from flying.
+- **A page opens at a rank** (2 to 22), so ranks past 12, where the weapons and trails end, still bring something. Each costs more
+  than the last (150 to 30,000 cores), about as fast as the income of a pilot climbing the Storm Levels grows.
+- The *Workshop* badge and the "to go" line on the results count things for the bridge only once everything else is bought.
+
+**What cores buy, measured.** A bot with human reflexes (0.3 s late, five decisions a second, getting better) flew a new save for
+fifty runs, always on the highest open Storm Level. Before, its first run paid for nineteen upgrades at once, the Workshop, all modules
+and the top Storm Level were done after thirteen runs or two hours, and by the fifth hour 70,000 cores lay about with nothing to
+buy. So the later levels of an upgrade cost more (×1.9 to ×2.4 a level), modules cost twice as much, score pays 0.25 instead of 0.35 a
+root point, and a place on the Fleet Board half of what it did. Now a first run buys six to fourteen, the Workshop is full after about ten
+runs, the last module comes after about 25, and the catalogue is not finished after fifty: something to buy after most runs, all the way.
 
 ### Dares
 
@@ -850,25 +873,25 @@ takes (7 without one), and a new pilot 0–5 of 20 (3 without one). Rush Hour an
 
 ### 5.9 Modules
 
-The Workshop costs 7,099 cores in all, which a strong pilot earns in six runs. After that cores buy **modules**
+The Workshop costs 11,239 cores in all, which a strong pilot earns in about ten runs. After that cores buy **modules**
 (`content/modules.ts`, `meta/modules.ts`): parts from Gasket's back room that change how a run is flown instead of
 only making it easier. The first bay opens at rank 5, the second at rank 9. A module is bought once, fits in any
 bay, and applies to every pilot in normal and co-op runs. The Daily Run and Trials ignore them.
 
 | Module | Cores | Gives | Takes |
 | --- | --- | --- | --- |
-| Grabby Beam | 600 | shards come from twice as far | you fly 5% slower |
-| Spare Tank | 600 | one more dash | dashes refill 50% slower |
-| Glass Canopy | 900 | weapons hit 40% harder | 35% less hull |
-| Battering Ram | 900 | dashes hit three times as hard | weapons hit 10% softer |
-| Drum Machine | 1,200 | combos last 2 seconds longer | 20% less hull |
-| Salvage Licence | 1,200 | cores count 50% more | alien hulls 15% tougher |
-| Big Breakfast | 1,600 | launch with three upgrades | shards worth 15% less |
-| Loudspeaker | 1,600 | shards worth 15% more | aliens fly 15% faster |
-| Loaded Dice | 2,200 | 10% extra critical chance | no rerolls, no jettisons |
-| Stage Amp | 2,200 | ultimates charge 60% faster | weapons fire 10% slower |
-| Two Big Guns | 3,000 | weapons hit 40% harder | room for only two of them |
-| Lucky Shelf | 3,000 | launch with a cache to open | 15% less hull |
+| Grabby Beam | 1,200 | shards come from twice as far | you fly 5% slower |
+| Spare Tank | 1,200 | one more dash | dashes refill 50% slower |
+| Glass Canopy | 1,800 | weapons hit 40% harder | 35% less hull |
+| Battering Ram | 1,800 | dashes hit three times as hard | weapons hit 10% softer |
+| Drum Machine | 2,400 | combos last 2 seconds longer | 20% less hull |
+| Salvage Licence | 2,400 | cores count 50% more | alien hulls 15% tougher |
+| Big Breakfast | 3,200 | launch with three upgrades | shards worth 15% less |
+| Loudspeaker | 3,200 | shards worth 15% more | aliens fly 15% faster |
+| Loaded Dice | 4,400 | 10% extra critical chance | no rerolls, no jettisons |
+| Stage Amp | 4,400 | ultimates charge 60% faster | weapons fire 10% slower |
+| Two Big Guns | 6,000 | weapons hit 40% harder | room for only two of them |
+| Lucky Shelf | 6,000 | launch with a cache to open | 15% less hull |
 
 Percentages apply after the whole build. Bots flew each one: a strong one on Storm Level 6 wins 25–55% of its
 runs whichever it carries (36% without, 16–36 runs each), and a rank 5 pilot on a normal run 8–17 of 20 (11 without).

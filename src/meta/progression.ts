@@ -17,6 +17,7 @@ import { applyGuide, type GuideEntry } from './guide';
 import { applyMates, type MateGain } from './mates';
 import { applyRunToMissions, missionDef, missionReward, missionText, refillMissions } from './missions';
 import { MASTERY_XP, MAX_MASTERY, masteryCores, masteryFraction, masteryLevel, masteryReward } from './mastery';
+import { thingsForSale, type ThingDef } from './catalogue';
 import { modulesForSale } from './modules';
 import { STORM_RANK, rankCoreBonus, rankReward, rankXpForRun, rankXpNeeded } from './rank';
 import { isCoopResult, pilotCount, type RunResult } from './result';
@@ -74,7 +75,7 @@ export interface MasteryGain {
 
 /** Core reward for score and survival time (before collected cores, missions, etc.). */
 export function baseCores(score: number, time: number, coreGain: number): number {
-  return Math.round((Math.sqrt(Math.max(0, score)) * 0.35 + (time / 60) * 3) * coreGain);
+  return Math.round((Math.sqrt(Math.max(0, score)) * 0.25 + (time / 60) * 3) * coreGain);
 }
 
 export function isShipUnlocked(save: SaveData, id: ShipId): boolean {
@@ -352,17 +353,23 @@ export function buyUpgrade(save: SaveData, id: string): boolean {
   return true;
 }
 
+/** Everything that makes a ship better has been bought: from here on the catalogue is what cores are for. */
+export const outfitted = (save: SaveData): boolean => modulesForSale(save).length === 0 && WORKSHOP.every((d) => nextCost(save, d) === null);
+
 export function affordableUpgrades(save: SaveData): number {
+  if (outfitted(save)) return thingsForSale(save).filter((t) => t.cost <= save.cores).length;
   return WORKSHOP.filter((d) => {
     const c = nextCost(save, d);
     return c !== null && c <= save.cores;
   }).length + modulesForSale(save).filter((m) => m.cost <= save.cores).length;
 }
 
-/** The cheapest upgrade or module not yet affordable (a "next goal" for the results screen). */
-export function nextWorkshopGoal(save: SaveData): { def: WorkshopDef | ModuleDef; cost: number; missing: number } | null {
-  let best: { def: WorkshopDef | ModuleDef; cost: number; missing: number } | null = null;
-  for (const def of [...WORKSHOP, ...modulesForSale(save)]) {
+type Goal = { def: WorkshopDef | ModuleDef | ThingDef; cost: number; missing: number };
+
+/** The cheapest upgrade or module not yet affordable, or the next thing for the bridge (a "next goal" for the results screen). */
+export function nextWorkshopGoal(save: SaveData): Goal | null {
+  let best: Goal | null = null;
+  for (const def of outfitted(save) ? thingsForSale(save) : [...WORKSHOP, ...modulesForSale(save)]) {
     const cost = 'cost' in def ? def.cost : nextCost(save, def);
     if (cost === null || cost <= save.cores) continue;
     if (!best || cost < best.cost) best = { def, cost, missing: cost - save.cores };

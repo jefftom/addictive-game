@@ -8,7 +8,20 @@ import { UNVEIL } from '../game/unveil';
 import { comboTier } from '../game/combo';
 import type { World } from '../game/world';
 import { Music } from './music';
+import type { ThingId } from '../meta/catalogue';
 import { SECTOR_SONGS, type SongId } from './score';
+
+/** What is in the jukebox. */
+const RECORDS: readonly (readonly [SongId, string])[] = [
+  ['whorl', 'First Gate, Second Thoughts'],
+  ['garnet', 'Garnet, Darling'],
+  ['abyss', 'Slow Dance With a Black Hole'],
+  ['throne', 'He Is Behind the Curtain'],
+  ['gate', 'Somebody Large Is Coming'],
+  ['waltz', 'One, Two, Three, Duck'],
+  ['poem', 'Ode to Me, by F.'],
+  ['menu', 'Nearly Home'],
+];
 
 const PARTY_SONGS: Record<PartyId, SongId> = { shove: 'garnet', potato: 'waltz', crown: 'poem', shards: 'whorl', beams: 'abyss', dodge: 'gate' };
 
@@ -45,6 +58,9 @@ const crowded = (e: GameEvent): boolean => CROWD.has(e.t) && !(e.t === 'kill' &&
 export class AudioEngine {
   ctx: AudioContext | null = null;
   private left = Infinity;
+  /** The jukebox: the song it is on, and whether it is on at all. */
+  private record = -1;
+  private spinning = false;
   private out!: AudioNode;
   private tapNode: MediaStreamAudioDestinationNode | null = null;
   private master!: GainNode;
@@ -248,6 +264,62 @@ export class AudioEngine {
     this.tone(988, 0.1, { type: 'triangle', vol: 0.14 });
     this.tone(1318, 0.18, { type: 'triangle', vol: 0.14, delay: 0.07 });
     this.tone(1976, 0.3, { type: 'sine', vol: 0.1, delay: 0.14 });
+  }
+
+  /** The things on the bridge, when somebody touches them. */
+  thing(id: ThingId): null {
+    this.to = this.sfx;
+    switch (id) {
+      case 'gong':
+        for (const [f, vol, dur] of [[82, 0.3, 4], [123, 0.16, 3], [174, 0.12, 2.4], [237, 0.09, 1.8], [331, 0.05, 1.2]] as const) this.tone(f, dur, { vol, to: f * 0.985 });
+        this.noiseBurst(1.6, { type: 'bandpass', freq: 900, to: 260, q: 0.8, vol: 0.12 });
+        break;
+      case 'organ':
+        for (const f of [65, 131, 196, 233, 311, 392]) this.tone(f, 2.2, { type: 'square', vol: 0.035 });
+        break;
+      case 'cannon':
+        this.tone(130, 0.3, { type: 'sine', vol: 0.4, to: 40 });
+        this.noiseBurst(0.5, { type: 'highpass', freq: 1800, vol: 0.2 });
+        break;
+      case 'popcorn':
+        for (let i = 0; i < 9; i++) this.tone(500 + (i * 137) % 400, 0.04, { type: 'square', vol: 0.05, delay: i * 0.07 + (i % 3) * 0.02 });
+        break;
+      case 'disco':
+      case 'moon':
+        [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(f, 0.5, { vol: 0.07, delay: i * 0.09 }));
+        break;
+      case 'bath':
+        for (let i = 0; i < 5; i++) this.tone(260 + i * 60, 0.12, { vol: 0.12, to: 520 + i * 90, delay: i * 0.1 });
+        break;
+      case 'eyes':
+        this.tone(880, 0.12, { type: 'triangle', vol: 0.12 });
+        this.tone(1175, 0.16, { type: 'triangle', vol: 0.12, delay: 0.13 });
+        break;
+      case 'mug':
+      case 'statue':
+      case 'telescope':
+        this.toll(id === 'statue' ? 330 : 1320, 0.06);
+        break;
+      default:
+        this.tone(240, 0.09, { type: 'triangle', vol: 0.16, to: 170 });
+        this.noiseBurst(0.07, { freq: 900, to: 200, vol: 0.1 });
+    }
+    return null;
+  }
+
+  /** The jukebox on the bridge: the next song, and what it is called. */
+  nextRecord(): string {
+    this.record = (this.record + 1) % RECORDS.length;
+    const [song, name] = RECORDS[this.record]!;
+    this.spinning = true;
+    this.music?.follow({ song, tier: 4, hurt: false }, 0.4);
+    return name;
+  }
+
+  stopRecord(): void {
+    if (this.spinning) this.music?.start('menu');
+    this.spinning = false;
+    this.record = -1;
   }
 
   /** A camera: the blind opens, and closes. */

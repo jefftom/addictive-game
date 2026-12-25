@@ -16,12 +16,17 @@ test('the first captain is explained once, clear of the touch buttons', async ({
     });
     expect(box.y + box.height).toBeLessThanOrEqual(ult);
   }
-  // Mission toasts wait until the line is gone.
-  await page.evaluate(() => (window as unknown as { shardstorm: { ui: { toast(text: string): void } } }).shardstorm.ui.toast('Held back'));
-  await expect(page.locator('#toasts')).not.toContainText('Held back');
-  // A level-up covers the line for a moment without ending it, so ask the line itself.
-  await expect.poll(() => line.evaluate((e) => (e as HTMLElement).hidden), { timeout: 30_000 }).toBe(true);
-  await expect(page.locator('#toasts')).toContainText('Held back');
+  // Mission toasts wait until the line is gone. They come and go, so note whether it was when this one appears.
+  await page.evaluate(() => {
+    const seen = window as unknown as { heldBack?: string; shardstorm: { ui: { toast(text: string): void } } };
+    const toasts = document.getElementById('toasts')!, said = document.getElementById('tutorial')!;
+    // A level-up covers the line for a moment without ending it, so ask the line itself.
+    new MutationObserver(() => {
+      if (toasts.textContent!.includes('Held back')) seen.heldBack ??= said.hidden ? 'after the line' : 'too early';
+    }).observe(toasts, { childList: true, subtree: true });
+    seen.shardstorm.ui.toast('Held back');
+  });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { heldBack?: string }).heldBack), { timeout: 40_000 }).toBe('after the line');
 });
 
 test('news in flight comes two at a time, clear of the ship, and none of it is lost', async ({ page }) => {

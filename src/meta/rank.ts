@@ -1,3 +1,4 @@
+import { THINGS } from './catalogue';
 import type { TrailId } from './save';
 
 /** Rank XP needed to go from `rank` to `rank + 1`. */
@@ -16,6 +17,12 @@ export function rankCoreBonus(rank: number): number {
 
 /** What reaching `rank` unlocks (shown on rank-up). */
 export function rankReward(rank: number): string {
+  // Below that a new weapon is news enough.
+  const page = rank < 10 ? undefined : THINGS.find((t) => t.rank === rank);
+  return `${unlockText(rank)}${page ? `, and a new page in the catalogue: ${page.name}` : ''}`;
+}
+
+function unlockText(rank: number): string {
   switch (rank) {
     case 2:
       return 'Seeker Swarm joins the upgrade pool, and you can jettison one card a run';

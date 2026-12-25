@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const SAVE = {
-  version: 2, rank: 9, cores: 2000, ship: 'spark', tutorialDone: true, story: { introSeen: true },
+  version: 2, rank: 9, cores: 4000, ship: 'spark', tutorialDone: true, story: { introSeen: true },
   stats: { runs: 12, bestScore: 5000, bestTime: 400, bestCombo: 160 },
   modules: { owned: ['tank'], fitted: ['tank'] },
 };
@@ -25,7 +25,7 @@ test('a module is bought, fitted, swapped and flown', async ({ page }) => {
 
   // Too dear: nothing happens. Affordable: paid for and fitted at once, with the list left where it was.
   await card('guns').click();
-  await expect(card('guns')).toContainText('3,000');
+  await expect(card('guns')).toContainText('6,000');
   await card('ram').click();
   await expect(card('ram')).toContainText('Fitted');
   await expect(card('ram')).toBeInViewport();
@@ -38,7 +38,7 @@ test('a module is bought, fitted, swapped and flown', async ({ page }) => {
   await expect(shop.locator('.mod-bay.on')).toHaveText([/Battering Ram/, /Grabby Beam/]);
   await page.reload();
   const saved = await page.evaluate(() => (window as unknown as { shardstorm: Game }).shardstorm.save);
-  expect(saved.cores).toBe(500);
+  expect(saved.cores).toBe(1000);
   expect(saved.modules).toEqual({ owned: ['tank', 'ram', 'grabby'], fitted: ['ram', 'grabby'] });
 
   await page.locator('#screen-title [data-act="play"]').click();

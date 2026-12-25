@@ -14,6 +14,7 @@ import { normalizeGhosts, type GhostState } from './ghosts';
 import { normalizeHouse, type HouseState } from './house';
 import { defaultParty, normalizeParty, type PartyState } from './party';
 import { normalizeMates, type MateState } from './mates';
+import { normalizeThings, type ThingId } from './catalogue';
 import { normalizeModules, type ModuleState } from './modules';
 import { PAINT_IDS, type PaintId } from './paint';
 import { STORM_RANK, TRAILS } from './rank';
@@ -247,6 +248,8 @@ export interface SaveData {
   guide: GuideState;
   trials: TrialRecords;
   modules: ModuleState;
+  /** What has been ordered for the bridge. */
+  things: ThingId[];
   mates: MateState;
   board: BoardState;
   /** The ship's bell, and who has it. */
@@ -335,6 +338,7 @@ export function defaultSave(): SaveData {
     guide: { seen: {}, paid: 0 },
     trials: {},
     modules: { owned: [], fitted: [] },
+    things: [],
     mates: { flown: {}, aboard: null },
     board: { best: 0, paid: 0 },
     bell: { by: null, won: 0 },
@@ -442,6 +446,7 @@ export function migrate(raw: unknown): SaveData {
   out.guide = normalizeGuide(r.guide, out);
   out.trials = normalizeTrials(r.trials);
   out.modules = normalizeModules(r.modules, out.rank);
+  out.things = normalizeThings(r.things);
   out.mates = normalizeMates(r.mates);
   out.board = normalizeBoard(r.board, out);
   out.bell = normalizeBell(r.bell);

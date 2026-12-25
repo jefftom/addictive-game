@@ -408,6 +408,20 @@
       "hidden": false
     },
     {
+      "id": "mailorder",
+      "apiName": "ACH_MAILORDER",
+      "displayName": "Mail Order",
+      "description": "Put something from the catalogue on the bridge",
+      "hidden": false
+    },
+    {
+      "id": "furnished",
+      "apiName": "ACH_FURNISHED",
+      "displayName": "Home Sweet Ship",
+      "description": "Order something from every page of the catalogue",
+      "hidden": false
+    },
+    {
       "id": "tagteam",
       "apiName": "ACH_TAGTEAM",
       "displayName": "Same Time!",

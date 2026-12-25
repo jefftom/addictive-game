@@ -117,7 +117,7 @@ describe('module bays', () => {
     expect(affordableUpgrades(s)).toBe(before - 1);
     s.workshop = Object.fromEntries(['hull', 'might', 'reach', 'haste', 'growth', 'greed', 'reflex', 'recovery', 'armor', 'reroll', 'airlock', 'revival'].map((id) => [id, 9]));
     s.cores = 500;
-    expect(nextWorkshopGoal(s)).toMatchObject({ def: { id: 'grabby' }, missing: 100 });
+    expect(nextWorkshopGoal(s)).toMatchObject({ def: { id: 'grabby' }, missing: MODULES.grabby.cost - 500 });
   });
 
   it('old and damaged saves load', () => {

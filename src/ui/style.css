@@ -5355,8 +5355,8 @@ button.mate-seat.on:focus-visible {
 .bridge {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 176px;
-  grid-template-rows: auto auto auto;
-  grid-template-areas: "window bell" "window fridge" "shelf shelf" "says says";
+  position: relative;
+  grid-template-areas: "window bell" "window fridge" "deck deck" "says says" "shelf shelf";
   gap: 14px;
   padding: 14px;
   border: 1px solid var(--line);
@@ -5662,7 +5662,7 @@ button.mate-seat.on:focus-visible {
 @media (max-width: 640px) {
   .bridge {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "window window" "bell fridge" "says says" "shelf shelf";
+    grid-template-areas: "window window" "bell fridge" "says says" "deck deck" "shelf shelf";
     gap: 12px;
     padding: 10px;
   }
@@ -5679,6 +5679,148 @@ button.mate-seat.on:focus-visible {
   .visitor,
   .bridge-cat .tail,
   .trophy-art .pendulum { animation: none; }
+}
+
+/* ───────── The Everything Catalogue: pages in the Workshop, things on the bridge ───────── */
+
+.bridge-deck {
+  grid-area: deck;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 6px;
+  padding: 0 6px;
+  border-bottom: 5px solid #2f2b5c;
+}
+
+.thing,
+.thing-art {
+  display: grid;
+  place-items: end center;
+  width: 84px;
+}
+
+.thing svg,
+.thing-art svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: visible;
+  fill: color-mix(in srgb, var(--oc) 24%, #0b0922);
+  stroke: var(--oc);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--oc) 45%, transparent));
+}
+
+:is(.thing, .thing-art) .thin { fill: none; stroke-width: 1.6; opacity: 0.75; }
+:is(.thing, .thing-art) .line { fill: none; }
+:is(.thing, .thing-art) .hi { stroke: #fff3c4; fill: none; }
+:is(.thing, .thing-art) .hi.fill { fill: #fff3c4; }
+:is(.thing, .thing-art) .white { fill: #f4f1ff; stroke: #c9c3ee; }
+:is(.thing, .thing-art) .pot { fill: color-mix(in srgb, var(--oc) 10%, #2a1f3a); }
+:is(.thing, .thing-art) .fur { fill: #3b2413; stroke: #d98a3d; }
+:is(.thing, .thing-art) .eye { fill: #ffe08a; stroke: none; }
+:is(.thing, .thing-art) .pupils circle { fill: #14112b; stroke: none; }
+:is(.thing, .thing-art) .wheel { fill: #14112b; }
+
+.thing.picked svg { animation: picked 0.45s ease-out; }
+.t-mug .steam { animation: steam 3s ease-in-out infinite alternate; }
+.t-lava .blobs circle { animation: blob 7s ease-in-out infinite alternate; }
+.t-lava .blobs circle:nth-child(2) { animation-duration: 9s; animation-delay: -4s; }
+.t-lava .blobs circle:nth-child(3) { animation-duration: 6s; animation-delay: -2s; }
+.t-box .ears { transform: translateY(16px); transition: transform 0.25s; }
+.t-box:is(:hover, :focus-visible, .picked) .ears { transform: none; }
+.t-eyes:is(:hover, :focus-visible) .pupils { transform: translateY(-8px); }
+.t-eyes.picked .pupils { animation: roll 0.9s ease-in-out; }
+.t-hammock .sway { transform-origin: 32px 16px; animation: tick 3.6s ease-in-out infinite alternate; animation-name: sway; }
+.t-gong.picked .plate { transform-origin: 32px 12px; animation: sway 0.16s ease-in-out 8 alternate; }
+.t-jukebox.picked .record { transform-origin: 32px 28px; animation: spin 1.6s linear 3; }
+
+@keyframes steam { from { opacity: 0.3; transform: translateY(2px); } to { opacity: 0.9; transform: translateY(-2px); } }
+@keyframes blob { from { transform: translateY(3px); } to { transform: translateY(-13px); } }
+@keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes roll { 25% { transform: translate(6px, -6px); } 50% { transform: translate(0, -11px); } 75% { transform: translate(-6px, -6px); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.bridge .magazine { --oc: #8fb8ff; margin-left: auto; }
+.magazine span { padding: 3px 0 5px; font: 700 13px/1.1 var(--font-body); color: var(--text); text-align: center; }
+
+.bridge .bridge-window .thing { position: absolute; z-index: 1; }
+.bridge-window .t-disco { top: 0; left: 44%; width: 74px; }
+.bridge-window .t-moon { width: 62px; top: 14%; left: 8%; animation: orbit 46s ease-in-out infinite alternate; }
+
+@keyframes orbit { from { transform: translate(0, 0); } to { transform: translate(460%, 34%); } }
+
+/* The mirror ball is going round: spots of light over everything. */
+.bridge.dancing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 79, 210, 0.4), transparent 24px), radial-gradient(circle at 34% 62%, rgba(127, 249, 255, 0.4), transparent 20px),
+    radial-gradient(circle at 58% 26%, rgba(255, 201, 60, 0.4), transparent 22px), radial-gradient(circle at 82% 70%, rgba(125, 255, 178, 0.4), transparent 26px);
+  background-size: 340px 260px;
+  animation: dance 12s linear infinite;
+}
+
+@keyframes dance { to { background-position: 680px 260px; } }
+
+.bit {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 20%;
+  width: 8px;
+  height: 6px;
+  pointer-events: none;
+  animation: bit var(--t) cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}
+
+@keyframes bit {
+  45% { opacity: 1; transform: translate(calc(var(--x) * 0.7), var(--y)) rotate(calc(var(--r) * 0.6)); }
+  100% { opacity: 0; transform: translate(var(--x), 60px) rotate(var(--r)); }
+}
+
+.pages { display: grid; gap: 12px; margin: 26px 0; scroll-margin-top: 70px; }
+.page-card { display: flex; flex-direction: column; gap: 10px; }
+.page-top { display: flex; align-items: center; gap: 14px; }
+.page-top .thing-art { flex: none; width: 72px; }
+.page-top h3 { margin: 2px 0 0; }
+.page-wish { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.4; }
+.page-wish p { margin: 0; }
+.page-wish .who { color: var(--cc); font-weight: 700; }
+.page-card .btn { margin-top: auto; }
+
+.page-news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: rgba(255, 201, 60, 0.1);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+
+.page-news > div { flex: 1 1 260px; }
+.page-news p { margin: 3px 0 0; }
+.page-news b { color: var(--gold); }
+.page-news .who { color: var(--cc); font-weight: 700; }
+
+@media (max-width: 640px) {
+  .bridge-deck { padding: 0; gap: 8px 4px; }
+  .bridge-deck .thing { width: calc(20% - 4px); }
+  .bridge-deck .magazine { width: 76px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thing *,
+  .bridge-window .t-moon,
+  .bridge.dancing::after { animation: none !important; }
+  .bit { display: none; }
 }
 
 /* ───────── Lantern Week: lights along the top, a hat for everybody ───────── */
