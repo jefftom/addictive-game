@@ -44,7 +44,8 @@ import { GhostRace, GhostTape, dailyPace, ghostFlies, trialGhost } from './meta/
 import { PAW, PAWS, PawTracker, findPaw, pawsFound, type PawId } from './meta/paws';
 import { PLAYER_COLORS } from './game/content/coop';
 import { Reel, ReelPlayer } from './meta/reel';
-import { clearFridge } from './meta/fridge';
+import { forgetBefore, packCaptain, setAside, type Captain } from './meta/copy';
+import { clearFridge, fillFridge, fridge } from './meta/fridge';
 import { Comeback, KEEP_EVERY, KEEP_FROM, dropRun, keepRun, keptRun } from './meta/keep';
 import { pictureOrder, postcardLines } from './meta/postcard';
 import { SquadTape, squadAwards } from './meta/awards';
@@ -363,6 +364,7 @@ export class App {
         clearSave();
         clearFridge();
         dropRun();
+        forgetBefore();
         this.back = null;
         this.save = defaultSave();
         refillMissions(this.save, this.metaRng);
@@ -370,6 +372,8 @@ export class App {
         this.applySettings(this.save.settings);
         this.toTitle();
       },
+      captainOut: () => saveFile(new Blob([packCaptain({ save: this.save, cards: fridge() })], { type: 'text/plain' }), `shardstorm-captain-rank-${this.save.rank}`),
+      captainIn: (captain, sure) => this.changeCaptain(captain, sure),
       toTitle: () => this.toTitle(),
       finishLater: () => this.finishLater(),
       carryOn: (go) => this.carryOn(go),
@@ -759,6 +763,29 @@ export class App {
       this.back = { run: new Comeback(run, watch), chase, lessons };
     }
     this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable(), run);
+  }
+
+  /**
+   * Somebody else takes the chair, out of a file or back from before. Whoever sat in it is set aside; when
+   * there is no room for them, nothing happens and this is false, unless the player is `sure`.
+   */
+  private changeCaptain({ save, cards }: Captain, sure: boolean): boolean {
+    this.bookKept();
+    if (!setAside({ save: this.save, cards: fridge() })) {
+      if (!sure) return false;
+      forgetBefore();
+    }
+    // How loud and how bright it is belongs to the device; what they wear comes along.
+    save.settings = { ...this.save.settings, trail: save.settings.trail, crown: save.settings.crown, assist: save.settings.assist };
+    this.save = save;
+    refillMissions(this.save, this.metaRng);
+    fillFridge(cards);
+    writeSave(this.save);
+    this.applySettings(this.save.settings);
+    this.toTitle();
+    this.audio.fanfare();
+    this.ui.toast(`Welcome aboard, captain. Rank ${save.rank}, ${save.stats.runs} ${save.stats.runs === 1 ? 'run' : 'runs'}`, '★', true);
+    return true;
   }
 
   /** Copies the run being flown to the device. False when it is not one to keep, or there is no room for it. */

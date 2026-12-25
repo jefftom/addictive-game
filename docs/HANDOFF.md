@@ -35,6 +35,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Smooth motion: pictures between two ticks, for fast screens and slow motion | `game/between.ts`, `advance` and `paint` in `app.ts` |
 | Big moments: an evolution or fusion, a captain's entrance, a cache turning its cards over, the light at 10:00 | `game/unveil.ts`, `render/unveilfx.ts`; `game/dawn.ts`, `render/dawnfx.ts`; `ENTRANCE` in `content/enemies.ts`, `render/entrance.ts`; `opening` in `ui/ui.ts` |
 | Finish later: a solo run that is left, or closed by the phone, carries on from the same moment | `game/replay.ts`, `meta/keep.ts` |
+| Your captain in a file: a copy of all progress to keep or to take to another device, and a swap back | `meta/copy.ts`, `captainRow` in `ui/ui.ts` |
 | Highlights: the run's best moments, replayed from its recording, and as a video file | `game/replay.ts`, `meta/moments.ts`, `meta/reel.ts`, `ui/reel.ts`, `ui/clip.ts` |
 | Postcards of a run's best moment, and the fridge in the Ship's Log that keeps them | `ui/postcard.ts`, `meta/postcard.ts`, `story/postcards.ts`, `meta/fridge.ts`, `photo` in `meta/reel.ts` |
 | Vibration on phones and gamepads | `core/haptics.ts`, `outlet` in `core/input.ts` |

@@ -48,6 +48,12 @@ export function pin(card: Pinned, at: SaveStorage = store()): boolean {
   return false;
 }
 
+/** Puts a whole door up, of a captain who came from somewhere else. */
+export function fillFridge(cards: readonly Pinned[], at: SaveStorage = store()): void {
+  hang(cards.filter(fine).slice(0, FRIDGE_ROOM), at);
+  if (!(at.kept?.(FRIDGE_KEY) ?? true)) clearFridge(at);
+}
+
 export function unpin(i: number, at: SaveStorage = store()): void {
   hang(fridge(at).filter((_, n) => n !== i), at);
 }

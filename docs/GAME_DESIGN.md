@@ -325,6 +325,21 @@ crew says hello.
   and never drops a card itself: when it is full, the player picks which one comes down. The pictures stay on the device, next to the save
   and not in it (`meta/fridge.ts`), so they do not travel with a cloud save. Resetting progress clears them.
 
+### Your captain in a file
+
+Progress lives on one device, and clearing a browser's data would take months of it away. **Settings → Your captain** saves a copy
+of everything, the fridge included, as a small text file, and brings one in on another device (`src/meta/copy.ts`,
+`e2e/copy.spec.ts`). There is no account and nothing is uploaded.
+
+- **Nobody is lost by accident.** Bringing one in shows both captains (rank, runs, best) before anything happens. Whoever makes way is
+  set aside on the device and comes back with *Swap back*, as often as wanted. Where there is no room to keep both, the game says
+  so first and offers to save a copy. A run left open with *Finish later* is booked to its own captain.
+- **What travels:** everything earned, the postcards, the trail, the crown and the Helping hand. Volume, graphics, shaking and
+  flashing stay with the device.
+- **Files come from anywhere.** A damaged or foreign file is refused, as is one from a newer version of the game. Text loses anything
+  that could be markup, and numbers that are not numbers go back to what a new captain has. It is not protected against
+  somebody who wants to cheat: nothing here is compared with other people.
+
 ### The ship's bell
 
 A captain who brings the ship down keeps its bell (`src/meta/bell.ts`), and is sure to be at their gate on the next

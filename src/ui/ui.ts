@@ -55,6 +55,7 @@ import { dareEndHtml, dareHtml, daresHtml } from './dares';
 import { paintReel, paintReelBox, reelBoxHtml, reelHtml } from './reel';
 import { pictureOf, saveFile } from './clip';
 import { photoHtml, postcardHtml, type Postcard } from './postcard';
+import { unpackCaptain, whoWasBefore, type Captain } from '../meta/copy';
 import { FRIDGE_ROOM, fridge, pin, unpin } from '../meta/fridge';
 import { fridgeHtml, pinnedHtml } from './fridge';
 import type { Moment } from '../meta/moments';
@@ -229,6 +230,10 @@ export interface UiCallbacks {
   setPaint(ship: ShipId, paint: PaintId): void;
   settingsChanged(s: Settings): void;
   resetSave(): void;
+  /** The captain as a file, and one out of a file. */
+  captainOut(): Promise<'shared' | 'saved' | 'cancelled'>;
+  /** False when the captain who makes way cannot be kept here; `sure` goes ahead all the same. */
+  captainIn(captain: Captain, sure: boolean): boolean;
   toTitle(): void;
   pause(): void;
   /** Story state in the save changed (log, intro or transmission): persist it. */
@@ -1356,7 +1361,8 @@ export class UI {
         ${save.achievements.facetius ? toggle('crown', 'The crown', 'He would like you to wear it', st.crown) : ''}
         ${
           from === 'title'
-            ? `<div class="setting"><label>Reset progress<small>Erases cores, upgrades, ranks and records</small></label><div class="confirm-row" id="reset-row"><button class="btn btn-sm btn-rose" data-act="reset">Reset…</button></div></div>`
+            ? `<div class="setting" id="captain-row"></div>
+              <div class="setting"><label>Reset progress<small>Erases cores, upgrades, ranks and records</small></label><div class="confirm-row" id="reset-row"><button class="btn btn-sm btn-rose" data-act="reset">Reset…</button></div></div>`
             : ''
         }
       </div>
@@ -1396,8 +1402,53 @@ export class UI {
         resetRow.querySelector<HTMLElement>('[data-act="cancel"]')?.focus();
       });
     }
+    if (from === 'title') this.captainRow(save);
     this.show('settings');
     this.focusFirst('settings');
+  }
+
+  private copyButton(row: HTMLElement): void {
+    this.bind(row, '[data-act="copy"]', (b) => {
+      void this.cb.captainOut().then((how) => { if (how !== 'cancelled') b.textContent = 'Copy saved'; });
+    });
+  }
+
+  /** Settings: a copy of the captain to keep, and the way in for one from another device. */
+  private captainRow(save: SaveData, guest: Captain | null = null, full = false): void {
+    const row = $(this.screen('settings'), '#captain-row');
+    const who = ({ rank, stats }: SaveData): string => `rank ${rank}, ${stats.runs} ${stats.runs === 1 ? 'run' : 'runs'}, best ${formatNumber(stats.bestScore)}`;
+    if (guest) {
+      row.innerHTML = full
+        ? `<label>There is no room here to keep both<small>Making way: ${who(save)}. Without a copy, that captain is gone for good</small></label>
+          <div class="confirm-row"><button class="btn btn-sm" data-act="copy">Save a copy</button><button class="btn btn-sm btn-rose" data-act="hand-over">Hand over</button><button class="btn btn-sm" data-act="stay">Stay</button></div>`
+        : `<label>Hand over the chair?<small>Coming aboard: ${who(guest.save)}<br />Making way: ${who(save)}. You can swap back here</small></label>
+          <div class="confirm-row"><button class="btn btn-sm btn-gold" data-act="hand-over">Hand over</button><button class="btn btn-sm" data-act="stay">Stay</button></div>`;
+      this.copyButton(row);
+      this.bind(row, '[data-act="hand-over"]', () => {
+        if (!this.cb.captainIn(guest, full)) this.captainRow(save, guest, true);
+      });
+      this.bind(row, '[data-act="stay"]', () => {
+        this.captainRow(save);
+        $(row, '[data-act="bring"]').focus();
+      });
+      $(row, '[data-act="stay"]').focus();
+      return;
+    }
+    const before = whoWasBefore();
+    row.innerHTML = `<label>Your captain<small>${this.desktop ? 'Everything you have earned' : 'Everything you have earned is kept in this browser and nowhere else'}. Save a copy to be safe, or to take to another device</small></label>
+      <div class="confirm-row"><button class="btn btn-sm" data-act="copy">Save a copy</button><button class="btn btn-sm" data-act="bring">Bring one in</button>${before ? '<button class="btn btn-sm" data-act="before">Swap back</button>' : ''}<input type="file" accept=".txt,.json,text/plain" hidden /></div>`;
+    const file = $(row, 'input') as HTMLInputElement;
+    this.copyButton(row);
+    this.bind(row, '[data-act="bring"]', () => file.click());
+    if (before) this.bind(row, '[data-act="before"]', () => this.captainRow(save, before));
+    file.addEventListener('change', () => {
+      void file.files?.[0]?.text().then((text) => {
+        const guest = unpackCaptain(text);
+        file.value = '';
+        if (typeof guest !== 'string') this.captainRow(save, guest);
+        else this.toast(guest === 'newer' ? 'That captain flew a newer version of the game.' : 'There is no captain in that file, or it was damaged on the way.', '✕');
+      });
+    });
   }
 
   /** The window went in or out of fullscreen (Settings toggle, F11, Alt+Enter): keep the toggle in step. */

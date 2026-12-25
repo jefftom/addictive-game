@@ -114,9 +114,9 @@ export function pictureOf(data: string): Blob {
   return new Blob([Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), (c) => c.charCodeAt(0))], { type: 'image/jpeg' });
 }
 
-const ENDINGS: Record<string, string> = { 'video/mp4': 'mp4', 'image/jpeg': 'jpg' };
+const ENDINGS: Record<string, string> = { 'video/mp4': 'mp4', 'image/jpeg': 'jpg', 'text/plain': 'txt' };
 
-/** Hands a video or a picture over: the share sheet on phones, a download everywhere else. */
+/** Hands a video, a picture or a captain over: the share sheet on phones, a download everywhere else. */
 export async function saveFile(blob: Blob, name: string): Promise<'shared' | 'saved' | 'cancelled'> {
   const file = new File([blob], `${name}.${ENDINGS[blob.type] ?? 'webm'}`, { type: blob.type });
   if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
