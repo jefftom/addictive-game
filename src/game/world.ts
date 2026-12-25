@@ -27,6 +27,7 @@ import {
 } from './content/coop';
 import { BELL_RINGS_IN, BOSS_ARMOUR, BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enemies';
 import { Comets } from './comets';
+import { Parades } from './parade';
 import { MODULES } from './content/modules';
 import { REFIT } from './content/refits';
 import { ROW, RULE, paceOf } from './content/rules';
@@ -126,6 +127,8 @@ export interface RunStats {
   sulks: number;
   /** Comets thrown, the most hits in a row on one, and the most one destroyed. */
   comets: number;
+  /** Parades destroyed whole, in time. */
+  parades: number;
   bestVolley: number;
   /** Most aliens flattened by one throw of the wrecking ball. */
   bestThrow: number;
@@ -270,6 +273,7 @@ export class World {
   readonly routes: Routes;
   /** Old ice drifting by, for dashing into (its own seeded stream). */
   readonly comets: Comets;
+  readonly parades: Parades;
   readonly tag = new TagTeam();
   /** What the sector's own sky brings (its own seeded stream). */
   readonly weather: Weather;
@@ -328,6 +332,7 @@ export class World {
     couriers: 0,
     sulks: 0,
     comets: 0,
+    parades: 0,
     bestVolley: 0,
     bestThrow: 0,
     catches: 0,
@@ -370,6 +375,7 @@ export class World {
     this.routes = new Routes(root.fork(6), cfg.routes, cfg.modules);
     this.comets = new Comets(root.fork(7), cfg.rules.includes('comets'), this.pace);
     this.weather = new Weather(root.fork(8), cfg.rules.includes('front'));
+    this.parades = new Parades(root.fork(11), !cfg.trial && !cfg.party && !this.director.row);
     this.icy = cfg.rules.includes('ice');
     this.popping = cfg.rules.includes('popcorn');
     this.mounts = Math.min(MAX_WEAPONS, ...cfg.modules.map((id) => MODULES[id].mounts ?? MAX_WEAPONS));
@@ -722,6 +728,7 @@ export class World {
     if (!this.trial) {
       if (!dawning) {
         this.director.update(this, dt);
+        this.parades.update(this);
         if (!this.director.row) this.signals.update(this, dt);
         this.routes.update(this, dt);
       }
@@ -1330,6 +1337,7 @@ export class World {
       heat: 0,
       mate: -1,
       poem: null,
+      parade: 0,
     };
     this.enemies.push(e);
     if (isBoss) {
@@ -1426,6 +1434,7 @@ export class World {
     this.addScore(points);
 
     this.dropXp(e.x, e.y, e.xp);
+    if (e.parade > 0) this.parades.fell(this, e, owner);
 
     if (e.boss) {
       this.runStats.bossesKilled.push(e.kind);

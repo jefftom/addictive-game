@@ -183,6 +183,7 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   route: { priority: R, chance: 1, cooldown: 0 },
   sulk: { priority: R, chance: 1, cooldown: 6 },
   strike: { priority: R, chance: 0.6, cooldown: 120, banter: true },
+  parade: { priority: R, chance: 0.35, cooldown: 120, banter: true },
   volley: { priority: R, chance: 1, cooldown: 90, banter: true },
   paw: { priority: R, chance: 1, cooldown: 0 },
   wx_gas: { priority: R, chance: 1, cooldown: 600 },
@@ -557,6 +558,9 @@ export class StoryDirector {
       case 'cometend':
         if (ev.n >= 3) this.bark('volley', ctx);
         else if (ev.kills >= STRIKE) this.bark('strike', ctx);
+        break;
+      case 'parade':
+        this.bark('parade', ctx);
         break;
       case 'weather':
         this.bark(`wx_${ev.id}`, ctx);

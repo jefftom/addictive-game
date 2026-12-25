@@ -764,6 +764,10 @@ export class AudioEngine {
         case 'thrown':
           if (ev.n >= BALL.full) [523, 659, 784].forEach((f, i) => this.tone(f * (ev.n >= BALL.full * 2 ? 1.5 : 1), 0.18, { type: 'square', vol: 0.045, delay: i * 0.06 }));
           break;
+        case 'parade':
+          // The parade's own march, played back at them.
+          ([[784, 0], [784, 0.09], [784, 0.18], [1047, 0.27], [1319, 0.42]] as const).forEach(([f, delay]) => this.tone(f, 0.16, { type: 'square', vol: 0.045, delay }));
+          break;
         case 'cometend':
           if (ev.kills >= STRIKE) [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.24, { type: 'square', vol: 0.045, delay: 0.1 + i * 0.07 }));
           break;

@@ -43,6 +43,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Paw prints: nine riddles, and the secret sixth ship they unlock (nine lives, the Red Dot) | `meta/paws.ts`, `ui/paws.ts`, `render/pawfx.ts`, `carton` in `content/ships.ts` |
 | Local weather past the first gate: gas to light, sinkholes, lightning to catch | `content/weather.ts`, `game/weather.ts`, `render/weatherfx.ts` |
 | Stray comets: dash into one to bowl it through the swarm, volley it off a captain | `content/comets.ts`, `game/comets.ts`, `render/cometfx.ts` |
+| Parades: the first aliens of a run arrive in step, with a bonus for a whole one | `game/parade.ts`, `inStep` in `game/enemyai.ts` |
 | Close shaves: near misses charge the ultimate and hold the combo | `SHAVE` in `game/content/ults.ts`, `closeShave` in `game/world.ts` |
 | Dares: a run as a message, flown by a friend in the same ship and storm | `meta/dare.ts`, `meta/darecode.ts`, `ui/dares.ts` |
 | Co-op awards: one per captain on the results screen | `meta/awards.ts`, `ui/awards.ts` |

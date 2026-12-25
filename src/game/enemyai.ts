@@ -7,6 +7,7 @@ import { TARGET_HYSTERESIS } from './content/coop';
 import { REFIT } from './content/refits';
 import { COURIER } from './content/signals';
 import { specialistBeams, updateNeedler, updateParasol, updatePopper, updateTether } from './specialists';
+import { PARADE, inStep } from './parade';
 import type { Enemy, Player } from './types';
 import { READING, reading, updateFacetius } from './facetius';
 import { loomBeams, updateLoom, updateMagpie, updateMetronome } from './understudies';
@@ -85,6 +86,7 @@ export function updateEnemies(world: World, dt: number): void {
       const sp = world.spawnPoint(60);
       e.x = sp.x;
       e.y = sp.y;
+      if (e.parade > 0) e.state = 0;
       e.kx = 0;
       e.ky = 0;
       if (coop) {
@@ -97,9 +99,15 @@ export function updateEnemies(world: World, dt: number): void {
       d = hypot(dx, dy) || 1;
     }
 
+    const marching = inStep(e, d);
+    if (marching) {
+      dx += e.aimX;
+      dy += e.aimY;
+      d = hypot(dx, dy) || 1;
+    }
     const ux = dx / d;
     const uy = dy / d;
-    let speed = e.speed * slow * (e.spawnT > 0 ? 0.3 : 1);
+    let speed = e.speed * slow * (e.spawnT > 0 ? 0.3 : 1) * (marching ? PARADE.hurry : 1);
     if (commanders.length > 0 && inCommand(commanders, e)) speed *= COMMANDER.speed;
     if (hushed && !e.boss) speed *= READING.hush;
     if (e.chillT > 0) {

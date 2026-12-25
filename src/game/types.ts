@@ -210,7 +210,12 @@ export interface Enemy {
   mate: number;
   /** Overlord Facetius: the poem he is reading, or read last. */
   poem: Poem | null;
+  /** The parade this alien came with (parade.ts), 0 for everyone else. */
+  parade: number;
 }
+
+/** What a parade looks like. */
+export type ShapeId = 'arrow' | 'line' | 'smile' | 'heart' | 'ring';
 
 /** A reading by Overlord Facetius (facetius.ts). Everything on screen follows from the clock `t`. */
 export interface Poem {
@@ -766,6 +771,8 @@ export type GameEvent =
   /** It hit something it could not break and is on its way back to the pilot. */
   | { t: 'cometback'; x: number; y: number; n: number; pid: number }
   | { t: 'cometburst'; x: number; y: number; r: number }
+  /** All `n` of a parade were destroyed in time. */
+  | { t: 'parade'; shape: ShapeId; x: number; y: number; n: number; pid: number }
   /** The throw is over: what it destroyed, and how many hits it took. */
   | { t: 'cometend'; x: number; y: number; kills: number; n: number; pid: number }
   | { t: 'weather'; id: WeatherId; x: number; y: number }

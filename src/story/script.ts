@@ -24,7 +24,7 @@ export type BarkTrigger =
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive' | 'overboard' | 'caught'
   | 'bell' | 'idle' | 'lastcall' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
-  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'fusion' | 'tag' | 'grown' | 'thrown' | 'route' | 'sulk' | 'strike' | 'volley'
+  | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'fusion' | 'tag' | 'grown' | 'thrown' | 'route' | 'sulk' | 'strike' | 'parade' | 'volley'
   | 'paw' | 'wx_gas' | 'wx_sinkhole' | 'wx_thunder' | 'flashover' | 'charged';
 export type { ShipId };
 /** Capital ships with scripted sequences (same ids as the boss enemy kinds). */
@@ -800,6 +800,13 @@ export const STORY: StoryScript = {
       { speaker: SCI, text: 'One comet. Many regrets. None of them ours.' },
       { speaker: COM, text: 'They all fell over at once! That was very tidy of them!' },
       { speaker: V, text: 'THAT WAS AN ANTIQUE COMET! I HAD PLANS FOR THAT COMET!' },
+    ],
+    parade: [
+      { speaker: COM, text: 'They practised that! You could TELL they practised that!' },
+      { speaker: SCI, text: 'They arrived in formation. They are leaving in several.' },
+      { speaker: AI, text: 'Alien marching band: disbanded! Choreography: 3/10!' },
+      { speaker: ENG, text: 'All of them! In one go! Oh, that is SATISFYING!' },
+      { speaker: V, text: 'WE REHEARSED THAT ALL WEEK! THERE WERE GOING TO BE FLAGS!' },
     ],
     volley: [
       { speaker: ENG, text: "It's coming back! Hit it again! Hit it aga— HA! Love this game!" },

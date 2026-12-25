@@ -8,7 +8,7 @@ import { PARTY, POTATO } from '../game/content/party';
 import { BALL, SHIPS, livesLeft } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
-import type { EnemyKind, GameEvent } from '../game/types';
+import type { EnemyKind, GameEvent, ShapeId } from '../game/types';
 import { PAW_BLAST, ultReady } from '../game/ultimates';
 import { UNVEIL } from '../game/unveil';
 import type { World } from '../game/world';
@@ -59,6 +59,10 @@ import { GHOST_COLOR, GhostFx } from './ghostfx';
 import { ENGINE_COLOR, OverboardFx } from './overboardfx';
 import { HAZARD, PartyFx, type PartyEvent } from './partyfx';
 import { drawPartyHud, drawTableHud, forBoth, partyLayout, type PartyTable } from './partyhud';
+
+/** What to say when a whole parade is gone. */
+const PARADED: Record<ShapeId, string> = { arrow: 'POINT TAKEN', line: 'END OF THE LINE', smile: 'WIPED THAT SMILE OFF', heart: 'HEARTBREAKER', ring: 'RING CLEANING' };
+const PARADE_COLOR = '#ffd98a';
 
 /** What to call a wrecking ball at each of its sizes (`BALL.steps`). */
 const GERALD = ['GERALD IS GROWING', 'BIG GERALD', 'HUGE GERALD', 'COLOSSAL GERALD'];
@@ -792,6 +796,11 @@ export class Renderer {
             this.texts.add(ev.x, ev.y - ballRadius(at(ev.pid)) - 16, `FLATTENED ×${ev.n}`, SHIPS.tug.color, Math.min(24, 13 + ev.n * 0.5), 1, true);
             P.ring(at(ev.pid).x, at(ev.pid).y, 26, SHIPS.tug.color, 24);
           }
+          break;
+        case 'parade':
+          this.callouts.add(PARADED[ev.shape], PARADE_COLOR, 0.8, coop ? `Whole parade: ${ev.n} · P${ev.pid + 1}` : `Whole parade: all ${ev.n} of them`, 1.4);
+          P.ring(ev.x, ev.y, 34, PARADE_COLOR, 26);
+          P.burst(ev.x, ev.y, PARADE_COLOR, 22, 420, 0.6, 3);
           break;
         case 'cometend':
           if (ev.kills >= STRIKE) this.callouts.add(`${ev.kills >= STRIKE * 2.5 ? 'PERFECT GAME' : 'STRIKE'} · ${ev.kills}`, COMET_COLORS[1], 0.85, coop ? `${ev.kills} with one comet · P${ev.pid + 1}` : `${ev.kills} with one comet`, 1.5);
