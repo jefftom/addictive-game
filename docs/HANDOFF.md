@@ -43,7 +43,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Paw prints: nine riddles, and the secret sixth ship they unlock (nine lives, the Red Dot) | `meta/paws.ts`, `ui/paws.ts`, `render/pawfx.ts`, `carton` in `content/ships.ts` |
 | Local weather past the first gate: gas to light, sinkholes, lightning to catch | `content/weather.ts`, `game/weather.ts`, `render/weatherfx.ts` |
 | Stray comets: dash into one to bowl it through the swarm, volley it off a captain | `content/comets.ts`, `game/comets.ts`, `render/cometfx.ts` |
-| Parades: the first aliens of a run arrive in step, with a bonus for a whole one | `game/parade.ts`, `inStep` in `game/enemyai.ts` |
+| Parades: the first aliens of a run arrive in step, with a bonus for a whole one | `game/parade.ts`, `inStep` and `leaving` in `game/enemyai.ts` |
 | Close shaves: near misses charge the ultimate and hold the combo | `SHAVE` in `game/content/ults.ts`, `closeShave` in `game/world.ts` |
 | Dares: a run as a message, flown by a friend in the same ship and storm | `meta/dare.ts`, `meta/darecode.ts`, `ui/dares.ts` |
 | Co-op awards: one per captain on the results screen | `meta/awards.ts`, `ui/awards.ts` |
@@ -312,7 +312,7 @@ failures are preserved and the original strict tests remain unchanged.
 
 ## 5. Store assets and docs — complete 2026-10-11
 
-- **Steam store assets:** `npm run store:assets` generates 22 native-size files with dimension and local-request checks. Capsules/library art, nine gameplay screenshots, two icons and event images are available in `store-assets/`; the transparent logo was checked. Optional achievement icons and the trailer remain outside this checkpoint. The generated app icon passed isolated ICO/ICNS conversion and Windows packaging; adopting it remains an owner choice.
+- **Steam store assets:** `npm run store:assets` generates 22 native-size files with dimension and local-request checks. Capsules/library art, nine gameplay screenshots, two icons and event images are available in `store-assets/`; the transparent logo was checked. Optional achievement icons remain outside this checkpoint. `npm run store:trailer` makes the trailer (docs/STEAM.md §5). The generated app icon passed isolated ICO/ICNS conversion and Windows packaging; adopting it remains an owner choice.
 - **Docs:** README, design, agent commands, Steam guide and verification records now describe the implemented behavior and measured results. Generated images are ignored by Git and shared in local archives.
 
 ## Known issues and owner acceptance

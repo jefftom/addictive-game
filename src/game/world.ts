@@ -728,7 +728,6 @@ export class World {
     if (!this.trial) {
       if (!dawning) {
         this.director.update(this, dt);
-        this.parades.update(this);
         if (!this.director.row) this.signals.update(this, dt);
         this.routes.update(this, dt);
       }

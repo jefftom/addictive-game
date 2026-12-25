@@ -7,7 +7,7 @@ import { TARGET_HYSTERESIS } from './content/coop';
 import { REFIT } from './content/refits';
 import { COURIER } from './content/signals';
 import { specialistBeams, updateNeedler, updateParasol, updatePopper, updateTether } from './specialists';
-import { PARADE, inStep } from './parade';
+import { PARADE, inStep, leaving } from './parade';
 import type { Enemy, Player } from './types';
 import { READING, reading, updateFacetius } from './facetius';
 import { loomBeams, updateLoom, updateMagpie, updateMetronome } from './understudies';
@@ -59,7 +59,8 @@ export function beamsOf(world: World, e: Enemy): Beam[] {
 export function updateEnemies(world: World, dt: number): void {
   // Chrono Field is team-wide (does not stack).
   const slow = world.teamHasRelic('chrono') ? 0.88 : 1;
-  const farLimit = Math.max(world.effHalfW(), world.effHalfH()) * 1.5 + 350;
+  const edge = Math.max(world.effHalfW(), world.effHalfH());
+  const farLimit = edge * 1.5 + 350;
   const decay = exp(-KNOCK_DECAY * dt);
   const coop = world.coop;
   const center = world.teamCenter();
@@ -82,6 +83,11 @@ export function updateEnemies(world: World, dt: number): void {
 
     // Enemies left far behind the team view are recycled ahead of the team.
     const far = coop ? hypot(e.x - cx, e.y - cy) : d;
+    const off = leaving(e);
+    if (off && far > edge + 120) {
+      e.dead = true;
+      continue;
+    }
     if (!e.boss && e.kind !== 'courier' && far > farLimit) {
       const sp = world.spawnPoint(60);
       e.x = sp.x;
@@ -105,9 +111,9 @@ export function updateEnemies(world: World, dt: number): void {
       dy += e.aimY;
       d = hypot(dx, dy) || 1;
     }
-    const ux = dx / d;
-    const uy = dy / d;
-    let speed = e.speed * slow * (e.spawnT > 0 ? 0.3 : 1) * (marching ? PARADE.hurry : 1);
+    const ux = (off ? -dx : dx) / d;
+    const uy = (off ? -dy : dy) / d;
+    let speed = e.speed * slow * (e.spawnT > 0 ? 0.3 : 1) * (marching ? PARADE.hurry : off ? PARADE.leave : 1);
     if (commanders.length > 0 && inCommand(commanders, e)) speed *= COMMANDER.speed;
     if (hushed && !e.boss) speed *= READING.hush;
     if (e.chillT > 0) {

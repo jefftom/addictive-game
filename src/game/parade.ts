@@ -8,22 +8,21 @@ export const PARADE = {
   /** On the run's clock. The first surge comes at 0:40 of the storm, and from there on there is enough to shoot at. */
   at: [7, 15, 23, 31],
   before: 38,
-  /** This many may be left of one when the next sets off. */
-  rest: 3,
   /** Between two of them, and beyond the edge of the view. */
   gap: 44,
   beyond: 90,
   /** They hurry while they are in step, and break up this close to a pilot. */
   hurry: 1.5,
   break: 230,
-  /** Seconds to get them all, counted from their arrival. */
+  /** Seconds to get them all, counted from their arrival. Then they march off again, this much faster than they fly. */
   time: 15,
+  leave: 4.5,
   /** Of the XP to the next level, and score for each of them. */
   xp: 0.25,
   score: 40,
 } as const;
 
-const MARCHING = 1;
+const MARCHING = 1, LEAVING = 2;
 
 /** Places on the grid, x to the right and y down. `turns`: the top leads the way in; the others stay upright, to be seen. */
 export const SHAPES: Record<ShapeId, { turns: boolean; at: readonly (readonly [number, number])[] }> = {
@@ -43,7 +42,8 @@ interface Squad {
 
 /**
  * The aliens arrive in step: a few drifters in a shape, before the storm gets going. Whoever destroys all of one gets a
- * bonus; ignoring them costs nothing. They run on their own seeded stream.
+ * bonus; ignoring them costs nothing. They run on their own seeded stream and to the clock, so that everybody who flies
+ * the same seed meets the same ones.
  */
 export class Parades {
   private readonly shapes: ShapeId[];
@@ -56,9 +56,12 @@ export class Parades {
   }
 
   update(world: World): void {
+    // A pilot who cannot cope with one is not left with all of them.
+    while (this.squads.length > 0 && world.time > this.squads[0]!.until) {
+      const { id } = this.squads.shift()!;
+      for (const e of world.enemies) if (e.parade === id) e.state = LEAVING;
+    }
     if (!this.on || this.n >= PARADE.at.length || world.time < PARADE.at[this.n]! || world.age > PARADE.before) return;
-    // The next one waits until the last is mostly dealt with.
-    if (this.squads.some((s) => s.left > PARADE.rest)) return;
     const shape = this.shapes[this.n++]!;
     // A squad gets one from either side.
     const a = this.rng.next() * TAU;
@@ -95,7 +98,6 @@ export class Parades {
     const squad = this.squads[i];
     if (!squad || --squad.left > 0) return;
     this.squads.splice(i, 1);
-    if (world.time > squad.until) return;
     const n = SHAPES[squad.shape].at.length;
     world.runStats.parades++;
     world.addScore(Math.round(PARADE.score * n * world.scoreMult()));
@@ -110,3 +112,6 @@ export function inStep(e: Enemy, d: number): boolean {
   if (d < PARADE.break) e.state = 0;
   return e.state === MARCHING;
 }
+
+/** Nobody got them all in time, and the parade is over. */
+export const leaving = (e: Enemy): boolean => e.parade > 0 && e.state === LEAVING;

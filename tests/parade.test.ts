@@ -69,15 +69,27 @@ describe('parades', () => {
     expect(w.score - score).toBeGreaterThan(PARADE.score * n);
 
     const slow = start();
-    fly(slow, PARADE.at[0] + PARADE.time + 1);
-    expect(wipe(slow)).toEqual([]);
+    fly(slow, PARADE.at[0] + PARADE.time + 0.5);
+    const late = marching(slow).filter((e) => e.parade === 1);
+    expect(late.length).toBeGreaterThan(3);
+    for (const e of late) slow.killEnemy(e);
     expect(slow.runStats.parades).toBe(0);
   });
 
-  it('wait for the last one to be dealt with, and stop when the storm gets going', () => {
+  it('march off when nobody gets them all, so that they never pile up', () => {
     const w = start();
-    fly(w, PARADE.at[1] + 2);
-    expect(new Set(marching(w).map((e) => e.parade)).size).toBe(1);
+    let most = 0;
+    for (let t = 1; t < 50; t++) {
+      fly(w, t);
+      most = Math.max(most, new Set(marching(w).map((e) => e.parade)).size);
+    }
+    // The last one has just set off when the one before the last turns round.
+    expect(most).toBeLessThanOrEqual(3);
+    expect(marching(w)).toEqual([]);
+    expect(w.runStats.kills).toBe(0);
+  });
+
+  it('keep to the clock, whoever they meet, and stop when the storm gets going', () => {
     const shapes: ShapeId[] = [];
     const busy = start();
     for (const at of PARADE.at) {

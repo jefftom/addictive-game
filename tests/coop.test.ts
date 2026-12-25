@@ -40,6 +40,7 @@ function quiet(w: World): void {
   d.budget = -1e9;
   d.bossIdx = 99;
   d.nextOvertimeBoss = 1e9;
+  w.parades.update = () => {};
 }
 
 /** Ticks `n` times with per-pid inputs, returning every event emitted. */
@@ -830,6 +831,6 @@ describe('bots in co-op', () => {
     expect(r.kills).toBeGreaterThan(50);
     const solo = simulateRun({ seed: 77, rank: 1 }, 45);
     // The 45 s checkpoint of golden seed 77.
-    expect([solo.score, solo.kills, solo.level]).toEqual([2140, 85, 5]);
+    expect([solo.score, solo.kills, solo.level]).toEqual([5505, 145, 6]);
   });
 });

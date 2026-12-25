@@ -159,6 +159,7 @@ export class Director {
     const t = this.age(world.time);
     const { brisk } = world;
     const rng = world.spawnRng;
+    world.parades.update(world);
 
     // Opening wave: a loose ring just off the team so the first kills (and level-up) come fast.
     if (!this.openingDone && world.time * this.pace >= 0.6) {

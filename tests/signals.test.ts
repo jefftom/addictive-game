@@ -19,6 +19,7 @@ function quietWorld(seed = 1): World {
   d.budget = -1e9;
   d.bossIdx = 99;
   (w.signals as unknown as Record<string, unknown>).nextT = 1e9;
+  w.parades.update = () => {};
   w.players[0]!.build.weapons.length = 0;
   return w;
 }

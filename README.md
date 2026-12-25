@@ -105,6 +105,7 @@ There are also guardrails: no real money, ads, loot boxes or energy timers; stre
 | `npm run qa:phone` | Phone scene captures and submission timings in `output/playwright/phone`; optional `PHONE_BASELINE` points to an older `dist` directory |
 | `npm run perf:bench` | Three alternating runs per scenario, layer timings and heap in `qa-shots/perf.json` |
 | `npm run store:assets` | Steam capsules, gameplay screenshots and icons at native sizes in `store-assets/` |
+| `npm run store:trailer` | A 51-second trailer of real storms, with the game's own sound, as `store-assets/trailer.mp4` (needs `ffmpeg`) |
 | `npm run build` | Production build to `dist/` |
 | `npm run build:single` | Self-contained `dist-single/shardstorm.html` |
 | `npm run desktop:dev` | Build, then run the game in the Electron desktop shell |

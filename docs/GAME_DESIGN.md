@@ -134,10 +134,10 @@ earns *Good Catch*.
 seconds went by between two upgrades. So they come in **parades** (`src/game/parade.ts`): at 0:07, 0:15, 0:23 and 0:31 a few
 drifters fly in in step, as an arrow, a line, a ring, a heart or a smiling face. Each keeps to its place beside the pilot's
 course, so the shape holds until it is close. Whoever destroys all of one within 15 seconds gets a quarter of a level in shards, and
-hears about it (*WIPED THAT SMILE OFF*). The next one waits until three or fewer are left of the last, so a captain who picked
-nothing to shoot with is not swamped. Every run has another four of the five shapes; a squad gets one from either side, Trials and
+hears about it (*WIPED THAT SMILE OFF*). After that the rest march off again, so a captain who picked nothing to shoot with is
+not swamped. They keep to the clock, whoever they meet: the Daily and a dare send everybody the same ones. Every run has another four of the five shapes; a squad gets one from either side, Trials and
 Captains' Row have none, and on a Coffee Break only the first two fit in before the storm gets going. Upgrades now come at
-0:04, 0:12, 0:20, 0:27 and 0:37 instead of 0:04, 0:12, 0:26, 0:39 and 0:49.
+0:04, 0:12, 0:21, 0:27 and 0:37 instead of 0:04, 0:12, 0:26, 0:39 and 0:49.
 
 ### 3.4 Meta loop (runs → days)
 
