@@ -87,6 +87,19 @@ test('a device goes round the table: everybody flies the same storm, the last on
   expect(Object.values(save.trials ?? {}).every((t) => !(t as { runs?: number }).runs)).toBe(true);
 });
 
+test('whoever taps twice does not start the turn before the device has been handed over', async ({ page }) => {
+  await open(page);
+  // Both at once: a slow machine takes longer than that between two of its own.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('.pass-form [type="submit"]')!.click();
+    document.querySelector<HTMLElement>('#screen-pass [data-act="go"]')!.click();
+  });
+  await expect(page.locator('#screen-pass [data-act="go"]')).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.locator('#screen-pass [data-act="go"]').click();
+  await expect(page.locator('#screen-pass')).toBeHidden();
+});
+
 test('a turn can be paused but not flown twice, and it takes two presses to stop the game for everybody', async ({ page, isMobile }) => {
   await open(page);
   await page.locator('.pass-form [type="submit"]').click();

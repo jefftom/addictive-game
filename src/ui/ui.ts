@@ -1,5 +1,5 @@
 import { deviceLabels, type InputSlot, type MenuAction } from '../core/bindings';
-import { KEY_ACTIONS, KEY_ACTION_NAMES, bindable, keyName, wasd, withKey, type KeyAction } from '../core/keys';
+import { KEY_ACTIONS, KEY_ACTION_NAMES, bindable, hintKey, hintSteer, keyName, withKey, type KeyAction } from '../core/keys';
 import { formatNumber, formatTime } from '../core/math';
 import { ASSIST, PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
 import { ENEMIES, VICTORY_TIME } from '../game/content/enemies';
@@ -380,6 +380,7 @@ export class UI {
 
   private show(id: ScreenId | 'hud'): void {
     if (this.current === 'log' && id !== 'log') this.cb.quiet();
+    this.deafen();
     for (const [sid, s] of this.screens) s.hidden = sid !== id;
     if (this.current !== id) this.shownAt = performance.now();
     this.current = id;
@@ -821,7 +822,7 @@ export class UI {
           <button class="btn" data-act="settings"><span>Settings</span><span class="meta"></span></button>
           ${this.desktop ? '<button class="btn wide" data-act="quit"><span>Quit to desktop</span><span class="meta"></span></button>' : ''}
         </div>
-        <p class="hint">${touch ? 'Drag to move · tap DASH, or lift your thumb and flick, to dash · tap the gold ring for your ultimate' : esc(`${wasd()} / arrows · ${keyName(save.settings.keys.dash ?? 'Space')} to dash · ${keyName(save.settings.keys.ult ?? 'KeyQ')} for your ultimate`)}</p>
+        <p class="hint">${touch ? 'Drag to move · tap DASH, or lift your thumb and flick, to dash · tap the gold ring for your ultimate' : esc(`${hintSteer(save.settings.keys).join(' / ')} · ${hintKey(save.settings.keys, 'dash')} to dash · ${hintKey(save.settings.keys, 'ult')} for your ultimate`)}</p>
       </div>
       <div class="title-right" ${save.stats.runs > 0 ? '' : 'hidden'}>
         ${save.transmission?.unlocked ? `<button class="btn" data-act="transmission">Transmission <span class="meta">${save.transmission.solved || save.transmission.revealed ? 'READ' : 'DECODE · OPTIONAL'}</span></button>` : ''}
@@ -1073,6 +1074,8 @@ export class UI {
       }
     }));
     this.show('pass');
+    // From one hand-over to the next it stays the same screen, but whoever tapped twice is still tapping.
+    this.shownAt = performance.now();
     this.focusFirst('pass', '.btn-primary, [data-game]');
     this.announce([...s.querySelectorAll('h2, .pass-up b')].map((n) => n.textContent).join('. '));
   }
@@ -1557,7 +1560,6 @@ export class UI {
     drawKeys();
     this.bind(s, '[data-key-for]', (b) => {
       const a = b.dataset.keyFor as KeyAction;
-      drawKeys(a);
       this.hearKey(b, (code) => {
         if (code !== undefined) {
           keys = withKey(keys, a, code);
@@ -1565,6 +1567,7 @@ export class UI {
         }
         drawKeys();
       });
+      drawKeys(a);
     });
     const resetRow = s.querySelector<HTMLElement>('#reset-row');
     if (resetRow) {
@@ -1579,27 +1582,38 @@ export class UI {
     this.focusFirst('settings');
   }
 
+  /** Stops waiting for a key. */
+  private deafen: () => void = () => undefined;
+
   /**
    * Waits for the next key, which does nothing else. `null`: Backspace or Delete, take the key away. `undefined`: Esc, or
    * the captain has looked elsewhere. A key that is needed for something else is waited past.
    */
   private hearKey(at: HTMLElement, done: (code: string | null | undefined) => void): void {
+    // One at a time. Safari does not give a button the focus that it was clicked for.
+    this.deafen();
+    at.focus();
     const stop = new AbortController();
     const end = (code: string | null | undefined): void => {
       stop.abort();
+      this.deafen = () => undefined;
       done(code);
     };
+    this.deafen = () => end(undefined);
     const { signal } = stop;
+    const hush = (e: Event): void => e.preventDefault();
     window.addEventListener('keydown', (e) => {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.repeat) return;
+      // The key-up of the key that was chosen would press the button again.
+      window.addEventListener('keyup', hush, { capture: true, once: true });
       if (e.code === 'Escape') end(undefined);
       else if (e.code === 'Backspace' || e.code === 'Delete') end(null);
       else if (bindable(e.code)) end(e.code);
     }, { capture: true, signal });
-    // The key-up of a button that was pressed with Space would press it again.
-    window.addEventListener('keyup', (e) => e.preventDefault(), { capture: true, signal });
+    // And so would that of the Space it was pressed with.
+    window.addEventListener('keyup', hush, { capture: true, signal });
     at.addEventListener('blur', () => end(undefined), { signal });
   }
 
@@ -2488,9 +2502,13 @@ export class UI {
 
   // ───────────────────────── Opening crawl ─────────────────────────
 
+  /** What the briefing leads to. Changed while it plays when there is another save by now. */
+  afterCrawl: () => void = () => undefined;
+
   /** Plays the opening briefing over the attract mode; `then` runs once it closes. */
   showCrawl(then: () => void): void {
     this.crawl?.close();
+    this.afterCrawl = then;
     const s = this.screen('crawl');
     s.className = 'screen crawl-screen';
     s.innerHTML = '';
@@ -2502,7 +2520,7 @@ export class UI {
       tick: () => this.cb.sfx.tick(0.25),
       onDone: () => {
         this.crawl = null;
-        then();
+        this.afterCrawl();
       },
     });
   }

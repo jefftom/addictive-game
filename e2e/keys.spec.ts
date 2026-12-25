@@ -51,3 +51,29 @@ test('own keys steer and dash next to the usual ones, and are there again next t
   await expect.poll(async () => (await ship(page)).vx).toBeGreaterThan(50);
   await page.keyboard.up('KeyD');
 });
+
+test('one press sets one key, and nothing listens any more once the settings are closed', async ({ page }) => {
+  await skipIntro(page, 3);
+  await page.goto('/?fx=0');
+  await page.locator('#screen-title [data-act="settings"]').click();
+  const settings = page.locator('#screen-settings'), dash = settings.locator('[data-key-for="dash"]');
+  await dash.dblclick();
+  await expect(dash).toContainText('any key');
+  await page.keyboard.press('KeyQ');
+  await expect(dash).toContainText('Dash Q');
+  await page.keyboard.press('ArrowDown');
+  await expect(dash).toContainText('Dash Q');
+  await expect(dash).not.toBeFocused();
+  // Safari gives a button no focus when it is clicked, and so takes none away later.
+  await page.evaluate(() => document.addEventListener('mousedown', (e) => e.preventDefault()));
+  await dash.click();
+  await expect(dash).toContainText('any key');
+  await settings.locator('[data-act="back"]').click();
+  // The ultimate has lost its first key to the dash, so the hint names the next one.
+  await expect(page.locator('#screen-title .hint')).toContainText('Q to dash · E for your ultimate');
+  await page.locator('#screen-title [data-act="play"]').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Probe).shardstorm.state)).toBe('playing');
+  await page.keyboard.down('KeyD');
+  await expect.poll(async () => (await ship(page)).vx).toBeGreaterThan(50);
+  await page.keyboard.up('KeyD');
+});

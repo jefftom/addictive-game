@@ -2,7 +2,7 @@ import { AudioEngine } from './audio/audio';
 import { INPUT_SLOTS, deviceLabels, isPadSlot, padIndex, type InputSlot, type MenuAction } from './core/bindings';
 import { Haptics } from './core/haptics';
 import { Input } from './core/input';
-import { keyName, readLayout, wasd } from './core/keys';
+import { hintKey, hintSteer, readLayout } from './core/keys';
 import { onDash, seatAt } from './core/table';
 import { clamp, formatNumber, formatTime } from './core/math';
 import { Awake, BackGuard } from './core/phone';
@@ -51,7 +51,7 @@ import { Reel, ReelPlayer } from './meta/reel';
 import { packCaptain, type Captain } from './meta/copy';
 import { clearFridge, fillFridge, fridge } from './meta/fridge';
 import { atSeat, takeSeat } from './meta/seat';
-import { Comeback, KEEP_EVERY, KEEP_FROM, dropRun, keepRun, keptRun } from './meta/keep';
+import { Comeback, KEEP_EVERY, KEEP_FROM, dropRun, finishRun, isFinished, keepRun, keptRun } from './meta/keep';
 import { pictureOrder, postcardLines } from './meta/postcard';
 import { SquadTape, squadAwards } from './meta/awards';
 import { RunTape, markStrip, runCard, type MinuteMark } from './meta/runcard';
@@ -173,6 +173,8 @@ export class App {
   private log: RunLog | null = null;
   private moments = new MomentTape();
   private paws = new PawTracker();
+  /** The solo run being flown (src/meta/keep.ts). */
+  private runId = '';
   /** The run that was left open, being put back together behind the title screen, with the climb and the lessons that go with it. */
   private back: { run: Comeback; chase: Chase | null; lessons: Lessons | null } | null = null;
   /** Its captain is waiting for it. */
@@ -362,7 +364,7 @@ export class App {
       flyDare: (dare) => {
         const over = this.state === 'paused' && !!this.dare;
         // Starting over is not an attempt.
-        if (over) dropRun();
+        if (over) this.dropMine();
         if (over || this.state === 'title' || this.state === 'results') this.startRun(false, undefined, null, dare);
       },
       continueOvertime: () => this.continueOvertime(),
@@ -538,13 +540,15 @@ export class App {
   /** A captain's first launch: the opening briefing plays over the attract mode (replayable from the Ship's Log). */
   private briefing(then: () => void): void {
     if (this.save.story?.introSeen || this.debug.autoplay || this.debug.warp > 0) return then();
-    this.ui.showCrawl(() => {
-      markIntroSeen(this.save);
-      writeSave(this.save);
-      if (this.state !== 'title') return;
-      this.title();
-      then();
-    });
+    this.ui.showCrawl(() => this.briefed(then));
+  }
+
+  private briefed(then: () => void): void {
+    markIntroSeen(this.save);
+    writeSave(this.save);
+    if (this.state !== 'title') return;
+    this.title();
+    then();
   }
 
   start(): void {
@@ -597,7 +601,7 @@ export class App {
 
   /** What fires each pilot's ultimate, for the HUD and callouts. */
   private ultKeys(): string[] {
-    if (!this.coop) return [this.renderer.hud.touch ? 'TAP' : this.input.lastDevice === 'gamepad' ? 'Ⓨ' : keyName(this.save.settings.keys.ult ?? 'KeyQ')];
+    if (!this.coop) return [this.renderer.hud.touch ? 'TAP' : this.input.lastDevice === 'gamepad' ? 'Ⓨ' : hintKey(this.save.settings.keys, 'ult')];
     return this.coop.roster.map((r) => (r.device === 'bot' ? 'BOT' : deviceLabels(r.device, this.input.allowCtrlDash).ult));
   }
 
@@ -645,7 +649,7 @@ export class App {
   private applySettings(s: Settings): void {
     this.input.setKeys(s.keys);
     this.renderer.setLefty(s.lefty);
-    this.renderer.hud.dashKey = s.keys.dash && keyName(s.keys.dash);
+    this.renderer.hud.dashKey = hintKey(s.keys, 'dash');
     this.audio.setVolumes(s.master, s.music, s.sfx);
     this.haptics.level = s.vibration;
     this.renderer.settings = {
@@ -689,6 +693,7 @@ export class App {
     if (squad) daily = false;
     // The next solo run takes the place of the one that was left open.
     if (!back && !squad && !trial) this.bookKept();
+    this.runId = squad || trial ? '' : newId(this.metaRng);
     const debugSeed = daily ? null : this.debug.seed;
     const seed = daily ? info.seed : debugSeed ?? randomSeed();
     const pass = trial ? this.pass : null;
@@ -790,8 +795,12 @@ export class App {
       // A first run may still be owed its last lesson, the ultimate.
       this.tutorialStage = this.save.tutorialDone || w.players[0]!.run.ults > 0 ? 0 : 3;
       this.ui.tutorial(null);
+      // It goes on here and nowhere else: a tab that still holds it as it was before is told so.
+      finishRun(this.save, back.run.run.id);
+      dropRun();
       this.pause();
       this.ui.settle();
+      writeSave(this.save);
       return;
     }
     if (trial) {
@@ -806,7 +815,7 @@ export class App {
     } else if (!this.save.tutorialDone) {
       this.tutorialStage = 1;
       this.tutorialT = 0;
-      this.ui.tutorial(this.isTouch() ? 'DRAG ANYWHERE TO MOVE' : `${wasd()} OR ARROWS TO MOVE`, "Your ship's guns fire on their own");
+      this.ui.tutorial(this.isTouch() ? 'DRAG ANYWHERE TO MOVE' : `${hintSteer(this.save.settings.keys).join(' OR ').toUpperCase()} TO MOVE`, "Your ship's guns fire on their own");
     } else {
       this.tutorialStage = 0;
       this.ui.tutorial(null);
@@ -854,6 +863,7 @@ export class App {
   private title(): void {
     const by = keptRun()?.by;
     if (by && by !== this.save.captain.id) dropRun();
+    if (isFinished(this.save, keptRun()?.id)) dropRun();
     if (keptRun()?.over) this.bookKept();
     const run = keptRun();
     if (!saveKept() && !this.warned && this.save.stats.runs > 0) {
@@ -899,9 +909,18 @@ export class App {
   private catchUp(): void {
     if (!savedElsewhere()) return;
     const id = this.save.captain.id, now = loadSave(), mine = everyone(now).find((c) => c.captain.id === id);
-    if (!mine || this.state === 'title' || this.state === 'results' || this.state === 'lobby') {
+    // Everybody's points are only here, and the briefing is over by itself.
+    if (this.ui.crawlOpen || (this.pass && this.state === 'results')) {
+      this.adopt(!mine || mine === now ? now : swapChairs(now, mine));
+      if (this.ui.crawlOpen) this.ui.afterCrawl = () => this.briefed(() => {});
+      return;
+    }
+    const over = !!this.world && !!mine && isFinished(mine, this.runId);
+    if (!mine || over || this.state === 'title' || this.state === 'results' || this.state === 'lobby') {
+      const flying = over && this.state !== 'title' && this.state !== 'results';
       this.adopt(now);
       this.toTitle();
+      if (flying) this.ui.toast('That run went on in another window, or was booked there', '✓', true);
       return;
     }
     // A run goes on under whoever set out on it.
@@ -956,6 +975,8 @@ export class App {
       swapChairs(this.save, who);
     }
     this.takeOver(who);
+    // On a desktop these are Steam's as well, and it skips the ones it has.
+    this.link.unlocked(Object.keys(who.achievements).map((id) => ({ id })));
     this.audio.fanfare();
     this.ui.toast(room ? `Welcome aboard, ${nameOf(who)}` : `Welcome aboard, ${nameOf(who)}. There was no room for the postcards`, '★', true);
   }
@@ -969,7 +990,11 @@ export class App {
     if (!over && w.time < KEEP_FROM) return false;
     if (this.state !== 'playing' && this.state !== 'paused' && this.state !== 'levelup' && this.state !== 'victory' && this.state !== 'dying') return false;
     this.keptAt = performance.now();
+    // One that was flown in another tab meanwhile is not lost to this one.
+    const there = keptRun();
+    if (there && there.id !== this.runId) this.bookKept();
     return keepRun({
+      id: this.runId,
       by: this.save.captain.id,
       log: over ? '' : log.pack(w),
       at: { time: w.time, level: w.level, score: w.score, ship: w.cfg.ship },
@@ -980,6 +1005,17 @@ export class App {
       ending: endingOf(w, !over && !w.victory),
       over: over || undefined,
     });
+  }
+
+  /** Drops the copy of the run being flown, and no other. */
+  private dropMine(): void {
+    if (keptRun()?.id === this.runId) dropRun();
+  }
+
+  /** The run being flown is about to be booked. */
+  private finishMine(): void {
+    this.dropMine();
+    finishRun(this.save, this.runId);
   }
 
   private finishLater(): void {
@@ -1023,7 +1059,8 @@ export class App {
     const run = keptRun();
     this.back = null;
     dropRun();
-    if (!run) return;
+    if (!run || isFinished(this.save, run.id)) return;
+    finishRun(this.save, run.id);
     const { result: r } = run, dare = run.dare ? decodeDare(run.dare) : null;
     if (run.dare && !dare) return;
     let cores: number, ships: ShipId[] = [];
@@ -1083,7 +1120,7 @@ export class App {
 
   /** Books the attempt at a dare. Like a trial, it leaves everything but the cores alone. */
   private endDare(dare: Dare, w: World): void {
-    dropRun();
+    this.finishMine();
     const line = { at: this.chase!.tape.at, time: w.time, score: w.score };
     const summary = applyDare(this.save, dare, line);
     writeSave(this.save);
@@ -1500,6 +1537,8 @@ export class App {
   }
 
   private endRun(): void {
+    // Booked in another tab a moment ago, it is over here as well.
+    this.catchUp();
     const w = this.world;
     if (!w || this.state === 'results' || this.state === 'title' || this.state === 'lobby') return;
     if (w.trial) {
@@ -1513,7 +1552,7 @@ export class App {
     }
     document.body.classList.remove('coop-run');
     const result = this.resultOf(w);
-    if (!this.coop) dropRun();
+    if (!this.coop) this.finishMine();
     // A squad that never got going has nothing to hand out prizes for.
     if (this.coop && w.time >= 30) result.awards = squadAwards(w.players.map((p) => ({ ...p.run, ...this.squadTape.facts(p.pid) })));
     const summary = this.book(result, w.gameOver || result.victory);
@@ -1621,6 +1660,7 @@ export class App {
     this.night = null;
     this.pass = null;
     this.dropReel();
+    this.renderer.setPaint(null);
     this.coop = null;
     this.lobby = null;
     this.currentPick = null;
@@ -2253,8 +2293,8 @@ export class App {
   private advanceTutorial(): void {
     this.tutorialStage = 2;
     this.tutorialT = 0;
-    const touch = this.isTouch(), { dash } = this.save.settings.keys;
-    this.ui.tutorial(touch ? 'TAP DASH TO DASH' : `PRESS ${dash ? keyName(dash) : 'SPACE'} TO DASH`, `${touch ? 'Or lift your thumb and flick. ' : ''}Your hull is invulnerable mid-dash. Dash through enemy crystals to damage them.`);
+    const touch = this.isTouch();
+    this.ui.tutorial(touch ? 'TAP DASH TO DASH' : `PRESS ${hintKey(this.save.settings.keys, 'dash')} TO DASH`, `${touch ? 'Or lift your thumb and flick. ' : ''}Your hull is invulnerable mid-dash. Dash through enemy crystals to damage them.`);
   }
 
   private updateTutorial(realDt: number): void {

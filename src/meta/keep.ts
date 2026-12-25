@@ -8,6 +8,7 @@ import { MomentTape } from './moments';
 import { PawTracker } from './paws';
 import type { RunResult } from './result';
 import { RunTape } from './runcard';
+import { FINISHED } from './save';
 import { seatKey } from './seat';
 
 /**
@@ -24,6 +25,8 @@ export const KEEP_EVERY = 15;
 const HEAVIEST = 1_200_000;
 
 export interface KeptRun {
+  /** Which run it is, so that two tabs never take each other's for their own. Missing in older ones. */
+  id?: string;
   /** Whose it is (captain.id). Nobody else in the same chair carries on with it. */
   by?: string;
   /** The packed recording (game/replay.ts). */
@@ -54,6 +57,13 @@ export function keepRun(run: KeptRun, at: SaveStorage = store()): boolean {
   at.removeItem(seatKey(KEEP_KEY));
   return false;
 }
+
+/** Nobody else may carry on with this run or book it from now on (SaveData.finished). */
+export function finishRun(save: { finished: string[] }, id: string | undefined): void {
+  if (id) save.finished = [...save.finished.filter((f) => f !== id), id].slice(-FINISHED);
+}
+
+export const isFinished = (save: { finished: string[] }, id: string | undefined): boolean => !!id && save.finished.includes(id);
 
 export const dropRun = (at: SaveStorage = store()): void => at.removeItem(seatKey(KEEP_KEY));
 

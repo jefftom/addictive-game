@@ -5,10 +5,10 @@ import { RunLog, fingerprint } from '../src/game/replay';
 import { makeRunConfig } from '../src/game/runconfig';
 import { applyOffer, generateOffers } from '../src/game/upgrades';
 import { World } from '../src/game/world';
-import { Comeback, KEEP_KEY, dropRun, keepRun, keptRun, type KeptRun } from '../src/meta/keep';
+import { Comeback, KEEP_KEY, dropRun, finishRun, isFinished, keepRun, keptRun, type KeptRun } from '../src/meta/keep';
 import { resultFromWorld } from '../src/meta/result';
 import { RunTape } from '../src/meta/runcard';
-import { SAVE_KEY } from '../src/meta/save';
+import { FINISHED, SAVE_KEY, defaultSave, migrate } from '../src/meta/save';
 import { memoryStorage, safeStorage, type SaveStorage } from '../src/platform/storage';
 import { endingOf } from '../src/story/memory';
 
@@ -37,6 +37,18 @@ describe('a run that is kept for later', () => {
     expect(keptRun(at)!.goal).toBeNull();
     dropRun(at);
     expect(keptRun(at)).toBeNull();
+  });
+
+  it('is over once, however many tabs hold it', () => {
+    const save = defaultSave();
+    expect([isFinished(save, 'a'), isFinished(save, undefined), isFinished(save, '')]).toEqual([false, false, false]);
+    for (const id of ['a', undefined, '', 'b', 'a']) finishRun(save, id);
+    expect(save.finished).toEqual(['b', 'a']);
+    for (let i = 0; i < 40; i++) finishRun(save, `run${i}`);
+    expect(save.finished).toHaveLength(FINISHED);
+    expect(isFinished(migrate(JSON.parse(JSON.stringify(save))), 'run39')).toBe(true);
+    expect(migrate({ ...save, finished: [3, null, 'x'.repeat(400), 'ok'] as never }).finished).toEqual(['ok']);
+    expect(migrate({ ...save, finished: 'a' as never }).finished).toEqual([]);
   });
 
   it('never gets in the way of the save', () => {

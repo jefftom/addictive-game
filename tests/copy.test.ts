@@ -101,6 +101,10 @@ describe('a captain in a file', () => {
     const at = safeStorage({ ...inner, setItem: (k, v) => { if (v.length > 60_000) throw new Error('full'); inner.setItem(k, v); } });
     expect(fillFridge([{ ...CARD, img: `${CARD.img}${'A'.repeat(90_000)}` }], at)).toBe(false);
     expect(fridge(at)).toEqual([]);
+    // What was there already stays.
+    expect(fillFridge([CARD], at)).toBe(true);
+    expect(fillFridge([{ ...CARD, img: `${CARD.img}${'A'.repeat(90_000)}` }], at)).toBe(false);
+    expect(fridge(at)).toEqual([CARD]);
     // Whoever has none does not miss any.
     expect(fillFridge([], safeStorage(null))).toBe(true);
   });

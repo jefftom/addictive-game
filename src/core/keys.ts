@@ -46,5 +46,23 @@ export function keyName(code: string): string {
   return code.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'NUM ').toUpperCase();
 }
 
+/** What dashes and what fires the ultimate without anybody having set anything. The first one is what the hints name. */
+export const USUAL_KEYS: Record<'dash' | 'ult', readonly string[]> = { dash: ['Space', 'ShiftLeft', 'ShiftRight', 'KeyK', 'KeyJ'], ult: ['KeyQ', 'KeyE', 'KeyF', 'Slash', 'Enter'] };
+
+/** The key to name for `action`: the captain's own, or the first of the usual ones that does nothing else now. */
+export function hintKey(keys: OwnKeys, action: 'dash' | 'ult'): string {
+  const taken = Object.values(keys), usual = USUAL_KEYS[action];
+  return keyName(keys[action] ?? usual.find((c) => !taken.includes(c)) ?? usual[0]!);
+}
+
+/** What to steer with: the ways that are whole, and the captain's own four if there are that many. */
+export function hintSteer(keys: OwnKeys): string[] {
+  const moves = ['up', 'left', 'down', 'right'] as const, taken = Object.values(keys);
+  const free = (...codes: string[]): boolean => !codes.some((c) => taken.includes(c));
+  const own = moves.every((m) => keys[m]) ? [moves.map((m) => keyName(keys[m]!)).join(' ')] : [];
+  const ways = [...own, ...(free('KeyW', 'KeyA', 'KeyS', 'KeyD') ? [wasd()] : []), ...(free('ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight') ? ['arrows'] : [])];
+  return ways.length > 0 ? ways : [wasd()];
+}
+
 /** "WASD", or what those four keys say on this keyboard. */
 export const wasd = (): string => ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyName).join('');

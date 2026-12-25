@@ -366,6 +366,9 @@ account and nothing is uploaded.
 - **The game may be open twice.** A tab that hears or notices that another one has written the save takes that one over (`catchUp` in
   `app.ts`), so nobody's progress is undone by a window left open in the morning. A run in progress goes on, and is booked to whoever
   set out on it, even if somebody else has sat down in the other tab since.
+- **One solo run is open at a time, and it counts once.** Every run has an id. The save remembers the last dozen that were booked or
+  carried on (`finished`), and a tab that still holds one of them lets it go. A tab that keeps its own run books one that was
+  left open elsewhere first, and never throws it away. A game of Pass It On and the first briefing play on whatever another tab saves.
 - **A browser that keeps nothing says so** (a private window, a full device): once on the title screen after the first run, and on the
   captains' screen, where a copy can still be saved.
 

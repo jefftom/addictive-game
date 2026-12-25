@@ -270,6 +270,8 @@ export interface SaveData {
   party: PartyState;
   /** Paw prints found, in that order (./paws). */
   paws: string[];
+  /** Solo runs that were booked or carried on, by id, the latest last: another tab may still hold them (src/meta/keep.ts). */
+  finished: string[];
   /** The best attempt at each trial and at today's Daily, to race against. */
   ghosts: GhostState;
   /** Who this is, and the others who share the device (./captains). Nobody in there has a crew of their own. */
@@ -280,6 +282,8 @@ export interface SaveData {
 export const SAVE_KEY = 'shardstorm.save';
 /** v2: adds `coop` (co-op runs, victories, best per pilot count, revives, last roster). */
 export const SAVE_VERSION = 2;
+/** How many solo runs a save remembers as finished with. A tab that holds an older one would have to be very old itself. */
+export const FINISHED = 12;
 
 export function defaultSettings(): Settings {
   return {
@@ -359,6 +363,7 @@ export function defaultSave(): SaveData {
     house: { on: [], best: {} },
     party: defaultParty(),
     paws: [],
+    finished: [],
     ghosts: { trials: {}, daily: null, met: { ship: false, gap: false } },
     captain: { id: '', name: '', seat: 0, saw: {} },
     crew: [],
@@ -473,6 +478,7 @@ export function migrate(raw: unknown): SaveData {
   out.ghosts = normalizeGhosts(r.ghosts);
   out.captain = normalizeCaptain(r.captain);
   out.crew = normalizeCrew(r.crew, out.captain.seat, migrate);
+  out.finished = Array.isArray(r.finished) ? r.finished.filter((f): f is string => typeof f === 'string' && f.length < 24).slice(-FINISHED) : [];
   out.paws = Array.isArray(r.paws) ? [...new Set(r.paws.filter((p): p is string => typeof p === 'string' && p.length < 24))].slice(0, 32) : [];
   // The old Nightmare switch became a rung of the ladder.
   delete (out.settings as unknown as Record<string, unknown>)['hardMode'];

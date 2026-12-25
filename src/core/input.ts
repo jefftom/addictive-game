@@ -1,6 +1,6 @@
 import type { ControlInput } from '../game/types';
 import type { Outlet } from './haptics';
-import type { KeyAction, OwnKeys } from './keys';
+import { USUAL_KEYS, type KeyAction, type OwnKeys } from './keys';
 import { tapped, touchVector } from './touch';
 import { INPUT_SLOTS, PAD, PAD_DASH_BUTTONS, PAD_ULT_BUTTONS, isPadSlot, moveFor, padIndex, slotForKey, type InputSlot, type MenuAction, type MenuContext } from './bindings';
 
@@ -17,8 +17,6 @@ const MOVE_KEYS: Record<string, [number, number]> = {
   KeyD: [1, 0],
   ArrowRight: [1, 0],
 };
-const DASH_KEYS = new Set(['Space', 'ShiftLeft', 'ShiftRight', 'KeyK', 'KeyJ']);
-const ULT_KEYS = new Set(['KeyQ', 'KeyE', 'KeyF', 'Slash', 'Enter']);
 const PAUSE_KEYS = new Set(['Escape', 'KeyP']);
 
 const OWN_MOVES: Partial<Record<KeyAction, [number, number]>> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -149,7 +147,7 @@ export class Input {
 
   private does(code: string, action: 'dash' | 'ult'): boolean {
     const own = this.own.get(code);
-    return own ? own === action : (action === 'dash' ? DASH_KEYS : ULT_KEYS).has(code);
+    return own ? own === action : USUAL_KEYS[action].includes(code);
   }
 
   attach(canvas: HTMLCanvasElement): void {

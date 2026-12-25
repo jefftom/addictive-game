@@ -55,15 +55,18 @@ export function pin(card: Pinned, at: SaveStorage = store()): boolean {
   return false;
 }
 
-/** Puts a whole door up, of a captain who came from somewhere else. False when the device has no room for it, and it stays empty. */
+/** Puts a whole door up, of a captain who came from somewhere else. False when the device has no room for it, and what was there stays. */
 export function fillFridge(cards: readonly Pinned[], at: SaveStorage = store()): boolean {
+  const before = fridge(at);
   hang([], at);
   const door = cards.filter(fine).slice(0, FRIDGE_ROOM);
   if (door.length === 0) return true;
-  if (!fits(JSON.stringify(door).length, at)) return false;
-  hang(door, at);
-  if (at.kept?.(seatKey(FRIDGE_KEY)) ?? true) return true;
-  clearFridge(at);
+  if (fits(JSON.stringify(door).length, at)) {
+    hang(door, at);
+    if (at.kept?.(seatKey(FRIDGE_KEY)) ?? true) return true;
+  }
+  if (before.length > 0) hang(before, at);
+  else clearFridge(at);
   return false;
 }
 
