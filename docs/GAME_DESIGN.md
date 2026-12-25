@@ -441,7 +441,7 @@ everybody gets a star now and then. Against one rival who is half asleep a capta
 | --- | --- | --- |
 | **Short sessions + instant restart** | < 1 s from results to new run | Lowers the cost of "just one more" |
 | **Variable rewards** | card offers, relic rarity, caches, elite drops | Unpredictable rewards are more compelling than fixed ones |
-| **Near-miss framing** | one line under the score, the closest true thing: "The Hydra had 8% of its hull left", "30 seconds from ten minutes", "312 short of your best", "One upgrade short of a fusion: Thunderhead", a mission at 271/300. Never a reproach | A near miss motivates a retry more than a clear loss does |
+| **Near-miss framing** | one line under the score, the closest true thing: "The Hydra had 8% of its hull left", "30 seconds from ten minutes", "312 short of your best", "One upgrade short of a fusion: Thunderhead", "11 points short of beating Biscuit on the Fleet Board", a mission at 271/300. Never a reproach | A near miss motivates a retry more than a clear loss does |
 | **Goal gradient** | XP bar, rank bar, the next rival on the Fleet Board, "need 12 more cores" for the next upgrade | Effort speeds up as a goal gets closer |
 | **Nested progress** | combo → level → boss → mission → rank → ship | There's always a goal seconds, minutes and runs away |
 | **Mastery curve** | perfect dash, combo upkeep, build synergies | Skill growth is the long-lasting hook |

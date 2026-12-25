@@ -1,3 +1,4 @@
+import { formatNumber } from '../core/math';
 import { STORY } from '../story/script';
 import type { SaveData } from './save';
 
@@ -38,6 +39,7 @@ export const RIVALS: readonly Rival[] = [
 ];
 
 const COLORS = new Map(STORY.characters.map((c) => [c.id, c.color]));
+const NAMES = new Map(STORY.characters.map((c) => [c.id, c.name]));
 /** A friend's dare has no place in the cast, so it gets a colour nobody on the board wears. */
 export const DARE_COLOR = '#ff6fd8';
 export const rivalColor = (r: Rival): string => COLORS.get(r.id) ?? DARE_COLOR;
@@ -47,6 +49,14 @@ export interface BoardState {
   best: number;
   /** Rivals already paid for. */
   paid: number;
+}
+
+/** What stood between a score and the next place, when it was not much and the place is still to be won. */
+export function boardClose(score: number, best: number): string | null {
+  const r = nextRival(score);
+  if (!r || best > r.score || score < r.score * 0.85) return null;
+  const n = r.score - Math.floor(score) + 1;
+  return `${formatNumber(n)} ${n === 1 ? 'point' : 'points'} short of beating ${NAMES.get(r.id) ?? r.short} on the Fleet Board.`;
 }
 
 export const passedBy = (score: number, ladder = RIVALS): number => ladder.filter((r) => score > r.score).length;

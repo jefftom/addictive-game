@@ -9,11 +9,13 @@ export function reelBoxHtml(moments: readonly Moment[], slim = false): string {
   if (moments.length === 0) return '';
   // Inside somebody else's page a file may have nowhere to go.
   const own = window.top === window;
+  // A short run may have nothing to show but its end. That is worth a look, not a film.
+  const last = moments.length === 1 && moments[0]!.kind === 'end';
   return `<div class="${slim ? 'slim' : 'panel'} res-reel" style="--k:0">
-    <button class="btn btn-violet" data-act="reel" disabled><i class="play" aria-hidden="true"></i><span>Highlights</span></button>
-    ${clipType() === null || !own ? '' : '<button class="btn" data-act="clip" disabled>Make a video</button>'}
+    <button class="btn btn-violet" data-act="reel" disabled><i class="play" aria-hidden="true"></i><span>${last ? 'How it ended' : 'Highlights'}</span></button>
+    ${last || clipType() === null || !own ? '' : '<button class="btn" data-act="clip" disabled>Make a video</button>'}
     <button class="btn" data-act="postcard" disabled>Postcard</button>
-    ${slim ? '' : `<p>${moments.map((m) => `<span>${esc(m.title)}</span>`).join(' · ')}</p>`}
+    ${slim || last ? '' : `<p>${moments.map((m) => `<span>${esc(m.title)}</span>`).join(' · ')}</p>`}
   </div>`;
 }
 

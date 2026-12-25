@@ -1176,6 +1176,11 @@ select {
 .res-goal h3 { color: var(--ice); font-size: 18px; }
 .res-cause { margin: 0; color: #ffb2c2; }
 #screen-results .result-actions .btn { min-height: 48px; white-space: normal; }
+@media (max-width: 560px) {
+  .result-actions { gap: 8px; }
+  .result-actions .btn { flex: 1 1 auto; }
+  .result-actions .btn:not(.btn-primary) { padding: 10px 12px; font-size: 13px; letter-spacing: 0.07em; }
+}
 .signal-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .signal-invite span { flex: 1 1 220px; }
 .signal-sub { max-width: 700px; }

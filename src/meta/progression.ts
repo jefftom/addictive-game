@@ -9,7 +9,7 @@ import { WORKSHOP, workshopCost, type WorkshopDef } from '../game/content/worksh
 import type { Medal } from '../game/content/trials';
 import type { ShipId } from '../game/types';
 import { checkAchievements, type AchievementDef } from './achievements';
-import { applyBoard, type BoardResult } from './board';
+import { applyBoard, boardClose, type BoardResult } from './board';
 import { recordDaily, dailyBonus } from './daily';
 import { applyGuide, type GuideEntry } from './guide';
 import { applyMates, type MateGain } from './mates';
@@ -286,6 +286,8 @@ export function nearMiss(save: SaveData, r: RunResult, prevBest: { score: number
     const whose = isCoopResult(r) ? `your squad's best ${pilotCount(r)}-pilot score` : 'your best score';
     return `Only ${formatNumber(prevBest.score - r.score)} short of ${whose}.`;
   }
+  const board = boardClose(r.score, save.board.best);
+  if (board) return board;
   const slot = BOSS_SCHEDULE.find((b) => b.at > r.time);
   const nextBoss = r.nextBoss ?? (slot && { name: ENEMIES[slot.kind].name, at: slot.at });
   if (nextBoss && nextBoss.at > r.time && nextBoss.at - r.time <= 30) {

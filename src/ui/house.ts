@@ -20,7 +20,7 @@ export function houseMeta(save: SaveData): string {
 /** The same for the short storm, which has a button of its own. */
 export function breakMeta(save: SaveData): string {
   const best = houseBest(save, ['coffee'], 1);
-  return best ? `4:00 · best ${formatNumber(best.score)}` : 'The whole storm in 4:00';
+  return best ? `4:00 · best ${formatNumber(best.score)}` : 'The storm in 4:00';
 }
 
 /** `dealt`: the mix was just drawn, so its cards arrive one after another. */

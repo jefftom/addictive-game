@@ -207,6 +207,15 @@ describe('progression', () => {
     expect(nearMiss(s, run({ score: 100, time: 165, nextBoss: { name: 'Madame Loom', at: 180 } }), { score: 0, time: 0 })).toBe('15 seconds from facing Madame Loom.');
   });
 
+  it('names the next one up on the Fleet Board when they are within reach and not beaten yet', () => {
+    const s = defaultSave(), none = { score: 0, time: 0 }, at = (score: number) => nearMiss(s, run({ score, time: 60 }), none);
+    expect(at(990)).toBe('11 points short of beating Biscuit on the Fleet Board.');
+    expect(at(1000)).toBe('1 point short of beating Biscuit on the Fleet Board.');
+    expect([at(800), at(9000)]).toEqual([null, null]);
+    s.board.best = 1200;
+    expect(at(990)).toBeNull();
+  });
+
   it('puts the closest call first: a captain nearly down, then ten minutes nearly up, then the best score', () => {
     const s = defaultSave(), best = { score: 10000, time: 0 };
     const lost = { score: 9000, time: 570, facing: { name: 'The Void Heart', left: 0.081 } };

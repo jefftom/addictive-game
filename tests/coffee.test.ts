@@ -220,7 +220,7 @@ describe('Coffee Break: around it', () => {
 
   it('has a button of its own, with a best score once there is one', () => {
     const s = defaultSave();
-    expect(breakMeta(s)).toBe('The whole storm in 4:00');
+    expect(breakMeta(s)).toBe('The storm in 4:00');
     s.house.best['1:coffee'] = { score: 12345, time: 200, runs: 1 };
     expect(breakMeta(s)).toMatch(/^4:00 · best 12.345$/);
     s.house.on = ['coffee'];
