@@ -14,6 +14,7 @@ import { MAX_MASTERY, shipMastery } from './mastery';
 import { mateStars, matesFound } from './mates';
 import { roundsWon } from './party';
 import { PAWS, pawsFound } from './paws';
+import { registered } from './registry';
 import type { RunResult } from './result';
 import { ROW_LENGTH, ROW_MEDALS, rowBest, rowDone, rowMedal } from './row';
 import type { SaveData } from './save';
@@ -103,6 +104,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'goodcatch', name: 'Good Catch', text: 'Catch your engine and still reach 10:00', check: (_s, r) => has(r, (x) => (x.catches ?? 0) >= 1 && x.victory) },
   { id: 'ninelives', name: 'Nine Lives', text: 'Find all nine paw prints (unlocks something)', check: (s) => pawsFound(s) >= PAWS.length, progress: (s) => [pawsFound(s), PAWS.length] },
   { id: 'forecast', name: 'Local Forecast', text: 'Light a gas cloud, fly a slingshot and catch lightning in one run', check: (_s, r) => has(r, (x) => (x.weathers ?? 0) >= 3) },
+  { id: 'names10', name: 'Name Dropper', text: 'Fly under 10 different names', check: (s) => registered(s) >= 10, progress: (s) => [Math.min(10, registered(s)), 10] },
+  { id: 'names40', name: 'Household Name', text: 'Fly under 40 different names', check: (s) => registered(s) >= 40, progress: (s) => [Math.min(40, registered(s)), 40] },
   { id: 'jackpot', name: 'Three of a Kind', text: 'Open a cache with three picks inside', check: (_s, r) => has(r, (x) => (x.bestHaul ?? 1) >= 3) },
   { id: 'lifeofparty', name: 'Life of the Party', text: 'Win a party night against the crew', check: (s) => s.party.wins >= 1 },
   { id: 'allrounder', name: 'All-Rounder', text: 'Win a round of every party game against the crew', check: (s) => roundsWon(s.party) >= PARTY_IDS.length, progress: (s) => [roundsWon(s.party), PARTY_IDS.length] },

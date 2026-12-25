@@ -401,6 +401,27 @@ it is won back: a second cache for every pilot, and 0.7 s later somebody rings i
   is no bell in them. A dare carries it along (`cfg.bell`).
 - Each captain has a few words about it (`HAS_BELL` in `src/story/scenes.ts`), every other time they won.
 
+### The name on the hull
+
+The first weapon to evolve gives the ship a name (`src/game/content/names.ts`): one word for the weapon, one for the
+passive that was strongest at that moment. Arc and Nanites make *The Self-Cleaning Toaster*. Eleven of each make 121,
+and `src/meta/registry.ts` keeps the ones that have flown.
+
+- **The point** is a build people talk about. "I got to nine minutes in The Suspiciously Lucky Sneeze" is a story, a
+  weapon list is not. It is also a reason to evolve something else first next time, or to hold an evolution back one
+  level so that another passive comes out on top.
+- **Nothing is hidden.** The evolution's card says what the ship would be called and whether that name is new, the pause
+  menu what it would be as things stand, and the registry how to get each of the others. It suggests a free one after every run.
+- The crew says it about three seconds after the evolution, when the new weapon has had its moment and nothing else is on screen, with
+  a bottle against the hull and a remark about one half of the name (`src/story/hull.ts`). From then on it is on the
+  pause menu, the results, the run card and the postcards.
+- A new name pays 30 cores, and the first win with it 30 more. Every pilot of a squad has one.
+- Measured with bots: nine runs in ten earn a name, a new player at about 3:20 and a Coffee Break at 1:40, and twenty
+  runs in a row came to seventeen different ones.
+- A run with a twist on the rules has a name too, but it is not written down. Trials and Party Games have none.
+- `PlayerRunStats.name` is part of the run, so a replay and *Finish later* arrive at the same one. Nothing in the
+  simulation reads it.
+
 ### The bridge
 
 The first tab of the Ship's Log is a place rather than a list (`src/ui/bridge.ts`, rules in `src/meta/bridge.ts`, lines in
@@ -610,7 +631,7 @@ one after the other.
 | **Mastery curve** | perfect dash, combo upkeep, build synergies | Skill growth is the long-lasting hook |
 | **Progressive reveal** | weapons and relics unlock by rank | New content keeps arriving after the first few hours |
 | **Chosen difficulty** | Storm Levels 0–10, marked per ship | A win raises the question "could I do that one higher?", and the player answers it |
-| **Collection** | Field Guide entries with hints | Known gaps are more inviting than unknown ones |
+| **Collection** | Field Guide entries with hints, 121 ship names with a recipe for each | Known gaps are more inviting than unknown ones |
 | **Daily ritual + streak** | seeded daily run, flame streak counter | A reason to come back tomorrow |
 | **Loss → progress** | every run pays cores and rank XP | Losing still moves you forward, so it doesn't sting |
 | **Sensory reward** | rising-pitch pickup chimes, hit-stop, shake, slow-mo | Moment-to-moment satisfaction |

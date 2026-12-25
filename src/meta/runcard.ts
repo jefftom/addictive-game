@@ -1,4 +1,5 @@
 import { RULES } from '../game/content/rules';
+import { shipName } from '../game/content/names';
 import { SHIPS } from '../game/content/ships';
 import { VICTORY_TIME } from '../game/content/enemies';
 import type { World } from '../game/world';
@@ -47,6 +48,7 @@ export function runCard(r: RunResult, marks: readonly MinuteMark[]): string {
   const beaten = r.bossesKilled.length;
   const flown = [
     pilots > 1 ? '' : SHIPS[r.ship].name,
+    pilots === 1 && r.names?.[0] ? shipName(r.names[0]) : '',
     r.storm ? `Storm Level ${r.storm}` : '',
     r.assisted ? 'with a helping hand' : '',
     beaten && !r.row ? `${beaten} ${beaten === 1 ? 'captain' : 'captains'} beaten` : '',

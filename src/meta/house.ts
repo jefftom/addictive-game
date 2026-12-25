@@ -9,7 +9,8 @@ import { boardPlace } from './board';
 import { trophyNews } from './bridge';
 import { applyGuide } from './guide';
 import { isCoopResult, pilotCount, type RunResult } from './result';
-import { addTotals, gainRank, shipsFlown, unlockedShips, type RewardLine, type RunSummary } from './progression';
+import { addTotals, gainRank, nameRewards, shipsFlown, unlockedShips, type RewardLine, type RunSummary } from './progression';
+import { applyNames } from './registry';
 import { rankXpForRun } from './rank';
 import { ROW_CORES, ROW_LENGTH, betterRow, isRow, normalizeFalls, rowBest, rowGoal, rowMedal } from './row';
 import type { SaveData } from './save';
@@ -125,6 +126,9 @@ export function applyHouse(save: SaveData, r: RunResult): RunSummary {
   const met = isBreak(r.house) ? Object.fromEntries(Object.entries(r.finds ?? {}).filter(([key]) => key.startsWith('captain:'))) : {};
   const guide = applyGuide(save, met);
   if (guide.cores > 0) rewards.push({ label: 'Field Guide pay-out', amount: guide.cores });
+  // Under any other rules the ship is called something too, but nobody writes it down.
+  const names = isBreak(r.house) ? applyNames(save, r.names, r.victory) : (r.names ?? []).flatMap((name) => (name ? [{ name, first: false, gold: false }] : []));
+  rewards.push(...nameRewards(names));
   const cores = rewards.reduce((a, b) => a + b.amount, 0);
   save.cores += cores;
   save.stats.coresEarned += cores;
@@ -143,7 +147,7 @@ export function applyHouse(save: SaveData, r: RunResult): RunSummary {
     storm: { level: 0, first: false, opened },
     bell,
     trophies: trophyNews(save, met),
-    discoveries: guide.fresh, mates: [],
+    discoveries: guide.fresh, mates: [], names,
     board: { score: r.score, place: boardPlace(r.score), next: null, fresh: [], cores: 0 },
   };
 }

@@ -3,7 +3,7 @@ import { FUSIONS } from '../game/content/fusions';
 import { activeResonances } from '../game/content/resonances';
 import { nearestFusion } from '../game/fusions';
 import { ENEMIES, GATEKEEPERS } from '../game/content/enemies';
-import type { EnemyKind, RuleId, ShipId } from '../game/types';
+import type { EnemyKind, RuleId, ShipId, ShipName } from '../game/types';
 import type { World } from '../game/world';
 import { guideFinds } from './guide';
 import { mateLines, type MateRunLine } from './mates';
@@ -55,6 +55,8 @@ export interface RunResult {
   unfused?: { name: string; steps: number };
   /** Captains' Row: when each captain fell, and who was in line (two names where two came together). */
   row?: { falls: number[]; of: number; cast: string[] };
+  /** What the crew called each pilot's ship; absent when no weapon evolved. */
+  names?: (ShipName | null)[];
   /** Flown under these house rules. */
   house?: RuleId[];
   /** Somebody aboard had a helping hand. */
@@ -142,6 +144,7 @@ export function resultFromWorld(world: World): RunResult {
     daily: world.cfg.daily !== null,
     storm: world.cfg.storm,
     ...(!world.cfg.daily && world.cfg.rules.length > 0 ? { house: [...world.cfg.rules] } : {}),
+    ...(ps.some((p) => p.run.name) ? { names: ps.map((p) => p.run.name) } : {}),
     assisted: world.cfg.players.some((p) => !!p.assist),
     modules: world.cfg.modules.length,
     mates: mateLines(world),

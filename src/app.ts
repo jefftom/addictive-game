@@ -16,13 +16,14 @@ import { MATES } from './game/content/mates';
 import { ULTS } from './game/content/ults';
 import { RunLog } from './game/replay';
 import { makeTrialConfig, makeRunConfig } from './game/runconfig';
+import { shipName } from './game/content/names';
 import { RULES, SHAPES } from './game/content/rules';
 import { SHIPS, SHIP_IDS } from './game/content/ships';
 import { MEDAL_NAMES, TRIALS, TRIAL_IDS } from './game/content/trials';
 import type { Trial } from './game/trials';
 import { PARTY_IDS } from './game/content/party';
 import type { ControlInput, GameEvent, ModuleId, PartyCue, PartyId, Player, RuleId, ShipId, TrialId } from './game/types';
-import { applyOffer, canJettison, generateOffers, jettison, offerColor, offerRarity, offerText, offerTitle, type Offer } from './game/upgrades';
+import { applyOffer, canJettison, christen, generateOffers, jettison, offerColor, offerRarity, offerText, offerTitle, type Offer } from './game/upgrades';
 import { ultReady } from './game/ultimates';
 import { World, type PickRequest } from './game/world';
 import { checkAchievements } from './meta/achievements';
@@ -53,6 +54,7 @@ import { clearFridge, fillFridge, fridge } from './meta/fridge';
 import { atSeat, takeSeat } from './meta/seat';
 import { Comeback, KEEP_EVERY, KEEP_FROM, dropRun, finishRun, isFinished, keepRun, keptRun } from './meta/keep';
 import { pictureOrder, postcardLines } from './meta/postcard';
+import { nameState } from './meta/registry';
 import { SquadTape, squadAwards } from './meta/awards';
 import { RunTape, markStrip, runCard, type MinuteMark } from './meta/runcard';
 import { applyTrial, trialOpen } from './meta/trials';
@@ -73,6 +75,7 @@ import { StoryDirector, bossIdFromName, pickBossVictoryTaunt, pickGameOverQuip, 
 import { checkLogbook, markIntroSeen, recordQuip } from './story/logbook';
 import { endingOf, headToHead, markTold, recall, rememberRun } from './story/memory';
 import { StoryRunLink } from './story/runlink';
+import { hullLine } from './story/hull';
 import { MATE_STORY } from './story/mates';
 import type { BossId } from './story/script';
 import { CommsPanel, chatterAllows, gameplayUnder } from './ui/comms';
@@ -94,6 +97,9 @@ const FRESH = { left: 0.85, settle: 0.01, near: 0.001 } as const;
 const aside = (realDt: number): number => clamp(realDt * 350, 6, 20);
 /** Seconds a bot pilot "thinks" on a co-op level-up before picking. */
 const BOT_PICK_DELAY = 0.6;
+/** Seconds between a ship's first evolution and its name, and how much longer that waits for a quiet moment. */
+const NAME_AFTER = 3.4;
+const NAME_PATIENCE = 6;
 /** Seconds between two rounds of party games. */
 const BOARD_TIME = 6;
 /** Seconds the picture stands still when something lands. */
@@ -166,6 +172,8 @@ export class App {
   private nextBreak = 3600;
   private fps = 60;
   private tape = new RunTape();
+  /** Pilots whose ship is about to be told its name, and the seconds until then. */
+  private unnamed: { pid: number; wait: number }[] = [];
   /** A trial's flight, and the race with the best one so far. */
   private ghostTape: GhostTape | null = null;
   private race: GhostRace | null = null;
@@ -735,6 +743,7 @@ export class App {
     this.moments = back?.run.moments ?? new MomentTape();
     this.paws = back?.run.paws ?? new PawTracker();
     this.dropReel();
+    this.unnamed = [];
     this.tape = back?.run.tape ?? new RunTape();
     this.keptAt = performance.now();
     this.squadTape = new SquadTape();
@@ -1414,6 +1423,10 @@ export class App {
       level: w.level,
       world: w,
       reroll,
+      hull: (id) => {
+        const name = p.run.name ? null : christen(p.build, id);
+        return name && { name, fresh: this.registers(w) && !nameState(this.save, name) };
+      },
       pilot: this.coop
         ? {
             pid: r.pid,
@@ -1475,7 +1488,8 @@ export class App {
       return;
     }
     this.take(w, r.pid, i);
-    this.storyLink.pick(offer.kind, r.cache, r.pid);
+    // The first evolution names the ship, and that is what the crew will be talking about.
+    if (offer.kind !== 'evolve' || w.players[r.pid]!.run.name?.weapon !== offer.id) this.storyLink.pick(offer.kind, r.cache, r.pid);
     this.audio.pick(offerRarity(offer));
     if (offer.kind === 'refit') this.renderer.callouts.add(offerTitle(offer).toUpperCase(), offerColor(offer), 0.75, offerText(offer), 1.8);
     if (this.tutorialStage > 0 && this.tutorialStage < 3) {
@@ -1858,6 +1872,26 @@ export class App {
     }
   }
 
+  /** Whether this run's names go into the registry. */
+  private registers(w: World): boolean {
+    return !w.trial && !this.dare && (!forFun(w) || isBreak(w.cfg.rules));
+  }
+
+  /** The first weapon that evolves gives a ship its name. The crew says so once the new weapon has had its moment. */
+  private nameShips(w: World, dt: number): void {
+    if (w.trial || w.party) return;
+    for (const ev of w.events) if (ev.t === 'evolve' && w.players[ev.pid]!.run.name?.weapon === ev.id) this.unnamed.push({ pid: ev.pid, wait: NAME_AFTER });
+    const next = this.unnamed[0];
+    if (!next || this.renderer.entrance.showing || (next.wait -= dt) > 0 || (!this.renderer.callouts.quiet && next.wait > -NAME_PATIENCE)) return;
+    this.unnamed.shift();
+    const name = w.players[next.pid]!.run.name!, title = shipName(name);
+    const fresh = this.registers(w) && !nameState(this.save, name);
+    this.renderer.christen(w, next.pid, title, `${w.coop ? `${pilotName(next.pid)}'s ship has a name` : 'Your ship has a name'}${fresh ? ' · New in the registry' : ''}`);
+    this.audio.christen();
+    this.story.signal({ kind: 'named', ...hullLine(name, this.storyRng) });
+    this.ui.announce(`${w.coop ? `${pilotName(next.pid)}'s ship` : 'Your ship'} has a name: ${title}.`);
+  }
+
   /** Visible feedback is in-world; keep every cue available to screen readers. */
   private announceCoop(events: readonly GameEvent[]): void {
     for (const ev of events) {
@@ -2080,7 +2114,7 @@ export class App {
     this.audio.music?.start('menu');
     this.attract = this.newAttractWorld();
     const day = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase();
-    this.ui.showPostcard(new Postcard(shot, { moment: s.moment, sector: w.sector, time: s.time, pilots, lines: postcardLines(s.moment, w.players[0]!.ship), proud: this.proud }, this.ui.art, day), this.pictures.length > 1, this.isTouch());
+    this.ui.showPostcard(new Postcard(shot, { moment: s.moment, sector: w.sector, time: s.time, pilots, lines: postcardLines(s.moment, w.players[0]!.ship), proud: this.proud, ...(!w.coop && w.players[0]!.run.name ? { hull: shipName(w.players[0]!.run.name) } : {}) }, this.ui.art, day), this.pictures.length > 1, this.isTouch());
   }
 
   /** The last run's highlights are of no more use. */
@@ -2195,6 +2229,7 @@ export class App {
     if (this.coop) this.announceCoop(w.events);
     else if (w.events.some((ev) => ev.t === 'overboard')) this.ui.announce('Your engine is overboard. Follow the arrows and catch it.');
     this.hailMates(w.events);
+    this.nameShips(w, simDt);
     if (w.events.some((ev) => ev.t === 'bell')) this.ui.announce('The bell is home.');
     const left = untilDawn(w);
     if (left === DAWN.soon && this.left !== left) {

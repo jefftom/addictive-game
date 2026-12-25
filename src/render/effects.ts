@@ -116,6 +116,11 @@ export class Callouts {
     return last === undefined || this.clock - last > REPEAT;
   }
 
+  /** Nothing up, and nothing waiting. */
+  get quiet(): boolean {
+    return this.items.length === 0 && !this.held && this.alone <= 0;
+  }
+
   /** The biggest news there is: everything else goes, and nothing joins it. */
   solo(text: string, color: string, size: number, sub: string, life: number): void {
     this.items = [];

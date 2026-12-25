@@ -4565,6 +4565,95 @@ button.crawl-skip:focus-visible {
   color: var(--faint);
 }
 
+/* ───────── The name on the hull ───────── */
+
+.hull-name {
+  display: block;
+  margin: 0;
+  font: 700 17px/1.25 var(--font-display);
+  letter-spacing: 0.02em;
+  color: #ffe9c4;
+}
+
+.pilot-build .hull-name,
+.coop-panel .hull-name {
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+.hull-hint {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  background: rgba(255, 233, 196, 0.1);
+  border-left: 3px solid #ffe9c4;
+}
+
+.hull-hint strong {
+  font-size: 13.5px;
+  color: #ffe9c4;
+}
+
+.plates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.plate {
+  box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 0 var(--gc);
+}
+
+.plate h3 span {
+  color: var(--gc);
+}
+
+.plate > p {
+  margin: 2px 0 10px;
+  font-size: 12.5px;
+}
+
+.plate ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plate li {
+  min-width: 30px;
+  padding: 5px 9px;
+  font: 600 12.5px/1.4 var(--font-body);
+  text-align: center;
+  background: rgba(255, 233, 196, 0.1);
+  color: #ffe9c4;
+}
+
+.plate li i {
+  font-style: normal;
+}
+
+.plate li.won {
+  background: var(--gold-dim);
+  color: var(--gold);
+}
+
+.plate li.free {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--faint);
+}
+
+.plate:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 2px;
+}
+
 /* ───────── Overheard ───────── */
 
 .heard-serials {

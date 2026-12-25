@@ -6,9 +6,9 @@ import { FUSIONS, FUSION_COLOR } from './content/fusions';
 import { MAX_WEAPON_LEVEL, WEAPONS } from './content/weapons';
 import { availableFusions, fuse, mountsUsed } from './fusions';
 import { activeResonances, wouldResonate } from './content/resonances';
-import type { FusionId, PassiveId, Rarity, RefitId, RelicId, TuneId, WeaponId } from './types';
+import type { FusionId, PassiveId, Rarity, RefitId, RelicId, ShipName, TuneId, WeaponId } from './types';
 import { unveil } from './unveil';
-import type { World } from './world';
+import type { Build, World } from './world';
 
 export type Offer =
   /** `from`: the level it is at now, on a card that is worth more than one. */
@@ -223,6 +223,18 @@ const tuneWorth = (o: Extract<Offer, { kind: 'tune' }>): number => o.size * (o.t
 
 const raise = (from: number, step: number, max: number): { level: number; from?: number } => ({ level: Math.min(max, from + step), ...(step > 1 ? { from } : {}) });
 
+/** The name a ship gets if `weapon` evolves now. Of two passives on the same level, the one that was picked first counts. */
+export function christen(build: Pick<Build, 'passives'>, weapon: WeaponId): ShipName | null {
+  const passive = strongestPassive(build);
+  return passive && { weapon, passive };
+}
+
+export function strongestPassive(build: Pick<Build, 'passives'>): PassiveId | null {
+  let best: PassiveId | null = null, most = 0;
+  for (const [id, level] of Object.entries(build.passives) as [PassiveId, number][]) if (level > most) [best, most] = [id, level];
+  return best;
+}
+
 export function applyOffer(world: World, offer: Offer, pid = 0): void {
   const p = world.players[pid]!;
   const { build } = p;
@@ -244,6 +256,7 @@ export function applyOffer(world: World, offer: Offer, pid = 0): void {
         w.timer = 0;
         world.runStats.evolutions++;
         p.run.evolutions++;
+        p.run.name ??= christen(build, offer.id);
         world.events.push({ t: 'evolve', id: offer.id, pid });
         unveil(world, pid);
       }

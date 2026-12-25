@@ -17,6 +17,7 @@ import { recordDaily, dailyBonus } from './daily';
 import { applyGuide, type GuideEntry } from './guide';
 import { applyMates, type MateGain } from './mates';
 import { applyRunToMissions, missionDef, missionReward, missionText, refillMissions } from './missions';
+import { NAME_CORES, applyNames, type NameResult } from './registry';
 import { MASTERY_XP, MAX_MASTERY, masteryCores, masteryFraction, masteryLevel, masteryReward } from './mastery';
 import { thingsForSale, type ThingDef } from './catalogue';
 import { modulesForSale } from './modules';
@@ -61,6 +62,8 @@ export interface RunSummary {
   mates: MateGain[];
   /** Where the score landed on the Fleet Board. */
   board: BoardResult;
+  /** What the crew called the ships that had a weapon evolve, and what that did for the registry. */
+  names: NameResult[];
   /** What became of the ship's bell; null when nothing did. */
   bell: BellNews | null;
   /** New on the shelf of the bridge, or on a better stand. */
@@ -180,6 +183,9 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
 
   const mates = applyMates(save, r.mates);
 
+  const names = applyNames(save, r.names, r.victory);
+  rewards.push(...nameRewards(names));
+
   const board = applyBoard(save, r.score);
   if (board.cores > 0) rewards.push({ label: `Fleet Board: ${board.fresh.length} ${board.fresh.length === 1 ? 'place' : 'places'} up`, amount: board.cores });
   // The Daily is the same storm for everybody, so nobody in it has a bell to give back or to take.
@@ -217,8 +223,17 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
     storm,
     discoveries: guide.fresh,
     mates,
+    names,
     board,
   };
+}
+
+export function nameRewards(names: readonly NameResult[]): RewardLine[] {
+  const first = names.filter((n) => n.first).length, gold = names.filter((n) => n.gold).length;
+  return [
+    ...(first ? [{ label: first === 1 ? 'A new name on the hull' : `${first} new names on the hulls`, amount: first * NAME_CORES }] : []),
+    ...(gold ? [{ label: gold === 1 ? 'First win under that name' : `First wins under ${gold} names`, amount: gold * NAME_CORES }] : []),
+  ];
 }
 
 export const shipsFlown = (r: RunResult): ShipId[] => (isCoopResult(r) && r.team ? [...new Set(r.team.map((t) => t.ship))] : [r.ship]);

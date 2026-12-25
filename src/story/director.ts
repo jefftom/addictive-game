@@ -296,8 +296,8 @@ export type StorySignal =
   /** Half a minute until the light holds. */
   | { kind: 'lastCall' }
   | { kind: 'overtime' }
-  /** A line of their own: a rival just overtaken on the Fleet Board, or news of a wingmate. */
-  | { kind: 'rival' | 'mate'; speaker: Speaker; text: string }
+  /** A line of their own: a rival just overtaken on the Fleet Board, news of a wingmate, or what goes on the hull. */
+  | { kind: 'rival' | 'mate' | 'named'; speaker: Speaker; text: string }
   /** Force an idle bark attempt (the director also detects idle time itself). */
   | { kind: 'idle' }
   /** Co-op: `player` went down; `by` = the ally expected to help (optional). */
@@ -623,7 +623,8 @@ export class StoryDirector {
         this.bark('low_hp', this.ctx(s.player));
         break;
       case 'rival':
-        if (!this.rareBlocked()) this.enqueue(this.message(resolveLine(s, this.shipOf(), `rival.${s.speaker}`), 'rival', PRIORITY.rare, this.local));
+      case 'named':
+        if (!this.rareBlocked()) this.enqueue(this.message(resolveLine(s, this.shipOf(), `${s.kind}.${s.speaker}`), s.kind, PRIORITY.rare, this.local));
         break;
       case 'mate':
         this.enqueue(this.message(resolveLine(s, this.shipOf(), `mate.${s.speaker}`), 'mate', PRIORITY.story, this.local));

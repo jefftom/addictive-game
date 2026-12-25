@@ -387,6 +387,20 @@
       "hidden": false
     },
     {
+      "id": "names10",
+      "apiName": "ACH_NAMES10",
+      "displayName": "Name Dropper",
+      "description": "Fly under 10 different names",
+      "hidden": false
+    },
+    {
+      "id": "names40",
+      "apiName": "ACH_NAMES40",
+      "displayName": "Household Name",
+      "description": "Fly under 40 different names",
+      "hidden": false
+    },
+    {
       "id": "jackpot",
       "apiName": "ACH_JACKPOT",
       "displayName": "Three of a Kind",

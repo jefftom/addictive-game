@@ -330,6 +330,14 @@ export class AudioEngine {
     this.tone(700, 0.05, { type: 'square', vol: 0.05, to: 320, delay: 0.085 });
   }
 
+  /** A bottle against the hull, and the ship's name with it. */
+  christen(): void {
+    this.noiseBurst(0.05, { type: 'highpass', freq: 3200, vol: 0.22 });
+    [2637, 3520, 4186, 3136].forEach((n, i) => this.tone(n, 0.16, { type: 'sine', vol: 0.05, to: n * 0.94, delay: 0.02 + i * 0.045 }));
+    this.noiseBurst(0.7, { type: 'bandpass', freq: 5200, to: 1800, q: 0.8, vol: 0.09, delay: 0.05 });
+    [523, 659, 784, 1046].forEach((n, i) => this.tone(n, i === 3 ? 0.7 : 0.16, { type: 'triangle', vol: 0.11, delay: 0.16 + i * 0.1 }));
+  }
+
   uiDeny(): void {
     this.tone(220, 0.18, { type: 'square', vol: 0.13, to: 180 });
   }

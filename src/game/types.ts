@@ -592,6 +592,12 @@ export interface Player {
 }
 
 /** Per-player numbers for the results screen and meta. */
+/** What the crew calls a ship: after the first weapon that evolved aboard, and the passive that was strongest just then. */
+export interface ShipName {
+  weapon: WeaponId;
+  passive: PassiveId;
+}
+
 export interface PlayerRunStats {
   kills: number;
   dashKills: number;
@@ -613,6 +619,8 @@ export interface PlayerRunStats {
   ults: number;
   /** Tag teams they were part of. */
   tags: number;
+  /** Null until the first evolution. Nothing in the run depends on it. */
+  name: ShipName | null;
 }
 
 export interface PlayerConfig {

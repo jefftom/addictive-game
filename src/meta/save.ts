@@ -9,6 +9,7 @@ import { ULTS } from '../game/content/ults';
 import type { Assist, EnemyKind, ShipId, TrialId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
 import { normalizeBell, type BellState } from './bell';
+import { normalizeRegistry, type Registry } from './registry';
 import { normalizeBoard, normalizePace, type BoardState, type PaceLine } from './board';
 import { cleanName, normalizeCaptain, normalizeCrew, type CaptainState } from './captains';
 import { normalizeDares, type DareRecord } from './darecode';
@@ -272,6 +273,8 @@ export interface SaveData {
   party: PartyState;
   /** Paw prints found, in that order (./paws). */
   paws: string[];
+  /** Names the crew has given ships (src/meta/registry.ts). */
+  registry: Registry;
   /** Solo runs that were booked or carried on, by id, the latest last: another tab may still hold them (src/meta/keep.ts). */
   finished: string[];
   /** The best attempt at each trial and at today's Daily, to race against. */
@@ -366,6 +369,7 @@ export function defaultSave(): SaveData {
     house: { on: [], best: {} },
     party: defaultParty(),
     paws: [],
+    registry: {},
     finished: [],
     ghosts: { trials: {}, daily: null, met: { ship: false, gap: false } },
     captain: { id: '', name: '', seat: 0, saw: {} },
@@ -475,6 +479,7 @@ export function migrate(raw: unknown): SaveData {
   out.mates = normalizeMates(r.mates);
   out.board = normalizeBoard(r.board, out);
   out.bell = normalizeBell(r.bell);
+  out.registry = normalizeRegistry(r.registry);
   out.pace = normalizePace(r.pace);
   out.dares = normalizeDares(r.dares);
   out.house = normalizeHouse(r.house);

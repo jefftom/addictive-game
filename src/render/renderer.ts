@@ -609,6 +609,14 @@ export class Renderer {
     this.callouts.add(u.name.toUpperCase(), u.color, 1.25, u.text, 3);
   }
 
+  /** The crew has settled on a name for this pilot's ship, and breaks a bottle over it. */
+  christen(world: World, pid: number, name: string, sub: string): void {
+    const { x, y } = world.players[pid]!;
+    this.particles.burst(x, y, '#ffffff', 26, 420, 0.7, 2.5);
+    this.particles.burst(x, y, '#ffe9c4', 34, 260, 1, 3);
+    this.callouts.add(name.toUpperCase(), world.coop ? PLAYER_COLORS[pid]! : PAL.gold, 0.95, sub, 3.2);
+  }
+
   private captainComes(world: World, ev: Extract<GameEvent, { t: 'boss' }>): void {
     const e = [...world.enemies].reverse().find((o) => o.boss && !o.dead && ENEMIES[o.kind].name === ev.name), c = world.teamCenter();
     const { kind, x, y, r, id } = e ?? { kind: null, x: c.x, y: c.y, r: 60, id: -1 };

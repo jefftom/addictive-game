@@ -4,7 +4,7 @@ import type { Moment } from '../meta/moments';
 import { mix, vesselIcon, type VesselArt } from '../render/vessels';
 import { characterById } from '../story/director';
 import type { PostcardLine } from '../story/postcards';
-import { STORY } from '../story/script';
+import { BOSS_IDS, STORY } from '../story/script';
 import { cover } from './clip';
 import { esc } from './dom';
 
@@ -37,6 +37,8 @@ export interface PostcardInfo {
   lines: readonly PostcardLine[];
   /** What there is to be proud of, on a sticker. */
   proud?: string;
+  /** What the crew calls the ship it was sent from. */
+  hull?: string;
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -252,7 +254,15 @@ export class Postcard {
     }
     ctx.font = '700 25px "Chakra Petch", sans-serif';
     ctx.fillStyle = mix(who.color, INK, 0.62);
-    ctx.fillText(`${who.glyph}  ${who.name}`, x, y + 4);
+    const sign = `${who.glyph}  ${who.name}`;
+    ctx.fillText(sign, x, y + 4);
+    // Only somebody who is aboard writes from there.
+    if (!this.info.hull || BOSS_IDS.some((id) => id === who.id) || who.id === STORY.villainId) return;
+    const at = x + ctx.measureText(sign).width;
+    ctx.font = '500 25px "Chakra Petch", sans-serif';
+    ctx.fillStyle = INK_SOFT;
+    if (wide) ctx.fillText(`, aboard ${this.info.hull}`, at, y + 4);
+    else ctx.fillText(`aboard ${this.info.hull}`, x, y + 38);
   }
 
   private stamp(): void {

@@ -3,6 +3,7 @@ import { KEY_ACTIONS, KEY_ACTION_NAMES, bindable, hintKey, hintSteer, keyName, w
 import { formatNumber, formatTime } from '../core/math';
 import { ASSIST, PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
 import { ENEMIES, VICTORY_TIME } from '../game/content/enemies';
+import { shipName } from '../game/content/names';
 import { MAX_RELICS, PASSIVES, RARITY_COLOR, RELICS } from '../game/content/passives';
 import { activeResonances, wouldResonate } from '../game/content/resonances';
 import { FUSIONS } from '../game/content/fusions';
@@ -13,7 +14,7 @@ import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import { WORKSHOP } from '../game/content/workshop';
 import type { Assist, MateId, ModuleId, PartyId, PassiveId, RelicId, RuleId, ShipId, TrialId, UltId, WeaponId } from '../game/types';
-import { canJettison, offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer } from '../game/upgrades';
+import { canJettison, offerColor, offerIcon, offerRarity, offerText, offerTitle, type Offer, strongestPassive } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ACHIEVEMENTS, achievementDef } from '../meta/achievements';
 import { boardPlace } from '../meta/board';
@@ -25,6 +26,7 @@ import { GUIDE, guideFound } from '../meta/guide';
 import { missionDef, missionReward, missionText } from '../meta/missions';
 import { PAWS, pawsFound } from '../meta/paws';
 import { affordableUpgrades, coopBest, isShipUnlocked, knownShips, nextCost, nextWorkshopGoal, offersHelp, outfitted, workshopLevel, type RunSummary } from '../meta/progression';
+import { REGISTRY_SIZE, registered } from '../meta/registry';
 import { fittedUlt, paintOf, wornPaint } from '../meta/mastery';
 import type { PaintId } from '../meta/paint';
 import { TRAILS, rankXpNeeded } from '../meta/rank';
@@ -67,6 +69,7 @@ import { fridgeHtml, pinnedHtml } from './fridge';
 import type { Moment } from '../meta/moments';
 import type { Reel } from '../meta/reel';
 import { heardCount, heardHtml } from './heard';
+import { hullOfferHtml, hullPauseHtml, nameUnlocks, registryHtml, type HullOffer } from './registry';
 import { pawSvg, pawsHtml } from './paws';
 import { evolutionPath, fusionPartners, fusionPaths } from './evolution';
 import { breakMeta, houseHtml, houseMeta, ruleNames } from './house';
@@ -155,7 +158,7 @@ export interface ResultsStory {
 /** A toast on screen for less than this has probably not been read yet. */
 const TOAST_READ_MS = 2000;
 
-type LogTab = 'bridge' | 'entries' | 'heard' | 'guide' | 'board' | 'paws' | 'fridge' | 'cast' | 'fleet';
+type LogTab = 'bridge' | 'entries' | 'heard' | 'guide' | 'names' | 'board' | 'paws' | 'fridge' | 'cast' | 'fleet';
 
 /** Desktop (Electron) build extras; the web build passes null and shows neither. */
 export interface DesktopUi {
@@ -1721,7 +1724,7 @@ export class UI {
    * per pick, headed by whose pick it is (number, colour, mark, ship), with the
    * round chips and that pilot's device hints; only their device steers.
    */
-  showLevelUp(offers: Offer[], opts: { cache: boolean; rerolls: number; jettisons: number; tossing: boolean; level: number; world: World; reroll?: boolean; pilot?: CoopPickInfo }): void {
+  showLevelUp(offers: Offer[], opts: { cache: boolean; rerolls: number; jettisons: number; tossing: boolean; level: number; world: World; reroll?: boolean; pilot?: CoopPickInfo; hull?: (weapon: WeaponId) => HullOffer | null }): void {
     this.offers = offers;
     // The anti-mash grace restarts on every new pick (so on every picker change), not on rerolls.
     if (!opts.reroll) this.shownAt = performance.now();
@@ -1786,6 +1789,7 @@ export class UI {
           <div class="o-name">${esc(offerTitle(o))}</div>
           <div class="o-text">${esc(offerText(o))}</div>
           ${o.kind === 'weapon' ? this.evolutionHint(opts.world, pid, o.id) : ''}
+          ${o.kind === 'evolve' ? hullOfferHtml(opts.hull?.(o.id) ?? null) : ''}
           ${o.kind === 'weapon' || o.kind === 'refit' ? this.fusionHint(opts.world, pid, o.kind === 'refit' ? REFITS[o.id].weapon : o.id) : ''}
           ${o.kind === 'relic' ? this.resonanceHint(opts.world, pid, o.id) : ''}
           <div class="o-foot">${foot}${pickKey(i)}</div>
@@ -1960,6 +1964,7 @@ export class UI {
           .map(
             (p) => `<div class="pilot-build" style="--pc:${pilotColor(p.pid)}">
               <div class="pb-head">${this.pilotTag(p.pid, p.ship)}${p.downed ? '<span class="pb-down">DOWN</span>' : `<span class="dim num">${Math.ceil(p.hp)}/${Math.round(p.stats.maxHp)} HP</span>`}</div>
+              ${p.run.name ? hullPauseHtml(p.run, null) : ''}
               <div class="build-list">${this.buildChips(world, p.pid)}</div>
             </div>`,
           )
@@ -1971,6 +1976,7 @@ export class UI {
       ${party ? `<p class="dim">${esc(party.rule)}. ${esc(party.tip)}.</p>` : ''}
       ${trial ? `<p class="dim">${esc(trial.def.text)}. ${esc(trial.def.tip)}</p>` : ''}
       ${note ? `<div class="pause-note${noteOk ? ' ok' : ''}" role="status">${esc(note)}</div>` : ''}
+      ${party || trial || world.coop ? '' : hullPauseHtml(world.players[0]!.run, strongestPassive(world.players[0]!.build))}
       ${party ? '' : build}
       ${world.cfg.modules.length ? `<p class="dim">Modules: ${esc(moduleNames(world.cfg.modules))}</p>` : ''}
       ${world.mates.length ? `<p class="dim">Flying along: ${esc(mateNames(world))}</p>` : ''}
@@ -2160,6 +2166,7 @@ export class UI {
       ...(news ? [`<div class="unlock door-unlock"><b>${esc(news.name)}</b><span>${esc(news.text)}</span></div>`] : []),
       ...carpet,
       ...goalUnlocks(sum),
+      nameUnlocks(sum.names, save),
       ...story.newLog.map(
         (e) =>
           `<div class="unlock log-unlock"><b>NEW LOG ENTRY</b><span>${esc(e.title)}</span><button class="btn btn-sm" data-log="${esc(e.id)}">Read</button></div>`,
@@ -2173,6 +2180,7 @@ export class UI {
         ${coop ? '' : '<div class="res-ship" aria-hidden="true"></div>'}
         <div>
           <div class="eyebrow">${head} · ${formatTime(r.time)}${coop ? ` · Co-op · ${r.players} captains` : ''}${r.daily ? ' · Daily Run' : ''}${weather}${house ? ` · ${esc(house)}` : ''}${r.assisted ? ' · With a helping hand' : ''}</div>
+          ${!coop && r.names?.[0] ? `<div class="hull-name">${esc(shipName(r.names[0]))}</div>` : ''}
           <div class="big-score" id="res-score">${r.row ? rowText(r.row.falls, r.row.of) : 0}</div>
           <div class="dim">${
             r.row
@@ -2299,6 +2307,7 @@ export class UI {
     this.bind(s, '[data-act="captains"]', () => this.showCaptains(save));
     this.bind(s, '[data-act="menu"]', () => this.cb.toTitle());
     this.bind(s, '[data-log]', (b) => this.showLog(save, { entry: b.dataset.log }));
+    this.bind(s, '[data-act="registry"]', () => this.showLog(save, { tab: 'names' }));
     this.renderTopbar(save);
     this.show('results');
 
@@ -2479,7 +2488,7 @@ export class UI {
     const rows = team
       .map(
         (t, i) => `<tr style="--pc:${pilotColor(i)}">
-          <td><span class="pilot-ship" aria-hidden="true" data-pilot-ship="${i}"></span>${this.pilotTag(i, t.ship)}</td>
+          <td><span class="pilot-ship" aria-hidden="true" data-pilot-ship="${i}"></span>${this.pilotTag(i, t.ship)}${r.names?.[i] ? `<span class="hull-name">${esc(shipName(r.names[i]!))}</span>` : ''}</td>
           <td class="num">${formatNumber(t.kills)}</td>
           <td class="num">${formatNumber(t.damage)}</td>
           <td class="num">${t.perfects}</td>
@@ -2573,12 +2582,13 @@ export class UI {
     }
 
     const cards = fridge();
-    if (this.logTab === 'fridge' && cards.length === 0) this.logTab = 'entries';
+    if ((this.logTab === 'fridge' && cards.length === 0) || (this.logTab === 'names' && registered(save) === 0)) this.logTab = 'entries';
     const tabs: [LogTab, string, string][] = [
       ['bridge', 'The bridge', `${trophiesWon(save)}/${TROPHY_KINDS.length}`],
       ['entries', 'Entries', `${unlockedCount}/${rows.length}`],
       ['heard', 'Overheard', String(heardCount(save))],
       ['guide', 'Field Guide', `${guideFound(save)}/${GUIDE.length}`],
+      ...(registered(save) > 0 ? [['names', 'Registry', `${registered(save)}/${REGISTRY_SIZE}`] as [LogTab, string, string]] : []),
       ['board', 'Fleet Board', save.board.best > 0 ? ordinal(boardPlace(save.board.best)) : '–'],
       ['paws', 'Paw prints', `${pawsFound(save)}/${PAWS.length}`],
       // The door is only worth opening once something hangs on it.
@@ -2600,6 +2610,7 @@ export class UI {
     else if (this.logTab === 'entries') body = this.logEntriesHtml(rows, reading);
     else if (this.logTab === 'heard') body = heardHtml(save);
     else if (this.logTab === 'guide') body = guideHtml(save);
+    else if (this.logTab === 'names') body = registryHtml(save);
     else if (this.logTab === 'board') body = boardHtml(save);
     else if (this.logTab === 'paws') body = pawsHtml(save);
     else if (this.logTab === 'fridge') body = fridgeHtml(cards);

@@ -495,6 +495,7 @@ export class World {
         maxWeapons: 0,
         ults: 0,
         tags: 0,
+        name: null,
       },
     };
   }
