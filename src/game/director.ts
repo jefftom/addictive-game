@@ -3,11 +3,12 @@ import { TAU, clamp } from '../core/math';
 import { rollAffixes } from './affixes';
 import { coopScaling, type CoopScaling } from './content/coop';
 import { BOSS_SCHEDULE, ENEMIES, SPAWNABLE, VICTORY_TIME } from './content/enemies';
-import { RULE, paceOf } from './content/rules';
+import { ROW, RULE, paceOf } from './content/rules';
 import { TRIALS } from './content/trials';
 import { STORM, stormToughness } from './content/storm';
 import { Rng } from '../core/rng';
 import { OVERLORD_AT } from './facetius';
+import { Row } from './row';
 import type { EnemyKind, RunConfig } from './types';
 import { primeUnderstudy } from './understudies';
 import type { World } from './world';
@@ -50,13 +51,21 @@ export class Director {
   private readonly scale: CoopScaling;
   /** Seconds of storm to one of flying. The schedule below is in storm time; callers pass the run's own clock. */
   private readonly pace: number;
+  /** Captains' Row has a timetable of its own. */
+  readonly row: Row | null;
 
   constructor(cfg: RunConfig) {
     this.cfg = cfg;
     this.stoodIn = castUnderstudies(cfg);
     this.scale = coopScaling(cfg.players.length);
     this.pace = paceOf(cfg);
+    this.row = cfg.rules.includes('row') ? new Row(cfg, new Rng((cfg.seed ^ CASTING_SALT) >>> 0)) : null;
     this.eliteT = 45 * this.eliteGap();
+  }
+
+  /** Storm time at `t` on the run's clock. */
+  age(t: number): number {
+    return this.row ? this.row.age(t) : t * this.pace;
   }
 
   /** How far the clock the spawner believes in is ahead of the run's (Storm Level 9, and a trial's age). */
@@ -72,7 +81,7 @@ export class Director {
 
   /** Threat points per second. */
   rate(t: number): number {
-    t *= this.pace;
+    t = this.age(t);
     t += this.head(t);
     let r = 1.2 + 0.03 * t + 0.45 * pow(t / 60, 2);
     if (this.cfg.storm >= STORM.crowd) r *= STORM.rate;
@@ -83,11 +92,12 @@ export class Director {
     if (rules.includes('arsenal')) r *= RULE.arsenal.rate;
     if (rules.includes('ice')) r *= RULE.ice.rate;
     if (this.cfg.hardMode) r *= 1.15;
+    if (this.row) r *= ROW.crowd;
     return r * this.scale.spawn;
   }
 
   hpMult(t: number): number {
-    t *= this.pace;
+    t = this.age(t);
     const age = t + this.head(t);
     let m = 1 + age / 75 + pow(age / 180, 2.5);
     m *= 1 + REFIT_AGE.hulls * clamp((t - REFIT_AGE.from) / (VICTORY_TIME - REFIT_AGE.from), 0, 1);
@@ -97,20 +107,21 @@ export class Director {
   }
 
   speedMult(t: number): number {
-    t *= this.pace;
+    t = this.age(t);
     return (1 + Math.min(0.25, (t + this.head(t)) / 1200)) * (this.cfg.storm >= STORM.breeze ? STORM.speed : 1);
   }
 
   dmgMult(t: number): number {
-    t *= this.pace;
+    t = this.age(t);
     return (1 + (t + this.head(t)) / 300 + Math.max(0, t - VICTORY_TIME) / 120) * stormToughness(this.cfg.storm);
   }
 
   bossHpMult(): number {
-    return (1 + this.overtimeCycle * 0.8) * this.scale.bossHp * stormToughness(this.cfg.storm) * (this.pace > 1 ? RULE.coffee.captain : 1);
+    return (1 + this.overtimeCycle * 0.8) * this.scale.bossHp * stormToughness(this.cfg.storm) * (this.pace > 1 ? RULE.coffee.captain : 1) * (this.row ? this.row.hull : 1);
   }
 
   nextBossInfo(t: number): { name: string; at: number } | null {
+    if (this.row) return this.row.done || this.row.fighting ? null : { name: ENEMIES[this.row.bouts[this.row.beaten]!.cast[0]!.kind].name, at: this.row.nextAt };
     const next = BOSS_SCHEDULE[this.bossIdx];
     if (next) return { name: ENEMIES[this.bossAt(this.bossIdx).kind].name, at: next.at / this.pace };
     if (t * this.pace >= VICTORY_TIME) {
@@ -137,12 +148,12 @@ export class Director {
   }
 
   update(world: World, dt: number): void {
-    const t = world.time * this.pace;
+    const t = this.age(world.time);
     const { brisk } = world;
     const rng = world.spawnRng;
 
     // Opening wave: a loose ring just off the team so the first kills (and level-up) come fast.
-    if (!this.openingDone && t >= 0.6) {
+    if (!this.openingDone && world.time * this.pace >= 0.6) {
       this.openingDone = true;
       const c = world.teamCenter();
       const p = { x: c.x, y: c.y };
@@ -157,7 +168,10 @@ export class Director {
 
     // Bosses.
     const scheduled = BOSS_SCHEDULE[this.bossIdx];
-    if (scheduled && t >= scheduled.at) {
+    if (this.row) {
+      this.row.update(world, dt);
+      if (this.row.done) return;
+    } else if (scheduled && t >= scheduled.at) {
       const slot = this.bossIdx++;
       const { kind, title } = this.bossAt(slot);
       this.spawnBoss(world, kind, title);
@@ -207,6 +221,8 @@ export class Director {
       this.pendingKind = this.chooseKind(t, rng);
     }
 
+    if (this.row) return;
+
     // Surges: a ring of enemies closing in from every side.
     this.surgeT -= dt * brisk;
     if (this.surgeT <= 0) {
@@ -241,7 +257,7 @@ export class Director {
 
   private spawnElite(world: World, x: number, y: number): void {
     const rng = world.spawnRng;
-    const t = world.time * this.pace;
+    const t = this.age(world.time);
     const options = SPAWNABLE.filter((k) => k !== 'swarmling' && k !== 'tether' && ENEMIES[k].unlockAt <= t + this.head(t));
     const kind = options.length > 0 ? rng.pick(options) : 'drifter';
     world.spawnEnemy(kind, x, y, true, rollAffixes(rng, this.eliteCount++, t, this.cfg.hardMode, this.cfg.storm >= STORM.twists));

@@ -3,6 +3,8 @@ import { formatNumber, formatTime } from '../core/math';
 import { RULES, RULE_IDS } from '../game/content/rules';
 import type { RuleId } from '../game/types';
 import { HOUSE_CORES, houseBest, isBreak, mixesFlown } from '../meta/house';
+import { isRow } from '../meta/row';
+import { rowText } from './row';
 import type { SaveData } from '../meta/save';
 import { esc } from './dom';
 
@@ -34,7 +36,7 @@ export function houseHtml(save: SaveData, coop: boolean, dealt: boolean): string
   });
   const best = ([1, 2, 3, 4] as const).flatMap((n) => {
     const rec = on.length > 0 ? houseBest(save, on, n) : null;
-    return rec ? [`<li>${n === 1 ? 'Solo' : `${n} captains`}: <b>${formatNumber(rec.score)}</b> · ${formatTime(rec.time)}</li>`] : [];
+    return rec ? [`<li>${n === 1 ? 'Solo' : `${n} captains`}: ${rec.falls ? `<b>${rowText(rec.falls, on.includes('double') ? 4 : 7)}</b>` : `<b>${formatNumber(rec.score)}</b> · ${formatTime(rec.time)}`}</li>`] : [];
   });
   const now = `<div class="panel storm-now house-now">
       <div class="rank-row"><b>${on.length > 0 ? `${on.length} ${on.length === 1 ? 'rule' : 'rules'} on` : 'Nothing on yet'}</b></div>
@@ -45,6 +47,6 @@ export function houseHtml(save: SaveData, coop: boolean, dealt: boolean): string
       ${coop ? `<button class="btn btn-coop" data-act="fly-coop" ${on.length > 0 ? '' : 'disabled'}><span class="label">Co-op<span class="marks" aria-hidden="true">▲●■◆</span></span></button>` : ''}
       ${on.length > 0 ? '<button class="btn btn-sm" data-act="clear">Everything off</button>' : ''}
     </div>`;
-  return `<p class="dim">Any mix, any number, and nothing at stake: a run pays ${HOUSE_CORES} cores a minute for ten minutes and keeps a best score of its own. ${isBreak(on) ? 'A Coffee Break on its own is a real run, only shorter: it earns rank and mastery too.' : 'Records, missions, rank and unlocks stay exactly where they are.'}</p>
+  return `<p class="dim">Any mix, any number, and nothing at stake: a run pays ${HOUSE_CORES} cores a minute for ten minutes and keeps a best score of its own. ${isBreak(on) ? 'A Coffee Break on its own is a real run, only shorter: it earns rank and mastery too.' : isRow(on) ? "Captains' Row on its own has medals to win, and pays for every captain." : 'Records, missions, rank and unlocks stay exactly where they are.'}</p>
     <div class="storm-split"><div class="rule-grid">${cards.join('')}</div>${now}</div>`;
 }

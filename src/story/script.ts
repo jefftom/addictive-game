@@ -20,7 +20,7 @@ export type Speaker = '@pilot' | '@ai' | '@villain' | string;
 export interface Line { speaker: Speaker; text: string }
 export interface CharacterDef { id: string; name: string; role: string; color: string; glyph: string; voice: string }
 export type BarkTrigger =
-  | 'run_start' | 'daily_start' | 'coffee_start' | 'lantern_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
+  | 'run_start' | 'daily_start' | 'coffee_start' | 'lantern_start' | 'row_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive' | 'overboard' | 'caught'
   | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
@@ -496,6 +496,14 @@ export const STORY: StoryScript = {
       { speaker: AI, text: 'Quick storm! Same aliens, less waiting. Rather like toast. 9/10.' },
       { speaker: COM, text: 'Told the armada we have a kettle on. They said they would hurry!' },
       { speaker: V, text: 'FOUR MINUTES?! MY PROLOGUE ALONE TAKES SIX!' },
+    ],
+    row_start: [
+      { speaker: ENG, text: "All seven? In one go? I'll put out more chairs, Captain!" },
+      { speaker: SCI, text: 'Regulation 7: captains will be fought in single file. No pushing.' },
+      { speaker: AI, text: 'Seven captains, one clock. Speed dating, but everyone is cross! 7/10.' },
+      { speaker: COM, text: 'They are all in the corridor, Captain! They took numbers!' },
+      { speaker: P, text: 'Seven captains... one ship. Please form an orderly... queue.' },
+      { speaker: V, text: 'A QUEUE?! AN OVERLORD DOES NOT QUEUE! ...IS IT MOVING, AT LEAST?' },
     ],
     lantern_start: [
       { speaker: ENG, text: "Lantern Week! I've hung lights on Mabel! She's purring, Captain!" },

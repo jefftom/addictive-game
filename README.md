@@ -23,12 +23,13 @@ npm run build:single   # → dist-single/shardstorm.html
 
 ### More ways to play
 
-The title screen opens these up over the first four runs:
+The title screen opens these up over the first five runs:
 
 - **Coffee Break:** the whole storm, captains and all, in about four minutes
+- **Captains' Row:** all seven captains back to back, against the clock and your own best splits
 - **Co-op:** 2–4 captains on one screen, keyboards and gamepads in any mix
 - **Party Games:** six half-minute games on one ring for 1–4 captains; the crew takes the empty seats. Two people can play face to face on one phone or tablet
-- **Daily Run**, **Trials** with medals and a ghost of your best attempt, **Storm Levels** 0–10 and seventeen **House Rules** to mix
+- **Daily Run**, **Trials** with medals and a ghost of your best attempt, **Storm Levels** 0–10 and eighteen **House Rules** to mix
 - **Dares:** send a friend your exact run as a message, and see whether they can beat it
 
 ### Controls

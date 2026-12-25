@@ -170,6 +170,20 @@
       "hidden": false
     },
     {
+      "id": "standing",
+      "apiName": "ACH_STANDING",
+      "displayName": "Standing Ovation",
+      "description": "Beat all seven captains in Captains' Row",
+      "hidden": false
+    },
+    {
+      "id": "speeddate",
+      "apiName": "ACH_SPEEDDATE",
+      "displayName": "Speed Dating",
+      "description": "Finish Captains' Row in 04:00",
+      "hidden": false
+    },
+    {
       "id": "nightmare",
       "apiName": "ACH_NIGHTMARE",
       "displayName": "Nightmare Walker",

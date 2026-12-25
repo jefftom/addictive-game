@@ -6,6 +6,7 @@ import { TAG, ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
 import type { FusionId } from '../game/types';
 import type { World } from '../game/world';
+import { rowClock } from './row';
 
 /** A stretch of a run worth watching again. Times are in ticks, as in the run's recording. */
 export interface Moment {
@@ -71,7 +72,7 @@ export class MomentTape {
       if (ev.t === 'kill') n++;
       else if (ev.t === 'ult') this.ult = { at: tick, name: ULTS[ev.id].name };
       else if (ev.t === 'bossdead') this.found.push(clip('captain', tick, `${ev.name} falls`, this.standing(w), 100 + this.found.length));
-      else if (ev.t === 'victory') this.found.push(clip('won', tick, `${w.pace > 1 ? 'Four' : 'Ten'} minutes. Still flying.`, '', 95, 2.5, 2));
+      else if (ev.t === 'victory') this.found.push(clip('won', tick, w.director.row ? 'Nobody left in the queue.' : `${w.pace > 1 ? 'Four' : 'Ten'} minutes. Still flying.`, w.director.row ? `All seven, in ${rowClock(w.time)}` : '', 95, 2.5, 2));
       else if (ev.t === 'revived') this.found.push(clip('back', tick, `P${ev.pid + 1} back in the fight`, `Pulled out by P${ev.by + 1}`, 60));
       else if (ev.t === 'overboard') this.lostAt = tick;
       else if (ev.t === 'caught') this.found.push(clip('catch', tick, 'Engine overboard', `Caught with ${ev.left.toFixed(1)} s to spare`, 97, (tick - this.lostAt) / SECOND + 1.2, 1.8));

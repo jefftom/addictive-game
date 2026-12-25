@@ -6,7 +6,7 @@ import { MAX_RELICS, PASSIVES, RARITY_COLOR, RELICS } from '../game/content/pass
 import { activeResonances, wouldResonate } from '../game/content/resonances';
 import { FUSIONS } from '../game/content/fusions';
 import { MAX_REFITS, REFITS } from '../game/content/refits';
-import { RULES } from '../game/content/rules';
+import { RULES, SHAPES } from '../game/content/rules';
 import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
@@ -53,6 +53,8 @@ import { evolutionPath, fusionPartners, fusionPaths } from './evolution';
 import { breakMeta, houseHtml, houseMeta, ruleNames } from './house';
 import { partyHtml, partyMeta, podiumHtml, roundHtml, type PartyBoard } from './party';
 import { isBreak } from '../meta/house';
+import { isRow } from '../meta/row';
+import { rowCard, rowResult, rowText } from './row';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
 import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
@@ -147,7 +149,7 @@ export interface UiCallbacks {
   again(): void;
   openCoop(): void;
   lobbyMouse(slot: number, action: LobbyMouseAction): void;
-  lobbyShort(on: boolean): void;
+  lobbyShape(id: RuleId | null): void;
   lobbyCrew(on: boolean): void;
   openParty(): void;
   /** A game was switched on or off, or the crew woken up (CREW_LEVELS). */
@@ -174,7 +176,7 @@ export interface UiCallbacks {
   /** Launches under the house rules that are on. */
   flyHouse(coop: boolean): void;
   /** Launches the four-minute storm. */
-  flyBreak(): void;
+  flyShape(id: RuleId): void;
   openTrials(): void;
   startTrial(id: TrialId): void;
   /** A dare was pasted or picked from the list. */
@@ -714,7 +716,7 @@ export class UI {
       </div>`;
     this.bind(s, '[data-act="play"]', () => this.cb.play(false));
     this.bind(s, '[data-act="daily"]', () => this.cb.play(true));
-    this.bind(s, '[data-act="break"]', () => this.cb.flyBreak());
+    this.bind(s, '[data-act="break"]', () => this.cb.flyShape('coffee'));
     this.bind(s, '[data-act="coop"]', () => this.cb.openCoop());
     this.bind(s, '[data-act="hangar"]', () => this.showHangar(save));
     this.bind(s, '[data-act="storm"]', () => this.showStorm(save));
@@ -740,9 +742,11 @@ export class UI {
     s.innerHTML = `<div class="sub">
       <div class="sub-head"><div><div class="eyebrow">${medalCount(save)} of ${MAX_MEDALS} medals</div><h2>Trials</h2></div><button class="btn btn-sm" data-act="back">Back <span class="key">ESC</span></button></div>
       ${daresHtml(save)}
+      ${rowCard(save)}
       ${trialsHtml(save)}
     </div>`;
     this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
+    this.bind(s, '[data-act="row"]', () => this.cb.flyShape('row'));
     this.bind(s, '[data-trial]', (b) => this.cb.startTrial(b.dataset.trial as TrialId));
     this.bind(s, '[data-dare]', (b) => this.cb.openDare(decodeDare(save.dares[Number(b.dataset.dare)]!.code)!));
     const paste = $(s, '[data-dare-paste]') as HTMLInputElement;
@@ -1025,16 +1029,16 @@ export class UI {
         </div>`;
       })
       .join('');
-    const twists = view.house.filter((id) => id !== 'coffee');
-    const weather = twists.length > 0 ? ` · House rules: ${esc(ruleNames(twists))}` : view.storm > 0 && !lobby.short ? ` · Storm Level ${view.storm}` : '';
+    const twists = view.house.filter((id) => !SHAPES.includes(id));
+    const weather = twists.length > 0 ? ` · House rules: ${esc(ruleNames(twists))}` : view.storm > 0 && !lobby.shape ? ` · Storm Level ${view.storm}` : '';
     const lengthKeys = [...new Set(lobby.joined().flatMap((j) => (j.device === 'bot' ? [] : [deviceLabels(j.device).length])))].join(' · ');
-    const length = (short: boolean, name: string, meta: string): string =>
-      `<button class="${short ? 'len-short' : ''}" data-short="${short}" aria-pressed="${lobby.short === short}"><b>${name}</b><span>${meta}</span></button>`;
+    const length = (id: RuleId | null, name: string, meta: string): string =>
+      `<button ${id ? `style="--c:${RULES[id].color}"` : ''} data-shape="${id ?? ''}" aria-pressed="${lobby.shape === id}"><b>${esc(name)}</b><span>${meta}</span></button>`;
     const seat = (crew: boolean, name: string, meta: string): string => `<button data-crew="${crew}" aria-pressed="${lobby.crew === crew}"><b>${name}</b><span>${meta}</span></button>`;
     const lengths = lobby.party
       ? `<div class="lobby-length" role="group" aria-label="Who takes the empty seats">${lengthKeys ? `<span class="key">${lengthKeys}</span>` : ''}${seat(true, 'With the crew', 'fills to 4')}${seat(false, 'Just us', '2–4')}</div>`
-      : lobby.offersShort
-      ? `<div class="lobby-length" role="group" aria-label="How long to fly">${lengthKeys ? `<span class="key">${lengthKeys}</span>` : ''}${length(false, 'The whole storm', '10:00')}${length(true, RULES.coffee.name, '4:00')}</div>`
+      : lobby.shapes.length > 0
+      ? `<div class="lobby-length" role="group" aria-label="How long to fly">${lengthKeys ? `<span class="key">${lengthKeys}</span>` : ''}${length(null, 'The whole storm', '10:00')}${lobby.shapes.map((id) => length(id, RULES[id].name, id === 'coffee' ? '4:00' : '♛ 7')).join('')}</div>`
       : '';
     s.innerHTML = `<div class="sub lobby-wrap">
       <div class="sub-head"><div><div class="eyebrow">${lobby.party ? 'Party games' : 'Local co-op'} · one screen · 2–4 captains${lobby.party ? '' : weather}</div><h2>${lobby.party ? 'Gather Round' : 'Assemble the Squadron'}</h2></div>${lengths}<button class="btn btn-sm" data-act="back">Back <span class="key">${view.pads.length > 0 ? 'ESC · Ⓑ' : 'ESC'}</span></button></div>
@@ -1054,10 +1058,10 @@ export class UI {
     this.bind(s, '[data-act="back"]', () => (lobby.party ? this.cb.openParty() : this.cb.toTitle()));
     this.bind(s, '[data-act="bot"]', () => this.cb.addBot());
     this.bind(s, '[data-crew]', (b) => this.cb.lobbyCrew(b.dataset.crew === 'true'));
-    s.querySelectorAll<HTMLElement>('[data-short]').forEach((b) =>
+    s.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) =>
       b.addEventListener('click', () => {
         this.cb.sfx.click();
-        this.cb.lobbyShort(b.dataset.short === 'true');
+        this.cb.lobbyShape((b.dataset.shape || null) as RuleId | null);
       }),
     );
     s.querySelectorAll<HTMLElement>('[data-lobby]').forEach((b) =>
@@ -1231,7 +1235,7 @@ export class UI {
     const toggle = (id: keyof Settings, label: string, sub: string, v: boolean, disabled = false) =>
       `<div class="setting"><label for="set-${id}">${label}<small>${sub}</small></label><input type="checkbox" class="toggle" id="set-${id}" ${v ? 'checked' : ''} ${disabled ? 'disabled' : ''} /></div>`;
     const trails = (Object.keys(TRAILS) as TrailId[])
-      .map((t) => `<option value="${t}" ${st.trail === t ? 'selected' : ''} ${trailOpen(save, t) ? '' : 'disabled'}>${TRAILS[t].name}${trailOpen(save, t) ? '' : TRAILS[t].medals ? ` (${TRAILS[t].medals} medals)` : ` (rank ${TRAILS[t].rank})`}</option>`)
+      .map((t) => `<option value="${t}" ${st.trail === t ? 'selected' : ''} ${trailOpen(save, t) ? '' : 'disabled'}>${TRAILS[t].name}${trailOpen(save, t) ? '' : TRAILS[t].medals ? ` (${TRAILS[t].medals} medals)` : TRAILS[t].row ? " (Captains' Row)" : ` (rank ${TRAILS[t].rank})`}</option>`)
       .join('');
     const chatterLabels: Record<ChatterMode, string> = { all: 'All', important: 'Important only', off: 'Off' };
     const chatter = (Object.keys(chatterLabels) as ChatterMode[])
@@ -1694,12 +1698,14 @@ export class UI {
     const house = r.house ? ruleNames(r.house) : '';
     // The short storm is a run like any other: it moves the rank, and leads back to the long one.
     const short = isBreak(r.house);
-    const mode = short ? `${coop ? `Co-op · ${r.players} pilots · ` : ''}Another four minutes` : house ? `${coop ? `Co-op · ${r.players} pilots` : 'Solo'} · Same house rules` : coop ? `Co-op · ${r.players} pilots` : r.daily ? 'Daily Run' : 'Solo · Normal run';
+    const row = isRow(r.house);
+    const mode = short ? `${coop ? `Co-op · ${r.players} pilots · ` : ''}Another four minutes` : row ? `${coop ? `Co-op · ${r.players} pilots · ` : ''}Back to the front of the row` : house ? `${coop ? `Co-op · ${r.players} pilots` : 'Solo'} · Same house rules` : coop ? `Co-op · ${r.players} pilots` : r.daily ? 'Daily Run' : 'Solo · Normal run';
     this.coopMenus = coop;
     const killedBoss = r.bossesKilled.map((k) => ENEMIES[k].name).join(', ');
     const head = r.victory ? (coop ? 'Squad victory' : 'Victory') : story.retreat ? 'Retreated' : coop ? 'Squad down' : 'Ship lost';
     const stamps = [
-      sum.newBest.score ? (coop ? 'NEW SQUAD BEST' : 'NEW BEST SCORE') : '',
+      sum.row?.best && sum.row.before ? (r.victory ? 'NEW BEST TIME' : 'FURTHEST YET') : '',
+      sum.newBest.score && !sum.row ? (coop ? 'NEW SQUAD BEST' : 'NEW BEST SCORE') : '',
       sum.daily?.best && r.daily ? 'DAILY BEST' : '',
       sum.newBest.time && !sum.newBest.score ? (coop ? 'LONGEST RUN · ANY MODE' : 'LONGEST RUN') : '',
     ].filter(Boolean);
@@ -1715,8 +1721,10 @@ export class UI {
     const level = sum.storm.level;
     const weather = level > 0 ? ` · Storm Level ${level}` : '';
     const news = !house || short ? doorNews(save) : null;
+    const carpet = sum.row?.trail ? [`<div class="unlock"><b>NEW TRAIL</b><span>The ${TRAILS.carpet.name}, for walking down the whole row. Find it in Settings.</span></div>`] : [];
     const unlocks = [
       ...(news ? [`<div class="unlock door-unlock"><b>${esc(news.name)}</b><span>${esc(news.text)}</span></div>`] : []),
+      ...carpet,
       ...goalUnlocks(sum),
       ...story.newLog.map(
         (e) =>
@@ -1733,9 +1741,11 @@ export class UI {
         ${coop ? '' : '<div class="res-ship" aria-hidden="true"></div>'}
         <div>
           <div class="eyebrow">${head} · ${formatTime(r.time)}${coop ? ` · Co-op · ${r.players} captains` : ''}${r.daily ? ' · Daily Run' : ''}${weather}${house ? ` · ${esc(house)}` : ''}${r.assisted ? ' · With a helping hand' : ''}</div>
-          <div class="big-score" id="res-score">0</div>
+          <div class="big-score" id="res-score">${r.row ? rowText(r.row.falls, r.row.of) : 0}</div>
           <div class="dim">${
-            house
+            r.row
+              ? `${sum.row!.before ? `${sum.row!.best ? 'Best until now' : 'Best'} ${rowText(sum.row!.before, r.row.of)}` : "Your first go at Captains' Row"} · ${formatNumber(r.score)} points`
+              : house
               ? sum.prevBest.score > 0
                 ? `${short ? 'Best Coffee Break' : 'Best with this mix'} ${formatNumber(Math.max(sum.prevBest.score, r.score))}`
                 : short ? 'Your first Coffee Break' : 'The first run with this mix'
@@ -1756,10 +1766,11 @@ export class UI {
       <div class="result-actions">
         <button class="btn btn-primary" data-act="again"><span>Play again<small>${mode}${weather}</small></span><span class="key">${touch ? 'TAP' : coop ? 'ENTER · E · Ⓐ' : 'ENTER'}</span></button>
         ${coop ? '<button class="btn" data-act="lobby">Back to the lobby</button>' : ''}
-        ${house && !short ? '<button class="btn" data-act="house">Change the rules</button>' : !coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
+        ${row ? (coop ? '' : '<button class="btn" data-act="trials">Back to the Trials</button>') : house && !short ? '<button class="btn" data-act="house">Change the rules</button>' : !coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
         <button class="btn btn-gold" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : goal ? `${formatNumber(goal.missing)} ◈ to go` : ''}</span></button>
         <button class="btn" data-act="menu">Return to title</button>
       </div>
+      ${rowResult(sum)}
       ${card?.moments.length ? reelBoxHtml(card.moments) : ''}
       ${sum.mates.some((m) => m.first) ? mateResultHtml(sum.mates, save) : ''}
       ${coop || house ? '' : boardResultHtml(sum.board, false)}
@@ -1809,7 +1820,7 @@ export class UI {
     this.bind(s, '[data-act="again"]', () => {
       if (this.inGrace()) return;
       if (coop) this.cb.again();
-      else if (short) this.cb.flyBreak();
+      else if (short || row) this.cb.flyShape(short ? 'coffee' : 'row');
       else if (house) this.cb.flyHouse(false);
       else this.cb.play(r.daily);
     });
@@ -1823,6 +1834,7 @@ export class UI {
     this.bind(s, '[data-act="mates"]', () => { if (!this.inGrace()) this.showHangar(save, !coop); });
     this.bind(s, '[data-act="lobby"]', () => { if (!this.inGrace()) this.cb.regroup(); });
     this.bind(s, '[data-act="house"]', () => { if (!this.inGrace()) this.showHouse(save); });
+    this.bind(s, '[data-act="trials"]', () => { if (!this.inGrace()) this.showTrials(save); });
     this.bind(s, '[data-act="change-ship"]', () => { if (!this.inGrace()) this.showHangar(save, true); });
     this.bind(s, '[data-act="transmission"]', () => { if (!this.inGrace()) this.showTransmission(save); });
     this.bind(s, '[data-act="storm"]', () => {
@@ -1859,12 +1871,12 @@ export class UI {
     const step = () => {
       const k = Math.min(1, (performance.now() - start) / dur);
       const e = 1 - Math.pow(1 - k, 3);
-      scoreEl.textContent = formatNumber(r.score * e);
+      if (!r.row) scoreEl.textContent = formatNumber(r.score * e);
       totalEl.textContent = formatNumber(sum.totalCores * Math.min(1, k * 1.2));
       if (k < 1) {
         this.cb.sfx.countUp(e);
         requestAnimationFrame(step);
-      } else if (sum.newBest.score) {
+      } else if (sum.row ? sum.row.best : sum.newBest.score) {
         this.cb.sfx.fanfare();
       }
     };

@@ -15,10 +15,10 @@ import { defaultParty, normalizeParty, type PartyState } from './party';
 import { normalizeMates, type MateState } from './mates';
 import { normalizeModules, type ModuleState } from './modules';
 import { PAINT_IDS, type PaintId } from './paint';
-import { STORM_RANK } from './rank';
+import { STORM_RANK, TRAILS } from './rank';
 import { defaultTransmission, normalizeTransmission, type TransmissionState } from './transmission';
 
-export type TrailId = 'default' | 'ember' | 'aurora' | 'prism' | 'laurel';
+export type TrailId = 'default' | 'ember' | 'aurora' | 'prism' | 'laurel' | 'carpet';
 /** In-run comms: every line, only story/rare lines, or none. */
 export type ChatterMode = 'all' | 'important' | 'off';
 export const CHATTER_MODES: readonly ChatterMode[] = ['all', 'important', 'off'];
@@ -417,7 +417,7 @@ export function migrate(raw: unknown): SaveData {
   if (!Number.isFinite(out.cores) || out.cores < 0) out.cores = 0;
   if (!Number.isFinite(out.rank) || out.rank < 1) out.rank = 1;
   if (!(out.ship in SHIPS)) out.ship = 'spark';
-  if (!['default', 'ember', 'aurora', 'prism'].includes(out.settings.trail)) out.settings.trail = 'default';
+  if (!Object.hasOwn(TRAILS, out.settings.trail)) out.settings.trail = 'default';
   if (typeof out.settings.postfx !== 'boolean') out.settings.postfx = true;
   const gridMotion = r.settings?.gridMotion;
   const motion = typeof gridMotion === 'number' && Number.isFinite(gridMotion) ? gridMotion

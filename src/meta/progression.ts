@@ -6,6 +6,7 @@ import { SHIPS, SHIP_IDS } from '../game/content/ships';
 import { MAX_STORM, stormCores, stormPrize } from '../game/content/storm';
 import type { ModuleDef } from '../game/content/modules';
 import { WORKSHOP, workshopCost, type WorkshopDef } from '../game/content/workshop';
+import type { Medal } from '../game/content/trials';
 import type { ShipId } from '../game/types';
 import { checkAchievements, type AchievementDef } from './achievements';
 import { applyBoard, type BoardResult } from './board';
@@ -54,6 +55,8 @@ export interface RunSummary {
   mates: MateGain[];
   /** Where the score landed on the Fleet Board. */
   board: BoardResult;
+  /** Captains' Row: the best attempt until now, whether this one beat it, and the medal that is held. */
+  row?: { before: readonly number[] | null; best: boolean; medal: Medal; gained: boolean; trail: boolean };
 }
 
 export interface MasteryGain {

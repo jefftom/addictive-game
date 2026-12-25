@@ -1283,10 +1283,6 @@ select {
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 
-.lobby-length .len-short {
-  --c: #e8b98a;
-}
-
 .lobby-length button span {
   font-family: var(--font-mono);
   font-size: 13px;
@@ -3554,6 +3550,84 @@ button.crawl-skip:focus-visible {
   color: var(--oc);
   background: color-mix(in srgb, var(--oc) 12%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oc) 50%, transparent);
+}
+
+/* Captains' Row has the top of the Trials to itself. */
+.row-card {
+  width: 100%;
+  margin-bottom: 12px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--oc) 16%, rgba(11, 9, 32, 0.8)), rgba(11, 9, 32, 0.76) 60%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oc) 45%, transparent);
+}
+
+.row-splits {
+  --up: #6dff8a;
+}
+
+.row-splits .rank-row {
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.row-medal {
+  color: var(--mc);
+  font: 800 15px/1 var(--font-display);
+}
+
+.row-splits ol {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+}
+
+.row-splits li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 8px;
+  padding: 8px 10px;
+  border-top: 2px solid var(--cc);
+  background: color-mix(in srgb, var(--cc) 9%, transparent);
+}
+
+.row-splits li b span {
+  color: #ffd23f;
+}
+
+.row-splits li b {
+  grid-column: 1 / -1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 700 14px/1.15 var(--font-body);
+}
+
+.row-splits li .num {
+  font: 600 13px/1 var(--font-mono);
+}
+
+.row-splits li i {
+  font: 600 13px/1 var(--font-mono);
+}
+
+.row-splits .up {
+  color: var(--up);
+}
+
+.row-splits .down {
+  color: #ff9fb5;
+}
+
+.row-splits .left {
+  opacity: 0.55;
+  border-top-color: var(--line);
+}
+
+.row-splits .left b span {
+  color: var(--dim);
 }
 
 .trial-main {

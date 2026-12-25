@@ -29,7 +29,7 @@ import { BOSS_ARMOUR, BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from '.
 import { Comets } from './comets';
 import { MODULES } from './content/modules';
 import { REFIT } from './content/refits';
-import { RULE, paceOf } from './content/rules';
+import { ROW, RULE, paceOf } from './content/rules';
 import { BALL, SHIPS } from './content/ships';
 import { Director } from './director';
 import { updateEnemies, separateEnemies, driftFrozen } from './enemyai';
@@ -384,6 +384,7 @@ export class World {
       for (let i = 0; i < levels; i++) this.levelUp();
       for (const p of this.players) p.pendingCaches += caches;
     }
+    if (this.director.row) this.promote(ROW.cards);
     this.party = cfg.party ? new Party(this, cfg.party, root.fork(10)) : null;
   }
 
@@ -708,7 +709,7 @@ export class World {
 
     if (!this.trial) {
       this.director.update(this, dt);
-      this.signals.update(this, dt);
+      if (!this.director.row) this.signals.update(this, dt);
       this.routes.update(this, dt);
     }
     const many = Array.isArray(input);
@@ -767,7 +768,7 @@ export class World {
       this.addScore(5);
     }
 
-    if (!this.victory && this.age >= VICTORY_TIME) {
+    if (!this.victory && !this.director.row && this.age >= VICTORY_TIME) {
       this.victory = true;
       this.events.push({ t: 'victory' });
     }
@@ -2198,6 +2199,21 @@ export class World {
     this.events.push({ t: 'levelup', level: this.level });
   }
 
+  /** Levels for something other than shards. */
+  promote(levels: number): void {
+    for (let i = 0; i < levels; i++) this.levelUp();
+  }
+
+  /** The last captain of the row is down: whoever is left on the field goes with them. */
+  finishRow(): void {
+    this.victory = true;
+    this.events.push({ t: 'victory' });
+    for (const b of this.bullets) b.dead = true;
+    for (const h of this.hazards) h.hurt = 0;
+    const c = this.teamCenter();
+    this.events.push({ t: 'ring', x: c.x, y: c.y, r: ROW.sweep, color: '#ffd86b' });
+  }
+
   addScore(points: number): void {
     this.score += points;
     if (!this.newBestAnnounced && this.bestScore > 0 && this.score > this.bestScore) {
@@ -2253,9 +2269,9 @@ export class World {
     }
   }
 
-  /** How old the storm is: the run's clock, except on a Coffee Break. */
+  /** How old the storm is: the run's clock, except on a Coffee Break or in Captains' Row. */
   get age(): number {
-    return this.time * this.pace;
+    return this.director.age(this.time);
   }
 
   /** Upcoming boss (for HUD), or null. */
@@ -2264,8 +2280,8 @@ export class World {
   }
 
   private updateSector(): void {
-    let target = 0;
-    while (target < BOSS_SCHEDULE.length) {
+    let target = this.director.row?.sector ?? 0;
+    while (!this.director.row && target < BOSS_SCHEDULE.length) {
       const passedAt = BOSS_SCHEDULE[target + 1]?.at ?? VICTORY_TIME;
       if (!this.runStats.bossesKilled.includes(this.director.bossAt(target).kind) && this.age < passedAt) break;
       target++;

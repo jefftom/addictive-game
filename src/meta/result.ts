@@ -50,6 +50,8 @@ export interface RunResult {
   facing?: { name: string; left: number };
   /** Solo: a fusion this build was one or two upgrades away from. */
   unfused?: { name: string; steps: number };
+  /** Captains' Row: when each captain fell, and who was in line (two names where two came together). */
+  row?: { falls: number[]; of: number; cast: string[] };
   /** Flown under these house rules. */
   house?: RuleId[];
   /** Somebody aboard had a helping hand. */
@@ -118,7 +120,8 @@ export function resultFromWorld(world: World): RunResult {
   for (const p of ps) coreGain = Math.max(coreGain, p.stats.coreGain);
   const out: RunResult = {
     score: Math.floor(world.score),
-    time: world.time,
+    // The clock of the row stops when the last captain falls.
+    time: world.director.row?.done ? world.director.row.falls.at(-1)! : world.time,
     level: world.level,
     kills: s.kills,
     elites: s.elites,
@@ -160,6 +163,8 @@ export function resultFromWorld(world: World): RunResult {
     hard: world.cfg.hardMode,
     coreGain,
   };
+  const { row } = world.director;
+  if (row) out.row = { falls: [...row.falls], of: row.bouts.length, cast: row.bouts.map((b) => b.cast.map((c) => ENEMIES[c.kind].name).join(' + ')) };
   const next = world.nextBoss();
   if (next) out.nextBoss = next;
   for (const e of world.enemies) {

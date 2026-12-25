@@ -2,6 +2,7 @@ import { MEDAL_NAMES, TRIALS, TRIAL_IDS, trialMedal, type Medal } from '../game/
 import type { TrialId } from '../game/types';
 import { checkAchievements, type AchievementDef } from './achievements';
 import { TRAILS } from './rank';
+import { rowDone } from './row';
 import type { SaveData, TrailId } from './save';
 
 /** Cores the first time each medal is earned. */
@@ -12,7 +13,7 @@ export const MAX_MEDALS = TRIAL_IDS.length * 3;
 export const medalCount = (save: SaveData): number => TRIAL_IDS.reduce((n, id) => n + (save.trials[id]?.medal ?? 0), 0);
 export const trialOpen = (save: SaveData, id: TrialId): boolean => medalCount(save) >= TRIALS[id].needs;
 
-export const trailOpen = (save: SaveData, id: TrailId): boolean => save.rank >= TRAILS[id].rank && medalCount(save) >= (TRAILS[id].medals ?? 0);
+export const trailOpen = (save: SaveData, id: TrailId): boolean => save.rank >= TRAILS[id].rank && medalCount(save) >= (TRAILS[id].medals ?? 0) && (!TRAILS[id].row || rowDone(save));
 
 export interface TrialSummary {
   id: TrialId;

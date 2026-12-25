@@ -17,6 +17,7 @@ import { ENEMIES } from '../game/content/enemies';
 import { FUSIONS, FUSION_COLOR } from '../game/content/fusions';
 import { RESONANCES } from '../game/content/resonances';
 import { MEDAL_NAMES } from '../game/content/trials';
+import { rowClock } from '../meta/row';
 import { STRIKE } from '../game/content/comets';
 import { FLASHOVER, WEATHER } from '../game/content/weather';
 import { MATES } from '../game/content/mates';
@@ -150,7 +151,7 @@ export class Renderer {
   /** Their thumbs (the app points this at the input's own). */
   sticks: readonly StickState[] = [];
   /** HUD additions beside the classic HUD (ultimate meters). */
-  readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, race: null, chase: null };
+  readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, race: null, row: null, chase: null };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
   onGalaxy: ((e: GalaxyEvent) => void) | null = null;
   readonly grid = new WarpGrid();
@@ -1039,7 +1040,11 @@ export class Renderer {
           P.confetti(cx, cy - 40, PAL.combo, 70);
           break;
         case 'victory':
-          this.callouts.add(`${formatTime(Math.floor(world.time))} SURVIVED`, PAL.gold, 1.1, 'VICTORY', 2.5);
+          if (world.director.row) {
+            this.callouts.clear();
+            this.callouts.add('THE ROW IS EMPTY', PAL.gold, 1.1, rowClock(world.time), 3);
+          }
+          else this.callouts.add(`${formatTime(Math.floor(world.time))} SURVIVED`, PAL.gold, 1.1, 'VICTORY', 2.5);
           P.confetti(cx, cy - 40, PAL.combo, 120);
           break;
         case 'shoot':

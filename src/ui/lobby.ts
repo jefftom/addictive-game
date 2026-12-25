@@ -1,6 +1,6 @@
 import type { InputSlot, MenuAction } from '../core/bindings';
 import { ASSIST, MAX_PLAYERS } from '../game/content/coop';
-import type { Assist, ShipId } from '../game/types';
+import type { Assist, RuleId, ShipId } from '../game/types';
 
 /** A co-op roster device: a real input slot, or a bot-driven pilot (testing / `?bots`). */
 export type RosterDevice = InputSlot | 'bot';
@@ -32,7 +32,7 @@ export const MIN_COOP_PILOTS = 2;
  *   (duplicates are allowed once every unlocked ship is taken).
  * - left / right cycle the unlocked ships while not ready, up / down step the
  *   helping hand; confirm readies; back un-readies, or leaves when not ready.
- * - Any joined pilot can switch between the long storm and the short one (for party
+ * - Any joined pilot can switch between the whole storm and the shorter runs (for party
  *   games: whether the crew fills the empty seats), ready or not. A running countdown starts over, so everybody sees it.
  * - With 2+ pilots joined and all ready, a 2 s countdown starts. Any change
  *   cancels it. When it runs out, update() returns 'start' once.
@@ -41,8 +41,8 @@ export class CoopLobby {
   slots: (LobbySlot | null)[] = [null, null, null, null];
   /** Seconds left before launch; -1 = idle. */
   countdown = -1;
-  /** A Coffee Break instead of the whole storm; only where the lobby offers the choice. */
-  short = false;
+  /** A Coffee Break or Captains' Row instead of the whole storm; only where the lobby offers the choice. */
+  shape: RuleId | null = null;
   /** Party games: the crew takes the seats nobody sits in. */
   crew = true;
   private started = false;
@@ -54,7 +54,7 @@ export class CoopLobby {
     unlocked: readonly ShipId[],
     private readonly p1Ship: ShipId,
     prev: readonly RosterEntry[] = [],
-    readonly offersShort = false,
+    readonly shapes: readonly RuleId[] = [],
     /** Gathering for party games instead of a run. */
     readonly party = false,
   ) {
@@ -109,7 +109,7 @@ export class CoopLobby {
     } else if (a === 'up' || a === 'down') {
       changed = this.help(i, a === 'up' ? 1 : -1);
     } else if (a === 'reroll') {
-      changed = this.party ? this.setCrew(!this.crew) : this.setShort(!this.short);
+      changed = this.party ? this.setCrew(!this.crew) : this.setShape(this.nextShape());
     }
     if (changed) this.touch();
     return changed;
@@ -158,9 +158,14 @@ export class CoopLobby {
     return true;
   }
 
-  setShort(on: boolean): boolean {
-    if (this.started || !this.offersShort || on === this.short) return false;
-    this.short = on;
+  private nextShape(): RuleId | null {
+    const all = [null, ...this.shapes];
+    return all[(all.indexOf(this.shape) + 1) % all.length]!;
+  }
+
+  setShape(id: RuleId | null): boolean {
+    if (this.started || id === this.shape || (id && !this.shapes.includes(id))) return false;
+    this.shape = id;
     this.touch();
     return true;
   }

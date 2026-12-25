@@ -141,7 +141,7 @@ earns *Good Catch*.
 | **Field Guide**   | meeting, beating, carrying       | cores at each quarter of its entries       |
 | **Daily Run**     | one seeded run per day           | streak bonus cores, daily best             |
 | **Coffee Break**  | the whole storm in four minutes  | rank, mastery and lifetime totals, cores by the minute |
-| **House Rules**   | any mix of seventeen silly twists | cores by the minute, a best score per mix |
+| **House Rules**   | any mix of eighteen silly twists | cores by the minute, a best score per mix |
 | **Trials**        | ten one-minute challenges        | cores once per medal, the Laurel trail     |
 | **Fleet Board**   | score, in any run but a Trial    | cores once per place, someone to beat next |
 | **Personal best** | score / time / combo             | "NEW BEST" fanfare, ghost bar, pace line   |
@@ -291,8 +291,8 @@ bare code. Pasting the whole message into the box on the Trials screen works eve
 
 ### House Rules
 
-Seventeen twists, any number at once, solo or with a squad (`game/content/rules.ts`). The Daily Run draws one
-of them each day, all but Coffee Break; on the House Rules screen the player picks, or **Surprise me** deals two to four.
+Eighteen twists, any number at once, solo or with a squad (`game/content/rules.ts`). The Daily Run draws one
+of them each day, all but the two short runs; on the House Rules screen the player picks, or **Surprise me** deals two to four.
 
 | Rule | What it does |
 | --- | --- |
@@ -307,6 +307,7 @@ of them each day, all but Coffee Break; on the House Rules screen the player pic
 | Lights Out | headlights only. Eyes glow in the dark; captains, elites, pickups, comets and blasts light up what is near them |
 | Double Booking | both keepers of each gate come at once, with half a hull each |
 | Coffee Break | the whole storm in four minutes, and every upgrade counts twice (see below) |
+| Captains' Row | all seven captains back to back, against the clock (see below). It and Coffee Break rule each other out |
 
 - **Nothing at stake.** A run pays 15 cores a minute for at most ten minutes, whatever the mix does to the score.
   Records, missions, rank, mastery, unlocks, the Field Guide, the crew's memory and the Fleet Board stay as they
@@ -340,6 +341,30 @@ others. A squad switches between the long storm and the short one in the lobby, 
   a pick. A level takes a squad 2.5 times the XP and its cards count three times (`RULE.coffee.squad`). That is 13 picks
   a minute for two captains and 26 for four, against 12 and 22 in the long run. Reaching the end, 20 bot runs each, short
   against long: two new captains 9 (8), two middling ones 17 (20), four new ones 16 (12), four middling ones 18 (19).
+
+### Captains' Row
+
+The best part of a run, seven times over: every captain, one straight after another, against the clock. It has the top
+of the Trials screen to itself once five runs have been flown (or with the first win), and is the eighteenth house rule
+(`row`), so it mixes with the others. A squad picks it in the lobby.
+
+- **The line** (`game/row.ts`). The first gate's two captains, the second's, the third's, and the Overlord to finish. The run's seed
+  decides which of each two goes first. Five seconds to the first, six from each fall to the next arrival. With Double Booking a gate's
+  two come together.
+- **The storm is as old as the captain in it.** `world.age` stands still in a fight and hurries on between two of
+  them (`ROW.ages`), so taking your time costs time and nothing else. There are 80% of the usual aliens and no surges,
+  signals or gates. The first two captains have 60% and 85% of their hull, to suit a build that has only just begun.
+- **Growth.** Your own ship, Workshop, modules and wingmate. Five cards before the first captain and two after each, on
+  top of the shards and the captain's cache, and every card counts twice.
+- **The clock** stops when the last captain falls. A crown for each of them sits under the timer, and every fall shows
+  the time and how far ahead of or behind your best attempt it was. The results compare all seven. Further beats faster until you have been all the way.
+- **Medals** for the plain row: bronze for all seven, silver in 4:45, gold in 4:00, paid once like a Trial's (25, 50
+  and 100 cores). A run pays 12 cores for each captain on top of the minutes. Finishing unlocks the Red Carpet trail and
+  *Standing Ovation*, gold earns *Speed Dating*. Rank, missions and records stay where they are.
+- The crew keeps to a line for each captain, and so does the captain. There is a queue.
+- Measured with bots at rank 5 and an empty Workshop, 24 runs each: a clumsy pilot finishes 11 times, a middling one 11, a good
+  one 14; a half-upgraded Workshop makes it 19. Two captains 13, four captains 20. A finished row takes 4:20 to
+  5:00 alone and up to 7:00 for four; the fastest was 3:31.
 
 ### 3.5 Co-op (local, 2–4 captains)
 

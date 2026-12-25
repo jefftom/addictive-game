@@ -1,7 +1,7 @@
 import { WEAPONS, WEAPON_IDS } from './content/weapons';
 import { MAX_PLAYERS, toAssist } from './content/coop';
 import { MODULE_BAYS } from './content/modules';
-import { RULE_IDS } from './content/rules';
+import { RULE_IDS, SHAPES } from './content/rules';
 import { MAX_STORM, STORM } from './content/storm';
 import { TRIALS } from './content/trials';
 import type { Assist, MateConfig, ModuleId, PartyId, PlayerConfig, RuleId, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
@@ -43,7 +43,8 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
   // The Daily Run is solo-only.
   const daily = pilots.length > 1 ? null : (input.daily ?? null);
   const players: PlayerConfig[] = pilots.map((p) => ({ ship: p.ship, ...(p.ult ? { ult: p.ult } : {}), ...(!daily && toAssist(p.assist) ? { assist: p.assist } : {}) }));
-  const rules = daily ? [daily] : RULE_IDS.filter((id) => input.house?.includes(id));
+  const shape = SHAPES.find((id) => input.house?.includes(id));
+  const rules = daily ? [daily] : RULE_IDS.filter((id) => input.house?.includes(id) && (!SHAPES.includes(id) || id === shape));
   const storm = rules.length > 0 ? 0 : Math.max(0, Math.min(MAX_STORM, Math.floor(input.storm ?? 0)));
   return {
     seed: input.seed >>> 0,
@@ -61,7 +62,7 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
     understudies: rank >= UNDERSTUDY_RANK,
     mate: daily ? null : (input.mate ?? null),
     rescue: rules.length > 0 ? null : (input.rescue ?? null),
-    routes: !daily,
+    routes: !daily && shape !== 'row',
     trial: null,
     party: null,
   };

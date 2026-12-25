@@ -5,6 +5,7 @@ import type { World } from '../game/world';
 import { formatNumber, formatTime } from '../core/math';
 import { dailyInfo } from './daily';
 import type { RunResult } from './result';
+import { rowClock } from './row';
 
 /** What a minute of the run is remembered for. 'none' = never flown. */
 export type MinuteMark = 'clean' | 'hit' | 'captain' | 'lost' | 'none';
@@ -47,13 +48,13 @@ export function runCard(r: RunResult, marks: readonly MinuteMark[]): string {
     pilots > 1 ? '' : SHIPS[r.ship].name,
     r.storm ? `Storm Level ${r.storm}` : '',
     r.assisted ? 'with a helping hand' : '',
-    beaten ? `${beaten} ${beaten === 1 ? 'captain' : 'captains'} beaten` : '',
+    beaten && !r.row ? `${beaten} ${beaten === 1 ? 'captain' : 'captains'} beaten` : '',
   ].filter(Boolean);
   return [
     `SHARDSTORM · ${mode}`,
     ...(r.house ? [`House rules: ${r.house.map((id) => RULES[id].name).join(' + ')}`] : []),
-    markStrip(marks),
-    `${r.victory ? '🏆 ' : ''}${formatTime(r.time)} · ${formatNumber(r.score)} pts · ${formatNumber(r.maxCombo)} combo`,
+    r.row ? r.row.cast.map((_, i) => (i < r.row!.falls.length ? '👑' : i === r.row!.falls.length ? '💥' : '⬛')).join('') : markStrip(marks),
+    `${r.victory ? '🏆 ' : ''}${r.row && r.victory ? rowClock(r.row.falls.at(-1)!) : formatTime(r.time)} · ${formatNumber(r.score)} pts · ${formatNumber(r.maxCombo)} combo`,
     ...(flown.length ? [flown.join(' · ')] : []),
     ...(r.awards ? [r.awards.map((a, i) => `P${i + 1} ${a.name}`).join(' · ')] : []),
   ].join('\n');

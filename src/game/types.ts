@@ -633,7 +633,7 @@ export interface ControlInput {
 
 /** A twist on the rules (content/rules.ts): the Daily Run has one, a run under house rules any number. */
 export type RuleId =
-  | 'coffee' | 'swarm' | 'glass' | 'hyper' | 'bounty' | 'rich' | 'blitz' | 'giants'
+  | 'coffee' | 'row' | 'swarm' | 'glass' | 'hyper' | 'bounty' | 'rich' | 'blitz' | 'giants'
   | 'popcorn' | 'comets' | 'front' | 'ice' | 'headline' | 'tidy' | 'arsenal' | 'dark' | 'double';
 
 /** A wingmate in flight. */
@@ -845,6 +845,8 @@ export type GameEvent =
   /** A trial is over: finished (`done`), out of time (`time`) or out of hull. */
   | { t: 'trialend'; medal: number; done: boolean; time: boolean }
   | { t: 'victory' }
+  /** Captains' Row: bout `n` of `of` is won, `at` seconds in. */
+  | { t: 'bout'; n: number; of: number; at: number }
   | { t: 'sector'; index: number }
   | { t: 'bomb'; x: number; y: number }
   | { t: 'magnet' }

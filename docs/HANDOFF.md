@@ -22,11 +22,12 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Fleet Board (crew high scores to overtake) and the pace line against your best run | `meta/board.ts`, `ui/board.ts`, `render/arenahud.ts` |
 | Refits (two new behaviours for every maxed weapon) and sized tuning cards | `content/refits.ts`, `game/refits.ts`, `upgrades.ts` |
 | Coffee Break: the whole storm in four minutes, on the storm's own clock (`world.age`) | `coffee` in `content/rules.ts` (`squad` for co-op), `isBreak` in `meta/house.ts`, the switch in `ui/lobby.ts` |
+| Captains' Row: all seven captains back to back, with splits against your best attempt | `game/row.ts`, `ROW` in `content/rules.ts`, `meta/row.ts`, `render/rowhud.ts`, `ui/row.ts` |
 | Engine overboard: the first defeat of a solo run is a chase for your own engine | `game/overboard.ts`, `render/overboardfx.ts`, `chase` in `game/bot.ts` and `ui/ui.ts` |
 | Ghosts: a race against your best attempt at a trial and at today's Daily | `meta/ghosts.ts`, `render/ghostfx.ts`, `trialPanel` in `render/arenahud.ts` |
 | Party Games: six short games on one ring for 1–4 captains, with crew in the empty seats | `content/party.ts`, `game/party.ts`, `game/partybot.ts`, `meta/party.ts`, `meta/partynight.ts`, `render/partyfx.ts`, `render/partyhud.ts`, `ui/party.ts`, `story/party.ts`; two at one phone: `core/table.ts`, `drawTableHud` |
-| The title screen opens up over the first four runs | `meta/doors.ts` |
-| House Rules: seventeen twists in any mix, and the Daily's twist | `content/rules.ts`, `meta/house.ts`, `ui/house.ts`, `render/dark.ts` (Lights Out) |
+| The title screen opens up over the first five runs | `meta/doors.ts` |
+| House Rules: eighteen twists in any mix, and the Daily's twist | `content/rules.ts`, `meta/house.ts`, `ui/house.ts`, `render/dark.ts` (Lights Out) |
 | Tag team: two ultimates fired together tie a rope between the ships | `TAG` in `content/ults.ts`, `game/tagteam.ts`, `render/tagfx.ts` |
 | Helping hand: softer hits per captain, solo setting and co-op lobby | `ASSIST` in `content/coop.ts`, `PlayerConfig.assist`, `ui/lobby.ts` |
 | Fusions: two finished weapons wired together, eight pairs | `content/fusions.ts`, `game/fusions.ts`, `render/fusionfx.ts`, `ui/evolution.ts` |
@@ -51,7 +52,8 @@ Things to know:
   `tests/golden.solo.test.ts`). Storm Level 0 and everything after the enemy batch left them unchanged.
 - `tests/__snapshots__/hud.solo.log` has never been re-recorded. New HUD goes in `arenahud.ts`.
 - `world.time` is what the pilot's clock says, `world.age` how far along the storm is. Ask `age` for anything that
-  depends on the progress of a run; they differ only on a Coffee Break.
+  depends on the progress of a run; they differ on a Coffee Break and in
+  Captains' Row.
 - `World.queryBuf` is shared: never run a grid query while iterating another one's result.
 
 Still open, all needing people and not code: play the ladder by hand (its curve comes from 12–24

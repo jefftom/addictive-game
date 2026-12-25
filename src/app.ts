@@ -11,7 +11,7 @@ import { MATES } from './game/content/mates';
 import { ULTS } from './game/content/ults';
 import { RunLog } from './game/replay';
 import { makeTrialConfig, makeRunConfig } from './game/runconfig';
-import { RULES } from './game/content/rules';
+import { RULES, SHAPES } from './game/content/rules';
 import { SHIPS, SHIP_IDS } from './game/content/ships';
 import { TRIALS, TRIAL_IDS } from './game/content/trials';
 import type { Trial } from './game/trials';
@@ -32,6 +32,7 @@ import { TRAILS } from './meta/rank';
 import { LESSON, Lessons } from './meta/lessons';
 import { Chase, RIVALS, type PaceLine } from './meta/board';
 import { applyHouse, houseBest, isBreak, surprise, tidyRules, toggleRule } from './meta/house';
+import { isRow } from './meta/row';
 import { applyDare, dareConfig, dareFrom, dareLink, dareRival, dareText, keepDare } from './meta/dare';
 import { decodeDare, encodeDare, type Dare } from './meta/darecode';
 import { MomentTape } from './meta/moments';
@@ -237,15 +238,15 @@ export class App {
         if (coop) this.openCoop();
         else this.startRun(false);
       },
-      flyBreak: () => {
+      flyShape: (id) => {
         if (this.state !== 'title' && this.state !== 'results') return;
-        this.house = ['coffee'];
+        this.house = [id];
         this.startRun(false);
       },
       regroup: () => this.openCoop(this.present()),
       lobbyMouse: (slot, action) => this.lobbyMouse(slot, action),
-      lobbyShort: (on) => {
-        if (this.state === 'lobby' && this.lobby?.setShort(on)) this.renderLobby();
+      lobbyShape: (id) => {
+        if (this.state === 'lobby' && this.lobby?.setShape(id)) this.renderLobby();
       },
       lobbyCrew: (on) => {
         if (this.state === 'lobby' && this.lobby?.setCrew(on)) this.renderLobby();
@@ -421,7 +422,7 @@ export class App {
             time: w.time,
             sector: w.sector,
             players: w.players.length,
-            overtime: w.victory,
+            overtime: w.victory && !w.director.row,
             boss: w.boss && !w.boss.dead ? bossIdFromName(w.boss.kind) : null,
             special: this.night ? 'party' : w.trial ? 'trial' : this.dare ? 'dare' : null,
           }
@@ -573,6 +574,7 @@ export class App {
     this.lessonT = -1;
     this.renderer.hud.bestScore = best;
     this.renderer.arena.race = this.race;
+    this.renderer.arena.row = houseBest(this.save, house, cfg.players.length)?.falls ?? null;
     this.renderer.arena.trialBest = trial ? this.save.trials[trial]?.best ?? null : null;
     this.onResize();
     this.renderer.setPaint(dare ? null : paintOf(cfg.ship, wornPaint(this.save, cfg.ship)).color);
@@ -600,6 +602,7 @@ export class App {
       this.storyLink.startRun(this.world, {
         daily,
         short: isBreak(house),
+        row: cfg.rules.includes('row') || undefined,
         winter: isWinter(this.save.settings, now),
         // A borrowed ship has no history with this crew, and a run for fun does not use one up.
         memory: dare || house.length > 0 ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, hour: now.getHours(), today: dateKey(now) }),
@@ -623,6 +626,7 @@ export class App {
       this.ui.tutorial(null);
     }
     if (isBreak(house)) this.ui.toast(`${RULES.coffee.name}: ${squad ? 'The whole storm in four minutes. Every upgrade counts three times' : RULES.coffee.text}`, RULES.coffee.icon, true);
+    else if (isRow(house)) this.ui.toast(`${RULES.row.name}: ${RULES.row.text}. Every upgrade counts twice`, RULES.row.icon, true);
     else if (house.length > 0) this.ui.toast(`House rules: ${ruleNames(house)}`, '⚄', true);
     if (daily) this.ui.toast(`Daily Run: ${info.modifier.name}, ${info.modifier.text}`, '☀', true);
     if (trial && ghost) {
@@ -1176,11 +1180,12 @@ export class App {
     if (this.state !== 'title' && this.state !== 'results') return;
     this.audio.unlock();
     const remembered = this.save.coop.lastRoster.filter((r): r is RosterEntry => isRosterDevice(r.device));
-    const short = this.house.includes('coffee');
+    const shape = this.house.find((id) => SHAPES.includes(id)) ?? null;
+    const shapes = party ? [] : SHAPES.filter((id) => id === shape || doorOpen(this.save, id === 'coffee' ? 'break' : 'row'));
     // On the ring every ship flies the same, so any of them may be borrowed for the evening.
     const ships = party ? SHIP_IDS.filter((id) => !SHIPS[id].secret || isShipUnlocked(this.save, id)) : unlockedShips(this.save);
-    const lobby = new CoopLobby(ships, this.save.ship, remembered, !party && (short || doorOpen(this.save, 'break')), party);
-    lobby.short = short;
+    const lobby = new CoopLobby(ships, this.save.ship, remembered, shapes, party);
+    lobby.shape = shape;
     for (const r of prejoin) lobby.join(r.device, r.ship);
     this.lobby = lobby;
     this.world = this.log = null;
@@ -1232,7 +1237,8 @@ export class App {
       this.startNight(roster, this.lobby!.crew);
       return;
     }
-    this.house = tidyRules([...this.house.filter((id) => id !== 'coffee'), ...(this.lobby!.short ? ['coffee'] : [])]);
+    const { shape } = this.lobby!;
+    this.house = tidyRules([...this.house.filter((id) => !SHAPES.includes(id)), ...(shape ? [shape] : [])]);
     this.startRun(false, roster);
   }
 
@@ -1654,12 +1660,12 @@ export class App {
       this.killedBy = w.boss && !w.boss.dead ? bossIdFromName(w.boss.kind) : null;
       this.state = 'dying';
 
-      this.dyingT = w.trial ? 1 : 1.3;
+      this.dyingT = w.director.row?.done ? 0 : w.trial ? 1 : 1.3;
       this.input.gameActive = false;
       this.ui.tutorial(null);
       return;
     }
-    if (w.victory && !this.victoryShown) {
+    if (w.victory && !w.director.row && !this.victoryShown) {
       this.victoryShown = true;
       this.state = 'victory';
       this.input.gameActive = false;

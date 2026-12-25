@@ -172,6 +172,56 @@ test('Coffee Break: four minutes from the title, and the rank moves', async ({ p
   await expect.poll(() => rules(page)).toEqual(['coffee']);
 });
 
+test("Captains' Row: from the Trials, seven in a row, and straight back to the front", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('shardstorm.save')) return;
+    const best = { '1:row': { score: 1, time: 90, runs: 1, falls: [30, 60] } };
+    localStorage.setItem('shardstorm.save', JSON.stringify({ version: 2, rank: 4, tutorialDone: true, story: { introSeen: true }, stats: { runs: 6 }, house: { on: [], best } }));
+  });
+  await page.goto('/');
+  await page.locator('#screen-title [data-act="trials"]').click();
+  const card = page.locator('#screen-trials [data-act="row"]');
+  await expect(card).toContainText('Best 2 of 7');
+  await card.click();
+  expect(await rules(page)).toEqual(['row']);
+  await expect(page.locator('#screen-levelup .offer').first()).toBeVisible();
+  // The cards are somebody else's test: on to the captains, each of them down after a moment.
+  await page.evaluate(() => {
+    const { world } = (window as unknown as Probe).shardstorm;
+    const p = world.players[0]!;
+    world.addXp = () => {};
+    world.promote = () => {};
+    world.dropPickup = () => {};
+    world.pendingLevelUps = 0;
+    p.stats.maxHp = p.hp = 1e6;
+  });
+  await page.waitForTimeout(700);
+  await page.locator('#screen-levelup .offer').first().click();
+  await page.evaluate(() => {
+    const { world } = (window as unknown as Probe).shardstorm;
+    const row = world.director.row!;
+    const update = world.update.bind(world);
+    world.update = (dt, input) => {
+      update(dt, input);
+      if (!row.fighting) row.nextAt = Math.min(row.nextAt, world.time + 0.2);
+      else if (world.boss) world.killEnemy(world.boss);
+    };
+  });
+  const s = page.locator('#screen-results');
+  await expect(s).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('#screen-victory')).toBeHidden();
+  await expect(s.locator('#res-score')).toHaveText(/^0:\d\d\.\d$/);
+  await expect(s.locator('.stamp').first()).toHaveText('NEW BEST TIME');
+  await expect(s.locator('.row-splits li.beaten')).toHaveCount(7);
+  await expect(s.locator('.row-splits i.up')).toHaveCount(2);
+  await expect(s.locator('.unlock').filter({ hasText: 'Red Carpet' })).toBeVisible();
+  const save = await page.evaluate(() => (window as unknown as Probe).shardstorm.save);
+  expect([save.stats.runs, save.house.best['1:row']!.falls!.length]).toEqual([6, 7]);
+  await page.waitForTimeout(1200);
+  await s.locator('[data-act="again"]').click();
+  await expect.poll(() => rules(page)).toEqual(['row']);
+});
+
 test('Coffee Break waits until a run has been flown', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('shardstorm.save', JSON.stringify({ version: 2, tutorialDone: true, story: { introSeen: true } })));
   await page.goto('/');
@@ -184,16 +234,16 @@ test('Coffee Break for a squad: switched on in the lobby, and the lobby is one p
   await open(page);
   await page.locator('#screen-title [data-act="coop"]').click();
   const lobby = page.locator('#screen-lobby');
-  await expect(lobby.locator('[data-short="false"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lobby.locator('[data-shape=""]')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Space');
   await page.keyboard.press('Enter');
   await expect(lobby.locator('.slot-card:not(.empty)')).toHaveCount(2);
   await expect(lobby.locator('.lobby-length .key')).toHaveText('R · DEL');
   await page.keyboard.press('KeyR');
-  await expect(lobby.locator('[data-short="true"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lobby.locator('[data-shape="coffee"]')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Delete');
-  await expect(lobby.locator('[data-short="true"]')).toHaveAttribute('aria-pressed', 'false');
-  await lobby.locator('[data-short="true"]').click();
+  await expect(lobby.locator('[data-shape="coffee"]')).toHaveAttribute('aria-pressed', 'false');
+  await lobby.locator('[data-shape="coffee"]').click();
   await page.keyboard.press('Space');
   await page.keyboard.press('Enter');
   await expect(lobby).toBeHidden({ timeout: 6000 });
@@ -214,9 +264,9 @@ test('Coffee Break for a squad: switched on in the lobby, and the lobby is one p
   await page.waitForTimeout(1200);
   await s.locator('[data-act="lobby"]').click();
   await expect(lobby.locator('.slot-card:not(.empty)')).toHaveCount(2);
-  await expect(lobby.locator('[data-short="true"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lobby.locator('[data-shape="coffee"]')).toHaveAttribute('aria-pressed', 'true');
   // The title starts afresh.
   await lobby.locator('[data-act="back"]').click();
   await page.locator('#screen-title [data-act="coop"]').click();
-  await expect(lobby.locator('[data-short="false"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lobby.locator('[data-shape=""]')).toHaveAttribute('aria-pressed', 'true');
 });

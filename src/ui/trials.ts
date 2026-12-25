@@ -21,7 +21,7 @@ export function trialValue(def: TrialDef, value: number): string {
 
 const medal = (m: Medal, cls = ''): string => `<span class="medal ${cls}" style="--mc:${MEDAL_COLORS[m]}" role="img" aria-label="${MEDAL_NAMES[m]}"></span>`;
 
-const pips = (have: number): string => `<span class="medal-pips">${([1, 2, 3] as Medal[]).map((m) => medal(m, m <= have ? 'sm' : 'sm off')).join('')}</span>`;
+export const pips = (have: number): string => `<span class="medal-pips">${([1, 2, 3] as Medal[]).map((m) => medal(m, m <= have ? 'sm' : 'sm off')).join('')}</span>`;
 
 /** The title-screen button's right-hand side. */
 export function trialsMeta(save: SaveData): string {

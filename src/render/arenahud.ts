@@ -17,6 +17,7 @@ import { coopPanelLayout, type HudState } from './hud';
 import { edgeIndicator } from './pilots';
 import { FONT_BODY, FONT_DISPLAY, FONT_MONO, PAL } from './palette';
 import { pawPath } from './pawfx';
+import { drawRow } from './rowhud';
 
 export const ULT_COLOR = '#ffe08a';
 
@@ -30,6 +31,8 @@ export interface ArenaHudState {
   trialBest: number | null;
   /** The race with the ghost of that attempt, where one flies. */
   race: { readonly gap: GhostGap | null } | null;
+  /** Captains' Row: when each captain fell on the best attempt so far. */
+  row: readonly number[] | null;
   /** The climb up the Fleet Board and the race with the best run; null where neither applies. */
   chase: ChaseHud | null;
 }
@@ -79,6 +82,9 @@ function secondBossBar(ctx: CanvasRenderingContext2D, e: Enemy, w: number, h: nu
   ctx.fillRect(x, y, bw * clamp(e.hp / e.maxHp, 0, 1), bh);
 }
 
+/** Where the strip under the timer starts: clear of the captains' bars, and of the build on an upright phone. */
+const stripTop = (world: World, portrait: boolean): number => (portrait ? 146 : world.boss ? (secondCaptain(world) ? 112 : 96) : 72);
+
 /** The running signal: a strip under the timer, and an arrow at the screen edge when its target is out of view. */
 function signalStrip(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState): void {
   const s = world.signals.active;
@@ -89,7 +95,7 @@ function signalStrip(ctx: CanvasRenderingContext2D, world: World, w: number, h: 
   const bw = Math.min((portrait ? 250 : 300) * ui, w * 0.5);
   // Portrait phones: under the build rows on the left, clear of the combo and the comms panel.
   const cx = portrait ? 16 * ui + bw / 2 : w / 2;
-  const y = (portrait ? 146 : world.boss ? (secondCaptain(world) ? 112 : 96) : 72) * ui - (1 - slide) * 14 * ui;
+  const y = stripTop(world, portrait) * ui - (1 - slide) * 14 * ui;
   if (world.trial) {
     signalArrow(ctx, s, w, h, ui, st);
     return;
@@ -436,6 +442,7 @@ export function drawArenaHud(ctx: CanvasRenderingContext2D, world: World, w: num
   const second = secondCaptain(world);
   if (second) secondBossBar(ctx, second, w, h, ui, st);
   signalStrip(ctx, world, w, h, ui, st);
+  drawRow(ctx, world, w, h, ui, st, stripTop(world, !!st.stickRadius && w < h) * ui, arena.row);
   if (world.engine) edgeArrow(ctx, world.engine, { icon: '⚙\uFE0E', color: '#7ff9ff' }, w, h, ui, st);
   gateLabels(ctx, world, w, h, ui, st);
   routeTab(ctx, world, w, h, ui, st);

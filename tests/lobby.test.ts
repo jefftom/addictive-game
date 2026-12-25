@@ -129,21 +129,21 @@ describe('co-op lobby', () => {
     expect(l.help(2)).toBe(false);
   });
 
-  it('any joined pilot switches between the long storm and the short one, and the countdown starts over', () => {
+  it('any joined pilot switches between the whole storm and the shorter runs, and the countdown starts over', () => {
     const plain = new CoopLobby(ALL, 'spark');
     plain.action('kbA', 'confirm');
-    expect([plain.action('kbA', 'reroll'), plain.setShort(true), plain.short]).toEqual([false, false, false]);
+    expect([plain.action('kbA', 'reroll'), plain.setShape('coffee'), plain.shape]).toEqual([false, false, null]);
 
-    const l = new CoopLobby(ALL, 'spark', [], true);
+    const l = new CoopLobby(ALL, 'spark', [], ['coffee', 'row']);
     expect(l.action('kbB', 'reroll')).toBe(false);
     for (const d of ['kbA', 'kbB', 'kbA', 'kbB'] as const) l.action(d, 'confirm');
     l.update(LOBBY_COUNTDOWN - 0.1);
     expect(l.action('kbB', 'reroll')).toBe(true);
-    expect([l.short, l.countdown]).toEqual([true, LOBBY_COUNTDOWN]);
-    expect(l.setShort(true)).toBe(false);
-    expect(l.setShort(false)).toBe(true);
+    expect([l.shape, l.countdown]).toEqual(['coffee', LOBBY_COUNTDOWN]);
+    expect(l.setShape('coffee')).toBe(false);
+    expect([l.action('kbA', 'reroll'), l.shape, l.action('kbA', 'reroll'), l.shape]).toEqual([true, 'row', true, null]);
     expect(l.update(LOBBY_COUNTDOWN)).toBe('start');
-    expect(l.setShort(true)).toBe(false);
+    expect(l.setShape('row')).toBe(false);
   });
 
   it('bots join ready; mouse helpers toggle and drop', () => {

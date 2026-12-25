@@ -29,11 +29,32 @@ export const RULES: Record<RuleId, RuleDef> = {
   dark: rule('dark', 'Lights Out', '◐', '#8f8bff', 'Headlights only. The aliens\' eyes glow in the dark, which helps a little'),
   double: rule('double', 'Double Booking', '⚭', '#ff6fd8', 'Captains come in pairs, with half a hull each'),
   coffee: rule('coffee', 'Coffee Break', '☕\uFE0E', '#e8b98a', 'The whole storm in four minutes. Every upgrade counts twice'),
+  row: rule('row', "Captains' Row", '♛', '#ffb0a0', 'All seven captains, back to back, against the clock'),
 };
 
 export const RULE_IDS = Object.keys(RULES) as RuleId[];
-/** The Daily Run is a whole run, so it never draws the short one. */
-export const DAILY_RULES: readonly RuleId[] = RULE_IDS.filter((id) => id !== 'coffee');
+/** Rules that decide what kind of run it is. Only one of them can be on. */
+export const SHAPES: readonly RuleId[] = ['coffee', 'row'];
+/** The Daily Run is a whole run, so it never draws a short one. */
+export const DAILY_RULES: readonly RuleId[] = RULE_IDS.filter((id) => !SHAPES.includes(id));
+
+/** Captains' Row. Seconds, on the run's clock, except `ages`: how old the storm is at each captain. */
+export const ROW = {
+  ages: [170, 230, 320, 390, 480, 545, 600],
+  /** The first two would drag on with a build this young. */
+  hull: [0.6, 0.85, 1, 1, 1, 1, 1],
+  first: 5,
+  /** From one captain's fall to the next one's arrival, and from the last one's to the results. */
+  gap: 6,
+  bow: 3.2,
+  /** Then whoever is left goes too, from the middle out (px/s). */
+  sweep: 520,
+  /** Cards before the first captain and after each one. Every card counts twice. */
+  cards: 5,
+  spoils: 2,
+  /** How many of the usual aliens come along. */
+  crowd: 0.8,
+} as const;
 
 /** What the numbers behind the newer ones are. */
 export const RULE = {
@@ -53,7 +74,7 @@ export const RULE = {
 
 /** What one upgrade card is worth. */
 export const cardStepOf = (cfg: Pick<RunConfig, 'rules' | 'players'>): number =>
-  !cfg.rules.includes('coffee') ? 1 : cfg.players.length > 1 ? RULE.coffee.squad.step : RULE.coffee.step;
+  cfg.rules.includes('row') ? 2 : !cfg.rules.includes('coffee') ? 1 : cfg.players.length > 1 ? RULE.coffee.squad.step : RULE.coffee.step;
 
 /** How many seconds of storm go by in one second of flying. */
 export const paceOf = (cfg: Pick<RunConfig, 'rules'>): number => (cfg.rules.includes('coffee') ? RULE.coffee.pace : 1);

@@ -148,6 +148,7 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   coop_start: { priority: S, chance: 1, cooldown: 0 },
   coffee_start: { priority: S, chance: 1, cooldown: 0 },
   lantern_start: { priority: S, chance: 1, cooldown: 0 },
+  row_start: { priority: S, chance: 1, cooldown: 0 },
   first_kill: { priority: C, chance: 1, cooldown: 0 },
   levelup: { priority: C, chance: 0.5, cooldown: 10 },
   evolve: { priority: R, chance: 1, cooldown: 3 },
@@ -258,6 +259,8 @@ export interface RunStartOptions {
   daily?: boolean;
   /** A Coffee Break. */
   short?: boolean;
+  /** Captains' Row: there is a queue, so nobody gets more than a line. */
+  row?: boolean;
   /** The fleet has its lanterns up. */
   winter?: boolean;
   /** Defaults to ships.length > 1. */
@@ -342,6 +345,7 @@ export class StoryDirector {
   private bossHalfSeen = new Set<BossId>();
   private bossDefeatSeen = new Set<BossId>();
   private sectorsSeen = new Set<number>();
+  private row = false;
   private memory: RunMemory | null = null;
 
   constructor(
@@ -399,8 +403,10 @@ export class StoryDirector {
       return;
     }
     // Every other run in Lantern Week opens with it; the rest have their own things to say.
-    const opener: BarkTrigger = opts.winter && this.rng.chance(0.5) ? 'lantern_start' : opts.daily ? 'daily_start' : opts.short ? 'coffee_start' : this.coop ? 'coop_start' : 'run_start';
-    if (this.memory && !this.memory.fresh) this.sectorsSeen.add(0);
+    this.row = !!opts.row;
+    const opener: BarkTrigger = this.row ? 'row_start' : opts.winter && this.rng.chance(0.5) ? 'lantern_start' : opts.daily ? 'daily_start' : opts.short ? 'coffee_start' : this.coop ? 'coop_start' : 'run_start';
+    if (this.row) STORY.sectors.forEach((_, i) => this.sectorsSeen.add(i));
+    if (this.row || (this.memory && !this.memory.fresh)) this.sectorsSeen.add(0);
     else this.queueSector(0);
     if (this.memory?.scene) {
       this.queueScene(this.memory.scene);
@@ -573,7 +579,7 @@ export class StoryDirector {
         break;
       }
       case 'victory':
-        this.hush(); // the ending card takes over
+        if (!this.row) this.hush(); // the ending card takes over
         break;
       default:
         break;
@@ -604,7 +610,7 @@ export class StoryDirector {
         const id = s.boss ?? this.currentBoss;
         if (!id) {
           this.bark('boss_half', this.ctx());
-        } else if (!this.bossHalfSeen.has(id)) {
+        } else if (!this.row && !this.bossHalfSeen.has(id)) {
           this.bossHalfSeen.add(id);
           this.queueSequence(STORY.bosses[id].half, `bosses.${id}.half`, `boss_half:${id}`, this.shipOf());
         } else {
@@ -641,7 +647,7 @@ export class StoryDirector {
 
   private bossIntro(id: BossId): void {
     this.currentBoss = id;
-    if (!this.bossIntroSeen.has(id)) {
+    if (!this.row && !this.bossIntroSeen.has(id)) {
       this.bossIntroSeen.add(id);
       const known = this.memory?.captains[id];
       if (known) {
@@ -651,18 +657,18 @@ export class StoryDirector {
       this.queueSequence(STORY.bosses[id].intro, `bosses.${id}.intro`, `boss_intro:${id}`, this.shipOf());
       return;
     }
-    // Overtime rematch: a single line from the boss itself.
+    // Overtime rematch, or next in line: a single line from the boss itself.
     this.queueOneOf(STORY.bosses[id].intro, `bosses.${id}.intro`, `boss_intro:${id}`, (l) => l.speaker === id);
   }
 
   private bossDefeat(id: BossId): void {
     if (this.currentBoss === id) this.currentBoss = null;
-    if (!this.bossDefeatSeen.has(id)) {
+    if (!this.row && !this.bossDefeatSeen.has(id)) {
       this.bossDefeatSeen.add(id);
       this.queueSequence(STORY.bosses[id].defeat, `bosses.${id}.defeat`, `boss_defeat:${id}`, this.shipOf());
       return;
     }
-    this.queueOneOf(STORY.bosses[id].defeat, `bosses.${id}.defeat`, `boss_defeat:${id}`, () => true);
+    this.queueOneOf(STORY.bosses[id].defeat, `bosses.${id}.defeat`, `boss_defeat:${id}`, (l) => !this.row || l.speaker === id);
   }
 
   private queueSector(index: number): void {
