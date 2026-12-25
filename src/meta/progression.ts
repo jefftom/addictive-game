@@ -10,6 +10,7 @@ import type { Medal } from '../game/content/trials';
 import type { ShipId } from '../game/types';
 import { checkAchievements, type AchievementDef } from './achievements';
 import { BELL_CORES, applyBell, type BellNews } from './bell';
+import { trophyNews, type TrophyNews } from './bridge';
 import { applyBoard, boardClose, type BoardResult } from './board';
 import { recordDaily, dailyBonus } from './daily';
 import { applyGuide, type GuideEntry } from './guide';
@@ -58,6 +59,8 @@ export interface RunSummary {
   board: BoardResult;
   /** What became of the ship's bell; null when nothing did. */
   bell: BellNews | null;
+  /** New on the shelf of the bridge, or on a better stand. */
+  trophies: TrophyNews[];
   /** Captains' Row: the best attempt until now, whether this one beat it, and the medal that is held. */
   row?: { before: readonly number[] | null; best: boolean; medal: Medal; gained: boolean; trail: boolean };
 }
@@ -201,6 +204,7 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
     prevBest,
     nearMiss: nearMiss(save, r, prevBest),
     bell,
+    trophies: trophyNews(save, r.finds),
     daily,
     storm,
     discoveries: guide.fresh,

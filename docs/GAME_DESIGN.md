@@ -310,6 +310,22 @@ it is won back: a second cache for every pilot, and 0.7 s later somebody rings i
   is no bell in them. A dare carries it along (`cfg.bell`).
 - Each captain has a few words about it (`HAS_BELL` in `src/story/scenes.ts`), every other time they won.
 
+### The bridge
+
+The first tab of the Ship's Log is a place rather than a list (`src/ui/bridge.ts`, rules in `src/meta/bridge.ts`, lines in
+`src/story/bridge.ts`), and everything on it answers to a touch.
+
+- **The shelf** has a spot for each of the seven captains. The first win over one leaves something behind (the Warden's
+  List, a Molar, the Second-Best Scissors), on a wooden stand; the fifth puts it on silver and the fifteenth on gold. It
+  shows how often they were beaten, and somebody on board has an opinion. An empty spot says which gate to look at and
+  never who minds it. The counts are the Field Guide's, so a save from before the bridge finds its shelf already filled.
+- **The window** shows the furthest sector a captain let the ship into, with every rescued wingmate outside.
+- **The bell** rings, unless a captain has it: then the hook has a note on it. **The fridge** has the last postcards on it and
+  opens. **The cat** can be stroked, and that counts towards the paw print about it.
+- The results say when something is new on the shelf or moves to a better stand, with a button that goes there.
+- Captains beaten on a Coffee Break count here and in the Field Guide. Other house rules, Trials and the Row do not.
+- The log opens on the bridge unless there is an entry nobody has read yet.
+
 ### Dares
 
 **Dare a friend** on the results screen of any normal solo run of a minute or more turns the run into a message

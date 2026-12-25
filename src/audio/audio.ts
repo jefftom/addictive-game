@@ -138,7 +138,7 @@ export class AudioEngine {
   }
 
   /** One stroke of a small brass bell: the overtones die first, and the hum an octave down stays longest. */
-  private toll(freq: number, vol: number, delay = 0): void {
+  toll(freq: number, vol: number, delay = 0): void {
     for (const [part, loud, dur] of [[0.5, 0.5, 2.2], [1, 1, 1.6], [1.2, 0.55, 1.2], [1.5, 0.35, 0.9], [2, 0.5, 0.7], [2.76, 0.3, 0.35], [5.4, 0.14, 0.12]] as const) {
       this.tone(freq * part, dur, { vol: vol * loud, delay });
     }

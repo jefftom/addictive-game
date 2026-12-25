@@ -37,7 +37,10 @@ import { VesselArt, vesselIcon } from '../render/vessels';
 import { WINTER_MODES, type WinterMode } from '../meta/winter';
 import { characterById, type ResolvedLine } from '../story/director';
 import { logbookFraction, logbookHint, logbookView, markLogSeen, unseenLogCount } from '../story/logbook';
-import { BOSS_IDS, STORY, type CharacterDef, type LogbookEntry } from '../story/script';
+import { BOSS_IDS, STORY, type BossId, type CharacterDef, type LogbookEntry } from '../story/script';
+import { awayHtml, bridgeHtml, emptySpotHtml, lineHtml, trophyNote, trophyUnlocks } from './bridge';
+import { TROPHY_KINDS, trophiesWon } from '../meta/bridge';
+import { BELL_RUNG, CAT_PETTED, FRIDGE_EMPTY, TROPHIES } from '../story/bridge';
 import { bellCall, bellResultHtml } from './bell';
 import { boardGoal, boardHtml, boardResultHtml, ordinal } from './board';
 import { castRole, signatureLine } from './cast';
@@ -135,7 +138,7 @@ export interface ResultsStory {
 /** A toast on screen for less than this has probably not been read yet. */
 const TOAST_READ_MS = 2000;
 
-type LogTab = 'entries' | 'heard' | 'guide' | 'board' | 'paws' | 'fridge' | 'cast' | 'fleet';
+type LogTab = 'bridge' | 'entries' | 'heard' | 'guide' | 'board' | 'paws' | 'fridge' | 'cast' | 'fleet';
 
 /** Desktop (Electron) build extras; the web build passes null and shows neither. */
 export interface DesktopUi {
@@ -217,6 +220,8 @@ export interface UiCallbacks {
   storyChanged(): void;
   /** Somebody stroked the cat. */
   pet(): void;
+  /** Somebody rang the bell. */
+  ring(): void;
   sfx: {
     hover(): void;
     click(): void;
@@ -263,7 +268,7 @@ export class UI {
   dare: Dare | null = null;
 
   private crawl: OpeningCrawl | null = null;
-  private logTab: LogTab = 'entries';
+  private logTab: LogTab = 'bridge';
   private logEntry: string | null = null;
   private transmissionReturn: 'title' | 'results' = 'title';
   /** Desktop build extras (Quit to desktop, the fullscreen setting); null on the web. */
@@ -584,6 +589,9 @@ export class UI {
       else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log' || id === 'party') this.cb.toTitle();
     }
   }
+
+  /** Times the bridge has been looked at, so that somebody else says hello. */
+  private visits = 0;
 
   private back(): void {
     if (this.settingsReturn === 'pause') this.show('pause');
@@ -1765,6 +1773,7 @@ export class UI {
         (e) =>
           `<div class="unlock log-unlock"><b>NEW LOG ENTRY</b><span>${esc(e.title)}</span><button class="btn btn-sm" data-log="${esc(e.id)}">Read</button></div>`,
       ),
+      ...trophyUnlocks(sum.trophies),
       ...sum.rankUps.map((u) => `<div class="unlock"><b>RANK ${u.rank}</b><span>${esc(u.reward)}</span></div>`),
       ...sum.unlockedShips.map((id) => `<div class="unlock"><b>NEW SHIP</b><span>The ${esc(SHIPS[id].name)} has joined your fleet. Find it in the Hangar.</span></div>`),
       ...sum.achievements.map((a) => `<div class="unlock"><b>★</b><span>${esc(a.name)}: ${esc(a.text)}</span></div>`),
@@ -1878,6 +1887,7 @@ export class UI {
     });
     this.bind(s, '[data-act="guide"]', () => this.showLog(save, { tab: 'guide' }));
     this.bind(s, '[data-act="board"]', () => this.showLog(save, { tab: 'board' }));
+    this.bind(s, '[data-act="bridge"]', () => { if (!this.inGrace()) this.showLog(save, { tab: 'bridge', focus: '.bridge-bell' }); });
     this.bindReel('results');
     this.bind(s, '[data-act="copy-card"]', (b) => {
       if (card) void this.copyCard(card.text, b);
@@ -2132,6 +2142,8 @@ export class UI {
 
   showLog(save: SaveData, opts: { tab?: LogTab; entry?: string; read?: boolean; focus?: string } = {}): void {
     if (opts.tab) this.logTab = opts.tab;
+    // Something to read comes before a look around.
+    else if (this.current !== 'log' && unseenLogCount(save) > 0) this.logTab = 'entries';
     if (opts.entry) {
       this.logTab = 'entries';
       this.logEntry = opts.entry;
@@ -2157,6 +2169,7 @@ export class UI {
     const cards = fridge();
     if (this.logTab === 'fridge' && cards.length === 0) this.logTab = 'entries';
     const tabs: [LogTab, string, string][] = [
+      ['bridge', 'The bridge', `${trophiesWon(save)}/${TROPHY_KINDS.length}`],
       ['entries', 'Entries', `${unlockedCount}/${rows.length}`],
       ['heard', 'Overheard', String(heardCount(save))],
       ['guide', 'Field Guide', `${guideFound(save)}/${GUIDE.length}`],
@@ -2177,7 +2190,8 @@ export class UI {
       .join('');
 
     let body = '';
-    if (this.logTab === 'entries') body = this.logEntriesHtml(rows, reading);
+    if (this.logTab === 'bridge') body = bridgeHtml(save, cards, this.visits++);
+    else if (this.logTab === 'entries') body = this.logEntriesHtml(rows, reading);
     else if (this.logTab === 'heard') body = heardHtml(save);
     else if (this.logTab === 'guide') body = guideHtml(save);
     else if (this.logTab === 'board') body = boardHtml(save);
@@ -2206,6 +2220,7 @@ export class UI {
       const reader = this.narrow() ? s.querySelector<HTMLElement>('[data-act="close-reader"]') : s.querySelector<HTMLElement>(`[data-entry="${this.logEntry}"]`);
       reader?.focus({ preventScroll: true });
     });
+    if (this.logTab === 'bridge') this.bindBridge(s, save, cards.length);
     this.bind(s, '[data-pinned]', (b) => this.showPinned(save, Number(b.dataset.pinned)));
     this.bind(s, '[data-act="close-reader"]', () => this.closeLogReader());
     this.bind(s, '[data-act="pet"]', (b) => {
@@ -2298,6 +2313,46 @@ export class UI {
         ${reader}
       </article>
     </div>`;
+  }
+
+  /** Everything on the bridge answers to a touch. */
+  private bindBridge(s: HTMLElement, save: SaveData, cards: number): void {
+    const says = $(s, '.bridge-says');
+    paintMates(s, save);
+    const turn = new Map<string, number>();
+    const next = <T>(what: string, pool: readonly T[]): T => {
+      const n = turn.get(what) ?? 0;
+      turn.set(what, n + 1);
+      return pool[n % pool.length]!;
+    };
+    const again = (e: HTMLElement, cls: string): void => {
+      e.classList.remove(cls);
+      void e.offsetWidth;
+      e.classList.add(cls);
+    };
+    this.bind(s, '[data-act="stroke"]', (b) => {
+      this.cb.pet();
+      again(b, 'purr');
+      says.innerHTML = lineHtml(next('cat', CAT_PETTED), save);
+    });
+    this.bind(s, '[data-act="ring"]', (b) => {
+      if (save.bell.by) says.innerHTML = awayHtml(save);
+      else {
+        this.cb.ring();
+        again(b, 'rung');
+        says.innerHTML = lineHtml(next('bell', BELL_RUNG), save);
+      }
+    });
+    this.bind(s, '[data-act="fridge"]', () => {
+      if (cards > 0) this.showLog(save, { tab: 'fridge', focus: '[data-pinned="0"]' });
+      else says.innerHTML = lineHtml(FRIDGE_EMPTY, save);
+    });
+    this.bind(s, '[data-trophy]', (b) => {
+      const kind = b.dataset.trophy as BossId;
+      if (b.classList.contains('empty')) says.innerHTML = emptySpotHtml(kind);
+      else says.innerHTML = lineHtml(next(kind, TROPHIES[kind].lines), save, TROPHIES[kind].name, trophyNote(save, kind));
+      again(b, 'picked');
+    });
   }
 
   private castHtml(save: SaveData): string {

@@ -49,6 +49,8 @@ test("the Ship's Log lists chapters, the cast and vessels, and replays the brief
   await page.locator('#screen-title [data-act="log"]').click();
   const log = page.locator('#screen-log');
   await expect(log).toBeVisible();
+  // With nothing to read yet it opens on the bridge.
+  await log.locator('[data-tab="entries"]').click();
   await expect(log.locator('.log-row')).toHaveCount(STORY.logbook.length);
   // A fresh save has everything locked, each with an unlock hint.
   await expect(log.locator('.log-row.locked')).toHaveCount(STORY.logbook.length);
@@ -209,6 +211,7 @@ test("one Escape leaves the Ship's Log after reading an entry on a wide screen",
   await skipIntro(page);
   await page.goto('/');
   await page.locator('#screen-title [data-act="log"]').click();
+  await page.locator('#screen-log [data-tab="entries"]').click();
   await page.locator('#screen-log [data-entry]').nth(2).click();
   await expect(page.locator('#screen-log .log-row').nth(2)).toHaveClass(/sel/);
   await page.keyboard.press('Escape');

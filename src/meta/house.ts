@@ -6,6 +6,8 @@ import type { RuleId } from '../game/types';
 import { checkAchievements } from './achievements';
 import { BELL_CORES, applyBell } from './bell';
 import { boardPlace } from './board';
+import { trophyNews } from './bridge';
+import { applyGuide } from './guide';
 import { isCoopResult, pilotCount, type RunResult } from './result';
 import { addTotals, gainRank, shipsFlown, unlockedShips, type RewardLine, type RunSummary } from './progression';
 import { rankXpForRun } from './rank';
@@ -119,6 +121,10 @@ export function applyHouse(save: SaveData, r: RunResult): RunSummary {
   }
   const bell = isBreak(r.house) ? applyBell(save, r) : null;
   if (bell?.back) rewards.push({ label: 'The bell is home', amount: BELL_CORES });
+  // The captains beaten on a break were real ones: they go in the Field Guide, and on the shelf.
+  const met = isBreak(r.house) ? Object.fromEntries(Object.entries(r.finds ?? {}).filter(([key]) => key.startsWith('captain:'))) : {};
+  const guide = applyGuide(save, met);
+  if (guide.cores > 0) rewards.push({ label: 'Field Guide pay-out', amount: guide.cores });
   const cores = rewards.reduce((a, b) => a + b.amount, 0);
   save.cores += cores;
   save.stats.coresEarned += cores;
@@ -136,7 +142,8 @@ export function applyHouse(save: SaveData, r: RunResult): RunSummary {
     daily: null,
     storm: { level: 0, first: false, opened },
     bell,
-    discoveries: [], mates: [],
+    trophies: trophyNews(save, met),
+    discoveries: guide.fresh, mates: [],
     board: { score: r.score, place: boardPlace(r.score), next: null, fresh: [], cores: 0 },
   };
 }

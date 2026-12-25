@@ -346,6 +346,10 @@ export class App {
       pause: () => this.pause(),
       storyChanged: () => writeSave(this.save),
       pet: () => this.pet(),
+      ring: () => {
+        this.audio.toll(523, 0.17);
+        this.haptics.feel({ deep: 0.2, fine: 0.8, ms: 160 });
+      },
       sfx: {
         hover: () => this.audio.uiHover(),
         click: () => this.audio.uiClick(),
