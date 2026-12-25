@@ -34,6 +34,29 @@ test('results show the final build and goal, settle once, and consume one delibe
   expect(await page.evaluate(() => (window as unknown as Probe).shardstorm.save.stats.runs)).toBe(settled.runs);
 });
 
+test('a run that wins ships shows them first, says everything once, and flies one straight away', async ({ page }) => {
+  await skipIntro(page); await page.goto('/?seed=77');
+  await page.evaluate(() => {
+    const a = (window as unknown as Probe).shardstorm;
+    a.startRun(false);
+    // Past the first gate with a long streak behind it: two ships in one go.
+    a.world.time = 185; a.world.runStats.maxCombo = 160;
+    a.endRun();
+  });
+  const screen = page.locator('#screen-results'), ships = screen.locator('.res-newship');
+  await expect(ships).toHaveCount(2);
+  await expect(ships.first()).toContainText('Immovable Object');
+  await expect(ships.first().locator('canvas')).toHaveCount(1);
+  // Nothing but the way back into a run comes before them.
+  expect(await screen.evaluate((s) => s.querySelector('.result-actions')!.nextElementSibling!.className)).toBe('res-ships');
+  await expect(screen.locator('.res-feats li').filter({ hasText: 'Survive 3:00 in a run' })).toHaveCount(1);
+  await expect(screen.locator('.res-feats')).not.toContainText('unlocks');
+  expect(await screen.evaluate((s) => s.scrollWidth - s.clientWidth)).toBeLessThanOrEqual(0);
+  await page.waitForTimeout(1100);
+  await screen.locator('[data-fly="tempest"]').click();
+  expect(await page.evaluate(() => { const a = (window as unknown as Probe).shardstorm; return [a.state, a.world.players[0]!.ship, a.save.ship]; })).toEqual(['playing', 'tempest', 'tempest']);
+});
+
 test('Daily retry stays Daily and Change Ship explicitly launches a normal solo run', async ({ page }) => {
   await skipIntro(page); await page.goto('/?seed=77');
   await page.evaluate(() => { const a = (window as unknown as Probe).shardstorm; a.startRun(true); a.endRun(); });

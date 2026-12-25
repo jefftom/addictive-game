@@ -1214,6 +1214,45 @@ select {
   animation: fade-up 0.3s both;
 }
 
+/* A new ship is the best news a run can bring. */
+.res-news,
+.res-ships { display: grid; gap: 8px; }
+
+.res-ships { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); }
+
+.res-newship {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-color: color-mix(in srgb, var(--sc) 55%, transparent);
+  background: radial-gradient(80% 140% at 10% 50%, color-mix(in srgb, var(--sc) 22%, transparent), transparent), var(--panel);
+  animation: fade-up 0.4s both;
+}
+
+.res-newship .ship-art { height: 84px; margin: 0; }
+.res-newship .ship-art canvas { width: 84px; height: 84px; }
+.res-newship h3 { margin: 4px 0 0; color: var(--sc); }
+.res-newship p { margin: 2px 0 0; font-size: 14px; }
+
+@media (max-width: 480px) {
+  .res-newship { grid-template-columns: 72px minmax(0, 1fr); }
+  .res-newship .btn { grid-column: 1 / -1; justify-content: center; }
+}
+
+.res-feats ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 6px 18px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.res-feats li b { color: var(--gold); }
+
 .result-actions {
   display: flex;
   gap: 10px;
@@ -4272,8 +4311,11 @@ button.crawl-skip:focus-visible {
   border-left-color: var(--ice);
 }
 
-.unlock .btn {
+.unlock .btn,
+.bell-line .btn {
+  flex: none;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 /* ───────── Field Guide ───────── */

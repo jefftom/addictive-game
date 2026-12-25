@@ -1188,8 +1188,12 @@ pinning is solo-only. Combat HUD and simulation remain unchanged.
 
 ### Results and next-run planning (task 6b)
 
-Results lead with outcome and an explicit retry mode, followed by the final solo
-build and one next-run goal. An unfinished pinned evolution takes priority;
+Results lead with outcome and an explicit retry mode. The rest comes in the order
+of how much it makes somebody want to fly again: new ships first, with a picture
+and *Fly it now* (`src/ui/news.ts`), then the bell, the highlights, a new wingmate
+and the other news, the Fleet Board, the numbers, and at the end the final solo
+build with one next-run goal, missions and achievements. Everything is said in one
+place only. An unfinished pinned evolution takes priority;
 otherwise an active mission shows real best-run or cumulative progress. Builds
 start fresh and the guide never promises a particular random offer. Change Ship
 opens the hangar with an explicitly normal solo launch; Daily retry remains

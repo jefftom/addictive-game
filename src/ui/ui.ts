@@ -64,6 +64,7 @@ import { isBreak } from '../meta/house';
 import { isRow } from '../meta/row';
 import { rowCard, rowResult, rowText } from './row';
 import { goalUnlocks, guideHtml, lendHint, masteryGainHtml, masteryHtml, stormHtml, stormMeta } from './goals';
+import { featsHtml, missionDoneHtml, newShipsHtml } from './news';
 import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
@@ -1775,9 +1776,6 @@ export class UI {
       ),
       ...trophyUnlocks(sum.trophies),
       ...sum.rankUps.map((u) => `<div class="unlock"><b>RANK ${u.rank}</b><span>${esc(u.reward)}</span></div>`),
-      ...sum.unlockedShips.map((id) => `<div class="unlock"><b>NEW SHIP</b><span>The ${esc(SHIPS[id].name)} has joined your fleet. Find it in the Hangar.</span></div>`),
-      ...sum.achievements.map((a) => `<div class="unlock"><b>★</b><span>${esc(a.name)}: ${esc(a.text)}</span></div>`),
-      ...sum.missionsCompleted.map((m) => `<div class="unlock"><b>✓</b><span>Mission complete: ${esc(m.text)}</span></div>`),
     ].join('');
 
     s.innerHTML = `<div class="sub">
@@ -1815,11 +1813,12 @@ export class UI {
         <button class="btn" data-act="menu">Return to title</button>
       </div>
       ${rowResult(sum)}
+      ${newShipsHtml(sum.unlockedShips, !coop)}
       ${bellResultHtml(sum.bell, save)}
       ${reelBoxHtml(card?.moments ?? [])}
       ${sum.mates.some((m) => m.first) ? mateResultHtml(sum.mates, save) : ''}
+      ${unlocks ? `<div class="res-news">${unlocks}</div>` : ''}
       ${coop || house ? '' : boardResultHtml(sum.board, false)}
-      ${review && !coop ? `<div class="panel res-review"><h3>Final build</h3><p>${review.weapons.map(esc).join(' · ')}</p>${review.equipment.length ? `<p class="dim">${review.equipment.map(esc).join(' · ')}</p>` : ''}${review.routes.length ? `<p class="dim">Route: ${review.routes.map(esc).join(' → ')}</p>` : ''}${review.modules.length ? `<p class="dim">Modules: ${review.modules.map(esc).join(' + ')}</p>` : ''}${review.goal ? `<div class="res-goal"><h3>${esc(review.goal.title)}</h3><p>${esc(review.goal.detail)}</p></div>` : ''}</div>` : ''}
       ${sum.mates.some((m) => m.first) ? '' : mateResultHtml(sum.mates, save)}
       ${!coop && !r.daily && save.transmission?.unlocked ? '<div class="panel signal-invite"><span>A transmission is available. Decode it now or come back from the title screen.</span><button class="btn" data-act="transmission">Transmission · Optional</button></div>' : ''}
       ${story.taunt ? `<div class="res-taunt" style="--cc:${story.taunt.speaker.color}">${portrait(story.taunt.speaker, 'md')}<div><div class="res-taunt-name">${esc(story.taunt.speaker.name)}</div><q>${esc(story.taunt.text)}</q></div></div>` : ''}
@@ -1850,11 +1849,16 @@ export class UI {
           <div class="dim" style="margin-top:6px">Balance <span class="cores">${formatNumber(save.cores)}</span></div>
         </div>
       </div>
-      ${unlocks ? `<div style="display:grid;gap:8px">${unlocks}</div>` : ''}
-      ${house ? '' : `<div class="panel"><div class="rank-row"><h3>Missions</h3></div>${missions}</div>`}
+      ${review && !coop ? `<div class="panel res-review"><h3>Final build</h3><p>${review.weapons.map(esc).join(' · ')}</p>${review.equipment.length ? `<p class="dim">${review.equipment.map(esc).join(' · ')}</p>` : ''}${review.routes.length ? `<p class="dim">Route: ${review.routes.map(esc).join(' → ')}</p>` : ''}${review.modules.length ? `<p class="dim">Modules: ${review.modules.map(esc).join(' + ')}</p>` : ''}${review.goal ? `<div class="res-goal"><h3>${esc(review.goal.title)}</h3><p>${esc(review.goal.detail)}</p></div>` : ''}</div>` : ''}
+      ${house ? '' : `<div class="panel"><div class="rank-row"><h3>Missions</h3></div>${missionDoneHtml(sum.missionsCompleted)}${missions}</div>`}
+      ${featsHtml(sum.achievements)}
     </div>`;
 
     paintMates(s, save);
+    s.querySelectorAll<HTMLElement>('[data-new-ship]').forEach((n) => {
+      const id = n.dataset.newShip as ShipId;
+      n.appendChild(this.shipArt(id, SHIPS[id].color));
+    });
     s.querySelector('.res-ship')?.appendChild(this.shipArt(r.ship, paintOf(r.ship, wornPaint(save, r.ship)).color));
     s.querySelectorAll<HTMLElement>('[data-pilot-ship]').forEach(n => {
       const i = Number(n.dataset.pilotShip), pilot = r.team?.[i];
@@ -1866,6 +1870,12 @@ export class UI {
       else if (short || row) this.cb.flyShape(short ? 'coffee' : 'row');
       else if (house) this.cb.flyHouse(false);
       else this.cb.play(r.daily);
+    });
+    this.bind(s, '[data-fly]', (b) => {
+      if (this.inGrace()) return;
+      this.cb.selectShip(b.dataset.fly as ShipId);
+      if (short) this.cb.flyShape('coffee');
+      else this.cb.play(false);
     });
     this.bind(s, '[data-act="assist"]', (b) => {
       if (this.inGrace()) return;
