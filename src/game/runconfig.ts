@@ -81,3 +81,8 @@ export function makePartyConfig(game: PartyId, seed: number, players: readonly P
 export function makeTrialConfig(id: TrialId): RunConfig {
   return { ...makeRunConfig({ seed: TRIALS[id].seed, ship: TRIALS[id].ship }), trial: id, routes: false };
 }
+
+/** Pass It On: the same trial in a storm of its own, and a short one. */
+export function makeTurnConfig(id: TrialId, seed: number, seconds: number): RunConfig {
+  return { ...makeTrialConfig(id), seed, turn: seconds };
+}

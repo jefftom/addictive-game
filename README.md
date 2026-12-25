@@ -28,7 +28,7 @@ The title screen opens these up over the first five runs:
 - **Coffee Break:** the whole storm, captains and all, in about four minutes
 - **Captains' Row:** all seven captains back to back, against the clock and your own best splits
 - **Co-op:** 2–4 captains on one screen, keyboards and gamepads in any mix
-- **Party Games:** six half-minute games on one ring for 1–4 captains; the crew takes the empty seats. Two people can play face to face on one phone or tablet
+- **Party Games:** six half-minute games on one ring for 1–4 captains; the crew takes the empty seats. Two people can play face to face on one phone or tablet, and **Pass It On** takes a single device round a table of two to eight
 - **Daily Run**, **Trials** with medals and a ghost of your best attempt, **Storm Levels** 0–10 and eighteen **House Rules** to mix
 - **Postcards:** take a picture of your best moment, signed by the crew or by the captain you just beat, and hang it on the fridge
 - **Who's flying?** Up to four captains share a device, each with their own progress, and everybody's best score is there for the others to beat

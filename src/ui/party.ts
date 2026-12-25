@@ -39,6 +39,7 @@ export function partyHtml(save: SaveData, coop: boolean, touch: boolean): string
     (l, i) => `<button class="seg${party.level === i ? ' on' : ''}" data-level="${i}" aria-pressed="${party.level === i}"><b>${l.name}</b><span>${l.text}</span></button>`,
   );
   return `<p class="dim">Quick rounds on one ring for up to four captains. Steer and dash, that is all: every ship flies the same. The first to win ${PARTY.stars} rounds takes the cup.</p>
+    <button class="rule-card on pass-card" data-act="pass" style="--oc:#ff8fb8"><span class="trial-icon">⇄</span><span class="trial-main"><b>Pass It On</b><span>Only one device? Two to eight people, one after the other.</span></span></button>
     <div class="storm-split"><div class="rule-grid">${cards.join('')}</div><div class="panel storm-now party-now">
       <div class="rank-row"><b>${n === PARTY_IDS.length ? 'All six games' : `${n} ${n === 1 ? 'game' : 'games'} in the hat`}</b></div>
       <div class="party-crew"><span class="eyebrow">How awake is the crew?</span><div class="segs" role="group" aria-label="How awake is the crew">${levels.join('')}</div></div>

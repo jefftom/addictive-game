@@ -1,6 +1,9 @@
 import { COMET } from './comets';
 import type { PassiveId, RelicId, ShipId, Stats, TrialId, WeaponId } from '../types';
 
+/** Ring Road, all the way round. */
+export const RING_GATES = 36;
+
 export interface TrialDef {
   id: TrialId;
   name: string;
@@ -38,7 +41,7 @@ export interface TrialDef {
 export const TRIALS: Record<TrialId, TrialDef> = {
   rings: {
     id: 'rings', name: 'Ring Road', icon: '≫', color: '#b48cff', goal: 'fastest', unit: 'gates', limit: 75, medals: [45, 34, 27],
-    text: 'Fly through all 36 gates', tip: 'Every gate gives a push and a dash. Spend both.',
+    text: `Fly through all ${RING_GATES} gates`, tip: 'Every gate gives a push and a dash. Spend both.',
     needs: 0, age: 60, sector: 0, seed: 1601, ship: 'spark', weapons: [['pulse', 2]],
   },
   contact: {

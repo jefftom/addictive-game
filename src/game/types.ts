@@ -689,6 +689,8 @@ export interface RunConfig {
   routes: boolean;
   /** A trial instead of a run. */
   trial: TrialId | null;
+  /** A trial that is passed round a table: this many seconds for everybody, and no medals. */
+  turn?: number;
   /** One round of a party game instead of a run. */
   party: PartyId | null;
   /** Party games at one touch screen: the first two start at their own ends of it. */

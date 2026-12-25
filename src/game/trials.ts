@@ -2,11 +2,10 @@ import { atan2, cos, hypot, sin } from '../core/dmath';
 import { TAU } from '../core/math';
 import { COMET } from './content/comets';
 import { GATES, METEOR } from './content/signals';
-import { TRIALS, trialMedal, type Medal, type TrialDef } from './content/trials';
+import { RING_GATES, TRIALS, trialMedal, type Medal, type TrialDef } from './content/trials';
 import type { EnemyKind, Signal, TrialId } from './types';
 import type { World } from './world';
 
-const RING_GATES = 36;
 /** Ten-Pin Alley: comets in a game. */
 export const FRAMES = 10;
 /** Cease Fire: the circle to hold, and hull lost per second outside it. */
@@ -24,6 +23,8 @@ export class Trial {
   done = false;
   /** Best medal the value is worth so far. */
   medal: Medal = 0;
+  /** Gates flown through, in the trial that has them. */
+  passed = 0;
   over = false;
   /** Seconds to the next wave, and waves sent. */
   private waveT = 0;
@@ -33,8 +34,9 @@ export class Trial {
   private thrown = 0;
   private spent = false;
 
-  constructor(id: TrialId) {
-    this.def = TRIALS[id];
+  /** `turn`: seconds for everybody at the table, where a trial is passed round. There are no medals then. */
+  constructor(id: TrialId, private readonly turn?: number) {
+    this.def = turn ? { ...TRIALS[id], limit: turn } : TRIALS[id];
   }
 
   /** Runs at the end of every tick, so the last kill still counts on the tick the hull goes. */
@@ -79,6 +81,7 @@ export class Trial {
       default:
         this.value = Math.min(world.time, this.def.limit);
     }
+    if (this.turn) return;
     const medal = trialMedal(this.def, this.value, this.done);
     // Finishing a timed trial is announced once, by its end.
     if (medal > this.medal && this.def.goal !== 'fastest') world.events.push({ t: 'medal', medal });
@@ -216,7 +219,7 @@ export class Trial {
     const gate = s.gates[s.progress]!;
     const reach = s.r + p.r;
     if ((p.x - gate.x) * (p.x - gate.x) + (p.y - gate.y) * (p.y - gate.y) > reach * reach) return;
-    s.progress++;
+    this.passed = ++s.progress;
     world.slipstream(p, GATES.boostTime);
     world.events.push({ t: 'signalstep', id: s.id, x: gate.x, y: gate.y, n: s.progress });
     const next = s.gates[s.progress];

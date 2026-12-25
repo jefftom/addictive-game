@@ -27,6 +27,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Engine overboard: the first defeat of a solo run is a chase for your own engine | `game/overboard.ts`, `render/overboardfx.ts`, `chase` in `game/bot.ts` and `ui/ui.ts` |
 | Ghosts: a race against your best attempt at a trial and at today's Daily | `meta/ghosts.ts`, `render/ghostfx.ts`, `trialPanel` in `render/arenahud.ts` |
 | Party Games: six short games on one ring for 1–4 captains, with crew in the empty seats | `content/party.ts`, `game/party.ts`, `game/partybot.ts`, `meta/party.ts`, `meta/partynight.ts`, `render/partyfx.ts`, `render/partyhud.ts`, `ui/party.ts`, `story/party.ts`; two at one phone: `core/table.ts`, `drawTableHud` |
+| Pass It On: one device, two to eight people, the same 45 seconds in turn | `meta/pass.ts`, `ui/pass.ts`, `story/pass.ts`, `RunConfig.turn`, `turnPanel` in `render/arenahud.ts` |
 | The title screen opens up over the first five runs | `meta/doors.ts` |
 | House Rules: eighteen twists in any mix, and the Daily's twist | `content/rules.ts`, `meta/house.ts`, `ui/house.ts`, `render/dark.ts` (Lights Out) |
 | Tag team: two ultimates fired together tie a rope between the ships | `TAG` in `content/ults.ts`, `game/tagteam.ts`, `render/tagfx.ts` |

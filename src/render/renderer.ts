@@ -165,7 +165,7 @@ export class Renderer {
   /** Their thumbs (the app points this at the input's own). */
   sticks: readonly StickState[] = [];
   /** HUD additions beside the classic HUD (ultimate meters). */
-  readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, race: null, row: null, chase: null };
+  readonly arena: ArenaHudState = { ultButton: { x: 0, y: 0, r: 0 }, ultKeys: ['Q'], trialBest: null, turn: null, race: null, row: null, chase: null };
   /** Galaxy events (warp phases, sector ready), forwarded for audio and the sector card. */
   onGalaxy: ((e: GalaxyEvent) => void) | null = null;
   readonly grid = new WarpGrid();
@@ -335,6 +335,12 @@ export class Renderer {
   /** `place`: null for another captain on this device, who has none. */
   overtake(rival: Rival, place: number | null): void {
     this.callouts.addLater(`PASSED ${rival.short}`, rivalColor(rival), 0.75, place === null ? 'Wait until they see the Fleet Board' : `Fleet Board: place ${place}`, 1.5);
+  }
+
+  /** Pass It On: whoever is flying has gone past the one to beat. */
+  takeLead(name: string, was: string, color: string, x: number, y: number): void {
+    this.callouts.add(`${name} LEADS`, color, 0.85, `Past ${was}. Every one more makes it harder for the next`, 1.8);
+    this.particles.confetti(x, y - 20, [color, '#ffffff'], 40);
   }
 
   dareBeaten(): void {

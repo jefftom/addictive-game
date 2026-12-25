@@ -4325,6 +4325,53 @@ button.crawl-skip:focus-visible {
   .party-next .trial-icon { height: 40px; }
 }
 
+/* ───────── Pass It On ───────── */
+
+.pass-card { width: min(100%, 560px); min-height: 64px; }
+.pass-box p { margin: 0; }
+.pass-box .modal-actions:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+
+.pass-form { display: grid; gap: 14px; justify-items: stretch; width: min(560px, 100%); }
+.pass-names { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.pass-names li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.pass-names i { font-style: normal; font-size: 22px; text-align: center; color: var(--pc); }
+
+.pass-names input {
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 12px;
+  /* 16px keeps phones from zooming in on the box. */
+  font: 700 17px var(--font-body);
+  color: var(--text);
+  background: rgba(4, 3, 16, 0.7);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: inset 4px 0 0 var(--pc);
+}
+
+.pass-names input:focus-visible { outline: 2px solid var(--pc); outline-offset: 0; }
+.pass-rounds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pass-verdict { margin: 0; font-weight: 600; font-size: 17px; }
+.pass-choice { margin: 0; }
+.pass-table li { grid-template-columns: 30px minmax(0, 1fr) auto; min-height: 38px; }
+.pass-table.many li { min-height: 32px; }
+.pass-table.many .pass-value { gap: 8px; }
+.pass-table li.waiting { opacity: 0.55; }
+.pass-mark { text-align: center; font-size: 20px; color: var(--pc); }
+.pass-value { display: flex; align-items: baseline; gap: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pass-value b { font: 800 18px/1 var(--font-display); }
+.pass-value i { font: 700 14px/1 var(--font-mono); color: var(--gold); }
+.pass-up .trial-icon { color: var(--oc); }
+.pass-up b { font-size: 24px; }
+.pass-offers { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+
+@media (max-height: 480px) and (min-width: 600px) {
+  .pass-table li { min-height: 30px; }
+  .pass-offers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pass-offers .trial-card { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; }
+  .pass-offers .trial-icon { display: none; }
+}
+
 @keyframes rule-dealt {
   from { transform: scale(0.86); background: rgba(11, 9, 32, 0.76); }
 }

@@ -28,6 +28,7 @@ import { affordableUpgrades, coopBest, isShipUnlocked, knownShips, nextCost, nex
 import { fittedUlt, paintOf, wornPaint } from '../meta/mastery';
 import type { PaintId } from '../meta/paint';
 import { TRAILS, rankXpNeeded } from '../meta/rank';
+import { seatNames, type PassGame, type Turn } from '../meta/pass';
 import { marksLabel, type MinuteMark } from '../meta/runcard';
 import { MAX_MEDALS, medalCount, trailOpen, type TrialSummary } from '../meta/trials';
 import { moduleNames, modulesHtml } from './modules';
@@ -69,6 +70,7 @@ import { pawSvg, pawsHtml } from './paws';
 import { evolutionPath, fusionPartners, fusionPaths } from './evolution';
 import { breakMeta, houseHtml, houseMeta, ruleNames } from './house';
 import { partyHtml, partyMeta, podiumHtml, roundHtml, type PartyBoard } from './party';
+import { passCupHtml, passHandHtml, passPickHtml, passSetupHtml, type PassTalk } from './pass';
 import { isBreak } from '../meta/house';
 import { isRow } from '../meta/row';
 import { rowCard, rowResult, rowText } from './row';
@@ -78,7 +80,7 @@ import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
 
-export type ScreenId = 'title' | 'hangar' | 'storm' | 'house' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'photo' | 'postcard' | 'party' | 'board' | 'return' | 'captains' | 'hud';
+export type ScreenId = 'title' | 'hangar' | 'storm' | 'house' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'photo' | 'postcard' | 'party' | 'board' | 'return' | 'captains' | 'pass' | 'hud';
 
 /** What was left open: what kind of run, when, and how it was going. */
 function keptLine({ at, daily, dare, result }: KeptRun): string {
@@ -184,6 +186,12 @@ export interface UiCallbacks {
   flyAcross(crew: boolean): void;
   /** The next round; after the cup, a rematch. */
   nextRound(): void;
+  /** Pass It On: who is at the table, everybody's turn, and the choice between two rounds. */
+  openPass(): void;
+  startPass(names: string[], rounds: number): void;
+  flyTurn(): void;
+  pickTurn(id: TrialId): void;
+  passAgain(): void;
   /** Results: back to the lobby with everybody who just flew. */
   regroup(): void;
   addBot(): void;
@@ -328,7 +336,7 @@ export class UI {
       const dare = decodeDare(e.clipboardData?.getData('text') ?? '');
       if (dare) this.cb.openDare(dare);
     });
-    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel', 'photo', 'postcard', 'party', 'board', 'return', 'captains'];
+    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel', 'photo', 'postcard', 'party', 'board', 'return', 'captains', 'pass'];
     for (const id of ids) {
       const s = el(`<section class="screen" id="screen-${id}" hidden></section>`);
       this.screens.set(id, s);
@@ -426,7 +434,7 @@ export class UI {
    * mashed key/button cannot pick a card or skip the results by accident.
    */
   private inGrace(): boolean {
-    const grace = this.current === 'levelup' ? this.pickGrace : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'postcard' || this.current === 'return' ? 500 : this.current === 'board' ? this.boardGrace : this.current === 'pause' ? this.pauseGrace : 0;
+    const grace = this.current === 'levelup' ? this.pickGrace : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'postcard' || this.current === 'return' ? 500 : this.current === 'board' || this.current === 'pass' ? this.boardGrace : this.current === 'pause' ? this.pauseGrace : 0;
     return performance.now() - this.shownAt < grace;
   }
 
@@ -478,7 +486,7 @@ export class UI {
       e.preventDefault();
       return;
     }
-    if ((id === 'pause' || id === 'board' || id === 'postcard' || id === 'return') && activates && this.inGrace()) {
+    if ((id === 'pause' || id === 'board' || id === 'pass' || id === 'postcard' || id === 'return') && activates && this.inGrace()) {
       e.preventDefault();
       return;
     }
@@ -547,6 +555,7 @@ export class UI {
       else if (id === 'trialend') this.cb.openTrials();
       else if (id === 'board') this.cb.openParty();
       else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log' || id === 'party' || id === 'captains') this.cb.toTitle();
+      else if (id === 'pass') this.leavePass();
       return;
     }
     if (id === 'title' && (e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) {
@@ -634,6 +643,7 @@ export class UI {
       else if (id === 'trialend') this.cb.openTrials();
       else if (id === 'board') this.cb.openParty();
       else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log' || id === 'party' || id === 'captains') this.cb.toTitle();
+      else if (id === 'pass') this.leavePass();
     }
   }
 
@@ -962,6 +972,7 @@ export class UI {
     this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
     this.bind(s, '[data-act="fly"]', () => this.cb.flyParty(false));
     this.bind(s, '[data-act="gather"]', () => this.cb.flyParty(true));
+    this.bind(s, '[data-act="pass"]', () => this.cb.openPass());
     this.bind(s, '[data-act="across"]', (b) => this.cb.flyAcross(!!b.dataset.crew));
     this.bind(s, '[data-game]', (b) => change(b.dataset.game as PartyId, `[data-game="${b.dataset.game}"]`));
     this.bind(s, '[data-level]', (b) => change(Number(b.dataset.level), `[data-level="${b.dataset.level}"]`));
@@ -990,6 +1001,68 @@ export class UI {
     this.focusFirst('board', '.btn-primary');
     this.announce(s.querySelector('h2')!.textContent!);
     for (const a of b.achievements) this.toast(`Achievement: ${a.name}`, '★', true);
+  }
+
+  /** Pass It On: names for the table, as many as there are people. */
+  showPass(names: readonly string[], rounds: number, focus = '[type="submit"]'): void {
+    const s = this.screen('pass'), top = this.current === 'pass' ? s.scrollTop : 0;
+    s.className = 'screen scrim-heavy';
+    this.boardGrace = 0;
+    s.innerHTML = passSetupHtml(names, rounds);
+    const read = (): string[] => [...s.querySelectorAll<HTMLInputElement>('.pass-names input')].map((i) => i.value);
+    this.bind(s, '[data-act="back"]', () => this.cb.openParty());
+    this.bind(s, '[data-act="more"]', () => {
+      const more = seatNames([...read(), '']);
+      this.showPass(more, rounds, `.pass-names li:nth-child(${more.length}) input`);
+      s.querySelector<HTMLInputElement>('.pass-names li:last-child input')!.select();
+    });
+    this.bind(s, '[data-act="less"]', (b) => this.showPass(read().filter((_, i) => i !== Number(b.dataset.at)), rounds));
+    this.bind(s, '[data-rounds]', (b) => this.showPass(read(), Number(b.dataset.rounds), `[data-rounds="${b.dataset.rounds}"]`));
+    const form = $(s, '.pass-form') as HTMLFormElement;
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      // Enter in a name goes on to the next one, and the last one starts.
+      const boxes = [...s.querySelectorAll<HTMLInputElement>('.pass-names input')], at = boxes.indexOf(document.activeElement as HTMLInputElement);
+      if (at >= 0 && at < boxes.length - 1) boxes[at + 1]!.select();
+      else this.cb.startPass(seatNames(read()), rounds);
+    });
+    this.show('pass');
+    s.scrollTop = top;
+    this.focusFirst('pass', focus);
+  }
+
+  /** Between two turns: how the last one went, and who is next. `fresh`: the turn that has just ended. */
+  showTurn(g: PassGame, fresh: Turn | null, talk: PassTalk | null, touch: boolean): void {
+    const s = this.screen('pass');
+    s.className = 'screen modal scrim';
+    // The thumb that was just steering is still on its way.
+    this.boardGrace = fresh ? 900 : 300;
+    s.innerHTML = g.over ? passCupHtml(g, talk) : g.up === null ? passPickHtml(g, talk) : passHandHtml(g, fresh, talk, touch);
+    const go = (fn: (b: HTMLElement) => void) => (b: HTMLElement) => { if (!this.inGrace()) fn(b); };
+    this.bind(s, '[data-act="go"]', go(() => this.cb.flyTurn()));
+    this.bind(s, '[data-game]', go((b) => this.cb.pickTurn(b.dataset.game as TrialId)));
+    this.bind(s, '[data-act="again"]', go(() => this.cb.passAgain()));
+    this.bind(s, '[data-act="table"]', go(() => this.cb.openPass()));
+    this.bind(s, '[data-act="title"]', go(() => this.cb.toTitle()));
+    // Everybody's game: it takes two presses to end it.
+    this.bind(s, '[data-act="leave"]', go((b) => {
+      if (b.dataset.sure) this.cb.openParty();
+      else {
+        b.dataset.sure = '1';
+        b.textContent = 'Stop for everybody?';
+        b.classList.add('btn-rose');
+      }
+    }));
+    this.show('pass');
+    this.focusFirst('pass', '.btn-primary, [data-game]');
+    this.announce([...s.querySelectorAll('h2, .pass-up b')].map((n) => n.textContent).join('. '));
+  }
+
+  private leavePass(): void {
+    const s = this.screen('pass');
+    const leave = s.querySelector<HTMLElement>('[data-act="leave"], [data-act="back"]');
+    if (leave) leave.click();
+    else this.cb.openParty();
   }
 
   /** How long until the next round starts by itself, 1 → 0. */
@@ -1830,9 +1903,9 @@ export class UI {
           )
           .join('')}</div>`
       : `<div class="build-list">${this.buildChips(world, 0)}</div>`;
-    const trial = world.trial;
+    const { trial } = world, { turn } = world.cfg;
     s.innerHTML = `<div class="panel modal-box${world.coop && !party ? ' wide' : ''}">
-      <div><div class="eyebrow">${party ? `Party games · ${esc(party.name)}` : `${trial ? `Trial · ${esc(trial.def.name)} · ` : this.dare ? `Dare · ${formatNumber(this.dare.line.score)} to beat · ` : ''}${formatTime(world.time)}${trial ? '' : ` · Level ${world.level} · ${formatNumber(world.score)} pts`}${world.coop ? ` · ${world.players.length} captains` : ''}`}</div><h2>Paused</h2></div>
+      <div><div class="eyebrow">${party ? `Party games · ${esc(party.name)}` : `${trial ? `${turn ? 'Pass It On' : 'Trial'} · ${esc(trial.def.name)} · ` : this.dare ? `Dare · ${formatNumber(this.dare.line.score)} to beat · ` : ''}${formatTime(world.time)}${trial ? '' : ` · Level ${world.level} · ${formatNumber(world.score)} pts`}${world.coop ? ` · ${world.players.length} captains` : ''}`}</div><h2>Paused</h2></div>
       ${party ? `<p class="dim">${esc(party.rule)}. ${esc(party.tip)}.</p>` : ''}
       ${trial ? `<p class="dim">${esc(trial.def.text)}. ${esc(trial.def.tip)}</p>` : ''}
       ${note ? `<div class="pause-note${noteOk ? ' ok' : ''}" role="status">${esc(note)}</div>` : ''}
@@ -1842,10 +1915,10 @@ export class UI {
       ${world.coop || trial ? '' : this.evolutionGuide(world, 0, true, 'pause')}
       <div class="modal-actions">
         <button class="btn btn-primary" data-act="resume">Resume <span class="key">${world.coop ? 'ESC · START' : 'ESC'}</span></button>
-        ${trial || this.dare ? '<button class="btn" data-act="retry">Start over <span class="key">R</span></button>' : ''}
+        ${(trial && !turn) || this.dare ? '<button class="btn" data-act="retry">Start over <span class="key">R</span></button>' : ''}
         <button class="btn" data-act="settings">Settings</button>
         ${world.coop || trial || world.time < KEEP_FROM ? '' : '<button class="btn" data-act="later">Finish later</button>'}
-        <button class="btn btn-rose" data-act="quit">${trial ? 'All trials' : party ? 'Leave the party' : 'End run'}</button>
+        <button class="btn btn-rose" data-act="quit">${turn ? 'Stop the game' : trial ? 'All trials' : party ? 'Leave the party' : 'End run'}</button>
       </div>
     </div>`;
     this.bindEvolution(s);

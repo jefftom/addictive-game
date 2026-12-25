@@ -5,6 +5,7 @@ import { SHIPS } from '../game/content/ships';
 import type { PartyId, ShipId } from '../game/types';
 import { STORY } from '../story/script';
 import { checkAchievements, type AchievementDef } from './achievements';
+import { cleanName } from './captains';
 import type { SaveData } from './save';
 
 export interface PartyState {
@@ -17,6 +18,8 @@ export interface PartyState {
   wins: number;
   /** Rounds won against the crew, by game. */
   rounds: Partial<Record<PartyId, number>>;
+  /** Who was at the table when a device last went round it. */
+  crowd: string[];
 }
 
 /** Who sits where: a person, or the captain whose ship is standing about anyway. */
@@ -120,7 +123,7 @@ export function bookNight(save: SaveData, m: PartyMatch): AchievementDef[] {
   return checkAchievements(save, null);
 }
 
-export const defaultParty = (): PartyState => ({ level: 1, off: [], nights: 0, wins: 0, rounds: {} });
+export const defaultParty = (): PartyState => ({ level: 1, off: [], nights: 0, wins: 0, rounds: {}, crowd: [] });
 
 export function normalizeParty(raw: unknown): PartyState {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -133,5 +136,6 @@ export function normalizeParty(raw: unknown): PartyState {
     nights: n(r['nights']),
     wins: n(r['wins']),
     rounds: Object.fromEntries(PARTY_IDS.flatMap((id) => (n(rounds[id]) ? [[id, n(rounds[id])]] : []))),
+    crowd: Array.isArray(r['crowd']) ? (r['crowd'] as unknown[]).map(cleanName).filter(Boolean).slice(0, 8) : [],
   };
 }

@@ -56,12 +56,15 @@ import { SquadTape, squadAwards } from './meta/awards';
 import { RunTape, markStrip, runCard, type MinuteMark } from './meta/runcard';
 import { applyTrial, trialOpen } from './meta/trials';
 import { bookNight, bookRound, gamesOn, toggleGame } from './meta/party';
+import { PASS_TALK, passLine } from './story/pass';
+import { PASS, PASS_COLORS, PassGame, seatNames, type Turn } from './meta/pass';
 import { PartyNight } from './meta/partynight';
 import { resultFromWorld, type RunResult } from './meta/result';
 import { clearSave, defaultSave, loadSave, saveKept, savedElsewhere, writeSave, type SaveData, type Settings } from './meta/save';
 import { PlatformLink, type PresenceSnapshot } from './platform/link';
 import { platform as currentPlatform, type Platform } from './platform/platform';
 import type { GalaxyEvent } from './render/galaxy';
+import type { TurnHud } from './render/arenahud';
 import { Renderer } from './render/renderer';
 import { passedMate } from './story/crewmates';
 import { StoryDirector, bossIdFromName, pickBossVictoryTaunt, pickGameOverQuip, sectorInfo } from './story/director';
@@ -121,6 +124,9 @@ export class App {
   private coop: { roster: RosterEntry[] } | null = null;
   /** The party games being played, and what goes with them: how long the picture holds its breath, and when the next round starts. */
   private night: PartyNight | null = null;
+  /** Pass It On: the table, and whether whoever is flying has already been told that they lead. */
+  private pass: PassGame | null = null;
+  private led = false;
   private partyStop = 0;
   private boardT = 0;
   /** Co-op lobby while state === 'lobby'. */
@@ -320,6 +326,22 @@ export class App {
         this.startNight([{ device: 'kbA', ship }, { device: 'kbB', ship: other }], crew, true);
       },
       nextRound: () => this.nextRound(),
+      openPass: () => this.openPass(),
+      startPass: (names, rounds) => {
+        this.save.party.crowd = names;
+        writeSave(this.save);
+        this.passOn(new PassGame(names, rounds, new Rng(this.debug.seed ?? randomSeed())));
+      },
+      flyTurn: () => {
+        if (this.state === 'results' && this.pass) this.startRun(false, undefined, this.pass.game);
+      },
+      pickTurn: (id) => {
+        this.pass?.pick(id);
+        if (this.pass) this.passOn(this.pass);
+      },
+      passAgain: () => {
+        if (this.pass) this.passOn(this.pass.again());
+      },
       addBot: () => {
         if (this.lobby?.join('bot')) this.renderLobby();
       },
@@ -327,7 +349,7 @@ export class App {
       reroll: (slot) => this.reroll(slot),
       toss: (slot) => this.toss(slot),
       resume: () => this.resume(),
-      quitRun: () => (this.night ? this.openParty() : this.world?.trial ? this.openTrials() : this.endRun()),
+      quitRun: () => (this.night || this.pass ? this.openParty() : this.world?.trial ? this.openTrials() : this.endRun()),
       openTrials: () => this.openTrials(),
       startTrial: (id) => this.startTrial(id),
       openDare: (dare) => this.openDare(dare),
@@ -636,7 +658,8 @@ export class App {
     if (!back && !squad && !trial) this.bookKept();
     const debugSeed = daily ? null : this.debug.seed;
     const seed = daily ? info.seed : debugSeed ?? randomSeed();
-    const cfg = back ? back.run.log.cfg : trial ? makeTrialConfig(trial) : dare ? dareConfig(dare) : makeRunConfig({
+    const pass = trial ? this.pass : null;
+    const cfg = back ? back.run.log.cfg : pass ? pass.config() : trial ? makeTrialConfig(trial) : dare ? dareConfig(dare) : makeRunConfig({
       seed,
       ship: squad ? squad[0]!.ship : this.save.ship,
       players: squad ? squad.map((r) => ({ ship: r.ship, ult: fittedUlt(this.save, r.ship), assist: r.assist })) : undefined,
@@ -676,7 +699,7 @@ export class App {
     this.tape = back?.run.tape ?? new RunTape();
     this.keptAt = performance.now();
     this.squadTape = new SquadTape();
-    const ghost = trial && this.save.settings.ghost ? trialGhost(this.save, trial) : null;
+    const ghost = pass ? pass.ghost() : trial && this.save.settings.ghost ? trialGhost(this.save, trial) : null;
     this.ghostTape = trial ? new GhostTape() : null;
     this.race = ghost && new GhostRace(ghost);
     this.chase = back ? back.chase : trial ? null : this.newChase(house, daily ? info.date : null, dare, cfg.players.length);
@@ -687,8 +710,10 @@ export class App {
     this.renderer.arena.race = this.race;
     this.renderer.arena.row = houseBest(this.save, house, cfg.players.length)?.falls ?? null;
     this.renderer.arena.trialBest = trial ? this.save.trials[trial]?.best ?? null : null;
+    this.renderer.arena.turn = pass && this.turnHud(pass);
+    this.led = false;
     this.onResize();
-    this.renderer.setPaint(dare ? null : paintOf(cfg.ship, wornPaint(this.save, cfg.ship)).color);
+    this.renderer.setPaint(pass ? PASS_COLORS[pass.up!]! : dare ? null : paintOf(cfg.ship, wornPaint(this.save, cfg.ship)).color);
     this.renderer.reset(this.world);
     this.renderer.ghosts.set(trial && ghostFlies(trial) ? ghost : null, this.world);
     this.acc = 0;
@@ -757,7 +782,7 @@ export class App {
     else if (isRow(house)) this.ui.toast(`${RULES.row.name}: ${RULES.row.text}. Every upgrade counts twice`, RULES.row.icon, true);
     else if (house.length > 0) this.ui.toast(`House rules: ${ruleNames(house)}`, '⚄', true);
     if (daily) this.ui.toast(`Daily Run: ${info.modifier.name}, ${info.modifier.text}`, '☀', true);
-    if (trial && ghost) {
+    if (trial && ghost && !pass) {
       const { met } = this.save.ghosts, kind = ghostFlies(trial) ? 'ship' : 'gap';
       if (!met[kind]) this.ui.toast(kind === 'ship' ? 'The pale ship is you, on your best attempt so far' : '▲ is ahead of your best attempt so far, ▼ is behind it', '◌', true);
       met[kind] = true;
@@ -1065,6 +1090,60 @@ export class App {
     this.attract = this.newAttractWorld();
     this.proud = summary.medal > 0 ? `${TRIALS[summary.id].name} · ${MEDAL_NAMES[summary.medal]}`.toUpperCase() : '';
     this.ui.showTrialEnd(summary, this.save, this.cutHighlights(this.world!), this.isTouch());
+  }
+
+  // ───────────────────────── Pass It On ─────────────────────────
+
+  private openPass(): void {
+    this.toTitle();
+    const { crowd } = this.save.party, here = everyone(this.save).map((c) => c.captain.name).filter(Boolean);
+    this.ui.showPass(crowd.length >= PASS.min ? crowd : seatNames([...here, '', ''].slice(0, Math.max(PASS.min, here.length))), 3);
+  }
+
+  /** Shows whose turn it is, after `fresh` if somebody has just flown. */
+  private passOn(pass: PassGame, fresh: Turn | null = null): void {
+    this.audio.unlock();
+    this.pass = pass;
+    this.state = 'results';
+    let talk: { crew: string; text: string } | null = null;
+    if (fresh) {
+      const cup = pass.over, leads = pass.lead === fresh;
+      const who = pass.names[cup ? pass.champions[0]! : fresh.who]!;
+      const { crew, text } = this.storyRng.pick(PASS_TALK[cup ? 'cup' : pass.turns.length === 1 ? 'first' : leads ? 'lead' : 'behind']);
+      // A shared cup is nobody's in particular.
+      if (!cup || pass.champions.length === 1) talk = { crew, text: passLine(text, who, crew) };
+      if (cup) this.audio.fanfare();
+    }
+    this.ui.showTurn(pass, fresh, talk, this.isTouch());
+  }
+
+  private endTurn(pass: PassGame, w: World): void {
+    const turn = pass.book(w, this.ghostTape!.path());
+    this.input.gameActive = false;
+    this.input.releaseAll();
+    this.ui.tutorial(null);
+    this.audio.music?.start('menu');
+    this.attract = this.newAttractWorld();
+    this.passOn(pass, turn);
+  }
+
+  /** Who is flying, and the one to beat. */
+  private turnHud(pass: PassGame): TurnHud {
+    const { lead } = pass, up = pass.up!;
+    return {
+      name: pass.names[up]!.toUpperCase(), color: PASS_COLORS[up]!,
+      lead: lead && { name: pass.names[lead.who]!.toUpperCase(), color: PASS_COLORS[lead.who]!, value: lead.value, done: lead.done },
+    };
+  }
+
+  /** Says so when whoever is flying goes past the one to beat. */
+  private takeLead(w: World): void {
+    const { turn } = this.renderer.arena, trial = w.trial;
+    if (this.led || !turn?.lead || turn.lead.done || !trial) return;
+    if ((trial.def.goal === 'fastest' ? trial.passed : trial.value) <= turn.lead.value) return;
+    this.led = true;
+    this.audio.overtake(true);
+    this.renderer.takeLead(turn.name, turn.lead.name, turn.color, w.players[0]!.x, w.players[0]!.y);
   }
 
   // ───────────────────────── party games ─────────────────────────
@@ -1390,7 +1469,8 @@ export class App {
     const w = this.world;
     if (!w || this.state === 'results' || this.state === 'title' || this.state === 'lobby') return;
     if (w.trial) {
-      this.endTrial(w.trial);
+      if (this.pass) this.endTurn(this.pass, w);
+      else this.endTrial(w.trial);
       return;
     }
     if (this.dare) {
@@ -1505,6 +1585,7 @@ export class App {
     this.house = [];
     this.world = this.log = null;
     this.night = null;
+    this.pass = null;
     this.dropReel();
     this.coop = null;
     this.lobby = null;
@@ -2052,6 +2133,7 @@ export class App {
     this.audio.consume(w.events);
     this.haptics.consume(w.events, w.players.length);
     if (!w.trial) this.storyLink.frame(w, w.events);
+    else if (this.pass) this.takeLead(w);
     this.tape.frame(w);
     this.moments.frame(w, log.ticks);
     this.ghostTape?.frame(w);

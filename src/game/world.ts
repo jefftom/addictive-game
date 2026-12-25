@@ -379,7 +379,7 @@ export class World {
     this.icy = cfg.rules.includes('ice');
     this.popping = cfg.rules.includes('popcorn');
     this.mounts = Math.min(MAX_WEAPONS, ...cfg.modules.map((id) => MODULES[id].mounts ?? MAX_WEAPONS));
-    this.trial = cfg.trial ? new Trial(cfg.trial) : null;
+    this.trial = cfg.trial ? new Trial(cfg.trial, cfg.turn) : null;
     const n = cfg.players.length;
     const guns = cfg.rules.includes('arsenal') ? root.fork(9) : null;
     this.coop = n > 1;

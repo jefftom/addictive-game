@@ -566,6 +566,20 @@ Measured over 200 rounds per game with four crew members on Awake: a round takes
 19–35% of them, and 8 in 200 rounds of Comet Tennis run into its limit. The best of a mixed table wins 36–75%, so
 everybody gets a star now and then. Against one rival who is half asleep a captain on their third coffee wins 77–100%.
 
+**Pass It On** (`src/meta/pass.ts`, `src/ui/pass.ts`) is for a table with more people than controllers: one device, two to eight
+people, one, three or five rounds. A round is one of eight Trials cut to 45 seconds, and everybody flies the very same storm,
+one after the other.
+
+- **Always somebody to beat.** The number to beat stands at the top in its owner's colour, their flight goes along as a
+  pale ship, and going past it is announced to the whole room.
+- **Always a reason to stay.** A point for everybody you beat, so that a middle place counts; the leader opens the next
+  round and the last one flies last, knowing what there is to beat; whoever is last picks what comes next out of three; and
+  the last of several rounds counts double.
+- **Nobody needs to know the game.** The screen between two turns says whose turn it is, what to do and how, in two
+  lines. It ignores presses for 0.9 s, because the thumb that was just steering is still on its way.
+- Left out: the duel, which a first-timer spends on losing to a captain, and the cease-fire, which two good pilots both
+  survive. No medals, no records, no cores: the names are remembered for next time, and that is all.
+
 ---
 
 ## 4. Retention techniques used (and why)
