@@ -1498,6 +1498,7 @@ export class UI {
         }
         ${this.homeRow()}
         ${toggle('flashes', 'Screen flashes', 'Turn off to reduce flashing effects', st.flashes)}
+        ${toggle('marks', 'Danger marks', 'A ring on every alien shot, and hazard tape along whatever is about to hurt. For colour-blind captains, and for busy screens', st.marks)}
         ${toggle('postfx', 'Enhanced graphics', 'Bloom and shockwaves (WebGL2). Turn off on slow machines', st.postfx)}
         ${toggle('damageNumbers', 'Damage numbers', 'Show numbers when enemies are hit', st.damageNumbers)}
         ${toggle('ghost', 'Race your best attempt', 'How far ahead of it you are, in Trials and the Daily Run', st.ghost)}
@@ -1529,6 +1530,7 @@ export class UI {
       vibration: Number(($(s, '#set-vibration') as HTMLInputElement).value) / 100,
       gridMotion: Number(($(s, '#set-gridMotion') as HTMLInputElement).value) / 100,
       flashes: ($(s, '#set-flashes') as HTMLInputElement).checked,
+      marks: ($(s, '#set-marks') as HTMLInputElement).checked,
       postfx: ($(s, '#set-postfx') as HTMLInputElement).checked,
       damageNumbers: ($(s, '#set-damageNumbers') as HTMLInputElement).checked,
       ghost: ($(s, '#set-ghost') as HTMLInputElement).checked,
@@ -2190,7 +2192,7 @@ export class UI {
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">${stamps.map((t, i) => `<span class="stamp" style="animation-delay:${1.2 + i * 0.25}s">${t}</span>`).join('')}</div>
       </div>
-      ${review?.cause ? `<p class="res-cause">${esc(review.cause)}</p>` : ''}
+      ${review?.cause ? `<p class="res-cause">${esc(review.cause)}${review.tip ? ` ${esc(review.tip)}` : ''}</p>` : ''}
       ${sum.nearMiss ? `<div class="near-miss">${esc(sum.nearMiss)}</div>` : ''}
       ${offersHelp(sum, save) && !story.retreat ? `<div class="res-help"><button class="btn btn-sm" data-act="assist">${HELP_OFFER}</button></div>` : ''}
       <div class="result-actions">

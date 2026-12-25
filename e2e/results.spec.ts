@@ -72,7 +72,7 @@ test('Daily retry stays Daily and Change Ship explicitly launches a normal solo 
 
 test('lethal projectile is explained and results actions fit small portrait and landscape', async ({ page }) => {
   await skipIntro(page); await page.goto('/?seed=77');
-  await page.evaluate(() => {
+  const shotDown = () => page.evaluate(() => {
     const a = (window as unknown as Probe).shardstorm; a.startRun(false);
     a.world.engineSpent = true; // its one trip overboard is behind it
     const p = a.world.players[0]!; p.invuln = 0; p.hp = 1;
@@ -80,7 +80,13 @@ test('lethal projectile is explained and results actions fit small portrait and 
     a.world.update(1 / 60, { mx: 0, my: 0, dash: false }); a.endRun();
   });
   const screen = page.locator('#screen-results');
+  // Whoever has the marks on already is not told about them again; a new captain is.
+  await page.evaluate(() => { (window as unknown as Probe).shardstorm.save.settings.marks = true; });
+  await shotDown();
   await expect(screen.locator('.res-cause')).toHaveText('Lethal hit: a hostile projectile.');
+  await page.evaluate(() => { (window as unknown as Probe).shardstorm.save.settings.marks = false; });
+  await shotDown();
+  await expect(screen.locator('.res-cause')).toHaveText('Lethal hit: a hostile projectile. Hard to see? Try Danger marks in the settings.');
   for (const viewport of [{ width: 320, height: 568 }, { width: 393, height: 851 }, { width: 851, height: 393 }]) {
     await page.setViewportSize(viewport);
     expect(await screen.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);

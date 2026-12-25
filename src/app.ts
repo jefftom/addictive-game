@@ -661,6 +661,7 @@ export class App {
       trail: TRAILS[s.trail]?.color ?? TRAILS.default.color,
       crown: s.crown && !!this.save.achievements.facetius,
       winter: isWinter(s, new Date()),
+      marks: s.marks,
     };
     document.body.classList.toggle('winter', this.renderer.settings.winter);
     document.body.classList.toggle('calm', !s.flashes);

@@ -21,6 +21,8 @@ export interface RunReview {
   modules: string[];
   goal?: { title: string; detail: string };
   cause?: string;
+  /** What could help against it next time. */
+  tip?: string;
 }
 
 const BLASTS: Record<Hazard['kind'], string> = {
@@ -50,6 +52,8 @@ export function reviewRun(w: World, save: SaveData, pinned: WeaponId | null): Ru
             : hit?.cause.kind === 'beam' ? `a beam from ${ENEMIES[hit.cause.enemy].name}` : null;
     out.cause = source ? `${w.coop ? `Final pilot ${pilotName(hit!.pid)} lost to` : 'Lethal hit:'} ${source}.`
       : 'Lethal hit source unavailable.';
+    // Said early on, for whoever has not looked through the settings.
+    if (!w.coop && hit && hit.cause.kind !== 'contact' && !save.settings.marks && save.stats.runs <= 8) out.tip = 'Hard to see? Try Danger marks in the settings.';
   }
   if (w.coop) return out;
   if (pinned && b.weapons.some(v => v.id === pinned && !v.evolved)) {

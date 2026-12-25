@@ -35,6 +35,11 @@ it('records actual contact and projectile collision paths, not the boss present'
     expect(w.defeat?.cause).toEqual(contact ? { kind: 'contact', enemy: 'drifter' } : { kind: 'projectile' });
     expect(reviewRun(w, defaultSave(), null).cause).toContain(contact ? 'Drone' : 'hostile projectile');
     expect(reviewRun(w, defaultSave(), null).cause).not.toContain('Warden');
+    // A shot can be hard to see; whoever has the marks on knows about them.
+    const marked = defaultSave();
+    marked.settings.marks = true;
+    expect(reviewRun(w, defaultSave(), null).tip ?? '').toBe(contact ? '' : 'Hard to see? Try Danger marks in the settings.');
+    expect(reviewRun(w, marked, null).tip).toBeUndefined();
   }
 });
 

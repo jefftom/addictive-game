@@ -34,6 +34,7 @@ The title screen opens these up over the first five runs:
 - **Who's flying?** Up to four captains share a device, each with their own progress, and everybody's best score is there for the others to beat
 - **A captain in a file:** save a copy of everything you have earned, or take it to another device. No account, nothing uploaded
 - **Dares:** send a friend your exact run as a message, and see whether they can beat it
+- **For every kind of eye:** *Danger marks* tell alien shots, beams and blasts by shape instead of colour, and flashes, shake and vibration can all be turned down
 - **On your phone's home screen:** the web build can be installed (Settings → Install), fills the screen and starts without a connection. Back pauses instead of closing the game
 
 ### Controls

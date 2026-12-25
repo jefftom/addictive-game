@@ -327,6 +327,22 @@ class Booms {
   }
 }
 
+/** The lane an alien is about to charge down, or null: how far it reaches yet, half its width, and whether the aim is set. */
+export function chargeLane(e: Enemy): { prog: number; reach: number; half: number; locked: boolean } | null {
+  if (e.state !== 1 || (e.kind !== 'dasher' && e.kind !== 'hydra')) return null;
+  const hydra = e.kind === 'hydra';
+  // The Hydra's follow-up charges are pointed for a shorter time.
+  const total = !hydra ? 0.6 : e.hp >= e.maxHp * 0.5 ? 0.85 : e.summonT < TRIPLE.charges - 1 ? TRIPLE.again : 0.6;
+  const prog = clamp(1 - e.stateT / total, 0, 1);
+  return {
+    prog,
+    reach: (hydra ? 640 : 300) * (0.35 + 0.65 * Math.min(1, prog * 1.6)),
+    half: hydra ? e.r * 0.7 : 3,
+    // White rails: the aim is set, so out of the lane is out of danger.
+    locked: e.stateT <= (hydra ? TRIPLE.lock : DASHER_LOCK),
+  };
+}
+
 export class EntityFx {
   /** Small-screen contrast treatment; simulation geometry is unchanged. */
   readability = false;
@@ -773,21 +789,13 @@ export class EntityFx {
       if ((e.kind === 'dasher' || e.kind === 'hydra') && e.state === 1) {
         const hydra = e.kind === 'hydra';
         const color = ENEMIES[e.kind].color;
-        const len = hydra ? 640 : 300;
-        // The Hydra's follow-up charges are pointed for a shorter time.
-        const total = !hydra ? 0.6 : e.hp >= e.maxHp * 0.5 ? 0.85 : e.summonT < TRIPLE.charges - 1 ? TRIPLE.again : 0.6;
-        const prog = clamp(1 - e.stateT / total, 0, 1);
-        const w = hydra ? e.r * 1.4 : 6;
-        // White rails: the aim is set, so out of the lane is out of danger.
-        const locked = e.stateT <= (hydra ? TRIPLE.lock : DASHER_LOCK);
+        const { prog, reach, half: hw, locked } = chargeLane(e)!;
         const ax = e.aimX;
         const ay = e.aimY;
         const nx = -ay;
         const ny = ax;
         // Corridor (review E5): additive fill <= 0.12 so what is under it stays visible,
         // bright edge rails, and a fuse SWEEP racing down the lane as the charge winds up.
-        const reach = len * (0.35 + 0.65 * Math.min(1, prog * 1.6));
-        const hw = w * 0.5;
         const quad = (d0: number, d1: number, ww: number) => {
           ctx.beginPath();
           ctx.moveTo(e.x + ax * d0 + nx * ww, e.y + ay * d0 + ny * ww);

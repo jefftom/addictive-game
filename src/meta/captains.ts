@@ -25,7 +25,7 @@ export interface CaptainState {
 }
 
 /** How loud and how bright it is belongs to the device. What somebody wears, and which hand they fly with, comes along. */
-export const settleIn = (own: Settings, here: Settings): Settings => ({ ...here, trail: own.trail, crown: own.crown, assist: own.assist, lefty: own.lefty, keys: own.keys });
+export const settleIn = (own: Settings, here: Settings): Settings => ({ ...here, trail: own.trail, crown: own.crown, assist: own.assist, lefty: own.lefty, marks: own.marks, keys: own.keys });
 
 /** For whoever cannot think of a name, or has no keyboard to type one. */
 export const CALL_SIGNS = [

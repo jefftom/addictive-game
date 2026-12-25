@@ -33,6 +33,7 @@ import { COMET_COLORS, CometFx, cometColor } from './cometfx';
 import { FieldFx } from './fieldfx';
 import { MateFx } from './matefx';
 import { LatticeFx } from './latticefx';
+import { MarksFx } from './marksfx';
 import { SECTORS, type GalaxyEvent } from './galaxy';
 import { gridEvent, gridFrame } from './gridfx';
 import { WARP_LEAD, anticipatedSector } from './sectorwarp';
@@ -81,6 +82,8 @@ export interface RenderSettings {
   crown: boolean;
   /** Snow, a hat for everybody, and a bow on every cache. */
   winter: boolean;
+  /** A ring on every alien shot and tape along whatever is about to hurt (marksfx.ts). */
+  marks: boolean;
 }
 
 interface Blast {
@@ -143,6 +146,7 @@ export class Renderer {
   private readonly field = new FieldFx();
   private readonly mates = new MateFx();
   private readonly lattice = new LatticeFx();
+  private readonly marks = new MarksFx();
   private readonly arsenal = new ArsenalFx();
   private readonly fusions = new FusionFx();
   private readonly unveils = new UnveilFx();
@@ -191,7 +195,7 @@ export class Renderer {
   hud: HudState;
   /** The touch buttons are on the left. */
   private lefty = false;
-  settings: RenderSettings = { shake: 1, gridMotion: 1, flashes: true, damageNumbers: true, showFps: false, trail: '#7ff9ff', crown: false, winter: false };
+  settings: RenderSettings = { shake: 1, gridMotion: 1, flashes: true, damageNumbers: true, showFps: false, trail: '#7ff9ff', crown: false, winter: false, marks: false };
 
   constructor(canvas: HTMLCanvasElement, fxCanvas: HTMLCanvasElement | null = null) {
     this.canvas = canvas;
@@ -1465,6 +1469,7 @@ export class Renderer {
     }
     const v = this.view(HW, HH, 1);
     hud.setTransform(v.k, 0, 0, v.k, v.ox, v.oy);
+    if (this.settings.marks) this.marks.draw(hud, world, this.time, view);
     this.texts.draw(hud, pilotScale, this.phone && !world.coop ? p : undefined);
     hud.setTransform(1, 0, 0, 1, 0, 0);
     hud.globalAlpha = 1;

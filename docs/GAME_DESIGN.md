@@ -627,7 +627,8 @@ This game is meant to be *compelling*, not *exploitative*:
 - An optional **break reminder** (default: every 60 minutes, non-blocking
   toast) and a **reduced flashing** accessibility setting, which also keeps
   galaxy decoration static and softens the warp punch. **Grid motion** independently
-  controls arena ripples: 0 keeps the lattice still while events glow.
+  controls arena ripples: 0 keeps the lattice still while events glow. **Danger marks** (below) say
+  what hurts without its colour.
 - All progress is stored locally; nothing is collected about the player.
 
 ---
@@ -1228,6 +1229,13 @@ read, `src/audio/music.ts` plays it.
 Reduced flashing also freezes decorative galaxy motion and limits the warp
 punch to 0.09 alpha. Screen shake 0 disables warp shake. Warp and card clocks
 freeze under pause, level-up and victory dialogs, but continue through hitstop.
+
+**Danger marks.** Warm colours are the enemy's and cool ones are yours, which says nothing to one man in twelve: with red-green colour
+blindness a hot red shot is a small pale dot, just like a star, a shard or your own missile. *Settings → Danger marks* (off at first, kept per
+captain) gives danger a shape of its own instead (`src/render/marksfx.ts`): a yellow ring with a dark heart on every alien shot, and black
+and yellow hazard tape along beams, charge lanes, blasts, the middle of a sinkhole and Facetius' lines. Yellow on black is the strongest
+pair for every kind of eye, nothing else in the game is striped, and it is drawn after the bloom, so nothing outshines it. Whoever loses one of their
+first eight runs to a shot, a beam or a blast reads about it on the results screen. Anything new that hurts belongs in there too.
 
 **Smooth on any screen.** The simulation takes sixty steps a second, but a picture can fall anywhere in between: on
 every other frame of a 120 Hz screen, and on most frames in slow motion. `src/game/between.ts` notes where

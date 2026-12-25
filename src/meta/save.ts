@@ -55,6 +55,8 @@ export interface Settings {
   assist: Assist;
   /** Dash and ultimate buttons under the left thumb. */
   lefty: boolean;
+  /** Danger is marked by shape and brightness as well as by colour (src/render/marksfx.ts). */
+  marks: boolean;
   /** Keys of the captain's own, for flying alone. */
   keys: OwnKeys;
 }
@@ -305,6 +307,7 @@ export function defaultSettings(): Settings {
     chatter: 'all',
     assist: 0,
     lefty: false,
+    marks: false,
     keys: {},
   };
 }
@@ -457,6 +460,7 @@ export function migrate(raw: unknown): SaveData {
   if (!WINTER_MODES.includes(out.settings.winter)) out.settings.winter = 'season';
   out.settings.assist = toAssist(out.settings.assist);
   out.settings.lefty = out.settings.lefty === true;
+  out.settings.marks = out.settings.marks === true;
   out.settings.keys = normalizeKeys(out.settings.keys);
   out.story = normalizeStoryState(r.story);
   out.coop = normalizeCoopStats(r.coop);
