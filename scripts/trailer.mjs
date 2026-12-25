@@ -1,6 +1,6 @@
 // A trailer made out of the game: real storms flown by the bot, filmed frame by frame, with the game's own music
 // and sounds, cut on the beat. Uploading it is an owner step. Needs ffmpeg on the PATH (or FFMPEG=path).
-// SIZE=960x540 FPS=20 makes a quick draft; ONLY=ball,coop films those scenes again and keeps the other clips.
+// DRAFT=1 FPS=20 makes a quick one; ONLY=ball,coop films those scenes again and keeps the other clips.
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
@@ -9,7 +9,9 @@ import { resolve } from 'node:path';
 import { ROOT, serve, launch } from './capture-lib.mjs';
 
 const OUT = resolve(ROOT, 'store-assets/trailer'), FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
-const [WIDTH, HEIGHT] = (process.env.SIZE ?? '1920x1080').split('x').map(Number), FPS = Number(process.env.FPS ?? 60);
+const FPS = Number(process.env.FPS ?? 60), DRAFT = !!process.env.DRAFT;
+/** The storms and the framing depend on the size of the page, so a draft has the same shots as the film, only coarser. */
+const VIEW = { width: 960, height: 540 }, SHARP = DRAFT ? 1 : 2;
 const only = process.env.ONLY?.split(','), CAMERAS = Number(process.env.CAMERAS ?? 2);
 
 /** Beats per minute of the songs in src/audio/score.ts. */
@@ -26,17 +28,17 @@ const calm = (a) => { a.world.addXp = () => {}; };
  */
 const SCENES = [
   { name: 'open', card: true, song: 'whorl', beats: 4, tier: 1, hot: 0.2 },
-  {
-    name: 'parade', q: 'autoplay&seed=1000', say: 'They practised that entrance.', at: 'w.time >= 7.6', song: 'whorl', beats: 8, tier: 2, hot: 0.4,
-    prep: (a) => { const w = a.world; w.parades.shapes = ['heart', 'smile', 'arrow', 'line']; w.parades.rng.next = () => 0.76; w.spawnRng.next = ((n) => () => (n = (n + 0.37) % 1))(0.2); w.addXp = () => {}; },
-  },
   { name: 'swarm', q: 'autoplay&seed=1005&warp=300', say: 'One ship. Ten minutes.', at: 'w.time >= 355.9', from: 354, song: 'garnet', beats: 8, tier: 3, hot: 0.8, prep: calm },
+  {
+    name: 'parade', q: 'autoplay&seed=1002', say: 'They practised that entrance.', at: 'w.time >= 8.9', song: 'garnet', beats: 8, tier: 2, hot: 0.4,
+    prep: (a) => { const w = a.world; w.parades.shapes = ['heart', 'smile', 'arrow', 'line']; w.parades.rng.next = () => 0.5; w.addXp = () => {}; },
+  },
   {
     name: 'evolve', q: 'autoplay&seed=1006&warp=255', say: 'Weapons evolve.', at: 'w.time >= 257', song: 'garnet', beats: 8, tier: 4, hot: 1, pick: 0.62,
     prep: (a, W) => { const w = a.world, b = w.players[0].build; b.weapons = [W('nova'), W('arc', { evolved: true, refits: ['bigfinish', 'crescendo'] }), W('pulse', { evolved: true, refits: ['bankshot'] })]; b.passives = { amp: 5, overclock: 5, power: 5 }; w.addXp = () => {}; },
     roll: (a) => { a.world.pendingLevelUps = 1; },
   },
-  { name: 'captain', q: 'autoplay&seed=1012&warp=176', say: 'Captains hold grudges.', at: 'w.time >= 179.8', song: 'gate', beats: 8, tier: 3, hot: 0.8, prep: calm },
+  { name: 'captain', q: 'autoplay&seed=1016&warp=176', say: 'Captains hold grudges.', at: 'w.time >= 191.1', from: 189, song: 'gate', beats: 8, tier: 3, hot: 0.8, prep: calm },
   { name: 'ball', q: 'autoplay&seed=1008&warp=180', save: { ship: 'tug', achievements: { kills10k: 1 } }, say: 'This is Gerald.', at: 'w.time >= 274.4', from: 272.5, song: 'gate', beats: 8, tier: 4, hot: 1, prep: calm },
   {
     name: 'fusion', q: 'autoplay&seed=1020&warp=430', say: 'And then they fuse.', at: 'w.time >= 434', song: 'throne', beats: 8, tier: 4, hot: 1,
@@ -61,8 +63,8 @@ for (const s of SCENES) {
 }
 
 const css = (s) => `#toasts,#tutorial,#comms,#pause-btn,.evolution-planner,.offer-tools{display:none!important}
-  #say{position:fixed;left:0;right:0;bottom:${s.low ?? 7.5}%;z-index:99;text-align:center;font:800 ${HEIGHT * 0.062}px/1.1 var(--font-display);color:#fff;letter-spacing:.01em;text-shadow:0 0 18px rgba(0,0,0,.95),0 0 44px rgba(0,0,0,.9),0 3px 0 rgba(0,0,0,.6)}
-  ${s.taps ? `.sub-head,.tabs,.log-tabs,.topbar{display:none!important} #screen-log .sub{zoom:${(HEIGHT / 1080) * 1.3};padding-top:0!important}` : ''}
+  #say{position:fixed;left:0;right:0;bottom:${s.low ?? 7.5}%;z-index:99;text-align:center;font:800 ${VIEW.height * 0.062}px/1.1 var(--font-display);color:#fff;letter-spacing:.01em;text-shadow:0 0 18px rgba(0,0,0,.95),0 0 44px rgba(0,0,0,.9),0 3px 0 rgba(0,0,0,.6)}
+  ${s.taps ? `.sub-head,.tabs,.log-tabs,.topbar{display:none!important} #screen-log .sub{zoom:0.65;padding-top:0!important}` : ''}
   ${s.card ? '#ui>*{visibility:hidden!important} #name{position:fixed;inset:0;display:grid;place-items:center;z-index:98;font:800 13.5vw/1 var(--font-display);letter-spacing:.02em;color:#eaf6ff;text-shadow:0 0 30px #39c8ff,0 0 90px #2b6cff,0 0 200px #7a3cff;background:radial-gradient(circle,rgba(3,2,14,.35),rgba(3,2,14,.86))}' : ''}`;
 
 /** A storm waits from its very first tick until the camera is ready, so that every take of it is the same. */
@@ -70,7 +72,7 @@ const HOLD = () => {
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (cb) => raf((t) => {
     const w = window.shardstorm?.world;
-    if (w && !Object.hasOwn(w, 'update')) w.update = () => {};
+    if (w && !window.__rolling && !Object.hasOwn(w, 'update')) w.update = () => {};
     cb(t);
   });
 };
@@ -79,6 +81,8 @@ const HOLD = () => {
 const CLAP = ({ prep, roll, at, from, say, card }) => {
   const a = window.shardstorm, draw = a.renderer.draw, run = (f) => f && (0, eval)(`(${f})`)(a, (id, more = {}) => ({ id, level: 5, evolved: false, refits: [], timer: 1, phase: 0, ...more }));
   let t = performance.now(), frame = 0, rolling = false;
+  // One last frame of the page's own may still be on its way.
+  window.__rolling = true;
   window.requestAnimationFrame = () => 0;
   a.last = t;
   if (a.world) {
@@ -137,7 +141,7 @@ const CLAP = ({ prep, roll, at, from, say, card }) => {
 };
 
 async function film(browser, base, s) {
-  const began = Date.now(), page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+  const began = Date.now(), page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: SHARP });
   page.on('pageerror', (e) => { throw e; });
   await page.addInitScript((save) => localStorage.setItem('shardstorm.save', JSON.stringify(save)), { ...VETERAN, ...s.save });
   await page.addInitScript(HOLD);
@@ -154,7 +158,7 @@ async function film(browser, base, s) {
   await page.waitForFunction(() => { const g = window.shardstorm.renderer.bg.galaxy; return g.sector >= 0 && g.isReady(g.sector) && g.fadeIn >= 1; }, null, { timeout: 90_000 });
   await page.addStyleTag({ content: css(s) });
   await page.evaluate(CLAP, { prep: s.prep?.toString(), roll: s.roll?.toString(), at: s.at, from: s.from, say: s.say, card: !!s.card });
-  for (let i = 0; !(await page.evaluate(() => window.__seek())); i++) if (i > 300) throw new Error(`${s.name}: that moment never came`);
+  for (let i = 0; !(await page.evaluate(() => window.__seek())); i++) if (i > 300) throw new Error(`${s.name}: that moment never came (${await page.evaluate(() => `${window.shardstorm.state} at ${window.shardstorm.world?.time.toFixed(1)}`)})`);
   await page.evaluate(() => window.__roll());
   const reel = spawn(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '13', '-pix_fmt', 'yuv420p', resolve(OUT, `${s.name}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = once(reel, 'close');
@@ -234,7 +238,7 @@ await server.close();
 const file = resolve(ROOT, 'store-assets/trailer.mp4'), n = SCENES.length;
 execFileSync(FFMPEG, [
   '-y', '-loglevel', 'error', ...SCENES.flatMap((s) => ['-i', resolve(OUT, `${s.name}.mp4`)]), '-f', 's16le', '-ar', '48000', '-ac', '1', '-i', resolve(OUT, 'sound.pcm'), '-filter_complex',
-  `${SCENES.map((_, i) => `[${i}:v]`).join('')}concat=n=${n},fade=t=in:d=0.25,fade=t=out:st=${total - 0.7}:d=0.7[v];[${n}:a]loudnorm=I=-14:TP=-1.2:LRA=9,afade=t=out:st=${total - 1.1}:d=1.1,aformat=channel_layouts=stereo,aresample=48000[a]`,
-  '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-maxrate', '20M', '-bufsize', '40M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', file,
+  `${SCENES.map((_, i) => `[${i}:v]`).join('')}concat=n=${n},scale=in_color_matrix=bt601:out_color_matrix=bt709,fade=t=in:d=0.25,fade=t=out:st=${total - 0.7}:d=0.7[v];[${n}:a]loudnorm=I=-14:TP=-1.2:LRA=9,afade=t=out:st=${total - 1.1}:d=1.1,aformat=channel_layouts=stereo,aresample=48000[a]`,
+  '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-maxrate', '20M', '-bufsize', '40M', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', file,
 ], { stdio: 'inherit' });
-console.log(file, `${total.toFixed(1)}s`, `${WIDTH}x${HEIGHT} at ${FPS}`);
+console.log(file, `${total.toFixed(1)}s`, `${VIEW.width * SHARP}x${VIEW.height * SHARP} at ${FPS}`);

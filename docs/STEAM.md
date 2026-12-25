@@ -141,8 +141,8 @@ The generated `app_icon_1024.png` may be copied to `build/icon.png` before an ow
 
 `npm run store:trailer` makes `store-assets/trailer.mp4`: 51 seconds at 1920 x 1080 and 60 frames a second. Thirteen scenes of
 real storms are filmed frame by frame, so a slow computer makes the same film as a fast one, and the game's own sound engine
-plays along, with every cut on a beat. It needs `ffmpeg` on the PATH (or `FFMPEG=path`) and about 20 minutes.
-`SIZE=960x540 FPS=20` makes a quick draft; `ONLY=ball,coop` films those scenes again and keeps the rest. The scenes, their
+plays along, with every cut on a beat. It needs `ffmpeg` on the PATH (or `FFMPEG=path`) and about 20 minutes;
+`CHROMIUM=path` picks a browser other than Playwright's. `DRAFT=1 FPS=20` makes a quick draft with the same shots; `ONLY=ball,coop` films those scenes again and keeps the rest. The scenes, their
 captions and their music are the `SCENES` table at the top of `scripts/trailer.mjs`. After a gameplay change, watch it before
 using it: the same seed may tell another story.
 

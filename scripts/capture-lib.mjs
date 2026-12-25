@@ -27,8 +27,9 @@ export async function serve(dir = resolve(ROOT, 'dist')) {
   return { server, base: `http://127.0.0.1:${server.address().port}`, close: () => new Promise(r => server.close(r)) };
 }
 
+/** `CHROMIUM` names another browser than the one Playwright installs for itself. */
 export async function launch() {
-  return chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] });
+  return chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] });
 }
 
 const INIT = () => {
