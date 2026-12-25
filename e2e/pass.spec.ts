@@ -120,9 +120,11 @@ test('a turn can be paused but not flown twice, and it takes two presses to stop
   await fly(page, 12);
   const leave = page.locator('#screen-pass [data-act="leave"]');
   await expect(async () => {
-    await leave.click({ timeout: 500 });
+    // Pressed again only if the first press was not taken: the second one counts.
+    if ((await leave.textContent({ timeout: 500 })) !== 'Stop for everybody?') await leave.click({ timeout: 500 });
     await expect(leave).toHaveText('Stop for everybody?', { timeout: 300 });
   }).toPass();
+  await expect(leave).toBeVisible();
   await leave.click();
   await expect(page.locator('#screen-party')).toBeVisible();
   // And a trial afterwards is a trial again, with nobody's name on it.
