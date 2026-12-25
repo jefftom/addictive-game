@@ -59,6 +59,7 @@ import { GHOST_COLOR, GhostFx } from './ghostfx';
 import { ENGINE_COLOR, OverboardFx } from './overboardfx';
 import { HAZARD, PartyFx, type PartyEvent } from './partyfx';
 import { drawPartyHud, drawTableHud, forBoth, partyLayout, type PartyTable } from './partyhud';
+import { pilotName, shoutName } from '../meta/names';
 
 /** What to say when a whole parade is gone. */
 const PARADED: Record<ShapeId, string> = { arrow: 'POINT TAKEN', line: 'END OF THE LINE', smile: 'WIPED THAT SMILE OFF', heart: 'HEARTBREAKER', ring: 'RING CLEANING' };
@@ -657,11 +658,11 @@ export class Renderer {
             this.texts.add(at(ev.pid).x, at(ev.pid).y - 20, `+${ev.value} ◈`, PAL.gold, 14, 0.9, true);
           } else if (ev.kind === 'cache') {
             P.burst(at(ev.pid).x, at(ev.pid).y, PAL.gold, 40, 300, 0.8, 3);
-            this.cheer(at(ev.pid).x, at(ev.pid).y, 'CACHE', PAL.gold, 0.8, coop ? `P${ev.pid + 1} · Bonus upgrade` : 'Bonus upgrade', 1.1);
+            this.cheer(at(ev.pid).x, at(ev.pid).y, 'CACHE', PAL.gold, 0.8, coop ? `${pilotName(ev.pid)} · Bonus upgrade` : 'Bonus upgrade', 1.1);
           }
           break;
         case 'jackpot':
-          this.callouts.add(ev.n > 2 ? 'BIG JACKPOT' : 'JACKPOT', PAL.gold, 1, `${coop ? `P${ev.pid + 1} · ` : ''}${ev.n} upgrades in one cache`, 1.6);
+          this.callouts.add(ev.n > 2 ? 'BIG JACKPOT' : 'JACKPOT', PAL.gold, 1, `${coop ? `${pilotName(ev.pid)} · ` : ''}${ev.n} upgrades in one cache`, 1.6);
           P.confetti(cx, cy - 20, [PAL.gold, '#ffffff', PAL.xp], ev.n > 2 ? 90 : 50);
           this.wave(ev.x, ev.y, 380 * ev.n, 26, 0.7, 0.2, 50);
           break;
@@ -753,7 +754,7 @@ export class Renderer {
           P.burst(ev.x, ev.y, WEATHER.gas.color, 30, 380, 0.9, 3);
           this.shake.add(0.38);
           this.postfx?.kickBloom(0.35);
-          if (ev.kills >= FLASHOVER) this.callouts.add(`FLASHOVER · ${ev.kills}`, '#ffb38a', 0.85, coop ? `${ev.kills} in one cloud · P${ev.pid + 1}` : `${ev.kills} in one cloud`, 1.5);
+          if (ev.kills >= FLASHOVER) this.callouts.add(`FLASHOVER · ${ev.kills}`, '#ffb38a', 0.85, coop ? `${ev.kills} in one cloud · ${pilotName(ev.pid)}` : `${ev.kills} in one cloud`, 1.5);
           break;
         case 'swallow':
           P.burst(ev.x, ev.y, WEATHER.sinkhole.color, 3, 160, 0.35, 2);
@@ -799,12 +800,12 @@ export class Renderer {
           }
           break;
         case 'parade':
-          this.callouts.add(PARADED[ev.shape], PARADE_COLOR, 0.8, coop ? `Whole parade: ${ev.n} · P${ev.pid + 1}` : `Whole parade: all ${ev.n} of them`, 1.4);
+          this.callouts.add(PARADED[ev.shape], PARADE_COLOR, 0.8, coop ? `Whole parade: ${ev.n} · ${pilotName(ev.pid)}` : `Whole parade: all ${ev.n} of them`, 1.4);
           P.ring(ev.x, ev.y, 34, PARADE_COLOR, 26);
           P.burst(ev.x, ev.y, PARADE_COLOR, 22, 420, 0.6, 3);
           break;
         case 'cometend':
-          if (ev.kills >= STRIKE) this.callouts.add(`${ev.kills >= STRIKE * 2.5 ? 'PERFECT GAME' : 'STRIKE'} · ${ev.kills}`, COMET_COLORS[1], 0.85, coop ? `${ev.kills} with one comet · P${ev.pid + 1}` : `${ev.kills} with one comet`, 1.5);
+          if (ev.kills >= STRIKE) this.callouts.add(`${ev.kills >= STRIKE * 2.5 ? 'PERFECT GAME' : 'STRIKE'} · ${ev.kills}`, COMET_COLORS[1], 0.85, coop ? `${ev.kills} with one comet · ${pilotName(ev.pid)}` : `${ev.kills} with one comet`, 1.5);
           break;
         case 'ultready':
           P.ring(at(ev.pid).x, at(ev.pid).y, 24, ULT_COLOR, 24);
@@ -813,7 +814,7 @@ export class Renderer {
             this.callouts.add('TWO ULTIMATES READY', ULT_COLOR, 0.8, 'Fire them together for a tag team', 2.4);
             break;
           }
-          this.callouts.add('ULTIMATE READY', ULT_COLOR, 0.7, `${coop ? `P${ev.pid + 1} · ` : ''}${this.arena.ultKeys[ev.pid] ?? 'Q'} · ${ULTS[at(ev.pid).ult].name}`, 1.5);
+          this.callouts.add('ULTIMATE READY', ULT_COLOR, 0.7, `${coop ? `${pilotName(ev.pid)} · ` : ''}${this.arena.ultKeys[ev.pid] ?? 'Q'} · ${ULTS[at(ev.pid).ult].name}`, 1.5);
           break;
         case 'ult':
           this.wave(ev.x, ev.y, 620, 34, 0.9, 0.3, 60, true);
@@ -822,10 +823,10 @@ export class Renderer {
           this.addFlash('#fff2c9', 0.28);
           this.shake.add(0.45);
           P.ring(ev.x, ev.y, 34, ULT_COLOR, 60);
-          this.callouts.add(ULTS[ev.id].name.toUpperCase(), ULT_COLOR, 1.15, coop ? `P${ev.pid + 1}` : '', 1.5);
+          this.callouts.add(ULTS[ev.id].name.toUpperCase(), ULT_COLOR, 1.15, coop ? `${pilotName(ev.pid)}` : '', 1.5);
           break;
         case 'tagteam':
-          this.callouts.add(['TAG TEAM', 'TRIPLE TEAM', 'ALL HANDS'][ev.pids.length - 2]!, ULT_COLOR, 1.3, `${ev.pids.map((i) => `P${i + 1}`).join(' + ')} · swing the rope through them`, 2);
+          this.callouts.add(['TAG TEAM', 'TRIPLE TEAM', 'ALL HANDS'][ev.pids.length - 2]!, ULT_COLOR, 1.3, `${ev.pids.map((i) => shoutName(i)).join(' + ')} · swing the rope through them`, 2);
           this.shake.add(0.4);
           for (const i of ev.pids) P.ring(at(i).x, at(i).y, 40, PLAYER_COLORS[i]!, 50);
           break;
@@ -862,14 +863,14 @@ export class Renderer {
           this.hurtAberration();
           P.burst(ev.x, ev.y, DOWNED_ACCENT, 40, 260, 0.8, 3);
           this.shake.add(0.4);
-          this.callouts.add(`${PLAYER_MARKS[ev.pid % 4]} P${ev.pid + 1} DOWN`, PLAYER_COLORS[ev.pid % 4]!, 0.9, `Fly over P${ev.pid + 1} to revive`, 2);
+          this.callouts.add(`${PLAYER_MARKS[ev.pid % 4]} ${shoutName(ev.pid)} DOWN`, PLAYER_COLORS[ev.pid % 4]!, 0.9, `Fly over ${pilotName(ev.pid)} to revive`, 2);
           break;
         case 'revived':
           P.ring(ev.x, ev.y, 34, PLAYER_COLORS[ev.pid % 4]!, 30);
-          this.callouts.add(`${PLAYER_MARKS[ev.pid % 4]} P${ev.pid + 1} BACK IN THE FIGHT`, PLAYER_COLORS[ev.pid % 4]!, 0.8, `Revived by P${ev.by + 1}`, 1.6);
+          this.callouts.add(`${PLAYER_MARKS[ev.pid % 4]} ${shoutName(ev.pid)} BACK IN THE FIGHT`, PLAYER_COLORS[ev.pid % 4]!, 0.8, `Revived by ${pilotName(ev.by)}`, 1.6);
           break;
         case 'laststand':
-          this.callouts.add('LAST CAPTAIN STANDING', '#ff6b8a', 0.9, `${PLAYER_MARKS[ev.pid % 4]} P${ev.pid + 1} · revive your squad`, 2.2);
+          this.callouts.add('LAST CAPTAIN STANDING', '#ff6b8a', 0.9, `${PLAYER_MARKS[ev.pid % 4]} ${pilotName(ev.pid)} · revive your squad`, 2.2);
           break;
         case 'hurt':
           this.hurtAberration();
@@ -879,7 +880,7 @@ export class Renderer {
           P.burst(ev.x, ev.y, '#ff4d6d', 14, 240, 0.4);
           break;
         case 'shieldbreak':
-          this.cheer(ev.x, ev.y, 'SHIELD', '#7ff9ff', 0.7, (coop ? `P${ev.pid + 1} · ` : '') + 'Blocked a hit', 0.8);
+          this.cheer(ev.x, ev.y, 'SHIELD', '#7ff9ff', 0.7, (coop ? `${pilotName(ev.pid)} · ` : '') + 'Blocked a hit', 0.8);
           P.ring(ev.x, ev.y, 24, '#7ff9ff', 30);
           this.shake.add(0.25);
           break;
@@ -959,8 +960,8 @@ export class Renderer {
         case 'revive':
           if (SHIPS[at(ev.pid).ship].lives) {
             const left = livesLeft(at(ev.pid));
-            this.callouts.add(left > 1 ? `${left} LIVES LEFT` : 'LAST LIFE', '#ffe9c4', 1, (coop ? `P${ev.pid + 1} · ` : '') + (left > 1 ? 'Landed on its feet' : 'Make it a good one'), 1.5);
-          } else this.callouts.add('SECOND WIND', '#ffffff', 1, (coop ? `P${ev.pid + 1} · ` : '') + 'Revived', 1.5);
+            this.callouts.add(left > 1 ? `${left} LIVES LEFT` : 'LAST LIFE', '#ffe9c4', 1, (coop ? `${pilotName(ev.pid)} · ` : '') + (left > 1 ? 'Landed on its feet' : 'Make it a good one'), 1.5);
+          } else this.callouts.add('SECOND WIND', '#ffffff', 1, (coop ? `${pilotName(ev.pid)} · ` : '') + 'Revived', 1.5);
           this.addFlash('#ffffff', 0.5);
           break;
         case 'ring':

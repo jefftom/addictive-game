@@ -35,7 +35,8 @@ import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
 import { TRAILS } from './meta/rank';
 import { LESSON, Lessons } from './meta/lessons';
 import { Chase, RIVALS, type PaceLine } from './meta/board';
-import { cleanName, everyone, freeName, freeSeat, isMate, ladder, nameOf, newId, overtakenBy, swapChairs } from './meta/captains';
+import { nameSquad, pilotName } from './meta/names';
+import { CALL_SIGNS, cleanName, everyone, freeName, freeSeat, isMate, ladder, nameOf, newId, overtakenBy, swapChairs } from './meta/captains';
 import { applyHouse, houseBest, isBreak, surprise, tidyRules, toggleRule } from './meta/house';
 import { isRow, rowClock } from './meta/row';
 import { applyDare, dareConfig, dareFrom, dareLink, dareRival, dareText, keepDare } from './meta/dare';
@@ -76,7 +77,7 @@ import { earnTransmission } from './meta/transmission';
 import { isWinter } from './meta/winter';
 import { ClipRecorder, clipType, saveFile } from './ui/clip';
 import { Postcard, takePicture } from './ui/postcard';
-import { UI, pilotLabel, type DesktopUi, type LobbyMouseAction, type ResultsStory } from './ui/ui';
+import { UI, type DesktopUi, type LobbyMouseAction, type ResultsStory } from './ui/ui';
 
 export const DT = 1 / 60;
 const MAX_STEPS = 5;
@@ -286,6 +287,11 @@ export class App {
       },
       regroup: () => this.openCoop(this.present()),
       lobbyMouse: (slot, action) => this.lobbyMouse(slot, action),
+      lobbyName: (slot, name) => {
+        if (this.state !== 'lobby') return;
+        if (cleanName(name)) this.lobby?.callThem(slot, cleanName(name));
+        this.renderLobby();
+      },
       lobbyShape: (id) => {
         if (this.state === 'lobby' && this.lobby?.setShape(id)) this.renderLobby();
       },
@@ -638,6 +644,7 @@ export class App {
     this.dare = this.ui.dare = dare;
     this.dailyDate = info.date;
     this.coop = squad ? { roster: squad } : null;
+    nameSquad(squad?.map((r) => r.name) ?? []);
     document.body.classList.toggle('coop-run', !!squad);
     this.lobby = null;
     this.currentPick = null;
@@ -1026,8 +1033,9 @@ export class App {
   /** Seats everybody, and the crew if asked to, for a match of `games`. */
   private startNight(people: RosterEntry[], crew: boolean, across = false, games: readonly PartyId[] = gamesOn(this.save.party)): void {
     this.audio.unlock();
-    this.night = new PartyNight({ people: people.map(({ ship, assist }) => ({ ship, assist })), games, crew, level: this.save.party.level, seed: this.debug.seed ?? randomSeed(), autoplay: this.debug.autoplay, across });
+    this.night = new PartyNight({ people: people.map(({ ship, assist, name }) => ({ ship, assist, name })), games, crew, level: this.save.party.level, seed: this.debug.seed ?? randomSeed(), autoplay: this.debug.autoplay, across });
     this.coop = people.length > 1 && !across ? { roster: people } : null;
+    nameSquad(people.map((r) => r.name));
     this.lobby = null;
     this.log = null;
     this.dare = this.ui.dare = null;
@@ -1477,7 +1485,8 @@ export class App {
     const shapes = party ? [] : SHAPES.filter((id) => id === shape || doorOpen(this.save, id === 'coffee' ? 'break' : 'row'));
     // On the ring every ship flies the same, so any of them may be borrowed for the evening.
     const ships = party ? SHIP_IDS.filter((id) => !SHIPS[id].secret || isShipUnlocked(this.save, id)) : unlockedShips(this.save);
-    const lobby = new CoopLobby(ships, this.save.ship, remembered, shapes, party);
+    const names = [...everyone(this.save).map((c) => c.captain.name), ...remembered.map((r) => r.name ?? ''), ...CALL_SIGNS];
+    const lobby = new CoopLobby(ships, this.save.ship, remembered, shapes, party, [...new Set([this.save.captain.name, ...names])].filter(Boolean), !!this.save.captain.name);
     lobby.shape = shape;
     for (const r of prejoin) lobby.join(r.device, r.ship);
     this.lobby = lobby;
@@ -1524,7 +1533,7 @@ export class App {
   private launchCoop(): void {
     const roster = this.lobby?.roster() ?? [];
     if (roster.length < 2) return;
-    this.save.coop.lastRoster = roster.filter((r) => r.device !== 'bot').map((r) => ({ device: r.device, ship: r.ship, assist: r.assist }));
+    this.save.coop.lastRoster = roster.filter((r) => r.device !== 'bot').map((r) => ({ device: r.device, ship: r.ship, assist: r.assist, name: r.name }));
     writeSave(this.save);
     if (this.lobby!.party) {
       this.startNight(roster, this.lobby!.crew);
@@ -1571,7 +1580,7 @@ export class App {
       this.pauseForLoss();
       return;
     }
-    this.ui.toast(`${pilotLabel(pid)}'s controller disconnected`, '⚠', false, true);
+    this.ui.toast(`${pilotName(pid)}'s controller disconnected`, '⚠', false, true);
     if (this.state === 'levelup' && this.currentPick) this.showPick(true);
   }
 
@@ -1582,7 +1591,7 @@ export class App {
   }
 
   private lossNote(lost: readonly number[], back: readonly number[]): string {
-    const names = (ps: readonly number[]) => ps.map(pilotLabel).join(' and ');
+    const names = (ps: readonly number[]) => ps.map(pilotName).join(' and ');
     if (lost.length) {
       const who = names(lost);
       const one = lost.length === 1;
@@ -1652,9 +1661,9 @@ export class App {
   /** Visible feedback is in-world; keep every cue available to screen readers. */
   private announceCoop(events: readonly GameEvent[]): void {
     for (const ev of events) {
-      if (ev.t === 'downed') this.ui.announce(`${pilotLabel(ev.pid)} is down. Fly over ${pilotLabel(ev.pid)} to revive.`);
-      else if (ev.t === 'revived') this.ui.announce(`${pilotLabel(ev.pid)} is back in the fight, thanks to ${pilotLabel(ev.by)}.`);
-      else if (ev.t === 'laststand') this.ui.announce(`Last captain standing: ${pilotLabel(ev.pid)}.`);
+      if (ev.t === 'downed') this.ui.announce(`${pilotName(ev.pid)} is down. Fly over ${pilotName(ev.pid)} to revive.`);
+      else if (ev.t === 'revived') this.ui.announce(`${pilotName(ev.pid)} is back in the fight, thanks to ${pilotName(ev.by)}.`);
+      else if (ev.t === 'laststand') this.ui.announce(`Last captain standing: ${pilotName(ev.pid)}.`);
     }
   }
 

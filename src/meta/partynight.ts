@@ -10,7 +10,7 @@ import { PartyMatch, nerveOf, seatCrew, type Seat } from './party';
 
 export interface PartySetup {
   /** The people playing, in pilot order. */
-  people: readonly PlayerConfig[];
+  people: readonly (PlayerConfig & { name?: string })[];
   games: readonly PartyId[];
   /** Captains of the crew take the seats that are left. */
   crew: boolean;
@@ -37,7 +37,7 @@ export class PartyNight {
   constructor(private readonly setup: PartySetup, seats?: readonly Seat[]) {
     this.rng = new Rng(setup.seed);
     const { people } = setup;
-    const guests = people.map((p, i) => ({ ship: p.ship, name: people.length === 1 ? 'You' : `P${i + 1}` }));
+    const guests = people.map((p, i) => ({ ship: p.ship, name: people.length === 1 ? 'You' : p.name ?? `P${i + 1}` }));
     this.match = new PartyMatch(seats ?? seatCrew(guests, setup.crew ? MAX_PLAYERS : people.length, this.rng), setup.games, this.rng);
     this.kos = this.match.seats.map(() => 0);
   }

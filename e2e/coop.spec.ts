@@ -239,6 +239,50 @@ test('the lobby: leave, mouse controls and back to title', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a squad goes by name: picked with a key, typed with the mouse, and remembered', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto('/');
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('shardstorm.save') ?? '{}');
+    save.captain = { id: 'aaaa', name: 'Ada', seat: 0, saw: {} };
+    save.crew = [{ version: 2, captain: { id: 'bbbb', name: 'Moose', seat: 1, saw: {} } }];
+    localStorage.setItem('shardstorm.save', JSON.stringify(save));
+  });
+  await page.reload();
+  await page.locator('#screen-title [data-act="coop"]').click();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  const id = page.locator('#screen-lobby .slot-id');
+  // Whoever is flying sat down first; the next name on offer is the other captain on this device.
+  await expect(id.nth(0)).toContainText('Ada');
+  await expect(id.nth(1)).toContainText('P2');
+  await page.keyboard.press('Slash');
+  await expect(id.nth(1)).toContainText('Moose');
+  await page.locator('[data-slot="1"] [data-lobby="name"]').click();
+  // These would be ship, ready and leave keys.
+  await page.keyboard.type('Ed Q');
+  // The other captain is not held up, and does not interrupt.
+  await page.evaluate(() => (window as unknown as { shardstorm: { onMenu(slot: string, a: string): void } }).shardstorm.onMenu('kbA', 'confirm'));
+  await expect(page.locator('[data-slot="0"]')).toHaveClass(/ready/);
+  await expect(page.locator('.slot-name-box')).toBeFocused();
+  await page.keyboard.type('.');
+  await page.keyboard.press('Enter');
+  await expect(id.nth(1)).toContainText('Ed Q.');
+  await expect(page.locator('#screen-lobby .slot-card:not(.empty)')).toHaveCount(2);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await snap(page)).state, { timeout: 8000 }).toBe('playing');
+  await onWorld(page, 'const p = w.players[1]; p.invuln = 0; p.dashT = 0; p.shieldReady = false; p.revivesUsed = 99; w.hurtPlayer(1e9, p.x, p.y, 1);');
+  await expect(page.locator('#sr-announce')).toContainText('Ed Q. is down');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { shardstorm: { renderer: { callouts: { items: { text: string }[] } } } }).shardstorm.renderer.callouts.items.map((c) => c.text))).toContain('● ED Q. DOWN');
+  await onWorld(page, 'w.time = Math.max(w.time, 45);');
+  await page.locator('#pause-btn').click();
+  await page.locator('#screen-pause [data-act="quit"]').click();
+  await expect(page.locator('#screen-results .coop-table')).toContainText('Ed Q.');
+  const roster = await page.evaluate(() => JSON.parse(localStorage.getItem('shardstorm.save') ?? '{}').coop.lastRoster.map((r: { name?: string }) => r.name));
+  expect(roster).toEqual(['Ada', 'Ed Q.']);
+  expect(errors).toEqual([]);
+});
+
 /** Fake standard-mapping gamepads the page polls through `navigator.getGamepads`. */
 async function fakePads(page: Page): Promise<void> {
   await page.addInitScript(() => {

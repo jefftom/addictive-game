@@ -9,7 +9,7 @@ import type { Assist, EnemyKind, ShipId, TrialId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
 import { normalizeBell, type BellState } from './bell';
 import { normalizeBoard, normalizePace, type BoardState, type PaceLine } from './board';
-import { normalizeCaptain, normalizeCrew, type CaptainState } from './captains';
+import { cleanName, normalizeCaptain, normalizeCrew, type CaptainState } from './captains';
 import { normalizeDares, type DareRecord } from './darecode';
 import { normalizeGhosts, type GhostState } from './ghosts';
 import { normalizeHouse, type HouseState } from './house';
@@ -99,6 +99,7 @@ export interface CoopRosterRecord {
   device: string;
   ship: ShipId;
   assist?: Assist;
+  name?: string;
 }
 
 /**
@@ -137,7 +138,7 @@ export function normalizeCoopStats(raw: unknown): CoopStats {
     ? r.lastRoster
         .filter((e): e is CoopRosterRecord => !!e && typeof e === 'object' && typeof (e as CoopRosterRecord).device === 'string' && (e as CoopRosterRecord).ship in SHIPS)
         .slice(0, 4)
-        .map((e) => ({ device: e.device, ship: e.ship, ...(toAssist(e.assist) ? { assist: e.assist } : {}) }))
+        .map((e) => ({ device: e.device, ship: e.ship, ...(toAssist(e.assist) ? { assist: e.assist } : {}), ...(cleanName(e.name) ? { name: cleanName(e.name) } : {}) }))
     : [];
   return { runs: count(r.runs), victories: count(r.victories), best, revives: count(r.revives), lastRoster };
 }

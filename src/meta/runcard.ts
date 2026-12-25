@@ -6,6 +6,7 @@ import { formatNumber, formatTime } from '../core/math';
 import { dailyInfo } from './daily';
 import type { RunResult } from './result';
 import { rowClock } from './row';
+import { pilotName } from './names';
 
 /** What a minute of the run is remembered for. 'none' = never flown. */
 export type MinuteMark = 'clean' | 'hit' | 'captain' | 'lost' | 'none';
@@ -56,7 +57,7 @@ export function runCard(r: RunResult, marks: readonly MinuteMark[]): string {
     r.row ? r.row.cast.map((_, i) => (i < r.row!.falls.length ? '👑' : i === r.row!.falls.length ? '💥' : '⬛')).join('') : markStrip(marks),
     `${r.victory ? '🏆 ' : ''}${r.row && r.victory ? rowClock(r.row.falls.at(-1)!) : formatTime(r.time)} · ${formatNumber(r.score)} pts · ${formatNumber(r.maxCombo)} combo`,
     ...(flown.length ? [flown.join(' · ')] : []),
-    ...(r.awards ? [r.awards.map((a, i) => `P${i + 1} ${a.name}`).join(' · ')] : []),
+    ...(r.awards ? [r.awards.map((a, i) => `${pilotName(i)} ${a.name}`).join(' · ')] : []),
   ].join('\n');
 }
 

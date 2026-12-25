@@ -11,6 +11,7 @@ import type { EnemyKind, PassiveId } from '../game/types';
 import type { World } from '../game/world';
 import { TAU, clamp, formatNumber, formatTime } from '../core/math';
 import { FONT_BODY, FONT_DISPLAY, FONT_MONO, PAL } from './palette';
+import { shoutName } from '../meta/names';
 
 export interface HudState {
   /** Small passive ranks remain legible at the Deck's 1280×800 resolution. */
@@ -410,7 +411,10 @@ function coopPanels(ctx: CanvasRenderingContext2D, world: World, w: number, h: n
     drawPilotMark(ctx, p.pid, left + 4 * ui, y + 12 * ui, 4.5 * ui, color);
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.font = `800 ${12 * ui}px ${FONT_DISPLAY}`; ctx.fillStyle = color;
-    ctx.fillText(`P${p.pid + 1}`, left + 13 * ui, y + 6 * ui);
+    const name = fitText(ctx, shoutName(p.pid), pw - (p.downed || p.pendingCaches > 0 ? 66 : 30) * ui);
+    ctx.fillText(name, left + 13 * ui, y + 6 * ui);
+    // Whatever comes behind a long name makes way for it.
+    const after = Math.max(38 * ui, 19 * ui + ctx.measureText(name).width);
     let headerRight = right;
     if (p.pendingCaches > 0) {
       ctx.textAlign = 'right'; ctx.font = `700 ${10 * ui}px ${FONT_MONO}`; ctx.fillStyle = PAL.gold;
@@ -420,10 +424,10 @@ function coopPanels(ctx: CanvasRenderingContext2D, world: World, w: number, h: n
     ctx.textAlign = 'left';
     if (p.downed) {
       ctx.font = `800 ${10 * ui}px ${FONT_DISPLAY}`; ctx.fillStyle = '#ff6b8a';
-      ctx.fillText('DOWN', left + 38 * ui, y + 8 * ui);
+      ctx.fillText('DOWN', left + after, y + 8 * ui);
     } else if (mode === 'full') {
       ctx.font = `600 ${10 * ui}px ${FONT_BODY}`; ctx.fillStyle = PAL.textDim;
-      ctx.fillText(fitText(ctx, SHIPS[p.ship].name.toUpperCase(), headerRight - left - 40 * ui), left + 40 * ui, y + 8 * ui);
+      ctx.fillText(fitText(ctx, SHIPS[p.ship].name.toUpperCase(), headerRight - left - after - 2 * ui), left + after + 2 * ui, y + 8 * ui);
     }
     const need = world.reviveNeed(p), ratio = p.hp / p.stats.maxHp;
     bar(ctx, left, y + 25 * ui, pw - 16 * ui, 10 * ui, p.downed ? p.reviveT / need : ratio,

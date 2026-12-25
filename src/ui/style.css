@@ -1490,6 +1490,12 @@ select {
   color: var(--c);
 }
 
+/* A laptop's width keeps the way back on the same line. */
+@media (max-width: 1400px) {
+  .lobby-wrap .sub-head h2 { font-size: 34px; }
+  .lobby-length button { padding: 0 11px; gap: 8px; font-size: 13px; }
+}
+
 .lobby {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1518,12 +1524,18 @@ select {
 
 .slot-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
 .slot-id {
+  max-width: 100%;
+  padding: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font: 800 20px/1 var(--font-display);
   letter-spacing: 0.08em;
   color: var(--pc);
@@ -1643,6 +1655,19 @@ select {
 .slot-help b { color: var(--text); }
 .slot-help.on b { color: var(--pc); }
 .slot-help:disabled { cursor: default; }
+
+.slot-name-box {
+  box-sizing: border-box;
+  min-height: 32px;
+  width: 100%;
+  padding: 0 10px;
+  /* 16px keeps phones from zooming in on the box. */
+  font: 600 16px var(--font-body);
+  color: var(--text);
+  background: rgba(4, 3, 16, 0.7);
+  border: 1px solid var(--pc);
+  border-radius: 8px;
+}
 
 .slot-keys {
   display: flex;

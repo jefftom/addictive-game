@@ -52,6 +52,7 @@ describe('co-op key bindings', () => {
     expect(slotForKey('Backspace', false)).toMatchObject({ slot: 'kbB', lobby: 'back', pick: 'reroll' });
     expect(slotForKey('Digit2', false)).toMatchObject({ slot: 'kbA', pick: 'pick1' });
     expect(slotForKey('Numpad3', false)).toMatchObject({ slot: 'kbB', pick: 'pick2' });
+    for (const [code, slot] of [['KeyX', 'kbA'], ['Slash', 'kbB']] as const) expect(slotForKey(code, false)).toMatchObject({ slot, lobby: 'toss' });
     // Digits never belong to kbB and numpad digits never to kbA.
     expect(slotForKey('Digit1', false)!.slot).toBe('kbA');
     expect(slotForKey('Numpad1', false)!.slot).toBe('kbB');

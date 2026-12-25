@@ -14,6 +14,7 @@ import type { ChatterMode } from '../meta/save';
 import type { ShipId } from '../game/types';
 import type { World } from '../game/world';
 import { el, esc } from './dom';
+import { pilotName } from '../meta/names';
 
 /** Speakers on the Lattice side (hostile styling). */
 const HOSTILE = new Set<string>(BOSS_IDS);
@@ -209,7 +210,7 @@ export class CommsPanel {
     const hostile = HOSTILE.has(sp.id);
     const prio = msg.priority === PRIORITY.story ? 'story' : msg.priority === PRIORITY.rare ? 'rare' : 'common';
     // Tag by player index, not ship: two pilots may fly the same ship.
-    const tag = this.coop && msg.player !== null && msg.player < this.players ? `<span class="comms-tag">P${msg.player + 1}</span>` : '';
+    const tag = this.coop && msg.player !== null && msg.player < this.players ? `<span class="comms-tag">${esc(pilotName(msg.player))}</span>` : '';
     const eyebrow = prio === 'story' ? `<span class="comms-eyebrow">${hostile ? 'Hostile transmission' : 'Incoming transmission'}</span>` : '';
     this.root.className = `comms prio-${prio}${hostile ? ' hostile' : ''}`;
     this.root.style.setProperty('--cc', sp.color);

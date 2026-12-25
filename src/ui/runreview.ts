@@ -11,6 +11,7 @@ import type { World } from '../game/world';
 import { missionDef, missionText } from '../meta/missions';
 import type { SaveData } from '../meta/save';
 import { evolutionPath } from './evolution';
+import { pilotName } from '../meta/names';
 
 export interface RunReview {
   weapons: string[];
@@ -47,7 +48,7 @@ export function reviewRun(w: World, save: SaveData, pinned: WeaponId | null): Ru
         : hit?.cause.kind === 'blast' ? BLASTS[hit.cause.hazard]
           : hit?.cause.kind === 'sinkhole' ? 'the middle of a sinkhole'
             : hit?.cause.kind === 'beam' ? `a beam from ${ENEMIES[hit.cause.enemy].name}` : null;
-    out.cause = source ? `${w.coop ? `Final pilot P${hit!.pid + 1} lost to` : 'Lethal hit:'} ${source}.`
+    out.cause = source ? `${w.coop ? `Final pilot ${pilotName(hit!.pid)} lost to` : 'Lethal hit:'} ${source}.`
       : 'Lethal hit source unavailable.';
   }
   if (w.coop) return out;

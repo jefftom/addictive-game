@@ -56,7 +56,8 @@ import { dareEndHtml, dareHtml, daresHtml } from './dares';
 import { paintReel, paintReelBox, reelBoxHtml, reelHtml } from './reel';
 import { pictureOf, saveFile } from './clip';
 import { photoHtml, postcardHtml, type Postcard } from './postcard';
-import { cleanName, everyone, freeSeat, freshlyPassed, nameOf } from '../meta/captains';
+import { NAME_MAX, cleanName, everyone, freeSeat, freshlyPassed, nameOf } from '../meta/captains';
+import { pilotName } from '../meta/names';
 import { unpackCaptain, type Captain } from '../meta/copy';
 import { FRIDGE_ROOM, fridge, pin, unpin } from '../meta/fridge';
 import { fridgeHtml, pinnedHtml } from './fridge';
@@ -85,7 +86,7 @@ function keptLine({ at, daily, dare, result }: KeptRun): string {
 }
 
 /** Mouse/touch actions on a lobby slot card. */
-export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'help' | 'leave';
+export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'help' | 'name' | 'leave';
 
 /** What the lobby screen shows besides the lobby model itself. */
 export interface LobbyView {
@@ -127,8 +128,6 @@ const cacheLine = (haul: number, left: number, plain: string): string =>
 
 const HELP_OFFER = 'Helping hand: take softer hits next run';
 
-/** Pilot number label, e.g. "P2". */
-export const pilotLabel = (pid: number): string => `P${pid + 1}`;
 /** Where a card takes a weapon or passive, and from where if it is more than the next level. */
 const levelFoot = (o: Extract<Offer, { kind: 'weapon' | 'passive' }>): string => {
   const from = o.from ?? o.level - 1;
@@ -171,6 +170,8 @@ export interface UiCallbacks {
   again(): void;
   openCoop(): void;
   lobbyMouse(slot: number, action: LobbyMouseAction): void;
+  /** Somebody typed what they want to be called. */
+  lobbyName(slot: number, name: string): void;
   lobbyShape(id: RuleId | null): void;
   lobbyCrew(on: boolean): void;
   openParty(): void;
@@ -1078,6 +1079,9 @@ export class UI {
   showLobby(view: LobbyView): void {
     this.lobbyView = view;
     const s = this.screen('lobby');
+    // Somebody else pressed something while a name was being typed.
+    const box = s.querySelector<HTMLInputElement>('.slot-name-box'), typing = box && { by: box.dataset.by, text: box.value };
+    box?.removeAttribute('data-by');
     s.className = 'screen scrim-heavy';
     const { lobby } = view;
     const joinedDevices = new Set(lobby.joined().map((j) => j.device));
@@ -1090,7 +1094,7 @@ export class UI {
     let firstEmpty = true;
     const cards = lobby.slots
       .map((slot, i) => {
-        const head = `<div class="slot-top"><span class="slot-id"><b>${pilotMark(i)}</b> ${pilotLabel(i)}</span>${slot ? `<span class="slot-dev">${esc(slot.device === 'bot' ? 'Bot pilot' : deviceLabels(slot.device, view.allowCtrl).name)}</span>` : ''}</div>`;
+        const head = `<div class="slot-top"><span class="slot-id"><b>${pilotMark(i)}</b> ${esc(slot?.name ?? `P${i + 1}`)}</span>${slot ? `<span class="slot-dev">${esc(slot.device === 'bot' ? 'Bot pilot' : deviceLabels(slot.device, view.allowCtrl).name)}</span>` : ''}</div>`;
         if (!slot) {
           const hints = firstEmpty ? `<ul class="join-list">${joinHints.join('')}</ul>` : '';
           const body = firstEmpty ? '<div class="join-pulse">Press to join</div>' : '<div class="join-idle">Open slot</div>';
@@ -1112,7 +1116,8 @@ export class UI {
             <button class="slot-arrow" data-lobby="right" aria-label="Next ship" ${canCycle ? '' : 'disabled'}>▶</button>
           </div>
           <div class="slot-desc">${lobby.party ? `<span class="dim">${esc(vessel.className)}. On the ring every ship flies the same.</span>` : `${esc(def.trait)} <span class="dim">Starts with <b style="color:${w.color}">${esc(w.name)}</b>. Ultimate: <b class="ult-ink">${esc(ULTS[view.ult(slot.ship)].name)}</b>.</span>`}</div>
-          ${slot.device === 'bot' ? '' : `<button class="slot-help${slot.assist ? ' on' : ''}" data-lobby="help" ${canCycle ? '' : 'disabled'}><span>Helping hand</span>${lab && canCycle ? `<i>${esc(lab.help)}</i>` : ''}<b>${ASSIST[slot.assist ?? 0]!.name}</b></button>`}
+          ${slot.device === 'bot' ? '' : `<button class="slot-help${slot.name ? ' on' : ''}" data-lobby="name" ${canCycle ? '' : 'disabled'}><span>Name</span>${lab && canCycle ? `<i>${esc(lab.rename)}</i>` : ''}<b>${esc(slot.name ?? `P${i + 1}`)}</b></button>
+          <button class="slot-help${slot.assist ? ' on' : ''}" data-lobby="help" ${canCycle ? '' : 'disabled'}><span>Helping hand</span>${lab && canCycle ? `<i>${esc(lab.help)}</i>` : ''}<b>${ASSIST[slot.assist ?? 0]!.name}</b></button>`}
           ${
             slot.ready
               ? `<button class="btn btn-sm slot-ready is-ready" data-lobby="ready"><span>Ready ✓</span>${lab ? `<span class="key">${esc(lab.back)}<span class="k-word"> cancel</span></span>` : ''}</button>`
@@ -1162,14 +1167,41 @@ export class UI {
         const card = b.closest<HTMLElement>('[data-slot]');
         if (!card) return;
         this.cb.sfx.click();
+        if (b.dataset.lobby === 'name') return this.askName(b, Number(card.dataset.slot));
         this.cb.lobbyMouse(Number(card.dataset.slot), b.dataset.lobby as LobbyMouseAction);
       }),
     );
+    const at = typing?.by ? lobby.slots.findIndex((j) => !!j && j.device === typing.by && !j.ready) : -1;
+    if (at >= 0) this.askName($(s, `[data-slot="${at}"] [data-lobby="name"]`), at, typing!.text);
     this.lobbyTick();
     if (this.current !== 'lobby') {
       this.show('lobby');
       (document.activeElement as HTMLElement | null)?.blur?.();
     }
+  }
+
+  /** Turns a pilot's name into a box to type a new one in. */
+  private askName(row: HTMLElement, slot: number, typed = ''): void {
+    const box = el<HTMLInputElement>('<input class="slot-name-box" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done" />'), who = this.lobbyView!.lobby.slots[slot]!;
+    box.maxLength = NAME_MAX;
+    box.value = typed;
+    box.placeholder = who.name ?? 'Type a name';
+    box.setAttribute('aria-label', `What to call P${slot + 1}`);
+    box.dataset.by = who.device;
+    row.replaceWith(box);
+    const done = (name: string): void => {
+      if (!box.dataset.by) return;
+      box.removeAttribute('data-by');
+      this.cb.lobbyName(slot, name);
+    };
+    // These keys are letters here, not somebody else's buttons.
+    box.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') done(box.value);
+      else if (e.key === 'Escape') done('');
+    });
+    box.addEventListener('blur', () => done(box.value));
+    box.focus();
   }
 
   /** Updates the lobby status line (countdown) without re-rendering the cards. */
@@ -1191,8 +1223,8 @@ export class UI {
     } else if (joined.length < MIN_COOP_PILOTS) {
       html = 'Need one more captain to launch';
     } else {
-      const waiting = lobby.slots.map((sl, i) => (sl && !sl.ready ? pilotLabel(i) : '')).filter(Boolean);
-      html = `Waiting for ${waiting.join(', ')} to ready up`;
+      const waiting = lobby.slots.map((sl, i) => (sl && !sl.ready ? sl.name ?? `P${i + 1}` : '')).filter(Boolean);
+      html = `Waiting for ${esc(waiting.join(', '))} to ready up`;
     }
     el.className = `lobby-status ${cls}`;
     el.innerHTML = html;
@@ -1580,7 +1612,7 @@ export class UI {
         ? `<div class="lu-hints">${esc(keys.picks ? `${keys.picks.join(' ')} take` : `${keys.cycle} choose`)} · ${esc(keys.confirm)} take selected · ${esc(keys.reroll)} reroll${opts.jettisons > 0 ? ` · ${esc(keys.toss)} jettison` : ''}</div>`
         : co.lost
           ? `<div class="lu-hints">${co.allowed.length ? 'Any captain: your own pick keys · confirm takes selected · or click a card' : 'Click a card to pick'}</div>`
-          : `<div class="lu-hints">${esc(pilotLabel(co.pid))} is a bot pilot and is choosing…</div>`;
+          : `<div class="lu-hints">${esc(pilotName(co.pid))} is a bot pilot and is choosing…</div>`;
     const head = co
       ? this.coopLevelHead(co, opts)
       : `<div class="lu-head${opts.cache ? ' cache' : ''}${haul > 1 ? ' jackpot' : ''}"><div class="eyebrow">${opts.cache ? cacheLine(haul, left, 'Cache opened') : `Level ${opts.level}`}</div><h2>${opts.cache ? cacheTitle(haul) : 'LEVEL UP'}</h2></div>`;
@@ -1625,19 +1657,19 @@ export class UI {
           .map((ship, i) => {
             const state = i < co.pid ? 'done' : i === co.pid ? 'now' : 'wait';
             const tail = state === 'done' ? '✓' : state === 'now' ? '…' : '·';
-            return `<span class="lu-chip ${state}" style="--cc:${pilotColor(i)}" title="${esc(SHIPS[ship].name)}"><b>${pilotMark(i)}</b>${pilotLabel(i)} <i>${tail}</i></span>`;
+            return `<span class="lu-chip ${state}" style="--cc:${pilotColor(i)}" title="${esc(SHIPS[ship].name)}"><b>${pilotMark(i)}</b>${esc(pilotName(i))} <i>${tail}</i></span>`;
           })
           .join('')}</div>`
       : '';
     const eyebrow = opts.cache
-      ? cacheLine(haul, picker.pendingCaches, `Cache · ${pilotLabel(co.pid)}'s bonus pick`)
+      ? cacheLine(haul, picker.pendingCaches, `Cache · ${esc(pilotName(co.pid))}'s bonus pick`)
       : `Level ${opts.level} · pick ${co.round ? co.round.index : 1} of ${co.round ? co.round.total : co.players}`;
     return `<div class="lu-head coop${opts.cache ? ' cache' : ''}${haul > 1 ? ' jackpot' : ''}">
-      <div class="lu-who"><b>${pilotMark(co.pid)}</b> ${pilotLabel(co.pid)}<span>${esc(def.name)}</span></div>
+      <div class="lu-who"><b>${pilotMark(co.pid)}</b> ${esc(pilotName(co.pid))}<span>${esc(def.name)}</span></div>
       <div class="eyebrow">${esc(eyebrow)}</div>
       <h2>${opts.cache ? cacheTitle(haul) : 'LEVEL UP'}</h2>
       ${chips}
-      ${co.lost && co.device !== 'bot' ? `<div class="lu-lost" role="status">⚠ ${esc(deviceLabels(co.device).name)} is disconnected · ${co.allowed.length ? 'any captain' : 'the mouse'} can pick for ${esc(pilotLabel(co.pid))}</div>` : ''}
+      ${co.lost && co.device !== 'bot' ? `<div class="lu-lost" role="status">⚠ ${esc(deviceLabels(co.device).name)} is disconnected · ${co.allowed.length ? 'any captain' : 'the mouse'} can pick for ${esc(pilotName(co.pid))}</div>` : ''}
     </div>`;
   }
 
@@ -1724,7 +1756,7 @@ export class UI {
 
   /** "▲ P1 · Spark" header for a pilot (co-op screens). */
   private pilotTag(pid: number, ship: ShipId): string {
-    return `<span class="pilot-tag" style="--pc:${pilotColor(pid)}"><b>${pilotMark(pid)}</b> ${pilotLabel(pid)}<span>${esc(SHIPS[ship].name)}</span></span>`;
+    return `<span class="pilot-tag" style="--pc:${pilotColor(pid)}"><b>${pilotMark(pid)}</b> ${esc(pilotName(pid))}<span>${esc(SHIPS[ship].name)}</span></span>`;
   }
 
   /** `note`: why the game paused itself (`noteOk`: good news, e.g. a controller came back). */
