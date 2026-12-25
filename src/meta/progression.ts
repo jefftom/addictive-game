@@ -9,6 +9,7 @@ import { WORKSHOP, workshopCost, type WorkshopDef } from '../game/content/worksh
 import type { Medal } from '../game/content/trials';
 import type { ShipId } from '../game/types';
 import { checkAchievements, type AchievementDef } from './achievements';
+import { BELL_CORES, applyBell, type BellNews } from './bell';
 import { applyBoard, boardClose, type BoardResult } from './board';
 import { recordDaily, dailyBonus } from './daily';
 import { applyGuide, type GuideEntry } from './guide';
@@ -55,6 +56,8 @@ export interface RunSummary {
   mates: MateGain[];
   /** Where the score landed on the Fleet Board. */
   board: BoardResult;
+  /** What became of the ship's bell; null when nothing did. */
+  bell: BellNews | null;
   /** Captains' Row: the best attempt until now, whether this one beat it, and the medal that is held. */
   row?: { before: readonly number[] | null; best: boolean; medal: Medal; gained: boolean; trail: boolean };
 }
@@ -169,6 +172,9 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
 
   const board = applyBoard(save, r.score);
   if (board.cores > 0) rewards.push({ label: `Fleet Board: ${board.fresh.length} ${board.fresh.length === 1 ? 'place' : 'places'} up`, amount: board.cores });
+  // The Daily is the same storm for everybody, so nobody in it has a bell to give back or to take.
+  const bell = daily ? null : applyBell(save, r);
+  if (bell?.back) rewards.push({ label: 'The bell is home', amount: BELL_CORES });
   if (r.pace && r.score > prevBest.score) save.pace[String(n)] = { at: r.pace, time: Math.round(r.time), score: r.score };
 
   const totalCores = rewards.reduce((a, b) => a + b.amount, 0);
@@ -194,6 +200,7 @@ export function applyRun(save: SaveData, r: RunResult, rng: Rng = new Rng(Date.n
     newBest,
     prevBest,
     nearMiss: nearMiss(save, r, prevBest),
+    bell,
     daily,
     storm,
     discoveries: guide.fresh,

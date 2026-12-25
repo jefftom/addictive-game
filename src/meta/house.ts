@@ -4,6 +4,7 @@ import { VICTORY_TIME } from '../game/content/enemies';
 import { RULE_IDS, SHAPES, paceOf } from '../game/content/rules';
 import type { RuleId } from '../game/types';
 import { checkAchievements } from './achievements';
+import { BELL_CORES, applyBell } from './bell';
 import { boardPlace } from './board';
 import { isCoopResult, pilotCount, type RunResult } from './result';
 import { addTotals, gainRank, shipsFlown, unlockedShips, type RewardLine, type RunSummary } from './progression';
@@ -116,6 +117,8 @@ export function applyHouse(save: SaveData, r: RunResult): RunSummary {
     addTotals(save, r);
     ({ opened, ...learned } = gainRank(save, rankXpForRun(r.scoreNorm ?? r.score, r.time), shipsFlown(r), rewards));
   }
+  const bell = isBreak(r.house) ? applyBell(save, r) : null;
+  if (bell?.back) rewards.push({ label: 'The bell is home', amount: BELL_CORES });
   const cores = rewards.reduce((a, b) => a + b.amount, 0);
   save.cores += cores;
   save.stats.coresEarned += cores;
@@ -132,6 +135,7 @@ export function applyHouse(save: SaveData, r: RunResult): RunSummary {
     ...(r.row ? { row: { before: was?.falls ?? null, best: further, medal, gained: medal > medalled, trail: !trails && trailOpen(save, 'carpet') } } : {}),
     daily: null,
     storm: { level: 0, first: false, opened },
+    bell,
     discoveries: [], mates: [],
     board: { score: r.score, place: boardPlace(r.score), next: null, fresh: [], cores: 0 },
   };

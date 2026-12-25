@@ -223,9 +223,20 @@ test("Captains' Row: from the Trials, seven in a row, and straight back to the f
   await expect(s.locator('.unlock').filter({ hasText: 'Red Carpet' })).toBeVisible();
   const save = await page.evaluate(() => (window as unknown as Probe).shardstorm.save);
   expect([save.stats.runs, save.house.best['1:row']!.falls!.length]).toEqual([6, 7]);
+  // The button is Enter's, wherever the focus went.
   await page.waitForTimeout(1200);
-  await s.locator('[data-act="again"]').click();
-  await expect.poll(() => rules(page)).toEqual(['row']);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => (window as unknown as Probe).shardstorm.state)).not.toBe('results');
+  expect(await rules(page)).toEqual(['row']);
+
+  // The Trials on the way out take a dare, as they do from the title.
+  await page.evaluate(() => (window as unknown as Probe).shardstorm.endRun());
+  await expect(s).toBeVisible();
+  await page.waitForTimeout(1200);
+  await s.locator('[data-act="trials"]').click();
+  await page.locator('[data-dare-paste]').fill('SHD-A2K_ty6mCOsAAAAEQRgCUBzgAAAeJALyFK01T9SVTV1Z9x3vheP5npGubhwnMdZ4Pq_T_o');
+  await expect(page.locator('#screen-dare')).toContainText('123,456');
 });
 
 test('Coffee Break waits until a run has been flown', async ({ page }) => {

@@ -2,7 +2,7 @@ import type { Award } from './awards';
 import { FUSIONS } from '../game/content/fusions';
 import { activeResonances } from '../game/content/resonances';
 import { nearestFusion } from '../game/fusions';
-import { ENEMIES } from '../game/content/enemies';
+import { ENEMIES, GATEKEEPERS } from '../game/content/enemies';
 import type { EnemyKind, RuleId, ShipId } from '../game/types';
 import type { World } from '../game/world';
 import { guideFinds } from './guide';
@@ -48,6 +48,9 @@ export interface RunResult {
   nextBoss?: { name: string; at: number };
   /** The captain still flying at the end, and the share of its hull that was left. */
   facing?: { name: string; left: number };
+  /** The captain in whose fight the ship went down: they keep the bell. And whether it was won back before that. */
+  fellTo?: EnemyKind;
+  bellBack?: true;
   /** Solo: a fusion this build was one or two upgrades away from. */
   unfused?: { name: string; steps: number };
   /** Captains' Row: when each captain fell, and who was in line (two names where two came together). */
@@ -171,6 +174,9 @@ export function resultFromWorld(world: World): RunResult {
     const left = e.hp / e.maxHp;
     if (e.boss && !e.dead && left < (out.facing?.left ?? 2)) out.facing = { name: ENEMIES[e.kind].name, left };
   }
+  if (world.bellBack) out.bellBack = true;
+  const { boss } = world;
+  if (!world.victory && boss && !boss.dead && GATEKEEPERS.includes(boss.kind) && world.players.every((p) => !p.alive)) out.fellTo = boss.kind;
   if (!world.coop) {
     const f = nearestFusion(p1.build);
     if (f && f.steps <= 2) out.unfused = { name: FUSIONS[f.id].name, steps: f.steps };

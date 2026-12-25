@@ -23,7 +23,7 @@ export const POSTCARDS_BOSS: Record<BossId, PostcardLine> = {
   loom: { speaker: 'loom', text: 'Darling, the explosion suited me. Your hull does not suit you.' },
   magpie: { speaker: 'magpie', text: 'Going once! Going twice! Gone! It was me. I was the lot.' },
   metronome: { speaker: 'metronome', text: 'A fine finale. You were two beats early. I shall write.' },
-  facetius: { speaker: V, text: 'YOU HAVE MY CROWN. PLEASE POST IT BACK. MIND THE POINTS.' },
+  facetius: { speaker: V, text: 'THAT WAS NOT THE ENDING I WROTE. I ENCLOSE MY NOTES. ALL FORTY PAGES.' },
 };
 
 export const POSTCARDS: Record<Moment['kind'], readonly PostcardLine[]> = {

@@ -89,7 +89,7 @@ describe('save', () => {
       trials: {},
       modules: { owned: [], fitted: [] },
       mates: { flown: {}, aboard: null },
-      board: { best: 67890, paid: 6 }, pace: {}, dares: [], house: { on: [], best: {} }, paws: [], ghosts: { trials: {}, daily: null, met: { ship: false, gap: false } },
+      board: { best: 67890, paid: 6 }, bell: { by: null, won: 0 }, pace: {}, dares: [], house: { on: [], best: {} }, paws: [], ghosts: { trials: {}, daily: null, met: { ship: false, gap: false } },
       party: { level: 1, off: [], nights: 0, wins: 0, rounds: {} } }); // the four-pilot squad's score
     const store = new MemStore();
     store.setItem('shardstorm.save', JSON.stringify(old));

@@ -38,6 +38,7 @@ import { WINTER_MODES, type WinterMode } from '../meta/winter';
 import { characterById, type ResolvedLine } from '../story/director';
 import { logbookFraction, logbookHint, logbookView, markLogSeen, unseenLogCount } from '../story/logbook';
 import { BOSS_IDS, STORY, type CharacterDef, type LogbookEntry } from '../story/script';
+import { bellCall, bellResultHtml } from './bell';
 import { boardGoal, boardHtml, boardResultHtml, ordinal } from './board';
 import { castRole, signatureLine } from './cast';
 import { OpeningCrawl } from './crawl';
@@ -250,8 +251,6 @@ export class UI {
   /** Anti-mash grace (ms) of the pause on screen: set when the game paused itself (a controller dropped). */
   private pauseGrace = 0;
   private boardGrace = 0;
-  private lastRunDaily = false;
-  private lastRunCoop = false;
   /** Co-op level-up: the picker's device (only it may steer the cards). */
   private pickDevice: RosterDevice | null = null;
   /** Devices that may steer the co-op level-up on screen. */
@@ -402,9 +401,15 @@ export class UI {
       }
       return;
     }
-    const activates = e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space';
+    // At the film and the camera the first keyboard pilot's E is an Enter too, though the browser does not know it.
+    const ofE = this.coopMenus && e.code === 'KeyE' && (id === 'reel' || id === 'photo');
+    if (ofE && s.contains(document.activeElement)) {
+      if (!e.repeat) (document.activeElement as HTMLElement).click();
+      return;
+    }
+    const activates = ofE || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space';
     if (id === 'reel') {
-      const by = activates || e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : 0;
+      const by = activates || e.code === 'ArrowRight' || (this.coopMenus && e.code === 'KeyD') ? 1 : e.code === 'ArrowLeft' || (this.coopMenus && e.code === 'KeyA') ? -1 : 0;
       // Enter on a button that has the focus is that button's.
       if (activates && s.contains(document.activeElement)) return;
       if (by) e.preventDefault();
@@ -440,7 +445,7 @@ export class UI {
       moveFocus(s, dx, dy);
       return;
     }
-    if (this.coopMenus && (id === 'pause' || id === 'victory' || id === 'results' || id === 'board')) {
+    if (this.coopMenus && (id === 'pause' || id === 'victory' || id === 'results' || id === 'postcard' || id === 'board')) {
       // Co-op menus: kbA steers focus with WASD and activates with E (kbB has arrows + Enter).
       const v = ({ KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] } as Record<string, [number, number]>)[e.code];
       if (v) {
@@ -500,8 +505,8 @@ export class UI {
     }
     if (id === 'results' && e.code === 'Enter' && document.activeElement === document.body) {
       e.preventDefault();
-      if (this.lastRunCoop) this.cb.again();
-      else this.cb.play(this.lastRunDaily);
+      // Whatever was flown, the button knows how to fly it again.
+      ($(s, '[data-act="again"]') as HTMLElement).click();
     }
   }
 
@@ -704,7 +709,7 @@ export class UI {
       <div class="title-left">
         <h1 class="logo"><span>ALLIED BEACON FLEET</span>SHARD<br/>STORM</h1>
         <p class="tagline">One small starship against a crystal armada, led by an overlord who writes poetry. Your guns fire on their own: steer, dash, chain the combo and hold the line for 10:00.</p>
-        <button class="btn btn-primary" data-act="play"><span>Play${save.storm.level > 0 ? `<small>Storm Level ${save.storm.level}</small>` : ''}</span> <span class="key">${touch ? 'TAP' : 'ENTER'}</span></button>
+        <button class="btn btn-primary" data-act="play"><span>Play${[save.storm.level > 0 ? `Storm Level ${save.storm.level}` : '', bellCall(save)].filter(Boolean).map((t) => `<small>${esc(t)}</small>`).join('')}</span> <span class="key">${touch ? 'TAP' : 'ENTER'}</span></button>
         <div class="menu-grid">
           ${door('break', 'Coffee Break', breakMeta(save), 'btn-break wide')}
           ${door('daily', 'Daily Run', `${esc(daily.modifier.name)} · ${played ? `best ${formatNumber(save.daily.best[daily.date] ?? 0)}` : `+${dailyBonus(streak + 1)} ◈`}${streak > 0 ? ` · <span class="streak">🔥 ${streak}</span>` : ''}`, 'btn-gold wide')}
@@ -1208,6 +1213,7 @@ export class UI {
       ['Highest level', String(st.bestLevel)],
       ['Enemies destroyed', formatNumber(st.kills)],
       ['Bosses defeated', formatNumber(st.bossKills)],
+      ...(save.bell.won > 0 ? [['Bells won back', formatNumber(save.bell.won)] as [string, string]] : []),
       ['Perfect dashes', formatNumber(st.perfects)],
       ['Weapons evolved', formatNumber(st.evolutions)],
       [save.coop.runs > 0 ? 'Victories (all modes)' : 'Victories', formatNumber(st.victories)],
@@ -1726,6 +1732,8 @@ export class UI {
     // The short storm is a run like any other: it moves the rank, and leads back to the long one.
     const short = isBreak(r.house);
     const row = isRow(r.house);
+    // The next go is the rematch, wherever there is one to be had.
+    const bell = house && !short ? '' : bellCall(save);
     const mode = short ? `${coop ? `Co-op · ${r.players} pilots · ` : ''}Another four minutes` : row ? `${coop ? `Co-op · ${r.players} pilots · ` : ''}Back to the front of the row` : house ? `${coop ? `Co-op · ${r.players} pilots` : 'Solo'} · Same house rules` : coop ? `Co-op · ${r.players} pilots` : r.daily ? 'Daily Run' : 'Solo · Normal run';
     this.coopMenus = coop;
     const killedBoss = r.bossesKilled.map((k) => ENEMIES[k].name).join(', ');
@@ -1791,13 +1799,14 @@ export class UI {
       ${sum.nearMiss ? `<div class="near-miss">${esc(sum.nearMiss)}</div>` : ''}
       ${offersHelp(sum, save) && !story.retreat ? `<div class="res-help"><button class="btn btn-sm" data-act="assist">${HELP_OFFER}</button></div>` : ''}
       <div class="result-actions">
-        <button class="btn btn-primary" data-act="again"><span>Play again<small>${mode}${weather}</small></span><span class="key">${touch ? 'TAP' : coop ? 'ENTER · E · Ⓐ' : 'ENTER'}</span></button>
+        <button class="btn btn-primary" data-act="again"><span>Play again<small>${mode}${weather}</small>${bell ? `<small class="bell-call">${esc(bell)}</small>` : ''}</span><span class="key">${touch ? 'TAP' : coop ? 'ENTER · E · Ⓐ' : 'ENTER'}</span></button>
         ${coop ? '<button class="btn" data-act="lobby">Back to the lobby</button>' : ''}
         ${row ? (coop ? '' : '<button class="btn" data-act="trials">Back to the Trials</button>') : house && !short ? '<button class="btn" data-act="house">Change the rules</button>' : !coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
         <button class="btn btn-gold" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : goal ? `${formatNumber(goal.missing)} ◈ to go` : ''}</span></button>
         <button class="btn" data-act="menu">Return to title</button>
       </div>
       ${rowResult(sum)}
+      ${bellResultHtml(sum.bell, save)}
       ${reelBoxHtml(card?.moments ?? [])}
       ${sum.mates.some((m) => m.first) ? mateResultHtml(sum.mates, save) : ''}
       ${coop || house ? '' : boardResultHtml(sum.board, false)}
@@ -1842,8 +1851,6 @@ export class UI {
       const i = Number(n.dataset.pilotShip), pilot = r.team?.[i];
       if (pilot) n.appendChild(vesselIcon(this.vessels, pilot.ship, pilotColor(i), 56));
     });
-    this.lastRunDaily = r.daily;
-    this.lastRunCoop = coop;
     this.bind(s, '[data-act="again"]', () => {
       if (this.inGrace()) return;
       if (coop) this.cb.again();
@@ -1861,7 +1868,7 @@ export class UI {
     this.bind(s, '[data-act="mates"]', () => { if (!this.inGrace()) this.showHangar(save, !coop); });
     this.bind(s, '[data-act="lobby"]', () => { if (!this.inGrace()) this.cb.regroup(); });
     this.bind(s, '[data-act="house"]', () => { if (!this.inGrace()) this.showHouse(save); });
-    this.bind(s, '[data-act="trials"]', () => { if (!this.inGrace()) this.showTrials(save); });
+    this.bind(s, '[data-act="trials"]', () => { if (!this.inGrace()) this.cb.openTrials(); });
     this.bind(s, '[data-act="change-ship"]', () => { if (!this.inGrace()) this.showHangar(save, true); });
     this.bind(s, '[data-act="transmission"]', () => { if (!this.inGrace()) this.showTransmission(save); });
     this.bind(s, '[data-act="storm"]', () => {

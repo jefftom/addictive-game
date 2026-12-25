@@ -1,6 +1,7 @@
 import { COMBO_MULTS, COMBO_TIERS, comboMult, comboTier } from '../game/combo';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { SHIPS } from '../game/content/ships';
+import { paintBell } from './bell';
 import type { View } from './camera';
 import { drawPilotMark } from './pilots';
 import { ENEMIES } from '../game/content/enemies';
@@ -190,6 +191,14 @@ function soloStatus(ctx: CanvasRenderingContext2D, world: World, ui: number, st:
 
 }
 
+/** Marks whoever has the ship's bell, in front of their (centred) name. */
+function bellBeside(ctx: CanvasRenderingContext2D, text: string, cx: number, top: number, ui: number): void {
+  ctx.save();
+  ctx.translate(cx - ctx.measureText(text).width / 2 - 13 * ui, top);
+  paintBell(ctx, 8.5 * ui);
+  ctx.restore();
+}
+
 function topCentre(ctx: CanvasRenderingContext2D, world: World, w: number, ui: number, portrait = false): void {
   const xpH = 6 * ui;
   const cx = portrait ? (w + 200 * ui) / 2 : w / 2;
@@ -198,7 +207,9 @@ function topCentre(ctx: CanvasRenderingContext2D, world: World, w: number, ui: n
   ctx.textBaseline = 'top';
   ctx.font = `700 ${28 * ui}px ${FONT_MONO}`;
   ctx.fillStyle = world.victory ? PAL.gold : PAL.text;
-  if (!world.trial) ctx.fillText(formatTime(world.time), cx, xpH + 10 * ui);
+  // The Row is timed to its last captain, not to the end of the bow.
+  const row = world.director.row;
+  if (!world.trial) ctx.fillText(formatTime(row?.done ? row.falls.at(-1)! : world.time), cx, xpH + 10 * ui);
   const boss = world.boss;
   if (boss && !boss.dead) {
     const bw = Math.min(460 * ui, portrait ? w - 232 * ui : w * 0.5);
@@ -207,14 +218,18 @@ function topCentre(ctx: CanvasRenderingContext2D, world: World, w: number, ui: n
     ctx.font = `800 ${12 * ui}px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#ff6b8a';
     ctx.fillText(nameOf(boss.kind).toUpperCase(), cx, by - 18 * ui);
+    if (world.hasBell(boss)) bellBeside(ctx, nameOf(boss.kind).toUpperCase(), cx, by - 19 * ui, ui);
     bar(ctx, cx - bw / 2, by, bw, 9 * ui, boss.hp / boss.maxHp, '#ff2d55', 'rgba(255,45,85,0.15)', 14 * ui);
   } else {
     const next = world.nextBoss();
     if (next) {
       const left = next.at - world.time;
       ctx.font = `600 ${11 * ui}px ${FONT_MONO}`;
-      ctx.fillStyle = left < 20 ? '#ff6b8a' : PAL.textDim;
-      ctx.fillText(`${next.name.replace('The ', '').toUpperCase()} IN ${formatTime(left)}`, cx, xpH + 44 * ui);
+      const bell = world.hasBell(next);
+      const text = `${next.name.replace('The ', '').toUpperCase()} IN ${formatTime(left)}`;
+      ctx.fillStyle = left < 20 ? '#ff6b8a' : bell ? PAL.gold : PAL.textDim;
+      ctx.fillText(text, cx, xpH + 44 * ui);
+      if (bell) bellBeside(ctx, text, cx, xpH + 42 * ui, ui);
     }
   }
 

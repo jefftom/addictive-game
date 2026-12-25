@@ -7,12 +7,12 @@
  */
 import { daysBetween } from '../core/rng';
 import { BOSS_SCHEDULE } from '../game/content/enemies';
-import type { MateId, ShipId } from '../game/types';
+import type { EnemyKind, MateId, ShipId } from '../game/types';
 import type { DamageCause, World } from '../game/world';
 import type { SaveData } from '../meta/save';
 import type { RunMemory, Scene } from './director';
 import { storyState } from './logbook';
-import { BOARDING, LOST_TO, LOST_TO_CAPTAIN, MOMENTS, ON_THE_LIST, REMATCH, RETURN_TO, SERIALS, WING, type Culprit, type MomentId } from './scenes';
+import { BOARDING, HAS_BELL, LOST_TO, LOST_TO_CAPTAIN, MOMENTS, ON_THE_LIST, REMATCH, RETURN_TO, SERIALS, WING, type Culprit, type MomentId } from './scenes';
 import { BOSS_IDS, type BossId } from './script';
 
 /** A run that ends sooner than this was over before it began. */
@@ -27,6 +27,8 @@ export interface LaunchFacts {
   storm: number;
   coop: boolean;
   daily: boolean;
+  /** The captain with the ship's bell this run. */
+  bell?: EnemyKind | null;
   /** Local hour and date (YYYY-MM-DD). */
   hour: number;
   today: string;
@@ -71,7 +73,7 @@ export function markTold(save: SaveData, id: string): void {
 export function recall(save: SaveData, f: LaunchFacts): RunMemory {
   const captains: RunMemory['captains'] = {};
   for (const id of BOSS_IDS) {
-    const lines = rematch(save, id);
+    const lines = rematch(save, id, f.bell === id);
     if (lines) captains[id] = lines;
   }
   return {
@@ -92,13 +94,16 @@ function passed(save: SaveData, n: number): boolean {
 }
 
 /** What a capital ship opens with when it knows you; null = its usual speech. */
-function rematch(save: SaveData, id: BossId): RunMemory['captains'][BossId] | null {
+function rematch(save: SaveData, id: BossId, bell: boolean): RunMemory['captains'][BossId] | null {
   const told = storyState(save).told;
   if (id === 'warden' && told.includes(`list.${SERIALS.find((s) => s.id === 'list')!.parts.length}`) && !told.includes('onthelist')) {
     return { id: 'onthelist', lines: ON_THE_LIST };
   }
   const won = beaten(save, id);
   const duel = storyState(save).duels[id] ?? (won > 0 ? { lost: 0, last: 'won' as const } : null);
+  const loot = bell && HAS_BELL[id];
+  // Every other time it is the bell they bring up.
+  if (loot && (duel?.lost ?? 1) % 2 === 1) return { id: `bell.${id}`, lines: loot };
   if (!duel) return null;
   // They work through what they have to say, then fall back on the usual speech before starting over.
   const n = duel.last === 'lost' ? duel.lost : won;
@@ -190,6 +195,7 @@ export function sceneLines(id: string): Scene['lines'] | null {
   if (id in MOMENTS) return MOMENTS[id as MomentId];
   if (id === 'onthelist') return ON_THE_LIST;
   const [a = '', b = '', c = '', d = ''] = id.split('.');
+  if (a === 'bell') return HAS_BELL[b as BossId] ?? null;
   if (a === 'wing') return WING[b as MateId] ?? null;
   if (a === 'lost') return (b === 'captain' ? LOST_TO_CAPTAIN[Number(c) - 1] : LOST_TO[b as Culprit]) ?? null;
   if (a === 'rematch') return REMATCH[b as BossId]?.[c as 'lost' | 'won']?.[Number(d) - 1] ?? null;
@@ -204,5 +210,6 @@ export const SCENE_IDS: readonly string[] = [
   ...LOST_TO_CAPTAIN.map((_, i) => `lost.captain.${i + 1}`),
   ...SERIALS.flatMap((s) => s.parts.map((_, i) => `${s.id}.${i + 1}`)),
   'onthelist',
+  ...Object.keys(HAS_BELL).map((id) => `bell.${id}`),
   ...BOSS_IDS.flatMap((id) => (['lost', 'won'] as const).flatMap((end) => REMATCH[id][end].map((_, i) => `rematch.${id}.${end}.${i + 1}`))),
 ];

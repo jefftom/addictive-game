@@ -128,6 +128,38 @@ describe("Captains' Row: the run", () => {
     for (const t of ['surge', 'signal', 'gates', 'route'] as string[]) expect(names.has(t)).toBe(false);
   });
 
+  it('is won for good: a lost engine comes back, and nothing hurts during the bow', () => {
+    const w = row();
+    const p = w.players[0]!;
+    const go = w.director.row!;
+    w.addXp = () => {};
+    while (!go.done) {
+      p.invuln = 1;
+      w.update(DT, still);
+      if (!w.boss) continue;
+      if (go.beaten === go.bouts.length - 1) {
+        // The last one goes down with the engine still out there.
+        p.invuln = 0;
+        p.shieldReady = false;
+        p.stats.revives = p.revivesUsed;
+        w.hurtPlayer(1e6, p.x - 10, p.y, 0, { kind: 'projectile' });
+        expect(w.engine).not.toBeNull();
+      }
+      w.killEnemy(w.boss);
+    }
+    expect(w.engineSpent).toBe(true);
+    expect(w.engine).toBeNull();
+    // An engine handed in is not an engine caught.
+    expect(w.runStats.catches).toBe(0);
+    for (let i = 0; i < 5 / DT && !w.gameOver; i++) {
+      p.invuln = 0;
+      w.hurtPlayer(1e6, p.x - 10, p.y, 0, { kind: 'projectile' });
+      w.update(DT, still);
+    }
+    expect([p.alive, w.defeat]).toEqual([true, null]);
+    expect(p.hp).toBeGreaterThan(0);
+  });
+
   it('mixes: with Double Booking they come in pairs, half a hull each', () => {
     const w = new World(makeRunConfig({ seed: 5, rank: 5, house: ['row', 'double'] }));
     const seen = walk(w);

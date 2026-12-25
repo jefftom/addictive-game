@@ -195,6 +195,7 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   revive: { priority: R, chance: 1, cooldown: 0 },
   overboard: { priority: R, chance: 1, cooldown: 0 },
   caught: { priority: R, chance: 1, cooldown: 0 },
+  bell: { priority: S, chance: 1, cooldown: 0 },
   idle: { priority: C, chance: 1, cooldown: 30 },
   overtime: { priority: C, chance: 1, cooldown: 0 },
   coop_down: { priority: R, chance: 1, cooldown: 4 },
@@ -578,6 +579,9 @@ export class StoryDirector {
         if (id) this.bossDefeat(id);
         break;
       }
+      case 'bell':
+        this.bark('bell', ctx);
+        break;
       case 'victory':
         if (!this.row) this.hush(); // the ending card takes over
         break;

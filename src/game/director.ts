@@ -24,7 +24,11 @@ const REFIT_AGE = { from: 330, hulls: 0.8 } as const;
 /** True for each gate held by its understudy this run. */
 function castUnderstudies(cfg: RunConfig): boolean[] {
   const rng = new Rng((cfg.seed ^ CASTING_SALT) >>> 0);
-  return BOSS_SCHEDULE.map(() => rng.chance(0.5) && cfg.understudies);
+  return BOSS_SCHEDULE.map((s) => {
+    const drawn = rng.chance(0.5) && cfg.understudies;
+    // Whoever has the ship's bell turns up to be asked about it.
+    return cfg.bell === s.kind ? false : cfg.bell === s.understudy.kind || drawn;
+  });
 }
 
 /**
@@ -120,14 +124,14 @@ export class Director {
     return (1 + this.overtimeCycle * 0.8) * this.scale.bossHp * stormToughness(this.cfg.storm) * (this.pace > 1 ? RULE.coffee.captain : 1) * (this.row ? this.row.hull : 1);
   }
 
-  nextBossInfo(t: number): { name: string; at: number } | null {
-    if (this.row) return this.row.done || this.row.fighting ? null : { name: ENEMIES[this.row.bouts[this.row.beaten]!.cast[0]!.kind].name, at: this.row.nextAt };
+  nextBossInfo(t: number): { kind: EnemyKind; name: string; at: number } | null {
+    const due = (kind: EnemyKind, at: number): { kind: EnemyKind; name: string; at: number } => ({ kind, name: ENEMIES[kind].name, at });
+    if (this.row) return this.row.done || this.row.fighting ? null : due(this.row.bouts[this.row.beaten]!.cast[0]!.kind, this.row.nextAt);
     const next = BOSS_SCHEDULE[this.bossIdx];
-    if (next) return { name: ENEMIES[this.bossAt(this.bossIdx).kind].name, at: next.at / this.pace };
+    if (next) return due(this.bossAt(this.bossIdx).kind, next.at / this.pace);
     if (t * this.pace >= VICTORY_TIME) {
-      if (!this.overlordCame) return { name: ENEMIES.facetius.name, at: OVERLORD_AT / this.pace };
-      const { kind } = this.overtimeBoss(this.overtimeCycle);
-      return { name: ENEMIES[kind].name, at: this.nextOvertimeBoss / this.pace };
+      if (!this.overlordCame) return due('facetius', OVERLORD_AT / this.pace);
+      return due(this.overtimeBoss(this.overtimeCycle).kind, this.nextOvertimeBoss / this.pace);
     }
     return null;
   }
@@ -304,6 +308,6 @@ export class Director {
         }
       }
     }
-    world.events.push({ t: 'boss', name: ENEMIES[kind].name, title });
+    world.events.push({ t: 'boss', name: ENEMIES[kind].name, title, ...(world.hasBell({ kind }) ? { bell: true } : {}) });
   }
 }

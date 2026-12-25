@@ -1047,6 +1047,60 @@ select {
   font-size: 18px;
 }
 
+.bell-icon {
+  width: 1.15em;
+  height: 1.2em;
+  fill: #a8690f;
+  stroke: var(--gold);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.bell-icon .clapper {
+  fill: #fff3c4;
+  stroke: none;
+}
+
+.bell-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-color: rgba(255, 209, 102, 0.35);
+}
+
+.bell-line .bell-icon {
+  width: 38px;
+  height: 40px;
+  transform-origin: 50% 10%;
+}
+
+.bell-line.home .bell-icon {
+  animation: bell-ring 0.5s 0.4s ease-in-out 5 alternate;
+}
+
+.bell-line p {
+  margin: 0;
+}
+
+.bell-line p + p {
+  margin-top: 10px;
+}
+
+.bell-line b {
+  display: block;
+  color: var(--gold);
+}
+
+@keyframes bell-ring {
+  from {
+    transform: rotate(-18deg);
+  }
+  to {
+    transform: rotate(18deg);
+  }
+}
+
 .results-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);

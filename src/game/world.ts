@@ -25,7 +25,7 @@ import {
   coopScaling,
   type CoopScaling,
 } from './content/coop';
-import { BOSS_ARMOUR, BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enemies';
+import { BELL_RINGS_IN, BOSS_ARMOUR, BOSS_KINDS, BOSS_SCHEDULE, ENEMIES, VICTORY_TIME } from './content/enemies';
 import { Comets } from './comets';
 import { MODULES } from './content/modules';
 import { REFIT } from './content/refits';
@@ -292,6 +292,10 @@ export class World {
    */
   sector = 0;
   gameOver = false;
+  /** The ship's bell came back this run (cfg.bell says who had it). */
+  bellBack = false;
+  /** On its way to being rung: seconds left, who won it, and where. */
+  private ringing: { left: number; pid: number; x: number; y: number; name: string } | null = null;
   defeat: { pid: number; cause: DamageCause } | null = null;
 
   /** Presentation requests (read and cleared by the app loop). */
@@ -711,6 +715,7 @@ export class World {
       this.director.update(this, dt);
       if (!this.director.row) this.signals.update(this, dt);
       this.routes.update(this, dt);
+      if (this.ringing && (this.ringing.left -= dt) <= 0) this.ringBell(this.ringing);
     }
     const many = Array.isArray(input);
     let anyUp = false;
@@ -956,7 +961,7 @@ export class World {
 
   hurtPlayer(raw: number, sx: number, sy: number, pid = 0, cause: DamageCause = { kind: 'unknown' }): void {
     const p = this.players[pid]!;
-    if (!this.isUp(p) || this.isPlayerInvulnerable(pid)) return;
+    if (!this.isUp(p) || this.isPlayerInvulnerable(pid) || this.director.row?.done) return;
     if (this.engine) {
       this.shove(p, sx, sy, OVERBOARD.shove);
       p.invuln = 0.5;
@@ -1428,6 +1433,12 @@ export class World {
       // Everything the Magpie swallowed, with interest.
       if (e.hoard > 0) for (let i = 0; i < 16; i++) this.dropXp(e.x, e.y, (e.hoard * MAGPIE.interest) / 16);
       this.events.push({ t: 'bossdead', x: e.x, y: e.y, name: def.name });
+      if (this.hasBell(e)) {
+        // A second cache each for the trouble, and then somebody rings it.
+        this.bellBack = true;
+        for (let i = 0; i < this.players.length; i++) this.dropPickup('cache', e.x, e.y, 1);
+        this.ringing = { left: BELL_RINGS_IN, pid: owner, x: e.x, y: e.y, name: def.name };
+      }
     } else if (e.elite) {
       this.runStats.elites++;
       for (const id of e.affixes) if (!this.runStats.twists.includes(id)) this.runStats.twists.push(id);
@@ -2161,8 +2172,25 @@ export class World {
     this.events.push({ t: 'pickup', kind: pk.kind, value: pk.value, pid });
   }
 
+  /** Whether this is the captain with the ship's bell on their hull. */
+  hasBell({ kind }: { kind: EnemyKind }): boolean {
+    return !this.bellBack && kind === this.cfg.bell;
+  }
+
+  /** Nothing small stays in one piece this close to a ship's bell. */
+  private ringBell({ pid, x, y, name }: NonNullable<World['ringing']>): void {
+    this.ringing = null;
+    this.sweepScreen(pid);
+    this.events.push({ t: 'bell', x, y, name });
+  }
+
   /** Clears the (zoomed) screen around the team centre. `pid` gets the credit. */
   bomb(pid = 0): void {
+    const { x, y } = this.sweepScreen(pid);
+    this.events.push({ t: 'bomb', x, y });
+  }
+
+  private sweepScreen(pid: number): { x: number; y: number } {
     const c = this.teamCenter();
     const cx = c.x;
     const cy = c.y;
@@ -2176,7 +2204,7 @@ export class World {
     }
     for (const b of this.bullets) b.dead = true;
     this.hitstop = Math.max(this.hitstop, 0.08);
-    this.events.push({ t: 'bomb', x: cx, y: cy });
+    return c;
   }
 
   /** Team XP; the collector's xpGain applies. */
@@ -2210,6 +2238,12 @@ export class World {
     this.events.push({ t: 'victory' });
     for (const b of this.bullets) b.dead = true;
     for (const h of this.hazards) h.hurt = 0;
+    if (this.engine) {
+      // It was still out there. Somebody hands it in at the stage door.
+      const p = this.players[0]!;
+      this.engine = null;
+      p.hp = p.stats.maxHp * OVERBOARD.hull;
+    }
     const c = this.teamCenter();
     this.events.push({ t: 'ring', x: c.x, y: c.y, r: ROW.sweep, color: '#ffd86b' });
   }
@@ -2275,7 +2309,7 @@ export class World {
   }
 
   /** Upcoming boss (for HUD), or null. */
-  nextBoss(): { name: string; at: number } | null {
+  nextBoss(): { kind: EnemyKind; name: string; at: number } | null {
     return this.trial ? null : this.director.nextBossInfo(this.time);
   }
 

@@ -837,7 +837,7 @@ export class Renderer {
           this.shake.add(0.2);
           break;
         case 'boss':
-          this.callouts.add('WARNING', '#ff2d55', 1.3, `${ev.name.toUpperCase()} · ${ev.title}`, 2.6);
+          this.callouts.add('WARNING', '#ff2d55', 1.3, `${ev.name.toUpperCase()} · ${ev.bell ? 'HAS YOUR BELL' : ev.title}`, 2.6);
           this.addFlash('#ff2d55', 0.25);
           this.shake.add(0.3);
           break;
@@ -849,6 +849,18 @@ export class Renderer {
           this.callouts.add('BOSS DESTROYED', PAL.gold, 1, ev.name.toUpperCase(), 2);
           this.addFlash('#ffffff', 0.6);
           this.blasts.push({ x: ev.x, y: ev.y, r: 520, life: 0.9, max: 0.9, color: '#ffffff' });
+          break;
+        case 'bell':
+          // Three rings, one inside the other.
+          for (const [r, life] of [[1100, 0.8], [760, 1], [430, 1.2]] as const) {
+            this.wave(ev.x, ev.y, r, 34, 0.8, 0.25, 60, true);
+            this.blasts.push({ x: ev.x, y: ev.y, r, life, max: life, color: PAL.gold });
+          }
+          P.burst(ev.x, ev.y, PAL.gold, 90, 560, 1.2, 4);
+          this.postfx?.kickBloom(0.8);
+          this.shake.add(0.4);
+          this.addFlash(PAL.gold, 0.35);
+          this.callouts.add('THE BELL IS HOME', PAL.gold, 1.1, `${ev.name.toUpperCase()} GAVE IT BACK`, 2.4);
           break;
         case 'death':
           this.wave(ev.x, ev.y, 700, 45, 1.2, 0.25, 70, true);

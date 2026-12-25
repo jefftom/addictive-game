@@ -353,6 +353,35 @@ export const SERIALS: readonly Serial[] = [
   },
 ];
 
+/** Said with your bell on their hull. */
+export const HAS_BELL: Partial<Record<BossId, readonly Line[]>> = {
+  warden: [
+    { speaker: 'warden', text: 'You left a bell here. It is on reception. Visitors ding it.' },
+    { speaker: COM, text: "That's OUR bell! We want it back! Do we ding it for service?" },
+    { speaker: 'warden', text: '...Yes.' },
+  ],
+  hydra: [
+    { speaker: 'hydra', text: 'We have your bell— —I ring it— —it is MY turn, Glom!' },
+    { speaker: ENG, text: "That's OUR bell! Mabel can't sleep without it! None of us can!" },
+  ],
+  voidheart: [
+    { speaker: 'voidheart', text: 'Your bell is over the crib, little ship. It settles the babies beautifully.' },
+    { speaker: V, text: 'MOTHER! ...IT IS RATHER SOOTHING.' },
+  ],
+  loom: [
+    { speaker: 'loom', text: 'The bell? It is a brooch now, darling. It was wasted on a ship.' },
+    { speaker: SCI, text: 'It is regulation brass. It is not a brooch. I have the form here.' },
+  ],
+  magpie: [
+    { speaker: 'magpie', text: "Lot one! A ship's bell! One careful owner! One LESS careful owner!" },
+    { speaker: COM, text: 'I bid forty! ...Forty-one! ...Am I bidding against myself?' },
+  ],
+  metronome: [
+    { speaker: 'metronome', text: 'Your bell is an A flat. I have waited all my life for an A flat.' },
+    { speaker: AI, text: 'It was an A before we fell on it. 7/10.' },
+  ],
+};
+
 /** Capital ships who have met you before: after they won, and after you did. */
 export const REMATCH: Record<BossId, { lost: readonly (readonly Line[])[]; won: readonly (readonly Line[])[] }> = {
   warden: {

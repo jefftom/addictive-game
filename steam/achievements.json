@@ -170,6 +170,13 @@
       "hidden": false
     },
     {
+      "id": "bell",
+      "apiName": "ACH_BELL",
+      "displayName": "Rings a Bell",
+      "description": "Win your ship's bell back from the captain who took it",
+      "hidden": false
+    },
+    {
       "id": "standing",
       "apiName": "ACH_STANDING",
       "displayName": "Standing Ovation",

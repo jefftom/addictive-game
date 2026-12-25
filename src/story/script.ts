@@ -23,7 +23,7 @@ export type BarkTrigger =
   | 'run_start' | 'daily_start' | 'coffee_start' | 'lantern_start' | 'row_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive' | 'overboard' | 'caught'
-  | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
+  | 'bell' | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
   | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'fusion' | 'tag' | 'grown' | 'thrown' | 'route' | 'sulk' | 'strike' | 'volley'
   | 'paw' | 'wx_gas' | 'wx_sinkhole' | 'wx_thunder' | 'flashover' | 'charged';
 export type { ShipId };
@@ -741,6 +741,13 @@ export const STORY: StoryScript = {
       { speaker: SCI, text: 'Engine recovered. The warranty, sadly, was not.' },
       { speaker: V, text: 'YOU PUT IT BACK IN? IS THAT ALLOWED? IS THAT ALLOWED?!' },
     ],
+    bell: [
+      { speaker: COM, text: "We've got the BELL back! Can I ring it? I'm ringing it!" },
+      { speaker: ENG, text: "She's HOME! Not a scratch! Some scratches! Mabel's crying oil!" },
+      { speaker: AI, text: 'One bell, slightly used. It smells of villain. 9/10.' },
+      { speaker: SCI, text: "The bell is aboard. We can stop shouting 'ding' at lunchtime." },
+      { speaker: V, text: 'THAT WAS A GIFT! TO US! FROM YOU! YOU WERE NOT USING IT!' },
+    ],
     revive: [
       { speaker: ENG, text: "Jump-start! She LIVES! Mabel's back, Captain!" },
       { speaker: AI, text: 'Revived! I jiggled the cable. Classic repair. 10/10.' },
@@ -980,6 +987,9 @@ export const STORY: StoryScript = {
       ],
       overboard: [
         { speaker: 'captain_biscuit', text: 'Mrrp. (I knocked it off on purpose.)' },
+      ],
+      bell: [
+        { speaker: 'captain_biscuit', text: 'Mrrp. (Put it on a collar. Not mine.)' },
       ],
       caught: [
         { speaker: 'captain_biscuit', text: 'Mrrp. (I always bring things back. It is usually mice.)' },

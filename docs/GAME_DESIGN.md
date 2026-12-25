@@ -293,6 +293,23 @@ clip is always how it ended. A tap or → moves on, ← goes back, Esc returns t
   and never drops a card itself: when it is full, the player picks which one comes down. The pictures stay on the device, next to the save
   and not in it (`meta/fridge.ts`), so they do not travel with a cloud save. Resetting progress clears them.
 
+### The ship's bell
+
+A captain who brings the ship down keeps its bell (`src/meta/bell.ts`), and is sure to be at their gate on the next
+run, wearing it: a small gold bell swings under the hull and rings beside the name and the countdown. Beat them and
+it is won back: a second cache for every pilot, and 0.7 s later somebody rings it, which clears the screen. It pays
+30 cores the first time it comes home and every time after.
+
+- **The point** is the next run. Losing to a captain is the most common way a good run ends, and "The Hydra has your
+  bell" on the *Play again* button turns the next one into a rematch with a name on it. It also answers "will I even
+  meet them again?", because the understudies otherwise make that a coin toss.
+- **Nothing is taken away.** The bell does nothing while it is aboard, nobody mentions it is missing after the first
+  time, and a pilot who never goes back loses no reward they had. Whoever beat you last has it.
+- It takes part in the ordinary storm (solo and co-op, any Storm Level) and on a Coffee Break. The Daily is the same
+  storm for everybody, and Trials, Party Games, Captains' Row and other house rules have casts of their own, so there
+  is no bell in them. A dare carries it along (`cfg.bell`).
+- Each captain has a few words about it (`HAS_BELL` in `src/story/scenes.ts`), every other time they won.
+
 ### Dares
 
 **Dare a friend** on the results screen of any normal solo run of a minute or more turns the run into a message
@@ -442,6 +459,7 @@ everybody gets a star now and then. Against one rival who is half asleep a capta
 | **Short sessions + instant restart** | < 1 s from results to new run | Lowers the cost of "just one more" |
 | **Variable rewards** | card offers, relic rarity, caches, elite drops | Unpredictable rewards are more compelling than fixed ones |
 | **Near-miss framing** | one line under the score, the closest true thing: "The Hydra had 8% of its hull left", "30 seconds from ten minutes", "312 short of your best", "One upgrade short of a fusion: Thunderhead", "11 points short of beating Biscuit on the Fleet Board", a mission at 271/300. Never a reproach | A near miss motivates a retry more than a clear loss does |
+| **Unfinished business** | the ship's bell: the captain who beat you has it, and is at their gate next time | A goal with a face pulls harder than a number, and an open loop is easy to come back to |
 | **Goal gradient** | XP bar, rank bar, the next rival on the Fleet Board, "need 12 more cores" for the next upgrade | Effort speeds up as a goal gets closer |
 | **Nested progress** | combo → level → boss → mission → rank → ship | There's always a goal seconds, minutes and runs away |
 | **Mastery curve** | perfect dash, combo upkeep, build synergies | Skill growth is the long-lasting hook |

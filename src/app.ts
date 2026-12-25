@@ -552,6 +552,7 @@ export class App {
       modules: this.save.modules.fitted,
       mate: mateAboard(this.save),
       rescue: strandedMate(this.save, seed),
+      bell: this.save.bell.by,
       rank: this.save.rank,
       daily: daily ? info.modifier.id : null,
       house: this.debug.house ?? (daily ? [] : [...this.house]),
@@ -621,7 +622,7 @@ export class App {
         row: cfg.rules.includes('row') || undefined,
         winter: isWinter(this.save.settings, now),
         // A borrowed ship has no history with this crew, and a run for fun does not use one up.
-        memory: dare || house.length > 0 ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, hour: now.getHours(), today: dateKey(now) }),
+        memory: dare || house.length > 0 ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, bell: cfg.bell, hour: now.getHours(), today: dateKey(now) }),
       });
     }
     if (trial) {
@@ -1491,7 +1492,8 @@ export class App {
     this.clip = null;
     this.pictures = pictureOrder(moments);
     this.pictureAt = 0;
-    this.reelPaint = w.coop ? null : paintOf(w.cfg.ship, wornPaint(this.save, w.cfg.ship)).color;
+    // A dare is flown in the ship as it left the yard.
+    this.reelPaint = w.coop || this.dare ? null : paintOf(w.cfg.ship, wornPaint(this.save, w.cfg.ship)).color;
     return moments;
   }
 
@@ -1666,7 +1668,8 @@ export class App {
           this.acc -= DT;
           simDt += DT;
           steps++;
-          if (w.gameOver || w.hasPendingPicks()) break;
+          // Once the Row is flown, nobody deals the cards that are left.
+          if (w.gameOver || (w.hasPendingPicks() && !w.director.row?.done)) break;
         }
         if (steps === MAX_STEPS) this.acc = 0;
       }
@@ -1687,8 +1690,9 @@ export class App {
     if (this.coop) this.announceCoop(w.events);
     else if (w.events.some((ev) => ev.t === 'overboard')) this.ui.announce('Your engine is overboard. Follow the arrows and catch it.');
     this.hailMates(w.events);
-    // The Overlord leaves his crown to whoever beat him, there and then.
-    if (w.events.some((ev) => ev.t === 'kill' && ev.kind === 'facetius')) this.renderer.settings.crown = this.save.settings.crown;
+    if (w.events.some((ev) => ev.t === 'bell')) this.ui.announce('The bell is home.');
+    // The Overlord leaves his crown to whoever beat him in Overtime, there and then.
+    if (!w.director.row && w.events.some((ev) => ev.t === 'kill' && ev.kind === 'facetius')) this.renderer.settings.crown = this.save.settings.crown;
     this.renderer.consume(w.events, w);
     this.audio.consume(w.events);
     this.haptics.consume(w.events, w.players.length);

@@ -675,6 +675,8 @@ export interface RunConfig {
   storm: number;
   /** Alternate capital ships can hold a gate. */
   understudies: boolean;
+  /** The captain who has the ship's bell: sure to hold their gate this run, and it comes back when they fall. */
+  bell: EnemyKind | null;
   /** Flies along from the start, and who may be waiting in a stranded pod. Off in the Daily and in Trials. */
   mate: MateConfig | null;
   rescue: MateConfig | null;
@@ -796,8 +798,11 @@ export type GameEvent =
   | { t: 'combo'; tier: number; mult: number }
   | { t: 'combobreak'; combo: number }
   | { t: 'milestone'; name: string; combo: number }
-  | { t: 'boss'; name: string; title: string }
+  /** `bell`: this one has the ship's bell. */
+  | { t: 'boss'; name: string; title: string; bell?: true }
   | { t: 'bossdead'; x: number; y: number; name: string }
+  /** The ship's bell is won back from the captain who just fell. */
+  | { t: 'bell'; x: number; y: number; name: string }
   | { t: 'death'; x: number; y: number; pid: number }
   /** The engine was thrown clear, in this direction; it cools with every half second; the ship was shoved without it; it is back. */
   | { t: 'overboard'; x: number; y: number; dx: number; dy: number; pid: number }

@@ -7,6 +7,7 @@ import { TRIALS, type Medal } from '../game/content/trials';
 import { ULTS } from '../game/content/ults';
 import type { Assist, EnemyKind, ShipId, TrialId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
+import { normalizeBell, type BellState } from './bell';
 import { normalizeBoard, normalizePace, type BoardState, type PaceLine } from './board';
 import { normalizeDares, type DareRecord } from './darecode';
 import { normalizeGhosts, type GhostState } from './ghosts';
@@ -248,6 +249,8 @@ export interface SaveData {
   modules: ModuleState;
   mates: MateState;
   board: BoardState;
+  /** The ship's bell, and who has it. */
+  bell: BellState;
   /** The best run's score over time, by pilot count ("1" to "4"). */
   pace: Record<string, PaceLine>;
   /** Dares from friends, latest first. */
@@ -334,6 +337,7 @@ export function defaultSave(): SaveData {
     modules: { owned: [], fitted: [] },
     mates: { flown: {}, aboard: null },
     board: { best: 0, paid: 0 },
+    bell: { by: null, won: 0 },
     pace: {},
     dares: [],
     house: { on: [], best: {} },
@@ -440,6 +444,7 @@ export function migrate(raw: unknown): SaveData {
   out.modules = normalizeModules(r.modules, out.rank);
   out.mates = normalizeMates(r.mates);
   out.board = normalizeBoard(r.board, out);
+  out.bell = normalizeBell(r.bell);
   out.pace = normalizePace(r.pace);
   out.dares = normalizeDares(r.dares);
   out.house = normalizeHouse(r.house);

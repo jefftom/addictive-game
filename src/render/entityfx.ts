@@ -30,6 +30,7 @@ import type { World } from '../game/world';
 import type { Particles } from './particles';
 import { ShardFx } from './shardfx';
 import { ALIEN_ART, FLEET_GLOW, FLEET_RIM, SHIP_ART, VesselArt, fragmentsOf, mix, paintVessel, rgba, type Poly, type Sprite } from './vessels';
+import { paintBell } from './bell';
 import { paintHat } from './winterfx';
 
 export const DOWNED_ACCENT = '#8890b0';
@@ -1029,6 +1030,10 @@ export class EntityFx {
       if (this.winter && e.spawnT <= 0) {
         this.drawHat(ctx, e.x, e.y - e.r * 0.86, e.r * 0.8, ENEMIES[e.kind].color, 0.12 + 0.04 * Math.sin(this.time * 1.7));
         ctx.globalAlpha = 1;
+      }
+      if (world.hasBell(e) && e.spawnT <= 0) {
+        this.xf(ctx, e.x, e.y + e.r * 0.92, 0, 1, 1);
+        paintBell(ctx, Math.max(13, e.r * 0.3), 0.3 * Math.sin(this.time * 2.6));
       }
     }
     if (this.sweepT <= 0) this.sweep(world);

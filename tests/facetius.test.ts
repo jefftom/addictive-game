@@ -63,7 +63,7 @@ describe('Overlord Facetius', () => {
     const w = new World(config);
     const d = new Director(config);
     (d as unknown as { bossIdx: number }).bossIdx = 3;
-    expect(d.nextBossInfo(VICTORY_TIME)).toEqual({ name: 'Overlord Facetius', at: OVERLORD_AT });
+    expect(d.nextBossInfo(VICTORY_TIME)).toEqual({ kind: 'facetius', name: 'Overlord Facetius', at: OVERLORD_AT });
     const met: string[] = [];
     for (let t = VICTORY_TIME; t < 1000; t += 0.5) {
       w.time = t;

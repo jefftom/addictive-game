@@ -116,6 +116,7 @@ const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   levelup: (d) => d.onEvent({ t: 'levelup', level: 2 }),
   evolve: (d) => d.signal({ kind: 'evolve' }),
   overboard: (d) => d.onEvent({ t: 'overboard', x: 0, y: 0, dx: 1, dy: 0, pid: 0 }),
+  bell: (d) => d.onEvent({ t: 'bell', x: 0, y: 0, name: 'The Hydra' }),
   caught: (d) => d.onEvent({ t: 'caught', x: 0, y: 0, left: 1, pid: 0 }),
   route: (d) => d.onEvent({ t: 'route', id: 'rush', x: 0, y: 0, pid: 0 }),
   tag: (d) => d.onEvent({ t: 'tagteam', pids: [0, 1] }),

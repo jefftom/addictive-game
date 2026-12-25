@@ -137,6 +137,13 @@ export class AudioEngine {
     osc.stop(t + dur + 0.05);
   }
 
+  /** One stroke of a small brass bell: the overtones die first, and the hum an octave down stays longest. */
+  private toll(freq: number, vol: number, delay = 0): void {
+    for (const [part, loud, dur] of [[0.5, 0.5, 2.2], [1, 1, 1.6], [1.2, 0.55, 1.2], [1.5, 0.35, 0.9], [2, 0.5, 0.7], [2.76, 0.3, 0.35], [5.4, 0.14, 0.12]] as const) {
+      this.tone(freq * part, dur, { vol: vol * loud, delay });
+    }
+  }
+
   /** `attack` > 0 swells in over that many seconds (a riser) instead of starting at full volume. */
   private noiseBurst(dur: number, opts: { type?: BiquadFilterType; freq?: number; to?: number; q?: number; vol?: number; delay?: number; attack?: number } = {}): void {
     const ctx = this.ctx;
@@ -641,6 +648,11 @@ export class AudioEngine {
             this.tone(440, 0.28, { type: 'sawtooth', vol: 0.09, delay: i * 0.6 });
             this.tone(330, 0.28, { type: 'sawtooth', vol: 0.09, delay: i * 0.6 + 0.3 });
           }
+          if (ev.bell) this.toll(392, 0.07, 1.9);
+          break;
+        case 'bell':
+          this.noiseBurst(0.7, { freq: 2600, to: 200, vol: 0.22 });
+          [0, 0.34, 0.68].forEach((delay, i) => this.toll(523, 0.13 + i * 0.03, delay));
           break;
         case 'death':
           this.tone(440, 1.2, { type: 'sawtooth', vol: 0.15, to: 40 });

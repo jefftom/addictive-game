@@ -76,6 +76,7 @@ export class MomentTape {
       if (ev.t === 'kill') n++;
       else if (ev.t === 'ult') this.ult = { at: tick, name: ULTS[ev.id].name };
       else if (ev.t === 'bossdead') this.found.push({ ...clip('captain', tick, `${ev.name} falls`, this.standing(w), 100 + this.found.length), who: ev.name, spot: { x: ev.x, y: ev.y } });
+      else if (ev.t === 'bell') this.rung(tick, ev.name);
       else if (ev.t === 'victory') this.found.push(clip('won', tick, w.director.row ? 'Nobody left in the queue.' : `${w.pace > 1 ? 'Four' : 'Ten'} minutes. Still flying.`, w.director.row ? `All seven, in ${rowClock(w.time)}` : '', 95, 2.5, 2));
       else if (ev.t === 'revived') this.found.push(clip('back', tick, `P${ev.pid + 1} back in the fight`, `Pulled out by P${ev.by + 1}`, 60));
       else if (ev.t === 'overboard') this.lostAt = tick;
@@ -91,6 +92,12 @@ export class MomentTape {
     }
     this.count(tick, n);
     this.flewOn(w, tick);
+  }
+
+  /** The captain who just fell had the ship's bell: the clip runs on until it has been rung. */
+  private rung(tick: number, name: string): void {
+    const fall = this.found.filter((m) => m.kind === 'captain' && m.who === name).at(-1);
+    if (fall) Object.assign(fall, { to: tick + 1.4 * SECOND, title: 'The bell comes home', sub: `${name} gave it back`, score: fall.score + 20 });
   }
 
   private standing(w: World): string {

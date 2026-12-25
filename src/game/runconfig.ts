@@ -4,7 +4,8 @@ import { MODULE_BAYS } from './content/modules';
 import { RULE_IDS, SHAPES } from './content/rules';
 import { MAX_STORM, STORM } from './content/storm';
 import { TRIALS } from './content/trials';
-import type { Assist, MateConfig, ModuleId, PartyId, PlayerConfig, RuleId, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
+import { GATEKEEPERS } from './content/enemies';
+import type { Assist, EnemyKind, MateConfig, ModuleId, PartyId, PlayerConfig, RuleId, RunConfig, ShipId, TrialId, UltId, WeaponId } from './types';
 
 export interface RunConfigInput {
   seed: number;
@@ -19,6 +20,8 @@ export interface RunConfigInput {
   /** Wingmate aboard, and one to be found; the Daily Run has neither. */
   mate?: MateConfig | null;
   rescue?: MateConfig | null;
+  /** The captain who has the ship's bell. Only the ordinary storm and the Coffee Break know about it. */
+  bell?: EnemyKind | null;
   rank?: number;
   daily?: RuleId | null;
   /** House rules; the Daily Run has its own. */
@@ -60,6 +63,7 @@ export function makeRunConfig(input: RunConfigInput): RunConfig {
     hardMode: (input.hardMode ?? false) || storm >= STORM.nightmare,
     storm,
     understudies: rank >= UNDERSTUDY_RANK,
+    bell: input.bell && GATEKEEPERS.includes(input.bell) && rules.every((id) => id === 'coffee') && !daily ? input.bell : null,
     mate: daily ? null : (input.mate ?? null),
     rescue: rules.length > 0 ? null : (input.rescue ?? null),
     routes: !daily && shape !== 'row',

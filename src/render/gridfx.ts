@@ -62,6 +62,7 @@ export function gridEvent(g: WarpGrid, ev: GameEvent, world: GridWorldView): voi
       g.impulse(ev.x, ev.y, 260, 900, 5);
       g.shock(ev.x, ev.y, 1500, 5200, 1000, 5, 1, 80);
       break;
+    case 'bell':
     case 'bomb':
       g.impulse(ev.x, ev.y, 220, 700, 5);
       g.shock(ev.x, ev.y, 1800, 5200, 1400, 5, 1, 80);

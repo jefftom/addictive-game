@@ -1,5 +1,6 @@
 /** Markup for dares: the box on the Trials screen, the invitation and the screen after each attempt. */
 import { formatNumber, formatTime } from '../core/math';
+import { ENEMIES } from '../game/content/enemies';
 import { MATES } from '../game/content/mates';
 import { MODULES } from '../game/content/modules';
 import { SHIPS } from '../game/content/ships';
@@ -58,6 +59,7 @@ export function dareHtml(d: Dare, rec: DareRecord, touch: boolean): string {
     parts > 0 ? `${parts} Workshop ${parts === 1 ? 'upgrade' : 'upgrades'}` : '',
     ...d.modules.map((m) => MODULES[m].name),
     d.mate ? `${MATES[d.mate.id].name} aboard` : '',
+    d.bell ? `${ENEMIES[d.bell].name} has the bell` : '',
   ].filter(Boolean);
   return `<div class="panel modal-box dare">
     <div><div class="eyebrow">You have been dared</div><h2>Beat <span class="num">${formatNumber(d.line.score)}</span></h2></div>

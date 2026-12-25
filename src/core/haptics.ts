@@ -50,6 +50,7 @@ export function pulseOf(ev: GameEvent): { pulse: Pulse; pid: number | null } | n
     case 'jackpot': return { pulse: p(0.3, 0.8, 120), pid: ev.pid };
     case 'heckle': return { pulse: p(0.3, 0.7, 80), pid: ev.pid };
     case 'boss': return { pulse: p(0.6, 0.2, 380), pid: null };
+    case 'bell': return { pulse: p(0.6, 1, 380), pid: null };
     case 'bossdead': return { pulse: p(1, 1, 420), pid: null };
     case 'bomb': return { pulse: p(0.8, 0.4, 200), pid: null };
     case 'victory': return { pulse: p(0.5, 0.8, 450), pid: null };

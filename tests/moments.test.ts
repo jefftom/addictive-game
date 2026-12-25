@@ -76,6 +76,12 @@ describe('moments', () => {
     expect(reel[0]!.to).toBeGreaterThan(4000);
   });
 
+  it('stays with a captain who had the bell until it has been rung', () => {
+    const reel = tape(9000, { 3000: [{ t: 'bossdead', x: 0, y: 0, name: 'The Hydra' }], 3060: [{ t: 'bell', x: 0, y: 0, name: 'The Hydra' }] }).reel(9000, null);
+    expect(reel).toMatchObject([{ kind: 'captain', at: 3000, title: 'The bell comes home', sub: 'The Hydra gave it back', who: 'The Hydra' }]);
+    expect(reel[0]!.to).toBeGreaterThan(3060 + S);
+  });
+
   it('keeps the best few in order, without overlap, and always the ending', () => {
     const at: Record<number, GameEvent[]> = {};
     for (const [i, name] of ['A', 'B', 'C', 'D', 'E', 'F'].entries()) at[2000 + i * 1000] = [{ t: 'bossdead', x: 0, y: 0, name }];

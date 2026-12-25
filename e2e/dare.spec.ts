@@ -4,6 +4,8 @@ import { skipIntro } from './helpers';
 type App = {
   state: string; endRun(): void;
   chase: { tape: { at: number[] } };
+  reelPaint: string | null;
+  save: { mastery: Record<string, number>; loadout: { paint: Record<string, string> } };
   world: { time: number; score: number; cfg: { seed: number; ship: string; storm: number }; players: { invuln: number }[] } | null;
 };
 const on = <T>(page: Page, f: (a: App) => T): Promise<T> => page.evaluate(`(${f.toString()})(window.shardstorm)`) as Promise<T>;
@@ -47,8 +49,14 @@ test('a dare opens from its link, is flown in the same storm, beaten and sent ba
 
   await on(page, (a) => { a.world!.players[0]!.invuln = 1e9; a.world!.time = 200; a.world!.score = 200_000; });
   await expect.poll(() => on(page, (a) => a.chase.tape.at.length)).toBe(20);
-  await on(page, (a) => a.endRun());
+  await on(page, (a) => {
+    a.save.mastery.tempest = 1e6;
+    a.save.loadout.paint.tempest = 'ace';
+    a.endRun();
+  });
   await expect(end).toContainText('Dare beaten!');
+  // Flown in the ship as it left the yard, and so are the highlights.
+  expect(await on(page, (a) => a.reelPaint)).toBeNull();
   await page.waitForTimeout(600);
   await end.locator('[data-act="dare-back"]').click();
   await expect(end).toContainText('Copied');

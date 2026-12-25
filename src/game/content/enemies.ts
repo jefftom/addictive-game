@@ -132,4 +132,7 @@ export const BOSS_SCHEDULE: BossSlot[] = [
 /** The six captains who hold the gates. The Overlord holds nothing but the floor. */
 export const GATEKEEPERS: readonly EnemyKind[] = BOSS_SCHEDULE.flatMap((b) => [b.kind, b.understudy.kind]);
 
+/** Seconds between the fall of a captain with the ship's bell and somebody ringing it. */
+export const BELL_RINGS_IN = 0.7;
+
 export const VICTORY_TIME = 600;

@@ -79,6 +79,43 @@ test('a run flown by hand, with picks, a reroll and a new window size, is rebuil
   await expect.poll(() => on(page, (a) => a.reel?.state), { timeout: 60_000 }).toBe('ready');
 });
 
+test('a squad works the film and the camera with the keys it flew with', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Keyboard pilots');
+  await skipIntro(page, 3);
+  await page.goto('/?fx=0&coop=2&autoplay&seed=3&warp=100');
+  await expect.poll(() => on(page, (a) => a.state), { timeout: 30_000 }).toMatch(/playing|levelup/);
+  await on(page, (a) => a.endRun());
+  const results = page.locator('#screen-results');
+  const button = results.locator('[data-act="postcard"]');
+  await expect(button).toBeEnabled({ timeout: 30_000 });
+  await page.waitForTimeout(1100);
+
+  // E opens the film, D and A leaf through it, and E on the last one is back at the results.
+  await results.locator('[data-act="reel"]').focus();
+  await page.keyboard.press('e');
+  await expect.poll(() => on(page, (a) => a.showing?.index)).toBe(0);
+  const count = await on(page, (a) => a.reel!.moments.length);
+  for (let i = 1; i < count; i++) {
+    await page.keyboard.press(i % 2 ? 'd' : 'e');
+    expect(await on(page, (a) => a.showing!.index)).toBe(i);
+  }
+  await page.keyboard.press('e');
+  await expect(results).toBeVisible();
+
+  await page.waitForTimeout(1100);
+  await button.focus();
+  await page.keyboard.press('e');
+  await expect(page.locator('#screen-photo')).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('e');
+  const card = page.locator('#screen-postcard');
+  await expect(card).toBeVisible();
+  const focused = () => page.evaluate(() => (document.activeElement as HTMLElement).dataset.act);
+  const before = await focused();
+  await page.keyboard.press('d');
+  expect(await focused()).not.toBe(before);
+});
+
 test('a postcard of the best moment: taken, signed by somebody else, saved, and hung on the fridge', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
