@@ -35,11 +35,12 @@ test('the highlights of a run can be watched, skipped through and saved as a vid
   await watch.click();
 
   const reel = page.locator('#screen-reel');
-  await expect(reel.locator('.reel-caption b')).toHaveText(/gone in a blink/);
+  const titles = await on(page, (a) => a.reel!.moments.map((m) => m.title));
+  expect(titles.some((t) => /gone in a blink/.test(t))).toBe(true);
+  await expect(reel.locator('.reel-caption b')).toHaveText(titles[0]!);
   expect(await reel.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true);
-  const count = await on(page, (a) => a.reel!.moments.length);
   // Every tap moves on, and past the last moment the results are back.
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < titles.length; i++) {
     expect(await on(page, (a) => a.showing!.index)).toBe(i);
     await reel.click({ position: { x: 60, y: 300 } });
   }

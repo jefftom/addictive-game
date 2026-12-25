@@ -54,6 +54,67 @@ const RUNS: [string, RunConfigInput, number][] = [
   ['a squad of three', { seed: 5, rank: 6, players: [{ ship: 'spark' }, { ship: 'bastion' }, { ship: 'phantom' }] }, 260],
 ];
 
+describe('a run put away and taken out again', () => {
+  for (const [name, input, seconds] of RUNS) {
+    it(`goes on as if nothing had happened: ${name}`, () => {
+      const { w, log } = fly(input, Math.min(seconds, 200));
+      const packed = log.pack(w);
+      const again = RunLog.unpack(packed);
+      expect(again.cfg).toEqual(log.cfg);
+      const back = new Replay(again);
+      while (!back.done) back.step();
+      back.settle();
+      expect(back.ok).toBe(true);
+      expect(fingerprint(back.world)).toBe(fingerprint(w));
+      // The same hands from here on give the same storm, and the recording is one whole run.
+      const a = new Rng(9), b = new Rng(9);
+      for (let i = 0; i < 1500 && !w.gameOver && !w.hasPendingPicks(); i++) {
+        log.tick(w, w.players.map((_, pid) => botInput(w, a, { skill: 0.9 }, pid)));
+        again.tick(back.world, back.world.players.map((_, pid) => botInput(back.world, b, { skill: 0.9 }, pid)));
+        w.events.length = back.world.events.length = 0;
+      }
+      expect(back.world.time).toBeGreaterThan(Math.min(seconds, 200) - 1);
+      expect(fingerprint(back.world)).toBe(fingerprint(w));
+      again.close(back.world);
+      const whole = new Replay(again);
+      while (!whole.done) whole.step();
+      expect(whole.ok).toBe(true);
+    }, 60000);
+  }
+
+  it('deals the same cards again when it was left in the middle of a pick', () => {
+    const cfg = makeRunConfig({ seed: 31, rank: 8 });
+    const fresh = new World(cfg), tape = new RunLog(cfg);
+    const rng = new Rng(4);
+    while (!fresh.hasPendingPicks()) tape.tick(fresh, botInput(fresh, rng, { skill: 0.9 }));
+    const deal = (on: World, to: RunLog): string[] => {
+      to.act({ t: 'open' });
+      const r = on.beginPick()!;
+      return generateOffers(on, 3, r.cache, r.pid).map((o) => JSON.stringify(o));
+    };
+    const before = deal(fresh, tape);
+    const again = RunLog.unpack(tape.pack(fresh));
+    expect(again.acts).toEqual([]);
+    const back = new Replay(again);
+    while (!back.done) back.step();
+    back.settle();
+    expect(back.world.hasPendingPicks()).toBe(true);
+    expect(deal(back.world, again)).toEqual(before);
+  });
+
+  it('keeps a whole run in a small space, even off a thumb that never rests', () => {
+    const cfg = makeRunConfig({ seed: 3 });
+    const w = new World(cfg), log = new RunLog(cfg);
+    w.update = () => {};
+    for (let i = 0; i < 36_000; i++) log.tick(w, { mx: Math.cos(i / 40), my: Math.sin(i / 33), dash: i % 50 === 0 });
+    expect(log.pack(w).length).toBeLessThan(260_000);
+  });
+
+  it('does not take just anything for a run', () => {
+    for (const bad of ['', '{}', 'null', '{"cfg":{"players":[]},"ticks":0,"tracks":[]}']) expect(() => RunLog.unpack(bad)).toThrow();
+  });
+});
+
 describe('replay', () => {
   for (const [name, input, seconds] of RUNS) {
     it(`plays the same run again: ${name}`, () => {

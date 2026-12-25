@@ -31,6 +31,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Tag team: two ultimates fired together tie a rope between the ships | `TAG` in `content/ults.ts`, `game/tagteam.ts`, `render/tagfx.ts` |
 | Helping hand: softer hits per captain, solo setting and co-op lobby | `ASSIST` in `content/coop.ts`, `PlayerConfig.assist`, `ui/lobby.ts` |
 | Fusions: two finished weapons wired together, eight pairs | `content/fusions.ts`, `game/fusions.ts`, `render/fusionfx.ts`, `ui/evolution.ts` |
+| Finish later: a solo run that is left, or closed by the phone, carries on from the same moment | `game/replay.ts`, `meta/keep.ts` |
 | Highlights: the run's best moments, replayed from its recording, and as a video file | `game/replay.ts`, `meta/moments.ts`, `meta/reel.ts`, `ui/reel.ts`, `ui/clip.ts` |
 | Postcards of a run's best moment, and the fridge in the Ship's Log that keeps them | `ui/postcard.ts`, `meta/postcard.ts`, `story/postcards.ts`, `meta/fridge.ts`, `photo` in `meta/reel.ts` |
 | Vibration on phones and gamepads | `core/haptics.ts`, `outlet` in `core/input.ts` |

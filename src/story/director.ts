@@ -147,6 +147,7 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   daily_start: { priority: S, chance: 1, cooldown: 0 },
   coop_start: { priority: S, chance: 1, cooldown: 0 },
   coffee_start: { priority: S, chance: 1, cooldown: 0 },
+  back: { priority: S, chance: 1, cooldown: 0 },
   lantern_start: { priority: S, chance: 1, cooldown: 0 },
   row_start: { priority: S, chance: 1, cooldown: 0 },
   first_kill: { priority: C, chance: 1, cooldown: 0 },
@@ -270,6 +271,9 @@ export interface RunStartOptions {
   opening?: boolean;
   /** Absent: everything is told as if for the first time. */
   memory?: RunMemory;
+  /** A run that was left open and goes on now: one word of welcome, and nothing that has been said before.
+   *  The sector it has got to. */
+  back?: number;
 }
 
 /** App-level moments the simulation does not emit as GameEvents. */
@@ -405,9 +409,13 @@ export class StoryDirector {
     }
     // Every other run in Lantern Week opens with it; the rest have their own things to say.
     this.row = !!opts.row;
-    const opener: BarkTrigger = this.row ? 'row_start' : opts.winter && this.rng.chance(0.5) ? 'lantern_start' : opts.daily ? 'daily_start' : opts.short ? 'coffee_start' : this.coop ? 'coop_start' : 'run_start';
-    if (this.row) STORY.sectors.forEach((_, i) => this.sectorsSeen.add(i));
-    if (this.row || (this.memory && !this.memory.fresh)) this.sectorsSeen.add(0);
+    const back = opts.back !== undefined;
+    if (back) this.firstKillDone = true;
+    const opener: BarkTrigger = back ? 'back' : this.row ? 'row_start' : opts.winter && this.rng.chance(0.5) ? 'lantern_start' : opts.daily ? 'daily_start' : opts.short ? 'coffee_start' : this.coop ? 'coop_start' : 'run_start';
+    STORY.sectors.forEach((_, i) => {
+      if (this.row || (back && i <= opts.back!)) this.sectorsSeen.add(i);
+    });
+    if (this.row || back || (this.memory && !this.memory.fresh)) this.sectorsSeen.add(0);
     else this.queueSector(0);
     if (this.memory?.scene) {
       this.queueScene(this.memory.scene);

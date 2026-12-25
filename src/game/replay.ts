@@ -22,6 +22,10 @@ export type Act =
   | { t: 'toss'; i: number }
   | { t: 'take'; i: number };
 
+/** Steps of a stick from the middle to the rim. Finer than any thumb, and one of them fits in a byte. */
+const STEPS = 127;
+const fine = (v: number): number => Math.round(Math.max(-1, Math.min(1, v)) * STEPS);
+
 /** One pilot's input, stored only where it changes. */
 class Track {
   private at: number[] = [];
@@ -37,6 +41,43 @@ class Track {
     this.mx.push(c.mx);
     this.my.push(c.my);
     this.bits.push(bits);
+  }
+
+  /** Bytes per change: how many ticks later, which buttons and which axes moved, and where those are now. */
+  pack(): string {
+    const out: number[] = [];
+    let at = 0, mx = 0, my = 0;
+    for (let i = 0; i < this.at.length; i++) {
+      let later = this.at[i]! - at;
+      for (at = this.at[i]!; later > 127; later >>>= 7) out.push((later & 127) | 128);
+      const x = fine(this.mx[i]!), y = fine(this.my[i]!);
+      out.push(later, this.bits[i]! | (x !== mx ? 4 : 0) | (y !== my ? 8 : 0));
+      if (x !== mx) out.push((mx = x) & 255);
+      if (y !== my) out.push((my = y) & 255);
+    }
+    let s = '';
+    for (let i = 0; i < out.length; i += 4096) s += String.fromCharCode(...out.slice(i, i + 4096));
+    return btoa(s);
+  }
+
+  static unpack(packed: string): Track {
+    const s = atob(packed), t = new Track();
+    let i = 0, at = 0, mx = 0, my = 0;
+    const axis = (): number => (s.charCodeAt(i++) << 24) >> 24;
+    while (i < s.length) {
+      for (let shift = 0, b = 128; b & 128; shift += 7) {
+        b = s.charCodeAt(i++);
+        at += (b & 127) << shift;
+      }
+      const b = s.charCodeAt(i++);
+      if (b & 4) mx = axis();
+      if (b & 8) my = axis();
+      t.at.push(at);
+      t.mx.push(mx / STEPS);
+      t.my.push(my / STEPS);
+      t.bits.push(b & 3);
+    }
+    return t;
   }
 
   /** The input on `tick`. `hint` is where the last lookup ended: replays only move forward. */
@@ -89,8 +130,11 @@ export class RunLog {
     this.tracks = cfg.players.map(() => new Track());
   }
 
-  /** Advances `w` by one tick and remembers with what. */
-  tick(w: World, input: ControlInput | ControlInput[]): void {
+  /** Advances `w` by one tick and remembers with what: the world gets exactly what can be written down. */
+  tick(w: World, raw: ControlInput | ControlInput[]): void {
+    // Adding 0 keeps a minus zero out, which no byte can hold.
+    const even = (c: ControlInput): ControlInput => ({ ...c, mx: fine(c.mx) / STEPS + 0, my: fine(c.my) / STEPS + 0 });
+    const input = Array.isArray(raw) ? raw.map(even) : even(raw);
     if (Array.isArray(input)) for (const [pid, t] of this.tracks.entries()) t.push(this.ticks, input[pid]!);
     else this.tracks[0]!.push(this.ticks, input);
     w.update(DT, input);
@@ -100,6 +144,27 @@ export class RunLog {
 
   act(act: Act): void {
     this.acts.push({ at: this.ticks, act });
+  }
+
+  /** The run so far as text. A pick that is still open is left out: whoever carries on is dealt the same cards again. */
+  pack(w: World): string {
+    const { cfg, opts, ticks, checks } = this;
+    const taken = this.acts.map((e) => e.act.t).lastIndexOf('take');
+    const acts = this.acts.filter((e, i) => e.at < ticks || i <= taken || e.act.t === 'view').map((e) => [e.at, e.act]);
+    return JSON.stringify({ cfg, opts, ticks, checks, acts, tracks: this.tracks.map((t) => t.pack()), end: fingerprint(w) });
+  }
+
+  /** Throws when `packed` is not a run. The end is only there to be checked: the run goes on from it. */
+  static unpack(packed: string): RunLog {
+    const { cfg, opts, ticks, checks, acts, tracks, end } = JSON.parse(packed) as Pick<RunLog, 'cfg' | 'opts' | 'ticks' | 'end'> & { checks: number[]; acts: [number, Act][]; tracks: string[] };
+    const log = new RunLog(cfg, opts);
+    if (!(ticks > 0) || typeof end !== 'number' || tracks.length !== cfg.players.length) throw new Error('not a run');
+    log.ticks = ticks;
+    log.end = end;
+    log.checks.push(...checks);
+    for (const [at, act] of acts) log.acts.push({ at, act });
+    log.tracks.splice(0, tracks.length, ...tracks.map((t) => Track.unpack(t)));
+    return log;
   }
 
   /** The run is over: the last tick is checked too. */
@@ -141,7 +206,20 @@ export class Replay {
     w.update(DT, w.coop ? inputs : inputs[0]!);
     this.tick++;
     if (this.tick % CHECK_EVERY === 0 && fingerprint(w) !== log.checks[this.tick / CHECK_EVERY - 1]) this.ok = false;
-    if (this.done && log.end !== null && fingerprint(w) !== log.end) this.ok = false;
+    if (this.done && log.end !== null && !this.waiting && fingerprint(w) !== log.end) this.ok = false;
+  }
+
+  /** Something was still chosen after the last tick. */
+  private get waiting(): boolean {
+    return this.next < this.log.acts.length;
+  }
+
+  /** Once done: what was chosen after the last tick too, for a run that goes on from here. */
+  settle(): void {
+    const { log, world: w } = this;
+    while (this.waiting) this.act(log.acts[this.next++]!.act);
+    if (log.end !== null && fingerprint(w) !== log.end) this.ok = false;
+    log.end = null;
   }
 
   /** A second replay that carries on from here on its own. */

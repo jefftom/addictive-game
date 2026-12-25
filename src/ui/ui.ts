@@ -40,6 +40,7 @@ import { logbookFraction, logbookHint, logbookView, markLogSeen, unseenLogCount 
 import { BOSS_IDS, STORY, type BossId, type CharacterDef, type LogbookEntry } from '../story/script';
 import { awayHtml, bridgeHtml, emptySpotHtml, lineHtml, trophyNote, trophyUnlocks } from './bridge';
 import { TROPHY_KINDS, trophiesWon } from '../meta/bridge';
+import { KEEP_FROM, type KeptRun } from '../meta/keep';
 import { BELL_RUNG, CAT_PETTED, FRIDGE_EMPTY, TROPHIES } from '../story/bridge';
 import { bellCall, bellResultHtml } from './bell';
 import { boardGoal, boardHtml, boardResultHtml, ordinal } from './board';
@@ -69,7 +70,13 @@ import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
 
-export type ScreenId = 'title' | 'hangar' | 'storm' | 'house' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'photo' | 'postcard' | 'party' | 'board' | 'hud';
+export type ScreenId = 'title' | 'hangar' | 'storm' | 'house' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'photo' | 'postcard' | 'party' | 'board' | 'return' | 'hud';
+
+/** What was left open: what kind of run, when, and how it was going. */
+function keptLine({ at, daily, dare, result }: KeptRun): string {
+  const kind = daily ? 'Daily Run' : dare ? 'Dare' : result.house ? ruleNames(result.house) : '';
+  return [kind, formatTime(at.time), `Level ${at.level}`, `${formatNumber(at.score)} points`].filter(Boolean).join(' · ');
+}
 
 /** Mouse/touch actions on a lobby slot card. */
 export type LobbyMouseAction = 'left' | 'right' | 'ready' | 'help' | 'leave';
@@ -180,6 +187,10 @@ export interface UiCallbacks {
   resume(): void;
   /** Ends the run (a trial goes back to the list instead). */
   quitRun(): void;
+  /** Leaves the run as it is and goes to the title. */
+  finishLater(): void;
+  /** Back to the run that was left open; false = not now after all. */
+  carryOn(go: boolean): void;
   /** A rule was switched, the dice were asked (`surprise`), or everything goes off (null). */
   setHouse(change: RuleId | 'surprise' | null): void;
   /** Launches under the house rules that are on. */
@@ -285,7 +296,7 @@ export class UI {
       const dare = decodeDare(e.clipboardData?.getData('text') ?? '');
       if (dare) this.cb.openDare(dare);
     });
-    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel', 'photo', 'postcard', 'party', 'board'];
+    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel', 'photo', 'postcard', 'party', 'board', 'return'];
     for (const id of ids) {
       const s = el(`<section class="screen" id="screen-${id}" hidden></section>`);
       this.screens.set(id, s);
@@ -496,6 +507,7 @@ export class UI {
     if (e.code === 'Escape' || (e.code === 'KeyP' && id === 'pause')) {
       if (id === 'transmission') { e.preventDefault(); this.closeTransmission(); return; }
       if (id === 'pause') this.cb.resume();
+      else if (id === 'return') this.cb.carryOn(false);
       else if (id === 'postcard') this.leaveCard();
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
@@ -506,7 +518,7 @@ export class UI {
     }
     if (id === 'title' && (e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) {
       e.preventDefault();
-      this.cb.play(false);
+      ($(s, '.btn-primary') as HTMLElement).click();
       return;
     }
     if (id === 'results' && e.code === 'Enter' && document.activeElement === document.body) {
@@ -582,6 +594,7 @@ export class UI {
     if (nav.back && !this.inGrace()) {
       if (id === 'transmission') { this.closeTransmission(); return; }
       if (id === 'pause') this.cb.resume();
+      else if (id === 'return') this.cb.carryOn(false);
       else if (id === 'postcard') this.leaveCard();
       else if (id === 'settings') this.back();
       else if (id === 'log' && this.closeLogReader()) return;
@@ -687,7 +700,7 @@ export class UI {
   // ───────────────────────── Title ─────────────────────────
 
   /** `coopAvailable`: show the Co-op button (keyboard/mouse or a gamepad; hidden on touch-only devices). */
-  showTitle(save: SaveData, daily: DailyInfo, touch: boolean, coopAvailable = false): void {
+  showTitle(save: SaveData, daily: DailyInfo, touch: boolean, coopAvailable = false, kept: KeptRun | null = null): void {
     const s = this.screen('title');
     this.coopAvailable = coopAvailable;
     const streak = currentStreak(save);
@@ -717,10 +730,15 @@ export class UI {
     s.innerHTML = `
       <div class="title-left">
         <h1 class="logo"><span>ALLIED BEACON FLEET</span>SHARD<br/>STORM</h1>
-        <p class="tagline">One small starship against a crystal armada, led by an overlord who writes poetry. Your guns fire on their own: steer, dash, chain the combo and hold the line for 10:00.</p>
-        <button class="btn btn-primary" data-act="play"><span>Play${[save.storm.level > 0 ? `Storm Level ${save.storm.level}` : '', bellCall(save)].filter(Boolean).map((t) => `<small>${esc(t)}</small>`).join('')}</span> <span class="key">${touch ? 'TAP' : 'ENTER'}</span></button>
+        ${kept ? '' : `<p class="tagline">One small starship against a crystal armada, led by an overlord who writes poetry. Your guns fire on their own: steer, dash, chain the combo and hold the line for 10:00.</p>`}
+        ${
+          kept
+            ? `<button class="btn btn-primary" data-act="carry"><span>Carry on<small>${esc(keptLine(kept))}</small></span> <span class="key">${touch ? 'TAP' : 'ENTER'}</span></button>`
+            : `<button class="btn btn-primary" data-act="play"><span>Play${[save.storm.level > 0 ? `Storm Level ${save.storm.level}` : '', bellCall(save)].filter(Boolean).map((t) => `<small>${esc(t)}</small>`).join('')}</span> <span class="key">${touch ? 'TAP' : 'ENTER'}</span></button>`
+        }
         <div class="menu-grid">
-          ${door('break', 'Coffee Break', breakMeta(save), 'btn-break wide')}
+          ${kept ? `<button class="btn${doorOpen(save, 'break') ? '' : ' wide'}" data-act="play"><span>New run</span><span class="meta">${save.storm.level > 0 ? `Storm Level ${save.storm.level}` : ''}</span></button>` : ''}
+          ${door('break', 'Coffee Break', kept ? '' : breakMeta(save), kept ? 'btn-break' : 'btn-break wide')}
           ${door('daily', 'Daily Run', `${esc(daily.modifier.name)} · ${played ? `best ${formatNumber(save.daily.best[daily.date] ?? 0)}` : `+${dailyBonus(streak + 1)} ◈`}${streak > 0 ? ` · <span class="streak">🔥 ${streak}</span>` : ''}`, 'btn-gold wide')}
           ${
             coopAvailable
@@ -753,6 +771,7 @@ export class UI {
           ${missions || '<p class="dim">Missions appear after your first run.</p>'}
         </div>
       </div>`;
+    if (kept) this.bind(s, '[data-act="carry"]', () => this.cb.carryOn(true));
     this.bind(s, '[data-act="play"]', () => this.cb.play(false));
     this.bind(s, '[data-act="daily"]', () => this.cb.play(true));
     this.bind(s, '[data-act="break"]', () => this.cb.flyShape('coffee'));
@@ -770,7 +789,7 @@ export class UI {
     this.bind(s, '[data-act="quit"]', () => this.desktop?.quit());
     this.renderTopbar(save);
     this.show('title');
-    this.focusFirst('title', '[data-act="play"]');
+    this.focusFirst('title', kept ? '[data-act="carry"]' : '[data-act="play"]');
   }
 
   // ───────────────────────── Trials ─────────────────────────
@@ -1617,6 +1636,7 @@ export class UI {
         <button class="btn btn-primary" data-act="resume">Resume <span class="key">${world.coop ? 'ESC · START' : 'ESC'}</span></button>
         ${trial || this.dare ? '<button class="btn" data-act="retry">Start over <span class="key">R</span></button>' : ''}
         <button class="btn" data-act="settings">Settings</button>
+        ${world.coop || trial || world.time < KEEP_FROM ? '' : '<button class="btn" data-act="later">Finish later</button>'}
         <button class="btn btn-rose" data-act="quit">${trial ? 'All trials' : party ? 'Leave the party' : 'End run'}</button>
       </div>
     </div>`;
@@ -1629,9 +1649,30 @@ export class UI {
       this.shownAt = performance.now();
     }
     this.bind(s, '[data-act="retry"]', () => (trial ? this.cb.startTrial(trial.def.id) : this.cb.flyDare(this.dare!)));
+    this.bind(s, '[data-act="later"]', () => this.cb.finishLater());
     this.bind(s, '[data-act="quit"]', () => this.cb.quitRun());
     this.show('pause');
     this.focusFirst('pause', '[data-act="resume"]');
+  }
+
+  /** The run that was left open is being put back together: how far along that is, 0 to 1. */
+  showReturn(k: number): void {
+    const s = this.screen('return');
+    if (this.current !== 'return') {
+      s.className = 'screen modal scrim-heavy';
+      s.innerHTML = `<div class="panel modal-box return-box">
+        <div><div class="eyebrow">One moment, Captain</div><h2>Putting everything back</h2></div>
+        <p class="dim">Every alien, every shard and every shot goes back to where you left it.</p>
+        <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Putting everything back"><i></i></div>
+        <div class="modal-actions"><button class="btn" data-act="not-now">Not now <span class="key">ESC</span></button></div>
+      </div>`;
+      this.bind(s, '[data-act="not-now"]', () => this.cb.carryOn(false));
+      this.show('return');
+      this.focusFirst('return', '[data-act="not-now"]');
+    }
+    const pc = Math.round(k * 100);
+    $(s, '.meter').setAttribute('aria-valuenow', String(pc));
+    $(s, '.meter i').style.width = `${pc}%`;
   }
 
   showVictory(world: World): void {

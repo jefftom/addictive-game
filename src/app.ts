@@ -7,6 +7,7 @@ import { clamp, formatTime } from './core/math';
 import { Rng, dateKey, randomSeed } from './core/rng';
 import { botInput, botPick, botResolvePending } from './game/bot';
 import { MAX_PLAYERS } from './game/content/coop';
+import { VICTORY_TIME } from './game/content/enemies';
 import { MATES } from './game/content/mates';
 import { ULTS } from './game/content/ults';
 import { RunLog } from './game/replay';
@@ -16,7 +17,7 @@ import { SHIPS, SHIP_IDS } from './game/content/ships';
 import { MEDAL_NAMES, TRIALS, TRIAL_IDS } from './game/content/trials';
 import type { Trial } from './game/trials';
 import { PARTY_IDS } from './game/content/party';
-import type { ControlInput, GameEvent, ModuleId, PartyCue, PartyId, Player, RuleId, TrialId } from './game/types';
+import type { ControlInput, GameEvent, ModuleId, PartyCue, PartyId, Player, RuleId, ShipId, TrialId } from './game/types';
 import { applyOffer, canJettison, generateOffers, jettison, offerColor, offerRarity, offerText, offerTitle, type Offer } from './game/upgrades';
 import { ultReady } from './game/ultimates';
 import { World, type PickRequest } from './game/world';
@@ -26,7 +27,7 @@ import { doorOpen } from './meta/doors';
 import { isFound, mateAboard, setMate, strandedMate } from './meta/mates';
 import { missionReward, missionText, missionsSatisfiedLive, refillMissions } from './meta/missions';
 import { buyModule, toggleModule } from './meta/modules';
-import { applyRun, buyUpgrade, coopBest, isShipUnlocked, unlockedShips } from './meta/progression';
+import { applyRun, buyUpgrade, coopBest, isShipUnlocked, unlockedShips, type RunSummary } from './meta/progression';
 import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
 import { TRAILS } from './meta/rank';
 import { LESSON, Lessons } from './meta/lessons';
@@ -41,13 +42,14 @@ import { PAW, PAWS, PawTracker, findPaw, pawsFound, type PawId } from './meta/pa
 import { PLAYER_COLORS } from './game/content/coop';
 import { Reel, ReelPlayer } from './meta/reel';
 import { clearFridge } from './meta/fridge';
+import { Comeback, KEEP_EVERY, KEEP_FROM, dropRun, keepRun, keptRun } from './meta/keep';
 import { pictureOrder, postcardLines } from './meta/postcard';
 import { SquadTape, squadAwards } from './meta/awards';
 import { RunTape, markStrip, runCard, type MinuteMark } from './meta/runcard';
 import { applyTrial, trialOpen } from './meta/trials';
 import { bookNight, bookRound, gamesOn, toggleGame } from './meta/party';
 import { PartyNight } from './meta/partynight';
-import { resultFromWorld } from './meta/result';
+import { resultFromWorld, type RunResult } from './meta/result';
 import { clearSave, defaultSave, loadSave, writeSave, type SaveData, type Settings } from './meta/save';
 import { PlatformLink, type PresenceSnapshot } from './platform/link';
 import { platform as currentPlatform, type Platform } from './platform/platform';
@@ -71,8 +73,8 @@ import { UI, pilotLabel, type DesktopUi, type LobbyMouseAction, type ResultsStor
 
 export const DT = 1 / 60;
 const MAX_STEPS = 5;
-/** Milliseconds per frame for rebuilding a run's highlights. */
-const REEL_SLICE = 6;
+/** Milliseconds a frame can spare for putting a run together again while a menu is read: more where frames are long anyway. */
+const aside = (realDt: number): number => clamp(realDt * 350, 6, 20);
 /** Seconds a bot pilot "thinks" on a co-op level-up before picking. */
 const BOT_PICK_DELAY = 0.6;
 /** Seconds between two rounds of party games. */
@@ -144,6 +146,12 @@ export class App {
   private log: RunLog | null = null;
   private moments = new MomentTape();
   private paws = new PawTracker();
+  /** The run that was left open, being put back together behind the title screen, and the climb that goes with it. */
+  private back: { run: Comeback; chase: Chase | null } | null = null;
+  /** Its captain is waiting for it. */
+  private returning = false;
+  /** When the run being flown was last copied to the device. */
+  private keptAt = 0;
   private pets = 0;
   private reel: Reel | null = null;
   private reelPaint: string | null = null;
@@ -292,7 +300,10 @@ export class App {
       startTrial: (id) => this.startTrial(id),
       openDare: (dare) => this.openDare(dare),
       flyDare: (dare) => {
-        if (this.state === 'title' || this.state === 'results' || (this.state === 'paused' && this.dare)) this.startRun(false, undefined, null, dare);
+        const over = this.state === 'paused' && !!this.dare;
+        // Starting over is not an attempt.
+        if (over) dropRun();
+        if (over || this.state === 'title' || this.state === 'results') this.startRun(false, undefined, null, dare);
       },
       continueOvertime: () => this.continueOvertime(),
       watchReel: (record) => this.watchReel(record),
@@ -336,6 +347,8 @@ export class App {
       resetSave: () => {
         clearSave();
         clearFridge();
+        dropRun();
+        this.back = null;
         this.save = defaultSave();
         refillMissions(this.save, this.metaRng);
         writeSave(this.save);
@@ -343,6 +356,8 @@ export class App {
         this.toTitle();
       },
       toTitle: () => this.toTitle(),
+      finishLater: () => this.finishLater(),
+      carryOn: (go) => this.carryOn(go),
       pause: () => this.pause(),
       storyChanged: () => writeSave(this.save),
       pet: () => this.pet(),
@@ -382,16 +397,19 @@ export class App {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         if (this.state === 'playing') this.pause();
+        else this.keep();
         this.audio.suspend();
       } else {
         this.audio.resume();
       }
     });
+    // The last word a phone lets a page have before it closes it.
+    window.addEventListener('pagehide', () => this.keep());
     window.addEventListener('blur', () => {
       if (this.state === 'playing') this.pause();
     });
 
-    this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable());
+    this.title();
     if (this.debug.party) this.startNight([{ device: 'kbA', ship: this.save.ship }], true, false, [this.debug.party]);
     else if (this.debug.coop >= 2) this.startDebugCoop(this.debug.coop);
     else if (this.debug.trial) this.startRun(false, undefined, this.debug.trial);
@@ -401,7 +419,7 @@ export class App {
         markIntroSeen(this.save);
         writeSave(this.save);
         if (this.state !== 'title') return;
-        this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable());
+        this.title();
         this.linkedDare();
       });
     } else this.linkedDare();
@@ -539,14 +557,16 @@ export class App {
    * pilots): one ship per roster entry, every device reads only its own pilot,
    * no Daily (solo-only) and no tutorial.
    */
-  private startRun(daily: boolean, roster?: RosterEntry[], trial: TrialId | null = null, dare: Dare | null = null): void {
+  private startRun(daily: boolean, roster?: RosterEntry[], trial: TrialId | null = null, dare: Dare | null = null, back: App['back'] = null): void {
     this.audio.unlock();
-    const info = dailyInfo();
+    const info = dailyInfo(back?.run.run.daily ?? undefined);
     const squad = roster && roster.length > 1 ? roster.slice(0, MAX_PLAYERS) : null;
     if (squad) daily = false;
+    // The next solo run takes the place of the one that was left open.
+    if (!back && !squad && !trial) this.bookKept();
     const debugSeed = daily ? null : this.debug.seed;
     const seed = daily ? info.seed : debugSeed ?? randomSeed();
-    const cfg = trial ? makeTrialConfig(trial) : dare ? dareConfig(dare) : makeRunConfig({
+    const cfg = back ? back.run.log.cfg : trial ? makeTrialConfig(trial) : dare ? dareConfig(dare) : makeRunConfig({
       seed,
       ship: squad ? squad[0]!.ship : this.save.ship,
       players: squad ? squad.map((r) => ({ ship: r.ship, ult: fittedUlt(this.save, r.ship), assist: r.assist })) : undefined,
@@ -577,19 +597,18 @@ export class App {
     if (debugSeed !== null) this.botRng = new Rng(cfg.seed ^ 0xabcdef);
     const best = trial || dare ? 0 : house.length > 0 ? houseBest(this.save, house, cfg.players.length)?.score ?? 0 : squad ? coopBest(this.save, squad.length) : daily ? this.save.daily.best[info.date] ?? 0 : this.save.stats.bestScore;
     const opts = { bestScore: best };
-    this.world = new World(cfg, opts);
-    this.log = new RunLog(cfg, opts);
-    this.moments = new MomentTape();
-    this.paws = new PawTracker();
+    this.world = back?.run.world ?? new World(cfg, opts);
+    this.log = back?.run.log ?? new RunLog(cfg, opts);
+    this.moments = back?.run.moments ?? new MomentTape();
+    this.paws = back?.run.paws ?? new PawTracker();
     this.dropReel();
-    this.tape = new RunTape();
+    this.tape = back?.run.tape ?? new RunTape();
+    this.keptAt = performance.now();
     this.squadTape = new SquadTape();
-    // The Daily's best was flown under other rules than the best run on file, so it races its own.
-    const raceBest = this.save.settings.ghost;
-    const ghost = trial && raceBest ? trialGhost(this.save, trial) : null;
+    const ghost = trial && this.save.settings.ghost ? trialGhost(this.save, trial) : null;
     this.ghostTape = trial ? new GhostTape() : null;
     this.race = ghost && new GhostRace(ghost);
-    this.chase = trial || house.length > 0 ? null : dare ? new Chase(dare.line, [dareRival(dare)]) : new Chase(daily ? (raceBest ? dailyPace(this.save, info.date) : null) : this.save.pace[String(cfg.players.length)] ?? null);
+    this.chase = back ? back.chase : trial ? null : this.newChase(house, daily ? info.date : null, dare, cfg.players.length);
     this.renderer.arena.chase = this.chase?.hud ?? null;
     this.lessons = trial || squad || house.length > 0 ? null : new Lessons(this.save);
     this.lessonT = -1;
@@ -602,7 +621,8 @@ export class App {
     this.renderer.reset(this.world);
     this.renderer.ghosts.set(trial && ghostFlies(trial) ? ghost : null, this.world);
     this.acc = 0;
-    this.victoryShown = false;
+    // In Overtime the victory has been celebrated already.
+    this.victoryShown = this.world.victory && this.world.time > VICTORY_TIME / this.world.pace + 0.2;
     this.announced.clear();
     this.missionCheckT = 0;
     this.state = 'playing';
@@ -624,10 +644,21 @@ export class App {
         daily,
         short: isBreak(house),
         row: cfg.rules.includes('row') || undefined,
+        back: !!back,
         winter: isWinter(this.save.settings, now),
         // A borrowed ship has no history with this crew, and a run for fun does not use one up.
-        memory: dare || house.length > 0 ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, bell: cfg.bell, hour: now.getHours(), today: dateKey(now) }),
+        memory: back || dare || house.length > 0 ? undefined : recall(this.save, { ship, mate: mate?.id ?? null, storm, coop: !!squad, daily, bell: cfg.bell, hour: now.getHours(), today: dateKey(now) }),
       });
+    }
+    if (back) {
+      const { world: w } = this;
+      w.slowmoScale = 1;
+      for (const m of missionsSatisfiedLive(this.save, this.resultOf(w))) this.announced.add(`${m.def}:${m.tier}`);
+      this.ui.runGoal = back.run.run.goal as typeof this.ui.runGoal;
+      this.tutorialStage = 0;
+      this.ui.tutorial(null);
+      this.pause();
+      return;
     }
     if (trial) {
       const def = TRIALS[trial];
@@ -676,6 +707,102 @@ export class App {
     }
   }
 
+  private newChase(house: readonly RuleId[], daily: string | null, dare: Dare | null, pilots: number): Chase | null {
+    if (house.length > 0) return null;
+    if (dare) return new Chase(dare.line, [dareRival(dare)]);
+    // The Daily's best was flown under other rules than the best run on file, so it races its own.
+    return new Chase(daily ? (this.save.settings.ghost ? dailyPace(this.save, daily) : null) : this.save.pace[String(pilots)] ?? null);
+  }
+
+  // ───────────────────────── a run left open ─────────────────────────
+
+  /** The title screen, with the run that was left open if there is one. */
+  private title(): void {
+    const run = keptRun();
+    this.returning = false;
+    if (!run) this.back = null;
+    else if (this.back?.run.run.log !== run.log) {
+      const dare = run.dare ? decodeDare(run.dare) : null;
+      const chase = this.newChase(run.result.house ?? [], run.daily, dare, 1);
+      this.back = { run: new Comeback(run, (w) => chase?.frame(w.time, w.score, DT)), chase };
+    }
+    this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable(), run);
+  }
+
+  /** Copies the run being flown to the device. False when it is not one to keep, or there is no room for it. */
+  private keep(): boolean {
+    const w = this.world, log = this.log;
+    if (!w || !log || w.coop || w.trial || w.gameOver || w.director.row?.done || w.time < KEEP_FROM) return false;
+    if (this.state !== 'playing' && this.state !== 'paused' && this.state !== 'levelup' && this.state !== 'victory') return false;
+    this.keptAt = performance.now();
+    return keepRun({
+      log: log.pack(w),
+      at: { time: w.time, level: w.level, score: w.score, ship: w.cfg.ship },
+      daily: this.dailyRun ? this.dailyDate : null,
+      dare: this.dare ? encodeDare(this.dare) : null,
+      goal: this.ui.runGoal,
+      result: this.resultOf(w),
+    });
+  }
+
+  private finishLater(): void {
+    if (this.state !== 'paused') return;
+    if (this.keep()) this.toTitle();
+    else this.ui.toast('There is no room on this device to keep the run.', '✕');
+  }
+
+  /** The captain is back and wants their run, or has thought better of it. */
+  private carryOn(go: boolean): void {
+    if (this.state !== 'title' || !this.back) return;
+    this.audio.unlock();
+    this.returning = go;
+    if (!go) this.title();
+    else if (this.back.run.state === 'building') this.ui.showReturn(this.back.run.progress);
+  }
+
+  private stepReturn(realDt: number): void {
+    const { back } = this;
+    if (!back) return;
+    back.run.build(this.returning ? 30 : aside(realDt));
+    if (!this.returning) return;
+    const { state, run } = back.run;
+    if (state === 'building') {
+      this.ui.showReturn(back.run.progress);
+      return;
+    }
+    this.returning = false;
+    if (state === 'failed') {
+      this.bookKept('This version of the game cannot pick that run up again, so it counts as it stood');
+      this.title();
+      return;
+    }
+    this.back = null;
+    this.house = run.daily ? [] : [...(run.result.house ?? [])];
+    this.startRun(!!run.daily, undefined, null, run.dare ? decodeDare(run.dare) : null, back);
+  }
+
+  /** Nobody came back to the run that was left open, or it cannot be put back together: it counts as it stood. */
+  private bookKept(why = ''): void {
+    const run = keptRun();
+    this.back = null;
+    dropRun();
+    if (!run) return;
+    const { result: r } = run, dare = run.dare ? decodeDare(run.dare) : null;
+    if (run.dare && !dare) return;
+    let cores: number, ships: ShipId[] = [];
+    if (dare) cores = applyDare(this.save, dare, { at: r.pace ?? [], time: r.time, score: r.score }).cores;
+    else {
+      const sum = this.book(r, r.victory);
+      checkLogbook(this.save);
+      this.link.unlocked(sum.achievements);
+      cores = sum.totalCores;
+      ships = sum.unlockedShips;
+    }
+    writeSave(this.save);
+    this.ui.toast(`${why || `The run you left at ${formatTime(r.time)} is in the books`}: +${cores.toLocaleString('en-US')} ◈`, '✓', true);
+    for (const id of ships) this.ui.toast(`New ship: ${SHIPS[id].name}. It is waiting in the Hangar`, '✦', true);
+  }
+
   /** A trial can start from the list, right after another one, or as a restart from its pause menu. */
   private startTrial(id: TrialId): void {
     if (this.state !== 'title' && this.state !== 'results' && !(this.state === 'paused' && this.world?.trial)) return;
@@ -718,6 +845,7 @@ export class App {
 
   /** Books the attempt at a dare. Like a trial, it leaves everything but the cores alone. */
   private endDare(dare: Dare, w: World): void {
+    dropRun();
     const line = { at: this.chase!.tape.at, time: w.time, score: w.score };
     const summary = applyDare(this.save, dare, line);
     writeSave(this.save);
@@ -884,6 +1012,7 @@ export class App {
     this.input.gameActive = false;
     this.input.releaseAll();
     this.ui.showPause(this.world, this.save, note);
+    this.keep();
   }
 
   private resume(): void {
@@ -912,6 +1041,8 @@ export class App {
   private openLevelUp(): void {
     const w = this.world;
     if (!w) return;
+    // The run stands still here, so nobody notices the work.
+    if (performance.now() - this.keptAt > KEEP_EVERY * 1000) this.keep();
     const r = this.deal(w);
     if (!r) {
       this.resume();
@@ -1061,6 +1192,25 @@ export class App {
     this.showPick(true);
   }
 
+  /** Puts a run into the save. `finished`: flown to its end, one way or the other. */
+  private book(r: RunResult, finished: boolean): RunSummary {
+    const sum = r.house ? applyHouse(this.save, r) : applyRun(this.save, r, this.metaRng);
+    if (!r.house) earnTransmission(this.save, r, finished);
+    if (sum.daily?.best) this.save.ghosts.daily = { date: r.dailyDate!, pace: { at: r.pace ?? [], time: Math.round(r.time), score: r.score } };
+    return sum;
+  }
+
+  /** What the run comes to so far. */
+  private resultOf(w: World): RunResult {
+    const r = resultFromWorld(w);
+    if (!w.coop) {
+      r.daily = this.dailyRun;
+      if (this.dailyRun) r.dailyDate = this.dailyDate;
+    }
+    if (this.chase) r.pace = this.chase.tape.at;
+    return r;
+  }
+
   private endRun(): void {
     const w = this.world;
     if (!w || this.state === 'results' || this.state === 'title' || this.state === 'lobby') return;
@@ -1073,22 +1223,16 @@ export class App {
       return;
     }
     document.body.classList.remove('coop-run');
-    const result = resultFromWorld(w);
-    if (!this.coop) {
-      result.daily = this.dailyRun;
-      if (this.dailyRun) result.dailyDate = this.dailyDate;
-    }
+    const result = this.resultOf(w);
+    if (!this.coop) dropRun();
     // A squad that never got going has nothing to hand out prizes for.
     if (this.coop && w.time >= 30) result.awards = squadAwards(w.players.map((p) => ({ ...p.run, ...this.squadTape.facts(p.pid) })));
-    if (this.chase) result.pace = this.chase.tape.at;
-    const summary = result.house ? applyHouse(this.save, result) : applyRun(this.save, result, this.metaRng);
+    const summary = this.book(result, w.gameOver || result.victory);
     this.applySettings(this.save.settings);
-    if (!result.house) earnTransmission(this.save, result, w.gameOver || result.victory);
     const marks = this.tape.marks(result.time, w.gameOver && !result.victory);
     const left = !w.gameOver && !result.victory;
     const story = this.resultsStory(w, result.victory, left);
     if (!result.house) rememberRun(this.save, w, left);
-    if (summary.daily?.best) this.save.ghosts.daily = { date: this.dailyDate, pace: { at: this.chase!.tape.at, time: Math.round(w.time), score: w.score } };
     writeSave(this.save);
     this.link.unlocked(summary.achievements);
     this.link.runEnded();
@@ -1188,7 +1332,7 @@ export class App {
     this.input.gameActive = false;
     this.ui.tutorial(null);
     this.audio.music?.start('menu');
-    this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable());
+    this.title();
   }
 
   // ───────────────────────── co-op lobby ─────────────────────────
@@ -1353,7 +1497,7 @@ export class App {
       }
       this.renderLobby();
     }
-    else if (this.state === 'title' && this.ui.current === 'title') this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable());
+    else if (this.state === 'title' && this.ui.current === 'title') this.title();
   }
 
   /** `?coop=N`: start an N-pilot run at once (kbA, kbB, then bots). */
@@ -1448,8 +1592,9 @@ export class App {
       if (this.state === 'title' || this.state === 'results' || this.state === 'lobby') {
         this.input.consumePause();
         if (this.showing) this.stepReel(this.showing, realDt);
-        else this.stepAttract(realDt);
-        this.buildReel();
+        else if (!this.returning) this.stepAttract(realDt);
+        this.buildReel(realDt);
+        if (this.state === 'title') this.stepReturn(realDt);
         if (this.state === 'lobby' && this.lobby) {
           if (this.lobby.update(realDt) === 'start') this.launchCoop();
           else if (this.lobby.countdown >= 0) this.ui.lobbyTick();
@@ -1502,10 +1647,10 @@ export class App {
   }
 
   /** The run just flown is put together again while the results are read. */
-  private buildReel(): void {
+  private buildReel(realDt: number): void {
     const { reel } = this;
     if (!reel || reel.state !== 'building') return;
-    reel.build(REEL_SLICE);
+    reel.build(aside(realDt));
     this.ui.reelProgress(reel);
   }
 

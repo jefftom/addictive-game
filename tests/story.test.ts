@@ -109,6 +109,7 @@ const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   run_start: null,
   daily_start: null,
   coffee_start: null,
+  back: null,
   lantern_start: null,
   row_start: null,
   coop_start: null,

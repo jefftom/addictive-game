@@ -16,6 +16,8 @@ test('a debug seed repeats the warp and does not change ordinary or Daily seeds'
   await page.goto('/?autoplay&warp=120&seed=77');
   const first = await start();
   await page.reload();
+  // The reload left that run open. Booked, it would raise the rank, and the next one would start from more.
+  await page.evaluate(() => localStorage.removeItem('shardstorm.run'));
   expect(await start()).toEqual(first);
   expect(first.seed).toBe(77);
   await page.goto('/?seed=77');

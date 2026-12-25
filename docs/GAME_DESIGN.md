@@ -268,11 +268,29 @@ clip is always how it ended. A tap or → moves on, ← goes back, Esc returns t
   at the start of each moment. Checksums taken during the run prove the rebuilt one is the same; if they ever
   differ, the box disappears instead of showing something that did not happen.
 - **Anything new that changes the world between two ticks has to go into the `RunLog` as an `Act` too**, or
-  highlights stop appearing for runs that use it. `e2e/reel.spec.ts` flies such a run.
+  highlights stop appearing for runs that use it, and *Finish later* cannot bring them back. `e2e/reel.spec.ts` flies such a run.
 - **Make a video** plays the reel once more and records it (720p, upright on a phone held upright) with captions and
   sound. The browser does the recording and the file goes to the player's own share sheet or downloads. Nothing is
   uploaded.
 
+
+### Finish later
+
+A solo run does not have to be flown in one sitting. The pause menu has **Finish later**, and a run that the phone or
+the browser closes is kept too. The title screen then starts with **Carry on**, with the time, level and score it
+stopped at, and brings back the same moment: every alien, shard and shot. It comes back paused, and one of the
+crew says hello.
+
+- What is kept is the run's recording (`src/game/replay.ts`, about 15 KB for each minute), beside the save on the same device
+  (`src/meta/keep.ts`). It is copied at every pause, when the page is hidden, and at a pick if the last copy is more
+  than 15 seconds old. The title screen flies it again in the background, which takes a second or two.
+- Closed in the middle of a pick, it deals the same cards again.
+- There is one place for a run. Starting another solo run books the one that was left as it stood, with all it had
+  earned. Nothing runs out, and nobody is told to hurry back. Trials, Party Games and co-op are not kept.
+- A new version of the game may not play an old recording to the same end. The checksums notice, and the run is
+  booked as it stood.
+- Stick input is rounded to 127 steps each way before the simulation sees it, so that what is written down is exactly
+  what was flown.
 
 ### Postcards and the BIG fridge
 
@@ -493,7 +511,7 @@ This game is meant to be *compelling*, not *exploitative*:
 - No real money, no ads, no loot boxes, no energy/stamina timers.
 - No pretend people: the rivals on the Fleet Board are the game's own characters, and say so.
 - No punishment for leaving (streaks only add bonuses and never take
-  progress away).
+  progress away), not even in the middle of a run: it waits (*Finish later*).
 - An optional **break reminder** (default: every 60 minutes, non-blocking
   toast) and a **reduced flashing** accessibility setting, which also keeps
   galaxy decoration static and softens the warp punch. **Grid motion** independently

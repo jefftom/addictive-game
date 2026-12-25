@@ -20,7 +20,7 @@ export type Speaker = '@pilot' | '@ai' | '@villain' | string;
 export interface Line { speaker: Speaker; text: string }
 export interface CharacterDef { id: string; name: string; role: string; color: string; glyph: string; voice: string }
 export type BarkTrigger =
-  | 'run_start' | 'daily_start' | 'coffee_start' | 'lantern_start' | 'row_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
+  | 'run_start' | 'daily_start' | 'coffee_start' | 'back' | 'lantern_start' | 'row_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive' | 'overboard' | 'caught'
   | 'bell' | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
@@ -489,6 +489,14 @@ export const STORY: StoryScript = {
       { speaker: SCI, text: 'Daily Run parameters received. Regulation 1: do your best.' },
       { speaker: AI, text: 'Daily Run! Everyone gets the same storm. A shard experience!' },
       { speaker: V, text: 'EACH DAY YOU COME. EACH DAY YOU FALL. ONE POEM WILL DO FOR ALL.' },
+    ],
+    back: [
+      { speaker: AI, text: 'Welcome back! Nobody touched anything. Except Biscuit. 8/10.' },
+      { speaker: COM, text: "You're BACK! I held the pause button the WHOLE time!" },
+      { speaker: SCI, text: 'We held position. It was very quiet. I recommend it.' },
+      { speaker: ENG, text: 'I kept Mabel warm for you, Captain! And she kept my soup warm!' },
+      { speaker: V, text: 'AH. YOU RETURN. I WAS NOT WAITING. I WAS STANDING HERE ANYWAY.' },
+      { speaker: CAT, text: "Mrrp. (Biscuit was in the captain's seat. Biscuit is leaving. Slowly.)" },
     ],
     coffee_start: [
       { speaker: ENG, text: 'Four minutes, Captain! I have put the kettle on! Race you!' },
