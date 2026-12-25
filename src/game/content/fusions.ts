@@ -30,7 +30,7 @@ export const FUSION_COLOR = '#ffd9a0';
 
 /** What the fusions do, in numbers the text above has to match. */
 export const FUSION = {
-  carousel: { every: 3, damage: 3.5, speed: 760, out: 0.5 },
+  carousel: { every: 3, damage: 2.4, speed: 760, out: 0.5 },
   thunderhead: { bolts: 8, reach: 260, jumps: 4, damage: 1.6 },
   shoal: { turn: 8, life: 1.8, pierce: 2, reach: 360, again: 0.35 },
   delivery: { every: 3, r: 13, speed: 0.72, hole: 190, damage: 3, pull: 1.3 },

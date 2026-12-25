@@ -107,6 +107,9 @@ function firePulse(world: World, p: PlayerState, w: WeaponInstance, st: WeaponSt
   return true;
 }
 
+/** Halo Saw: half as many saws again, on a ring inside the first, going the other way round. */
+const HALO = { share: 0.5, radius: 0.52, turn: 1.4 };
+
 function updateOrbit(world: World, p: PlayerState, w: WeaponInstance, st: WeaponStats, dt: number, cdMult: number): void {
   const s = p.stats;
   const pid = p.pid;
@@ -118,13 +121,14 @@ function updateOrbit(world: World, p: PlayerState, w: WeaponInstance, st: Weapon
   const buf = world.queryBuf;
   const victims: Enemy[] = [];
   const outer = hasRefit(w, 'outerring') ? Math.ceil(count * REFIT.outer.share) : 0;
-  for (let i = 0; i < count + outer; i++) {
-    const out = i >= count;
-    const a = out ? ((i - count) / outer) * TAU - w.phase * 0.7 : w.phase + (i / count) * TAU;
-    const reach = out ? radius * REFIT.outer.radius : radius;
+  const inner = w.evolved ? Math.ceil(count * HALO.share) : 0;
+  for (let i = 0; i < count + outer + inner; i++) {
+    const out = i >= count && i < count + outer, near = i >= count + outer;
+    const a = near ? ((i - count - outer) / inner) * TAU - w.phase * HALO.turn : out ? ((i - count) / outer) * TAU - w.phase * 0.7 : w.phase + (i / count) * TAU;
+    const reach = near ? radius * HALO.radius : out ? radius * REFIT.outer.radius : radius;
     const bx = p.x + cos(a) * reach;
     const by = p.y + sin(a) * reach;
-    world.blades.push({ x: bx, y: by, r: bladeR, pid });
+    world.blades.push({ x: bx, y: by, r: bladeR, pid, near });
     const n = world.grid.query(bx, by, bladeR + 64, buf);
     for (let k = 0; k < n; k++) {
       const e = world.enemies[buf[k]!]!;

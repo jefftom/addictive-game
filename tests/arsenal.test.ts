@@ -145,6 +145,54 @@ describe('Plasma Wake', () => {
     expect(lost(e)).toBeGreaterThan(70);
     expect(lost(e)).toBeLessThan(125);
   });
+
+  it('jumps from one enemy to the next once evolved, and never gets out of hand', () => {
+    const row = (evolved: boolean): { w: World; left: () => number } => {
+      const { w, p } = arena('wake', evolved);
+      p.build.weapons[0]!.timer = 99;
+      const line = Array.from({ length: 6 }, (_, i) => dummy(w, 200 + i * 45, 0));
+      for (const e of line) e.hp = 1;
+      w.patches = [{ x: 200, y: 0, r: 20, life: 2, max: 2, tickT: 0, every: 0.3, damage: 34, evolved, owner: 0 }];
+      return { w, left: () => line.filter((e) => !e.dead).length };
+    };
+    const plain = row(false), phoenix = row(true);
+    run(plain.w, 2);
+    expect(plain.left()).toBe(5);
+    run(phoenix.w, 0.2);
+    // It takes a moment to catch, so the fire can be seen running along.
+    expect(phoenix.left()).toBe(5);
+    expect(phoenix.w.patches.filter((f) => f.pool)).toHaveLength(1);
+    run(phoenix.w, 1.8);
+    expect(phoenix.left()).toBe(0);
+    run(phoenix.w, 2);
+    expect(phoenix.w.patches).toHaveLength(0);
+
+    const crowd = arena('wake', true).w;
+    crowd.players[0]!.build.weapons[0]!.timer = 99;
+    for (let i = 0; i < 60; i++) dummy(crowd, 200 + (i % 10) * 6, (i / 10) * 6).hp = 1;
+    crowd.patches = [{ x: 230, y: 20, r: 90, life: 2, max: 2, tickT: 0, every: 0.3, damage: 34, evolved: true, owner: 0 }];
+    run(crowd, 0.2);
+    expect(crowd.patches.filter((f) => f.pool)).toHaveLength(24);
+  });
+});
+
+describe('Orbit Blades', () => {
+  it('get a second ring inside the first once evolved, turning the other way', () => {
+    const { w, p } = arena('orbit', true);
+    const at = (): { near: boolean; d: number; a: number }[] => w.blades.map((b) => ({ near: b.near, d: Math.hypot(b.x - p.x, b.y - p.y), a: Math.atan2(b.y - p.y, b.x - p.x) }));
+    w.update(DT, STILL);
+    const was = at();
+    expect([was.filter((b) => !b.near).length, was.filter((b) => b.near).length]).toEqual([8, 4]);
+    w.update(DT, STILL);
+    const now = at();
+    const turn = (i: number): number => Math.sin(now[i]!.a - was[i]!.a);
+    expect(turn(0)).toBeGreaterThan(0);
+    expect(turn(8)).toBeLessThan(0);
+    expect(now[8]!.d).toBeLessThan(now[0]!.d * 0.6);
+    const plain = arena('orbit').w;
+    plain.update(DT, STILL);
+    expect(plain.blades.some((b) => b.near)).toBe(false);
+  });
 });
 
 describe('Starfall', () => {

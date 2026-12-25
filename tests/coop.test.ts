@@ -560,6 +560,9 @@ describe('difficulty scaling', () => {
     // Overtime: hulls double every 100 s on top.
     expect(d.hpMult(700)).toBeCloseTo(base.hp(700) * 1.8 * 2, 9);
     expect(d.hpMult(900)).toBeCloseTo(base.hp(900) * 1.8 * 8, 9);
+    // From 15:00 on so do hits, every 180 s: nobody repairs that for ever.
+    expect(d.dmgMult(900)).toBeCloseTo(1 + 900 / 300 + 300 / 120, 9);
+    expect(d.dmgMult(1260)).toBeCloseTo((1 + 1260 / 300 + 660 / 120) * 4, 9);
     expect(d.bossHpMult()).toBe(1);
   });
 

@@ -63,7 +63,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   orbit: {
     id: 'orbit', name: 'Orbit Blades', evolvedName: 'Halo Saw', color: '#a6ffef', icon: '✦',
     blurb: 'Blades circle your ship, slicing anything close.',
-    evolvedBlurb: 'A roaring ring of eight saw blades.',
+    evolvedBlurb: 'Two rings of saws that turn against each other.',
     evolvesWith: 'amp', unlockRank: 0,
     // speed = angular speed (rad/s), extra = orbit radius, area = blade size multiplier
     levels: [
@@ -74,7 +74,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
       s(21, 0.4, 6, 0, 4.1, 1.4, 0, 114),
     ],
     levelText: ['+1 blade', '+4 damage, wider orbit', '+1 blade, spins faster', '+1 blade, +6 damage, wider orbit'],
-    evolved: s(42, 0.28, 8, 0, 4.8, 1.9, 0, 150),
+    evolved: s(64, 0.22, 8, 0, 5.4, 2.3, 0, 180),
   },
   nova: {
     id: 'nova', name: 'Nova', evolvedName: 'Supernova', color: '#6fd2ff', icon: '◎',
@@ -191,7 +191,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   wake: {
     id: 'wake', name: 'Plasma Wake', evolvedName: 'Phoenix Wake', color: '#7dffcf', icon: '≋',
     blurb: 'Your engines leave a burning trail. Keep moving.',
-    evolvedBlurb: 'A wide river of fire. Enemies that burn in it repair you.',
+    evolvedBlurb: 'A wide river of fire that jumps from enemy to enemy, and repairs you.',
     evolvesWith: 'nanites', unlockRank: 8,
     // cooldown = seconds between patches, area = patch radius, duration = burn time, extra = seconds between burns
     levels: [

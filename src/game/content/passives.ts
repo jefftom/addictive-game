@@ -1,5 +1,5 @@
 import { pow } from '../../core/dmath';
-import type { PassiveId, Rarity, RelicId, Stats, TuneId } from '../types';
+import type { PassiveId, Rarity, RelicId, Stats, TuneId, WeaponId } from '../types';
 
 export interface PassiveDef {
   id: PassiveId;
@@ -9,6 +9,8 @@ export interface PassiveDef {
   /** Description of one level. */
   text: string;
   apply: (s: Stats, level: number) => void;
+  /** The weapons that feel it, where it is not all of them. It is not dealt to a ship without one. */
+  helps?: readonly WeaponId[];
 }
 
 export const MAX_PASSIVE_LEVEL = 5;
@@ -58,6 +60,7 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
   velocity: {
     id: 'velocity', name: 'Velocity Coil', icon: '⇉', color: '#ffb3f0',
     text: '+15% projectile speed, +10% duration',
+    helps: ['pulse', 'disc', 'seeker', 'mines', 'lance', 'buoys', 'wake'],
     apply: (s, l) => { s.projSpeed *= 1 + 0.15 * l; s.duration *= 1 + 0.1 * l; },
   },
   dashcoil: {

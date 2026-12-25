@@ -13,6 +13,8 @@ import type { EnemyKind, RunConfig } from './types';
 import { primeUnderstudy } from './understudies';
 import type { World } from './world';
 
+/** From 15:00 on, hits double every three minutes. */
+const DEEP = { from: 900, doubles: 180 };
 /** The first rematch leaves the Overlord his evening. */
 const OVERTIME_BOSS_FIRST = 180;
 const OVERTIME_BOSS_INTERVAL = 120;
@@ -117,7 +119,9 @@ export class Director {
 
   dmgMult(t: number): number {
     t = this.age(t);
-    return (1 + (t + this.head(t)) / 300 + Math.max(0, t - VICTORY_TIME) / 120) * stormToughness(this.cfg.storm);
+    // Late in Overtime they hit harder and harder too: a ship that repairs itself fast enough would never go down.
+    const late = pow(2, Math.max(0, t - DEEP.from) / DEEP.doubles);
+    return (1 + (t + this.head(t)) / 300 + Math.max(0, t - VICTORY_TIME) / 120) * late * stormToughness(this.cfg.storm);
   }
 
   bossHpMult(): number {

@@ -15,6 +15,8 @@ const DISC_GROWTH = 1.05;
 const DISC_MAX = 2.2;
 const WISH_CHANCE = 0.05;
 const REPAIR_CHANCE = 0.12;
+/** Phoenix Wake: whoever burns up in it leaves a fire of their own, which catches after a moment, and only so many at once. */
+const EMBER = { r: 54, life: 1.8, catches: 0.25, most: 24 };
 
 // ───────────────────────────── Rebound Disc ─────────────────────────────
 
@@ -235,7 +237,12 @@ function burn(world: World, f: Patch): void {
     const [dmg, crit] = world.rollDamage(f.damage, f.owner);
     world.damageEnemy(e, dmg, crit, 0, 0, 0, false, f.owner);
     if (f.sticky) chill(e, 0.6);
-    if (f.evolved && e.dead && world.rng.chance(REPAIR_CHANCE)) world.heal(1, f.owner);
+    if (!f.evolved || !e.dead) continue;
+    if (world.rng.chance(REPAIR_CHANCE)) world.heal(1, f.owner);
+    if (world.patches.filter((q) => q.pool && q.evolved && q.owner === f.owner).length < EMBER.most) {
+      const { r, life, catches } = EMBER;
+      world.patches.push({ x: e.x, y: e.y, r: r * Math.sqrt(p.stats.area), life, max: life, tickT: catches, every: f.every, damage: f.damage, evolved: true, owner: f.owner, sticky: f.sticky, pool: true });
+    }
   }
 }
 

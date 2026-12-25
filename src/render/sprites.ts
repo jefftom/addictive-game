@@ -1,7 +1,7 @@
 import { TAU } from '../core/math';
 import type { Shape } from '../game/types';
 
-export type SpriteShape = Shape | 'player' | 'gem' | 'core' | 'heart' | 'magnet' | 'bomb' | 'cache' | 'blade' | 'mine';
+export type SpriteShape = Shape | 'player' | 'gem' | 'core' | 'heart' | 'magnet' | 'bomb' | 'cache' | 'blade' | 'saw' | 'mine';
 export type Variant = 'normal' | 'flash' | 'elite';
 
 export interface Sprite {
@@ -137,6 +137,20 @@ function tracePath(ctx: CanvasRenderingContext2D, shape: SpriteShape, r: number)
       ctx.quadraticCurveTo(0, -r * 0.5, r * 1.2, 0);
       ctx.closePath();
       break;
+    case 'saw': {
+      // Raked teeth, and a hole in the middle (drawn the other way round).
+      const teeth = 9, step = TAU / teeth;
+      ctx.beginPath();
+      for (let i = 0; i < teeth; i++) {
+        const a = i * step, b = a + step * 0.8;
+        ctx.lineTo(Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72);
+        ctx.lineTo(Math.cos(b) * r * 1.08, Math.sin(b) * r * 1.08);
+      }
+      ctx.closePath();
+      ctx.moveTo(r * 0.3, 0);
+      ctx.arc(0, 0, r * 0.3, 0, TAU, true);
+      break;
+    }
   }
 }
 

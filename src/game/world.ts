@@ -231,7 +231,8 @@ export class World {
   /** Caches opened since the last jackpot (team total). */
   dryCaches = 0;
   /** Orbit blade positions this tick (for rendering). */
-  blades: { x: number; y: number; r: number; pid: number }[] = [];
+  /** `near`: on the inner ring of a Halo Saw. */
+  blades: { x: number; y: number; r: number; pid: number; near: boolean }[] = [];
   events: GameEvent[] = [];
 
   readonly grid = new SpatialGrid(64, 2048);

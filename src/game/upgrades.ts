@@ -101,7 +101,7 @@ export function offerCandidates(world: World, cache: boolean, pid = 0): Candidat
     const lvl = build.passives[id] ?? 0;
     if (lvl > 0 && lvl < MAX_PASSIVE_LEVEL) {
       out.push({ offer: { kind: 'passive', id, isNew: false, ...raise(lvl, step, MAX_PASSIVE_LEVEL) }, weight: 9 });
-    } else if (lvl === 0 && passiveCount < MAX_PASSIVES) {
+    } else if (lvl === 0 && passiveCount < MAX_PASSIVES && (PASSIVES[id].helps?.some((w) => ownedWeapons.has(w)) ?? true)) {
       out.push({ offer: { kind: 'passive', id, isNew: true, ...raise(0, step, MAX_PASSIVE_LEVEL) }, weight: 5 });
     }
   }

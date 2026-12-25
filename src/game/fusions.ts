@@ -77,7 +77,7 @@ function spin(world: World, p: PlayerState): boolean {
   const r = statsOf(p, 'disc').area * Math.sqrt(s.area);
   let n = 0;
   for (const b of world.blades) {
-    if (b.pid !== p.pid) continue;
+    if (b.pid !== p.pid || b.near) continue;
     const d = hypot(b.x - p.x, b.y - p.y) || 1;
     n++;
     world.projectiles.push({

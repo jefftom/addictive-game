@@ -1356,7 +1356,8 @@ export class Renderer {
     this.fusions.drawOver(ctx, world, this.time, view);
     this.comets.draw(ctx, world, this.time, view);
     for (const bl of world.blades) {
-      this.drawSprite('blade', '#a6ffef', bl.r, 'normal', bl.x, bl.y, this.time * 14, k, ox, oy);
+      const saw = world.players[bl.pid]!.build.weapons.some((x) => x.id === 'orbit' && x.evolved);
+      this.drawSprite(saw ? 'saw' : 'blade', '#a6ffef', bl.r, 'normal', bl.x, bl.y, this.time * (bl.near ? -14 : 14), k, ox, oy);
     }
     world2();
     this.particles.draw(ctx, minX, minY, maxX, maxY, this.phone && !world.coop ? p : undefined);

@@ -101,6 +101,21 @@ describe('upgrade offers', () => {
     }
   });
 
+  it('does not deal a card that nothing on board would feel', () => {
+    const w = newWorld(3, 12);
+    const dealt = (): boolean => offerCandidates(w, false).some((c) => offerKey(c.offer) === 'passive:velocity');
+    w.build.weapons.length = 0;
+    w.addWeapon('nova');
+    w.addWeapon('orbit');
+    expect(dealt()).toBe(false);
+    w.addWeapon('seeker');
+    expect(dealt()).toBe(true);
+    // Whoever has it already can finish it.
+    w.build.passives.velocity = 1;
+    w.build.weapons.pop();
+    expect(dealt()).toBe(true);
+  });
+
   it('tuning cards stack without limit', () => {
     const w = newWorld(3, 1);
     const { damage, maxHp } = w.stats;

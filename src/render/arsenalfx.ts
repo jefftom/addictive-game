@@ -37,6 +37,7 @@ export class ArsenalFx {
     ctx.globalCompositeOperation = 'lighter';
     this.wake(ctx, world.patches, view, time);
     this.pools(ctx, world.patches, view, time);
+    this.pools(ctx, world.patches, view, time, true);
     for (const s of world.strikes) if (seen(view, s.x, s.y, s.r)) this.mark(ctx, s);
     for (const p of world.players) {
       if (p.build.weapons.some((w) => w.id === 'buoys' && w.evolved)) this.fences(ctx, world.sentries, p.pid, time);
@@ -148,16 +149,16 @@ export class ArsenalFx {
     ctx.lineJoin = 'miter';
   }
 
-  /** Scorched Space: what a mine leaves behind. Green like the mine, and an outline that shrinks as it burns out. */
-  private pools(ctx: CanvasRenderingContext2D, patches: readonly Patch[], view: ViewRect, time: number): void {
-    ctx.fillStyle = ctx.strokeStyle = WEAPONS.mines.color;
+  /** Scorched Space: what a mine leaves behind, green like the mine. Phoenix Wake: where somebody burnt up. An outline that shrinks as it burns out. */
+  private pools(ctx: CanvasRenderingContext2D, patches: readonly Patch[], view: ViewRect, time: number, evolved = false): void {
+    ctx.fillStyle = ctx.strokeStyle = evolved ? '#ffc46a' : WEAPONS.mines.color;
     ctx.lineWidth = 1.5;
     // One shape for the lot: ground that burns twice is not drawn twice as bright.
     const ground = new Path2D();
     const edge = new Path2D();
     let n = 0;
     for (const f of patches) {
-      if (!f.pool || !seen(view, f.x, f.y, f.r)) continue;
+      if (!f.pool || f.evolved !== evolved || !seen(view, f.x, f.y, f.r)) continue;
       n++;
       const left = clamp(f.life / f.max, 0, 1);
       const size = f.r * Math.min(1, left * 4);
@@ -183,7 +184,7 @@ export class ArsenalFx {
     ctx.globalAlpha = 0.75;
     ctx.beginPath();
     for (const f of patches) {
-      if (f.evolved !== evolved || f.pool || !seen(view, f.x, f.y, f.r)) continue;
+      if (f.evolved !== evolved || (f.pool && !evolved) || !seen(view, f.x, f.y, f.r)) continue;
       const left = clamp(f.life / f.max, 0, 1);
       for (let j = 0; j < 2; j++) {
         const seed = f.x * 12.9 + f.y * 78.2 + j * 37.7;

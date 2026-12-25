@@ -571,7 +571,7 @@ hull growth so a late ultimate clears a screen like an early one; capital ships 
 | Weapon | Behaviour | Evolution (+ passive) |
 | --- | --- | --- |
 | Pulse Blaster | bolts at nearest enemy | **Photon Storm** (+ Overclock) |
-| Orbit Blades | blades circle the ship | **Halo Saw** (+ Amplifier) |
+| Orbit Blades | blades circle the ship | **Halo Saw** (+ Amplifier): saws, and a second ring of them inside the first, turning the other way |
 | Nova | periodic expanding ring, knockback | **Supernova** (+ Power Core) |
 | Arc Lightning | chains between enemies | **Tempest Arc** (+ Targeting Matrix) |
 | Rebound Disc | flies out and back, cutting both ways | **Eternal Return** (+ Dash Coil): grows with every cut |
@@ -579,11 +579,12 @@ hull growth so a late ultimate clears a screen like an early one; capital ships 
 | Gravity Mines | dropped mines explode | **Singularity** (+ Tractor Field) — rank 4 |
 | Prism Lance | beam through the nearest enemy and all behind it | **Comet Lance** (+ Thrusters) — rank 5 |
 | Sentry Buoys | parked guns hold ground you leave | **Picket Line** (+ Hull Plating): joined by cutting beams — rank 6 |
-| Plasma Wake | burning trail behind a moving ship | **Phoenix Wake** (+ Nanites): burning kills repair you — rank 8 |
+| Plasma Wake | burning trail behind a moving ship | **Phoenix Wake** (+ Nanites): whoever dies in the fire leaves an ember, so it jumps from enemy to enemy (at most 24 at a time), and burning kills repair you — rank 8 |
 | Starfall | stars drop on enemies all around | **Wishing Stars** (+ Fortune Engine): some pay a core — rank 9 |
 
-Every passive now evolves exactly one weapon. Marks on the ground follow one rule: a
-friend's reticle is thin, cool and only ever *shrinks*; a real hazard is orange and *fills*.
+Every passive now evolves exactly one weapon. Measured one at a time in the same fight, the evolutions take between
+510 and 690 hull a second (Halo Saw and Phoenix Wake used to manage 325 and 434, so they got a second ring and fire that jumps).
+Marks on the ground follow one rule: a friend's reticle is thin, cool and only ever *shrinks*; a real hazard is orange and *fills*.
 
 ### 5.3 Passives (max level 5)
 
@@ -591,7 +592,8 @@ Power Core (+damage), Overclock (−cooldown), Amplifier (+area),
 Thrusters (+move speed), Tractor Field (+pickup radius), Hull Plating
 (+max HP, +armor), Nanites (+regen), Fortune Engine (+luck, +XP),
 Velocity Coil (+projectile speed, +duration), Dash Coil (−dash cooldown,
-+dash damage), Targeting Matrix (+crit).
++dash damage), Targeting Matrix (+crit). A card is only dealt where something on board would feel it: the Velocity Coil does nothing
+for blades, rings, chain lightning or falling stars (`helps` in `src/game/content/passives.ts`).
 
 ### 5.4 Relics (one-time, rarity-weighted; unlocked at rank 3)
 
@@ -1055,7 +1057,8 @@ take 7 points: level 0 wins 98%, 3 wins 100%, 6 wins 71%, 8 wins 60%, 10 wins 40
 Difficulty curve: the spawn budget is `1.2 + 0.03t + 0.45(t/60)²` threat points per
 second; enemy HP scales by `1 + t/75 + (t/180)^2.5`, thickens by up to 80% more between 5:30 and 10:00
 to keep up with refits, and doubles every 100 s in Overtime
-(an uncapped build once outgrew it for good, so the run never ended). Player power grows faster than
+(an uncapped build once outgrew it for good, so the run never ended). From 15:00 on, hits double every three
+minutes too: a ship that killed fast enough could repair itself for ever (one recorded run was still flying after 41 minutes). Player power grows faster than
 that early (to create the power fantasy) and slower late (to create tension
 toward 10:00).
 
