@@ -47,6 +47,7 @@ import { KEEP_FROM, type KeptRun } from '../meta/keep';
 import { BELL_RUNG, CAT_PETTED, FRIDGE_EMPTY, TROPHIES } from '../story/bridge';
 import { bellCall, bellResultHtml } from './bell';
 import { boardGoal, boardHtml, boardResultHtml, ordinal } from './board';
+import { captainsHtml } from './captains';
 import { castRole, signatureLine } from './cast';
 import { OpeningCrawl } from './crawl';
 import { $, copyText, el, esc, focusables, moveFocus, pips, portrait } from './dom';
@@ -55,7 +56,8 @@ import { dareEndHtml, dareHtml, daresHtml } from './dares';
 import { paintReel, paintReelBox, reelBoxHtml, reelHtml } from './reel';
 import { pictureOf, saveFile } from './clip';
 import { photoHtml, postcardHtml, type Postcard } from './postcard';
-import { unpackCaptain, whoWasBefore, type Captain } from '../meta/copy';
+import { cleanName, everyone, freeSeat, freshlyPassed, nameOf } from '../meta/captains';
+import { unpackCaptain, type Captain } from '../meta/copy';
 import { FRIDGE_ROOM, fridge, pin, unpin } from '../meta/fridge';
 import { fridgeHtml, pinnedHtml } from './fridge';
 import type { Moment } from '../meta/moments';
@@ -74,7 +76,7 @@ import { mateNames, mateResultHtml, matesHtml, paintMates } from './mates';
 import type { RunReview } from './runreview';
 import { LOBBY_COUNTDOWN, MIN_COOP_PILOTS, type CoopLobby, type RosterDevice } from './lobby';
 
-export type ScreenId = 'title' | 'hangar' | 'storm' | 'house' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'photo' | 'postcard' | 'party' | 'board' | 'return' | 'hud';
+export type ScreenId = 'title' | 'hangar' | 'storm' | 'house' | 'trials' | 'trialend' | 'dare' | 'workshop' | 'records' | 'settings' | 'log' | 'transmission' | 'crawl' | 'lobby' | 'levelup' | 'pause' | 'victory' | 'results' | 'reel' | 'photo' | 'postcard' | 'party' | 'board' | 'return' | 'captains' | 'hud';
 
 /** What was left open: what kind of run, when, and how it was going. */
 function keptLine({ at, daily, dare, result }: KeptRun): string {
@@ -230,10 +232,19 @@ export interface UiCallbacks {
   setPaint(ship: ShipId, paint: PaintId): void;
   settingsChanged(s: Settings): void;
   resetSave(): void;
-  /** The captain as a file, and one out of a file. */
-  captainOut(): Promise<'shared' | 'saved' | 'cancelled'>;
-  /** False when the captain who makes way cannot be kept here; `sure` goes ahead all the same. */
-  captainIn(captain: Captain, sure: boolean): boolean;
+  /** The captain in a chair as a file. */
+  captainOut(seat: number): Promise<'shared' | 'saved' | 'cancelled'>;
+  /** Somebody out of a file takes the chair: their own, if they are here already. */
+  comeAboard(captain: Captain): void;
+  newCaptain(name: string): void;
+  sitDown(seat: number): void;
+  /** A captain leaves this device, with everything they have. */
+  farewell(seat: number): void;
+  callMe(name: string): void;
+  /** A name nobody here has, other than `not`. */
+  callSign(not: string): string;
+  /** The Daily Run's date. */
+  today(): string;
   toTitle(): void;
   pause(): void;
   /** Story state in the save changed (log, intro or transmission): persist it. */
@@ -313,7 +324,7 @@ export class UI {
       const dare = decodeDare(e.clipboardData?.getData('text') ?? '');
       if (dare) this.cb.openDare(dare);
     });
-    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel', 'photo', 'postcard', 'party', 'board', 'return'];
+    const ids: ScreenId[] = ['title', 'hangar', 'storm', 'house', 'trials', 'trialend', 'dare', 'workshop', 'records', 'settings', 'log', 'transmission', 'crawl', 'lobby', 'levelup', 'pause', 'victory', 'results', 'reel', 'photo', 'postcard', 'party', 'board', 'return', 'captains'];
     for (const id of ids) {
       const s = el(`<section class="screen" id="screen-${id}" hidden></section>`);
       this.screens.set(id, s);
@@ -531,7 +542,7 @@ export class UI {
       else if (id === 'log' && this.closeLogReader()) return;
       else if (id === 'trialend') this.cb.openTrials();
       else if (id === 'board') this.cb.openParty();
-      else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log' || id === 'party') this.cb.toTitle();
+      else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log' || id === 'party' || id === 'captains') this.cb.toTitle();
       return;
     }
     if (id === 'title' && (e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) {
@@ -618,7 +629,7 @@ export class UI {
       else if (id === 'log' && this.closeLogReader()) return;
       else if (id === 'trialend') this.cb.openTrials();
       else if (id === 'board') this.cb.openParty();
-      else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log' || id === 'party') this.cb.toTitle();
+      else if (id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'dare' || id === 'workshop' || id === 'records' || id === 'log' || id === 'party' || id === 'captains') this.cb.toTitle();
     }
   }
 
@@ -747,7 +758,10 @@ export class UI {
     s.className = 'screen scrim';
     s.innerHTML = `
       <div class="title-left">
-        <h1 class="logo"><span>ALLIED BEACON FLEET</span>SHARD<br/>STORM</h1>
+        <div class="title-head">
+          <h1 class="logo"><span>ALLIED BEACON FLEET</span>SHARD<br/>STORM</h1>
+          ${save.crew.length > 0 ? `<button class="btn btn-sm who-chip" style="--cc:${PLAYER_COLORS[save.captain.seat]}" data-act="captains"><span><b><i aria-hidden="true">${PLAYER_MARKS[save.captain.seat]}</i> ${esc(nameOf(save))}</b><small>Not you?</small></span></button>` : save.stats.runs > 0 ? '<button class="btn btn-sm who-chip" data-act="captains">Captains</button>' : ''}
+        </div>
         ${kept ? '' : `<p class="tagline">One small starship against a crystal armada, led by an overlord who writes poetry. Your guns fire on their own: steer, dash, chain the combo and hold the line for 10:00.</p>`}
         ${
           kept
@@ -804,6 +818,7 @@ export class UI {
     this.bind(s, '[data-act="log"]', () => this.showLog(save));
     this.bind(s, '[data-act="transmission"]', () => this.showTransmission(save));
     this.bind(s, '[data-act="settings"]', () => this.showSettings(save, 'title'));
+    this.bind(s, '[data-act="captains"]', () => this.showCaptains(save));
     this.bind(s, '[data-act="quit"]', () => this.desktop?.quit());
     this.renderTopbar(save);
     this.show('title');
@@ -1361,8 +1376,8 @@ export class UI {
         ${save.achievements.facetius ? toggle('crown', 'The crown', 'He would like you to wear it', st.crown) : ''}
         ${
           from === 'title'
-            ? `<div class="setting" id="captain-row"></div>
-              <div class="setting"><label>Reset progress<small>Erases cores, upgrades, ranks and records</small></label><div class="confirm-row" id="reset-row"><button class="btn btn-sm btn-rose" data-act="reset">Reset…</button></div></div>`
+            ? `<div class="setting"><label>Captains<small>Somebody else's turn, or a copy of your captain to keep or to take to another device</small></label><div class="confirm-row"><button class="btn btn-sm" data-act="captains">Who's flying?</button></div></div>
+              <div class="setting"><label>Reset progress<small>Erases ${save.crew.length > 0 ? `${esc(nameOf(save))}'s ` : ''}cores, upgrades, ranks and records${save.crew.length > 0 ? '. The other captains keep theirs' : ''}</small></label><div class="confirm-row" id="reset-row"><button class="btn btn-sm btn-rose" data-act="reset">Reset…</button></div></div>`
             : ''
         }
       </div>
@@ -1393,6 +1408,7 @@ export class UI {
       void this.desktop?.setFullscreen(fs.checked).then((on) => this.fullscreenChanged(on));
     });
     this.bind(s, '[data-act="back"]', () => this.back());
+    this.bind(s, '[data-act="captains"]', () => this.showCaptains(save));
     const resetRow = s.querySelector<HTMLElement>('#reset-row');
     if (resetRow) {
       this.bind(resetRow, '[data-act="reset"]', () => {
@@ -1402,59 +1418,78 @@ export class UI {
         resetRow.querySelector<HTMLElement>('[data-act="cancel"]')?.focus();
       });
     }
-    if (from === 'title') this.captainRow(save);
     this.show('settings');
     this.focusFirst('settings');
-  }
-
-  private copyButton(row: HTMLElement): void {
-    this.bind(row, '[data-act="copy"]', (b) => {
-      void this.cb.captainOut().then((how) => { if (how !== 'cancelled') b.textContent = 'Copy saved'; });
-    });
-  }
-
-  /** Settings: a copy of the captain to keep, and the way in for one from another device. */
-  private captainRow(save: SaveData, guest: Captain | null = null, full = false): void {
-    const row = $(this.screen('settings'), '#captain-row');
-    const who = ({ rank, stats }: SaveData): string => `rank ${rank}, ${stats.runs} ${stats.runs === 1 ? 'run' : 'runs'}, best ${formatNumber(stats.bestScore)}`;
-    if (guest) {
-      row.innerHTML = full
-        ? `<label>There is no room here to keep both<small>Making way: ${who(save)}. Without a copy, that captain is gone for good</small></label>
-          <div class="confirm-row"><button class="btn btn-sm" data-act="copy">Save a copy</button><button class="btn btn-sm btn-rose" data-act="hand-over">Hand over</button><button class="btn btn-sm" data-act="stay">Stay</button></div>`
-        : `<label>Hand over the chair?<small>Coming aboard: ${who(guest.save)}<br />Making way: ${who(save)}. You can swap back here</small></label>
-          <div class="confirm-row"><button class="btn btn-sm btn-gold" data-act="hand-over">Hand over</button><button class="btn btn-sm" data-act="stay">Stay</button></div>`;
-      this.copyButton(row);
-      this.bind(row, '[data-act="hand-over"]', () => {
-        if (!this.cb.captainIn(guest, full)) this.captainRow(save, guest, true);
-      });
-      this.bind(row, '[data-act="stay"]', () => {
-        this.captainRow(save);
-        $(row, '[data-act="bring"]').focus();
-      });
-      $(row, '[data-act="stay"]').focus();
-      return;
-    }
-    const before = whoWasBefore();
-    row.innerHTML = `<label>Your captain<small>${this.desktop ? 'Everything you have earned' : 'Everything you have earned is kept in this browser and nowhere else'}. Save a copy to be safe, or to take to another device</small></label>
-      <div class="confirm-row"><button class="btn btn-sm" data-act="copy">Save a copy</button><button class="btn btn-sm" data-act="bring">Bring one in</button>${before ? '<button class="btn btn-sm" data-act="before">Swap back</button>' : ''}<input type="file" accept=".txt,.json,text/plain" hidden /></div>`;
-    const file = $(row, 'input') as HTMLInputElement;
-    this.copyButton(row);
-    this.bind(row, '[data-act="bring"]', () => file.click());
-    if (before) this.bind(row, '[data-act="before"]', () => this.captainRow(save, before));
-    file.addEventListener('change', () => {
-      void file.files?.[0]?.text().then((text) => {
-        const guest = unpackCaptain(text);
-        file.value = '';
-        if (typeof guest !== 'string') this.captainRow(save, guest);
-        else this.toast(guest === 'newer' ? 'That captain flew a newer version of the game.' : 'There is no captain in that file, or it was damaged on the way.', '✕');
-      });
-    });
   }
 
   /** The window went in or out of fullscreen (Settings toggle, F11, Alt+Enter): keep the toggle in step. */
   fullscreenChanged(on: boolean): void {
     const fs = this.screen('settings').querySelector<HTMLInputElement>('#set-fullscreen');
     if (fs && !fs.disabled) fs.checked = on;
+  }
+
+  // ───────────────────────── Captains ─────────────────────────
+
+  /** Everybody who shares this device. `ask`: a question that is open, and `focus` what has the focus once it is drawn. */
+  showCaptains(save: SaveData, ask: { bye?: number; guest?: Captain } = {}, focus = '[data-act="sit"], .newcomer [type="submit"]'): void {
+    const s = this.screen('captains');
+    // Somebody who is about to be one of several needs a name, and can still change it.
+    if (!save.captain.name) this.cb.callMe(this.cb.callSign(''));
+    s.className = 'screen scrim-heavy';
+    s.innerHTML = captainsHtml({ save, today: this.cb.today(), browser: !this.desktop, ...ask }, this.cb.callSign(save.captain.name));
+    for (const c of everyone(save)) $(s, `[data-art="${c.captain.seat}"]`).appendChild(this.shipArt(c.ship, paintOf(c.ship, wornPaint(c, c.ship)).color));
+
+    this.bind(s, '[data-act="back"]', () => this.cb.toTitle());
+    this.bind(s, '[data-act="sit"]', (b) => this.cb.sitDown(Number(b.dataset.seat)));
+    this.bind(s, '[data-act="bye"]', (b) => this.showCaptains(save, { bye: Number(b.dataset.seat) }, '[data-act="stay"]'));
+    this.bind(s, '[data-act="stay"], [data-act="keep"]', () => this.showCaptains(save));
+    this.bind(s, '[data-act="farewell"]', (b) => {
+      this.cb.farewell(Number(b.dataset.seat));
+      this.showCaptains(save);
+    });
+    this.bind(s, '[data-act="copy"]', (b) => {
+      void this.cb.captainOut(Number(b.dataset.seat)).then((how) => { if (how !== 'cancelled') b.textContent = 'Copy saved'; });
+    });
+
+    const mine = s.querySelector<HTMLInputElement>('.selected .name-box input');
+    if (mine) {
+      const rename = (): void => {
+        this.cb.callMe(mine.value);
+        $(s, '.selected [data-name]').textContent = nameOf(save);
+      };
+      mine.addEventListener('input', rename);
+      this.bind(s, '.selected [data-act="dice"]', () => {
+        mine.value = this.cb.callSign(mine.value);
+        rename();
+      });
+    }
+    const form = s.querySelector<HTMLFormElement>('.newcomer');
+    if (form) {
+      const box = $(form, 'input') as HTMLInputElement;
+      this.bind(form, '[data-act="dice"]', () => { box.value = this.cb.callSign(box.value); });
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.cb.newCaptain(cleanName(box.value) || this.cb.callSign(''));
+      });
+    }
+
+    const file = $(s, 'input[type="file"]') as HTMLInputElement;
+    this.bind(s, '[data-act="bring"]', () => file.click());
+    if (ask.guest) this.bind(s, '[data-act="take"]', () => this.cb.comeAboard(ask.guest!));
+    file.addEventListener('change', () => {
+      void file.files?.[0]?.text().then((text) => {
+        const guest = unpackCaptain(text);
+        file.value = '';
+        if (guest === 'newer') this.toast('That captain flew a newer version of the game.', '✕');
+        else if (guest === 'none') this.toast('There is no captain in that file, or it was damaged on the way.', '✕');
+        else if (everyone(save).some((c) => c.captain.id === guest.save.captain.id)) this.showCaptains(save, { guest }, '[data-act="keep"]');
+        else if (freeSeat(save) === null) this.toast('All four chairs are taken. Somebody has to say goodbye first.', '✕');
+        else this.cb.comeAboard(guest);
+      });
+    });
+    this.renderTopbar(save);
+    this.show('captains');
+    this.focusFirst('captains', focus);
   }
 
   // ───────────────────────── Level-up ─────────────────────────
@@ -1877,10 +1912,13 @@ export class UI {
     this.coopMenus = coop;
     const killedBoss = r.bossesKilled.map((k) => ENEMIES[k].name).join(', ');
     const head = r.victory ? (coop ? 'Squad victory' : 'Victory') : story.retreat ? 'Retreated' : coop ? 'Squad down' : 'Ship lost';
+    // The best of the captains on this device who were passed for the first time.
+    const past = house || coop ? undefined : freshlyPassed(save, r.score, sum.prevBest.score).at(-1);
     const stamps = [
       sum.row?.best && sum.row.before ? (r.victory ? 'NEW BEST TIME' : 'FURTHEST YET') : '',
       sum.newBest.score && !sum.row ? (coop ? 'NEW SQUAD BEST' : 'NEW BEST SCORE') : '',
       sum.daily?.best && r.daily ? 'DAILY BEST' : '',
+      past ? `AHEAD OF ${esc(past.short)}` : '',
       sum.newBest.time && !sum.newBest.score ? (coop ? 'LONGEST RUN · ANY MODE' : 'LONGEST RUN') : '',
     ].filter(Boolean);
     const goal = nextWorkshopGoal(save);
@@ -1940,6 +1978,7 @@ export class UI {
         ${coop ? '<button class="btn" data-act="lobby">Back to the lobby</button>' : ''}
         ${row ? (coop ? '' : '<button class="btn" data-act="trials">Back to the Trials</button>') : house && !short ? '<button class="btn" data-act="house">Change the rules</button>' : !coop ? '<button class="btn" data-act="change-ship">Change ship · Normal run</button>' : ''}
         <button class="btn btn-gold" data-act="workshop"><span>Workshop</span><span class="meta">${affordable > 0 ? `<span class="badge">${affordable} READY</span>` : goal ? `${formatNumber(goal.missing)} ◈ to go` : ''}</span></button>
+        ${!coop && save.crew.length > 0 ? `<button class="btn" data-act="captains">Who's next?</button>` : ''}
         <button class="btn" data-act="menu">Return to title</button>
       </div>
       ${rowResult(sum)}
@@ -1948,12 +1987,12 @@ export class UI {
       ${reelBoxHtml(card?.moments ?? [])}
       ${sum.mates.some((m) => m.first) ? mateResultHtml(sum.mates, save) : ''}
       ${unlocks ? `<div class="res-news">${unlocks}</div>` : ''}
-      ${coop || house ? '' : boardResultHtml(sum.board, false)}
+      ${coop || house ? '' : boardResultHtml(sum.board, false, save, sum.prevBest.score)}
       ${sum.mates.some((m) => m.first) ? '' : mateResultHtml(sum.mates, save)}
       ${!coop && !r.daily && save.transmission?.unlocked ? '<div class="panel signal-invite"><span>A transmission is available. Decode it now or come back from the title screen.</span><button class="btn" data-act="transmission">Transmission · Optional</button></div>' : ''}
       ${story.taunt ? `<div class="res-taunt" style="--cc:${story.taunt.speaker.color}">${portrait(story.taunt.speaker, 'md')}<div><div class="res-taunt-name">${esc(story.taunt.speaker.name)}</div><q>${esc(story.taunt.text)}</q></div></div>` : ''}
       ${!story.taunt && story.quip ? `<div class="res-quip" style="--cc:${story.quip.speaker.color}">${portrait(story.quip.speaker, 'sm')}<div><span class="res-quip-name">${esc(story.quip.speaker.name)}</span><q>${esc(story.quip.text)}</q></div></div>` : ''}
-      ${coop ? this.coopTable(r) + (house ? '' : boardResultHtml(sum.board, true)) : ''}
+      ${coop ? this.coopTable(r) + (house ? '' : boardResultHtml(sum.board, true, save)) : ''}
       <div class="results-grid">
         <div class="panel">
           <div class="kpis">
@@ -2035,6 +2074,7 @@ export class UI {
     this.bind(s, '[data-act="dare"]', (b) => {
       if (card?.dare) void this.sendDare(card.dare, b);
     });
+    this.bind(s, '[data-act="captains"]', () => this.showCaptains(save));
     this.bind(s, '[data-act="menu"]', () => this.cb.toTitle());
     this.bind(s, '[data-log]', (b) => this.showLog(save, { entry: b.dataset.log }));
     this.renderTopbar(save);

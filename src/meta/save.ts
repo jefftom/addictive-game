@@ -9,6 +9,7 @@ import type { Assist, EnemyKind, ShipId, TrialId, UltId } from '../game/types';
 import { platform } from '../platform/platform';
 import { normalizeBell, type BellState } from './bell';
 import { normalizeBoard, normalizePace, type BoardState, type PaceLine } from './board';
+import { normalizeCaptain, normalizeCrew, type CaptainState } from './captains';
 import { normalizeDares, type DareRecord } from './darecode';
 import { normalizeGhosts, type GhostState } from './ghosts';
 import { normalizeHouse, type HouseState } from './house';
@@ -265,6 +266,9 @@ export interface SaveData {
   paws: string[];
   /** The best attempt at each trial and at today's Daily, to race against. */
   ghosts: GhostState;
+  /** Who this is, and the others who share the device (./captains). Nobody in there has a crew of their own. */
+  captain: CaptainState;
+  crew: SaveData[];
 }
 
 export const SAVE_KEY = 'shardstorm.save';
@@ -348,6 +352,8 @@ export function defaultSave(): SaveData {
     party: defaultParty(),
     paws: [],
     ghosts: { trials: {}, daily: null, met: { ship: false, gap: false } },
+    captain: { id: '', name: '', seat: 0, saw: {} },
+    crew: [],
   };
 }
 
@@ -455,6 +461,8 @@ export function migrate(raw: unknown): SaveData {
   out.house = normalizeHouse(r.house);
   out.party = normalizeParty(r.party);
   out.ghosts = normalizeGhosts(r.ghosts);
+  out.captain = normalizeCaptain(r.captain);
+  out.crew = normalizeCrew(r.crew, out.captain.seat, migrate);
   out.paws = Array.isArray(r.paws) ? [...new Set(r.paws.filter((p): p is string => typeof p === 'string' && p.length < 24))].slice(0, 32) : [];
   // The old Nightmare switch became a rung of the ladder.
   delete (out.settings as unknown as Record<string, unknown>)['hardMode'];

@@ -114,7 +114,7 @@ describe('flying a dare', () => {
   });
 
   it('puts the dare on the HUD in place of the Fleet Board and says when it is passed', () => {
-    const c = new Chase(DARE.line, [dareRival(DARE)]);
+    const c = new Chase(DARE.line, [dareRival(DARE)], 'THEM');
     expect(c.frame(200, 2000, 1)).toBeNull();
     expect(c.hud).toMatchObject({ next: { short: 'THE DARE', score: 123_456 }, against: 'THEM' });
     expect(c.hud.lead).toBeLessThan(0);

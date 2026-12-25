@@ -8,6 +8,7 @@ import { MomentTape } from './moments';
 import { PawTracker } from './paws';
 import type { RunResult } from './result';
 import { RunTape } from './runcard';
+import { seatKey } from './seat';
 
 /**
  * A solo run that was left before it was over, because its captain chose "Finish later" or the phone closed the
@@ -45,18 +46,18 @@ const store = (): SaveStorage => platform().storage;
 export function keepRun(run: KeptRun, at: SaveStorage = store()): boolean {
   const text = JSON.stringify(run), whole = text.length <= HEAVIEST;
   // One too long to be flown again still counts, and as it stands now rather than at the last copy that fitted.
-  at.setItem(KEEP_KEY, whole ? text : JSON.stringify({ ...run, log: '', over: true } satisfies KeptRun));
-  if (at.kept?.(KEEP_KEY) ?? true) return whole;
+  at.setItem(seatKey(KEEP_KEY), whole ? text : JSON.stringify({ ...run, log: '', over: true } satisfies KeptRun));
+  if (at.kept?.(seatKey(KEEP_KEY)) ?? true) return whole;
   // One that would be gone after a restart is no use, and may be in the way of the save.
-  at.removeItem(KEEP_KEY);
+  at.removeItem(seatKey(KEEP_KEY));
   return false;
 }
 
-export const dropRun = (at: SaveStorage = store()): void => at.removeItem(KEEP_KEY);
+export const dropRun = (at: SaveStorage = store()): void => at.removeItem(seatKey(KEEP_KEY));
 
 export function keptRun(at: SaveStorage = store()): KeptRun | null {
   try {
-    const run = JSON.parse(at.getItem(KEEP_KEY) ?? 'null') as KeptRun | null;
+    const run = JSON.parse(at.getItem(seatKey(KEEP_KEY)) ?? 'null') as KeptRun | null;
     return run && typeof run.log === 'string' && run.at.time > 0 && Array.isArray(run.result.bossesKilled) && run.ending ? run : null;
   } catch {
     return null;

@@ -3,7 +3,7 @@ import { INPUT_SLOTS, deviceLabels, isPadSlot, padIndex, type InputSlot, type Me
 import { Haptics } from './core/haptics';
 import { Input } from './core/input';
 import { onDash, seatAt } from './core/table';
-import { clamp, formatTime } from './core/math';
+import { clamp, formatNumber, formatTime } from './core/math';
 import { Rng, dateKey, randomSeed } from './core/rng';
 import { Between } from './game/between';
 import { botInput, botPick, botResolvePending } from './game/bot';
@@ -35,6 +35,7 @@ import { fittedUlt, paintOf, wornPaint } from './meta/mastery';
 import { TRAILS } from './meta/rank';
 import { LESSON, Lessons } from './meta/lessons';
 import { Chase, RIVALS, type PaceLine } from './meta/board';
+import { cleanName, everyone, freeName, freeSeat, isMate, ladder, nameOf, newId, overtakenBy, swapChairs } from './meta/captains';
 import { applyHouse, houseBest, isBreak, surprise, tidyRules, toggleRule } from './meta/house';
 import { isRow, rowClock } from './meta/row';
 import { applyDare, dareConfig, dareFrom, dareLink, dareRival, dareText, keepDare } from './meta/dare';
@@ -44,8 +45,9 @@ import { GhostRace, GhostTape, dailyPace, ghostFlies, trialGhost } from './meta/
 import { PAW, PAWS, PawTracker, findPaw, pawsFound, type PawId } from './meta/paws';
 import { PLAYER_COLORS } from './game/content/coop';
 import { Reel, ReelPlayer } from './meta/reel';
-import { forgetBefore, packCaptain, setAside, type Captain } from './meta/copy';
+import { packCaptain, type Captain } from './meta/copy';
 import { clearFridge, fillFridge, fridge } from './meta/fridge';
+import { atSeat, takeSeat } from './meta/seat';
 import { Comeback, KEEP_EVERY, KEEP_FROM, dropRun, keepRun, keptRun } from './meta/keep';
 import { pictureOrder, postcardLines } from './meta/postcard';
 import { SquadTape, squadAwards } from './meta/awards';
@@ -59,6 +61,7 @@ import { PlatformLink, type PresenceSnapshot } from './platform/link';
 import { platform as currentPlatform, type Platform } from './platform/platform';
 import type { GalaxyEvent } from './render/galaxy';
 import { Renderer } from './render/renderer';
+import { passedMate } from './story/crewmates';
 import { StoryDirector, bossIdFromName, pickBossVictoryTaunt, pickGameOverQuip, sectorInfo } from './story/director';
 import { checkLogbook, markIntroSeen, recordQuip } from './story/logbook';
 import { endingOf, headToHead, markTold, recall, rememberRun } from './story/memory';
@@ -222,6 +225,8 @@ export class App {
       return won + lost === 0 ? 'FIRST MEETING' : `HEAD TO HEAD ${won} : ${lost}`;
     };
     this.save = loadSave();
+    takeSeat(this.save.captain.seat);
+    this.save.captain.id ||= newId(this.metaRng);
     if (this.save.missions.length < 3) refillMissions(this.save, this.metaRng);
     if (!isShipUnlocked(this.save, this.save.ship)) this.save.ship = 'spark';
     this.applySettings(this.save.settings);
@@ -361,19 +366,39 @@ export class App {
         writeSave(this.save);
       },
       resetSave: () => {
+        // The others on this device keep theirs, and this captain keeps the name on the chair.
+        const { captain, crew } = this.save;
         clearSave();
         clearFridge();
         dropRun();
-        forgetBefore();
         this.back = null;
-        this.save = defaultSave();
+        this.save = { ...defaultSave(), captain, crew };
         refillMissions(this.save, this.metaRng);
         writeSave(this.save);
         this.applySettings(this.save.settings);
         this.toTitle();
       },
-      captainOut: () => saveFile(new Blob([packCaptain({ save: this.save, cards: fridge() })], { type: 'text/plain' }), `shardstorm-captain-rank-${this.save.rank}`),
-      captainIn: (captain, sure) => this.changeCaptain(captain, sure),
+      captainOut: (seat) => {
+        const save = everyone(this.save).find((c) => c.captain.seat === seat)!;
+        return saveFile(new Blob([packCaptain({ save, cards: atSeat(seat, () => fridge()) })], { type: 'text/plain' }), `shardstorm-captain-rank-${save.rank}`);
+      },
+      today: () => dailyInfo().date,
+      comeAboard: (captain) => this.comeAboard(captain),
+      newCaptain: (name) => this.newCaptain(name),
+      sitDown: (seat) => this.sitDown(seat),
+      farewell: (seat) => {
+        this.save.crew = this.save.crew.filter((c) => c.captain.seat !== seat);
+        atSeat(seat, () => {
+          clearFridge();
+          dropRun();
+        });
+        writeSave(this.save);
+      },
+      callMe: (name) => {
+        this.save.captain.name = cleanName(name);
+        writeSave(this.save);
+      },
+      callSign: (not) => freeName(this.save, this.metaRng, not),
       toTitle: () => this.toTitle(),
       finishLater: () => this.finishLater(),
       carryOn: (go) => this.carryOn(go),
@@ -436,16 +461,19 @@ export class App {
     if (this.debug.party) this.startNight([{ device: 'kbA', ship: this.save.ship }], true, false, [this.debug.party]);
     else if (this.debug.coop >= 2) this.startDebugCoop(this.debug.coop);
     else if (this.debug.trial) this.startRun(false, undefined, this.debug.trial);
-    // First launch: the opening briefing plays over the attract mode (replayable from the Ship's Log).
-    else if (!this.save.story?.introSeen && !this.debug.autoplay && this.debug.warp === 0) {
-      this.ui.showCrawl(() => {
-        markIntroSeen(this.save);
-        writeSave(this.save);
-        if (this.state !== 'title') return;
-        this.title();
-        this.linkedDare();
-      });
-    } else this.linkedDare();
+    else this.briefing(() => this.linkedDare());
+  }
+
+  /** A captain's first launch: the opening briefing plays over the attract mode (replayable from the Ship's Log). */
+  private briefing(then: () => void): void {
+    if (this.save.story?.introSeen || this.debug.autoplay || this.debug.warp > 0) return then();
+    this.ui.showCrawl(() => {
+      markIntroSeen(this.save);
+      writeSave(this.save);
+      if (this.state !== 'title') return;
+      this.title();
+      then();
+    });
   }
 
   start(): void {
@@ -737,9 +765,9 @@ export class App {
 
   private newChase(house: readonly RuleId[], daily: string | null, dare: Dare | null, pilots: number): Chase | null {
     if (house.length > 0) return null;
-    if (dare) return new Chase(dare.line, [dareRival(dare)]);
+    if (dare) return new Chase(dare.line, [dareRival(dare)], 'THEM');
     // The Daily's best was flown under other rules than the best run on file, so it races its own.
-    return new Chase(daily ? (this.save.settings.ghost ? dailyPace(this.save, daily) : null) : this.save.pace[String(pilots)] ?? null);
+    return new Chase(daily ? (this.save.settings.ghost ? dailyPace(this.save, daily) : null) : this.save.pace[String(pilots)] ?? null, pilots === 1 ? ladder(this.save, daily) : RIVALS);
   }
 
   // ───────────────────────── a run left open ─────────────────────────
@@ -765,27 +793,62 @@ export class App {
     this.ui.showTitle(this.save, dailyInfo(), this.isTouch(), this.coopAvailable(), run);
   }
 
-  /**
-   * Somebody else takes the chair, out of a file or back from before. Whoever sat in it is set aside; when
-   * there is no room for them, nothing happens and this is false, unless the player is `sure`.
-   */
-  private changeCaptain({ save, cards }: Captain, sure: boolean): boolean {
-    this.bookKept();
-    if (!setAside({ save: this.save, cards: fridge() })) {
-      if (!sure) return false;
-      forgetBefore();
-    }
-    // How loud and how bright it is belongs to the device; what they wear comes along.
-    save.settings = { ...this.save.settings, trail: save.settings.trail, crown: save.settings.crown, assist: save.settings.assist };
-    this.save = save;
-    refillMissions(this.save, this.metaRng);
-    fillFridge(cards);
-    writeSave(this.save);
-    this.applySettings(this.save.settings);
+  /** Everything from here on is `who`'s. */
+  private takeOver(who: SaveData): void {
+    takeSeat(who.captain.seat);
+    this.save = who;
+    this.back = null;
+    refillMissions(who, this.metaRng);
+    writeSave(who);
+    this.applySettings(who.settings);
     this.toTitle();
+  }
+
+  /** Another captain on this device takes the chair, and hears who has been at their score. */
+  private sitDown(seat: number): void {
+    const who = this.save.crew.find((c) => c.captain.seat === seat);
+    if (!who) return;
+    this.takeOver(swapChairs(this.save, who));
+    const [first, ...more] = overtakenBy(who).reverse();
     this.audio.fanfare();
-    this.ui.toast(`Welcome aboard, captain. Rank ${save.rank}, ${save.stats.runs} ${save.stats.runs === 1 ? 'run' : 'runs'}`, '★', true);
-    return true;
+    if (first) this.ui.toast(`${first.name}${more.length > 1 ? ` and ${more.length} others` : more[0] ? ` and ${more[0].name}` : ''} went past your best: ${formatNumber(first.score)}. Your move`, '▲');
+    else this.ui.toast(`Welcome back, ${nameOf(who)}`, '★', true);
+    this.briefing(() => {});
+  }
+
+  private newCaptain(name: string): void {
+    const seat = freeSeat(this.save);
+    if (seat === null) return;
+    const who = defaultSave();
+    who.captain = { id: newId(this.metaRng), name: cleanName(name), seat, saw: {} };
+    // How loud and how bright it is they will hardly want to set again.
+    who.settings = { ...this.save.settings, trail: who.settings.trail, crown: who.settings.crown, assist: who.settings.assist };
+    this.takeOver(swapChairs(this.save, who));
+    this.audio.fanfare();
+    this.ui.toast(`Welcome aboard, ${nameOf(who)}`, '★', true);
+    this.briefing(() => {});
+  }
+
+  /** Somebody out of a file: a copy of a captain who is here already takes the place of what they had, anybody else gets a chair of their own. */
+  private comeAboard({ save: who, cards }: Captain): void {
+    const here = everyone(this.save).find((c) => c.captain.id === who.captain.id), seat = here?.captain.seat ?? freeSeat(this.save);
+    if (seat === null) return;
+    who.captain.seat = seat;
+    who.captain.id ||= newId(this.metaRng);
+    // How loud and how bright it is belongs to the device; what they wear comes along.
+    who.settings = { ...this.save.settings, trail: who.settings.trail, crown: who.settings.crown, assist: who.settings.assist };
+    const room = atSeat(seat, () => {
+      dropRun();
+      return fillFridge(cards);
+    });
+    if (here === this.save) who.crew = this.save.crew;
+    else {
+      this.save.crew = this.save.crew.filter((c) => c !== here);
+      swapChairs(this.save, who);
+    }
+    this.takeOver(who);
+    this.audio.fanfare();
+    this.ui.toast(room ? `Welcome aboard, ${nameOf(who)}` : `Welcome aboard, ${nameOf(who)}. There was no room for the postcards`, '★', true);
   }
 
   /** Copies the run being flown to the device. False when it is not one to keep, or there is no room for it. */
@@ -1350,6 +1413,14 @@ export class App {
       this.audio.overtake(true);
       this.renderer.dareBeaten();
       this.story.signal({ kind: 'rival', speaker: 'hotwire', text: 'Dare BEATEN! Now make it embarrassing! For THEM!' });
+      return;
+    }
+    if (isMate(rival)) {
+      const first = (this.dailyRun ? this.save.daily.best[this.dailyDate] ?? 0 : this.save.stats.bestScore) <= rival.score;
+      this.audio.overtake(first);
+      if (!first) return;
+      this.renderer.overtake(rival, null);
+      this.story.signal({ kind: 'rival', ...passedMate(this.storyRng, rival.name) });
       return;
     }
     const i = RIVALS.indexOf(rival);

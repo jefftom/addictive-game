@@ -12,6 +12,7 @@ import { checkAchievements, type AchievementDef } from './achievements';
 import { BELL_CORES, applyBell, type BellNews } from './bell';
 import { trophyNews, type TrophyNews } from './bridge';
 import { applyBoard, boardClose, type BoardResult } from './board';
+import { mateClose } from './captains';
 import { recordDaily, dailyBonus } from './daily';
 import { applyGuide, type GuideEntry } from './guide';
 import { applyMates, type MateGain } from './mates';
@@ -294,6 +295,9 @@ export function nearMiss(save: SaveData, r: RunResult, prevBest: { score: number
   if (!r.victory && r.time >= VICTORY_TIME - 45 && r.time < VICTORY_TIME) {
     return `${Math.ceil(VICTORY_TIME - r.time)} seconds from ten minutes.`;
   }
+  // Nobody is closer at hand than whoever sits in the same chair.
+  const mate = isCoopResult(r) ? null : mateClose(save, r.score);
+  if (mate) return mate;
   if (prevBest.score > 0 && r.score < prevBest.score && r.score >= prevBest.score * 0.7) {
     const whose = isCoopResult(r) ? `your squad's best ${pilotCount(r)}-pilot score` : 'your best score';
     return `Only ${formatNumber(prevBest.score - r.score)} short of ${whose}.`;

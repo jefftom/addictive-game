@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forgetBefore, packCaptain, setAside, unpackCaptain, whoWasBefore, type Captain } from '../src/meta/copy';
+import { packCaptain, unpackCaptain, type Captain } from '../src/meta/copy';
 import { fillFridge, fridge } from '../src/meta/fridge';
 import { defaultSave, type SaveData } from '../src/meta/save';
 import { memoryStorage, safeStorage } from '../src/platform/storage';
@@ -58,32 +58,26 @@ describe('a captain in a file', () => {
     expect(out.save.missions).toEqual([]);
   });
 
-  it('keeps the captain who made way, until progress is reset', () => {
-    const at = memoryStorage();
-    expect(whoWasBefore(at)).toBeNull();
-    expect(setAside(captain(), at)).toBe(true);
-    expect(whoWasBefore(at)).toMatchObject({ save: { rank: 12 }, cards: [CARD] });
-    forgetBefore(at);
-    expect(whoWasBefore(at)).toBeNull();
-  });
-
-  it('leaves the postcards out before it gives up, and then changes nothing', () => {
-    let room = Infinity;
-    const inner = memoryStorage();
-    const at = safeStorage({ ...inner, setItem: (k, v) => { if (v.length > room) throw new Error('full'); inner.setItem(k, v); } });
-    const heavy = { ...CARD, img: `${CARD.img}${'A'.repeat(90_000)}` };
-    room = 60_000;
-    expect(setAside({ ...captain(), cards: [heavy] }, at)).toBe(true);
-    expect(whoWasBefore(at)).toMatchObject({ save: { rank: 12 }, cards: [] });
-    room = 0;
-    expect(setAside(captain({ rank: 30 }), at)).toBe(false);
-    expect(whoWasBefore(at)!.save.rank).toBe(12);
+  it('leaves the others on the device where they are', () => {
+    const { save, cards } = captain();
+    save.captain = { id: 'abc', name: 'Waffle', seat: 2, saw: { def: 5 } };
+    save.crew = [defaultSave()];
+    const out = unpackCaptain(packCaptain({ save, cards })) as Captain;
+    expect(out.save.crew).toEqual([]);
+    expect(out.save.captain).toEqual({ id: 'abc', name: 'Waffle', seat: 2, saw: {} });
   });
 
   it('hangs up their postcards, as many as there are magnets, and nothing that is not one', () => {
     const at = memoryStorage();
-    fillFridge([CARD, { img: 'https://example.com/a.jpg', text: '' }, ...Array.from({ length: 20 }, () => CARD)], at);
+    expect(fillFridge([CARD, { img: 'https://example.com/a.jpg', text: '' }, ...Array.from({ length: 20 }, () => CARD)], at)).toBe(true);
     expect(fridge(at)).toHaveLength(12);
     expect(fridge(at).every((c) => c.img === CARD.img)).toBe(true);
+  });
+
+  it('leaves the postcards out when the device has no room for them', () => {
+    const inner = memoryStorage();
+    const at = safeStorage({ ...inner, setItem: (k, v) => { if (v.length > 60_000) throw new Error('full'); inner.setItem(k, v); } });
+    expect(fillFridge([{ ...CARD, img: `${CARD.img}${'A'.repeat(90_000)}` }], at)).toBe(false);
+    expect(fridge(at)).toEqual([]);
   });
 });

@@ -325,20 +325,39 @@ crew says hello.
   and never drops a card itself: when it is full, the player picks which one comes down. The pictures stay on the device, next to the save
   and not in it (`meta/fridge.ts`), so they do not travel with a cloud save. Resetting progress clears them.
 
-### Your captain in a file
+### Who's flying? Several captains on one device
 
-Progress lives on one device, and clearing a browser's data would take months of it away. **Settings → Your captain** saves a copy
-of everything, the fridge included, as a small text file, and brings one in on another device (`src/meta/copy.ts`,
-`e2e/copy.spec.ts`). There is no account and nothing is uploaded.
+The strongest reason for one more run is somebody you know who did a little better. Up to four captains share a device
+(`src/meta/captains.ts`, `src/meta/seat.ts`, `src/ui/captains.ts`, `e2e/captains.spec.ts`). **Captains** on the title screen, and *Who's next?* on
+the results screen once there are several, open the four chairs: one tap changes places, and somebody new types a name or
+rolls the dice for a call-sign, so a gamepad is enough.
 
-- **Nobody is lost by accident.** Bringing one in shows both captains (rank, runs, best) before anything happens. Whoever makes way is
-  set aside on the device and comes back with *Swap back*, as often as wanted. Where there is no room to keep both, the game says
-  so first and offers to save a copy. A run left open with *Finish later* is booked to its own captain.
+- **Everything is their own:** rank, cores, ships, missions, story, postcards, the run they left open, and their settings from the
+  moment they sit down. A newcomer starts with the volume and the picture of whoever sat there, and gets the opening briefing.
+- **The others are on the Fleet Board**, between the crew, with their name and colour. They are overtaken live in a run ("PASSED PICKLE"),
+  a crew member has something nice to say about it (`src/story/crewmates.ts`), and the results say who is ahead of whom. In the Daily
+  Run, it is today's scores that count. Only solo runs are compared: a squad's score belongs to everybody who flew it. The others take
+  no place and no cores from the crew's ladder, so playing alone misses nothing.
+- **Whoever sits down again hears it** when somebody went past their best in the meantime, once, with the score to beat. Never a reproach.
+- **They are real people**, the ones in this room. Nothing is sent anywhere, and nobody is made up to fill a chair.
+
+The others live inside the save (`crew`), so a cloud save brings the whole household along. Postcards and open runs lie beside it, under
+the number of the chair (`seatKey`); the first chair's are where they always were. All the fridges together take at most three
+million characters, so that pictures never crowd out the save. *Reset progress* starts over whoever is flying and leaves the others alone.
+
+### A captain in a file
+
+Progress lives on one device, and clearing a browser's data would take months of it away. The captains' screen saves a copy of
+anybody there, the fridge included, as a small text file, and brings one in on another device (`src/meta/copy.ts`). There is no
+account and nothing is uploaded.
+
+- **Nobody is lost by accident.** Whoever comes in takes a free chair of their own. Only a copy of somebody who is here already can take
+  their place, and the game shows both (rank, runs, best) and asks first. Saying goodbye to a captain offers to save a copy.
 - **What travels:** everything earned, the postcards, the trail, the crown and the Helping hand. Volume, graphics, shaking and
-  flashing stay with the device.
+  flashing stay with the device, and so does everybody else on it.
 - **Files come from anywhere.** A damaged or foreign file is refused, as is one from a newer version of the game. Text loses anything
   that could be markup, and numbers that are not numbers go back to what a new captain has. It is not protected against
-  somebody who wants to cheat: nothing here is compared with other people.
+  somebody who wants to cheat: the only people it could fool are in the same room.
 
 ### The ship's bell
 
@@ -544,7 +563,7 @@ everybody gets a star now and then. Against one rival who is half asleep a capta
 | --- | --- | --- |
 | **Short sessions + instant restart** | < 1 s from results to new run | Lowers the cost of "just one more" |
 | **Variable rewards** | card offers, relic rarity, caches, elite drops | Unpredictable rewards are more compelling than fixed ones |
-| **Near-miss framing** | one line under the score, the closest true thing: "The Hydra had 8% of its hull left", "30 seconds from ten minutes", "312 short of your best", "One upgrade short of a fusion: Thunderhead", "11 points short of beating Biscuit on the Fleet Board", a mission at 271/300. Never a reproach | A near miss motivates a retry more than a clear loss does |
+| **Near-miss framing** | one line under the score, the closest true thing: "The Hydra had 8% of its hull left", "30 seconds from ten minutes", "312 short of your best", "One upgrade short of a fusion: Thunderhead", "201 points short of beating Pickle" for another captain on the device, "11 points short of beating Biscuit on the Fleet Board", a mission at 271/300. Never a reproach | A near miss motivates a retry more than a clear loss does |
 | **Unfinished business** | the ship's bell: the captain who beat you has it, and is at their gate next time | A goal with a face pulls harder than a number, and an open loop is easy to come back to |
 | **Goal gradient** | XP bar, rank bar, the next rival on the Fleet Board, "need 12 more cores" for the next upgrade | Effort speeds up as a goal gets closer |
 | **Nested progress** | combo → level → boss → mission → rank → ship | There's always a goal seconds, minutes and runs away |
@@ -561,7 +580,8 @@ everybody gets a star now and then. Against one rival who is half asleep a capta
 This game is meant to be *compelling*, not *exploitative*:
 
 - No real money, no ads, no loot boxes, no energy/stamina timers.
-- No pretend people: the rivals on the Fleet Board are the game's own characters, and say so.
+- No pretend people: the rivals on the Fleet Board are the game's own characters, and say so, or captains who play on the same
+  device.
 - No punishment for leaving (streaks only add bonuses and never take
   progress away), not even in the middle of a run: it waits (*Finish later*).
 - An optional **break reminder** (default: every 60 minutes, non-blocking
@@ -1036,17 +1056,17 @@ is only written down once it is found.
 
 ## 6. Balance targets
 
-Bots at skill 0.6 with a rank 1 save, 48 runs per squad on seeds 1000 to 1047, measured on 2026-12-24 with everything
-in this document on board. A run is stopped at 660 s, so more than half of the runs ending there reads as "the ceiling".
+Bots at skill 0.6 with a rank 1 save, on seeds from 1000 up. One and two pilots were measured on 2026-12-25 with everything
+in this document on board, three and four on 2026-12-24, before the card changes and the parades. A run is stopped at 660 s, so more than half of the runs ending there reads as "the ceiling".
 
 | Squad | Median survival (s) | Warden killed | Reached 10:00 | Level at 1:00 | Warden fight (s) | Downs / revives |
 |---|---|---|---|---|---|---|
-| 1P | 660 (the ceiling) | 47/48 (97.9%) | 30/48 (62.5%) | 6 | not measured | 0 / 0 |
-| 2P | 594 | 46/48 (95.8%) | 24/48 (50.0%) | 6 | 54.8 | 2 / 1 |
+| 1P | 660 (the ceiling) | 118/120 (98.3%) | 93/120 (77.5%) | 7 | not measured | 0 / 0 |
+| 2P | 660 (the ceiling) | 60/60 (100%) | 41/60 (68.3%) | 7 | 58.6 | 2 / 1 |
 | 3P | 598 | 47/48 (97.9%) | 24/48 (50.0%) | 6 | 62.0 | 4.5 / 3 |
 | 4P | 660 (the ceiling) | 47/48 (97.9%) | 27/48 (56.3%) | 7 | 65.4 | 6.5 / 5 |
 
-Without Engine overboard a lone bot reaches 10:00 in 21 of 48 of these runs (43.8%) and kills the Warden in 43. Read the solo row
+Before the card changes and the parades a lone bot reached 10:00 in 62.5% of 48 runs, and in 43.8% without Engine overboard. Read the solo row
 as an upper bound: bots at this skill hardly ever miss the engine, people will. Squads do without it, because they revive
 each other. All four rows are far above the first targets (Warden 40 to 75%): the first captain is now a
 door and not a wall, and the difficulty that stays lives in the Storm Levels. The original table and its acceptance
@@ -1086,6 +1106,13 @@ take 7 points: level 0 wins 98%, 3 wins 100%, 6 wins 71%, 8 wins 60%, 10 wins 40
 - **The Hydra was one too.** 26 of 54 bot newcomers who met it were lost within 40 s, 20 of them rammed. Setting
   its aim just before each charge took new pilots from 30% to 43% reaching 10:00 (120 runs) and the median run from
   6:29 to 9:26, with upgraded saves unmoved (85% to 87%). A cliff in the survival times is worth a look at what kills.
+- **How a first run really ends.** The bots above react at once. With human reflexes (they see everything 0.2 to 0.4 s late
+  and change their mind five times a second or less) a first run ends at a median of 5:01 to 5:28 for a novice, about 6:10 for a
+  casual player and 7:25 to 8:02 for a practised one: past the first captain, short of the light, and most often at a
+  captain, who then keeps the bell. Between one in sixty and one in six reach 10:00.
+- **Not every lump is a bug.** A third of those pilots who meet the Hydra in good health are gone within 25 s. Opening with its
+  spiral and ramming a third softer looked like the cure over 60 storms (8 of 19 down to 5) and did nothing over the next 180
+  (20 of 68 against 18), so the Hydra stayed as it was.
 - **Bots are too good at a chase.** The first draft of Engine overboard (470 units, 4.5 s) was caught by every bot
   with half the time left, and took clumsy ones from 37% to 83% reaching 10:00. They now react late, dash late and
   wobble by skill, and the throw is longer and the clock shorter: four in five defeats are caught, typically with half

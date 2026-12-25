@@ -12,6 +12,8 @@ export interface Rival {
   /** For the HUD. */
   short: string;
   score: number;
+  /** Only for those who have no place in the cast. */
+  color?: string;
   /** What they say about their score, and what they say once you have beaten it. */
   boast: string;
   passed: string;
@@ -42,7 +44,7 @@ const COLORS = new Map(STORY.characters.map((c) => [c.id, c.color]));
 const NAMES = new Map(STORY.characters.map((c) => [c.id, c.name]));
 /** A friend's dare has no place in the cast, so it gets a colour nobody on the board wears. */
 export const DARE_COLOR = '#ff6fd8';
-export const rivalColor = (r: Rival): string => COLORS.get(r.id) ?? DARE_COLOR;
+export const rivalColor = (r: Rival): string => r.color ?? COLORS.get(r.id) ?? DARE_COLOR;
 
 export interface BoardState {
   /** Best score in any mode but the Trials: solo, Daily or a squad's. */
@@ -172,9 +174,9 @@ export class Chase {
   private count = 0;
   private leadT = 0;
 
-  /** `line` is the run to race, if there is one, and `ladder` who there is to overtake. */
-  constructor(private readonly line: PaceLine | null, private readonly ladder: readonly Rival[] = RIVALS) {
-    this.hud = { next: ladder[0]!, k: 0, lead: null, against: ladder === RIVALS ? 'BEST' : 'THEM', passed: null, passedT: 0 };
+  /** `line` is the run to race, if there is one, and `ladder` who there is to overtake, lowest first. */
+  constructor(private readonly line: PaceLine | null, private readonly ladder: readonly Rival[] = RIVALS, against: ChaseHud['against'] = 'BEST') {
+    this.hud = { next: ladder[0]!, k: 0, lead: null, against, passed: null, passedT: 0 };
   }
 
   /** Returns the highest rival overtaken this frame, if any. */

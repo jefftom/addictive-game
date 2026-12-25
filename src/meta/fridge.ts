@@ -1,5 +1,6 @@
 import { platform } from '../platform/platform';
 import type { SaveStorage } from '../platform/storage';
+import { atSeat, seatKey } from './seat';
 
 /**
  * The BIG fridge: postcards the player wants to look at again. They stay on
@@ -11,6 +12,8 @@ export const FRIDGE_KEY = 'shardstorm.fridge';
 export const FRIDGE_ROOM = 12;
 /** Characters a picture may take, so that a full fridge never crowds out the save. */
 const HEAVIEST = 200_000;
+/** And what all the fridges on a device may take together, for the same reason. */
+const ALL_DOORS = 3_000_000;
 const JPEG = 'data:image/jpeg;base64,';
 
 export interface Pinned {
@@ -28,34 +31,43 @@ const fine = (c: unknown): c is Pinned => {
 /** The cards on the door, the latest first. */
 export function fridge(at: SaveStorage = store()): Pinned[] {
   try {
-    const all: unknown = JSON.parse(at.getItem(FRIDGE_KEY) ?? '[]');
+    const all: unknown = JSON.parse(at.getItem(seatKey(FRIDGE_KEY)) ?? '[]');
     return Array.isArray(all) ? all.filter(fine).slice(0, FRIDGE_ROOM).map(({ img, text }) => ({ img, text: text.slice(0, 300) })) : [];
   } catch {
     return [];
   }
 }
 
-const hang = (cards: readonly Pinned[], at: SaveStorage): void => at.setItem(FRIDGE_KEY, JSON.stringify(cards));
+/** Everybody's pictures, and then some more characters, still leave room for the save. */
+const fits = (more: number, at: SaveStorage): boolean =>
+  [0, 1, 2, 3].reduce((sum, n) => sum + atSeat(n, () => at.getItem(seatKey(FRIDGE_KEY))?.length ?? 0), more) <= ALL_DOORS;
+
+const hang = (cards: readonly Pinned[], at: SaveStorage): void => at.setItem(seatKey(FRIDGE_KEY), JSON.stringify(cards));
 
 /** False when there is no magnet left, the picture is not one, or the device has no room for it. */
 export function pin(card: Pinned, at: SaveStorage = store()): boolean {
   const cards = fridge(at);
-  if (cards.length >= FRIDGE_ROOM || !fine(card)) return false;
+  if (cards.length >= FRIDGE_ROOM || !fine(card) || !fits(card.img.length, at)) return false;
   hang([card, ...cards], at);
-  if (at.kept?.(FRIDGE_KEY) ?? true) return true;
+  if (at.kept?.(seatKey(FRIDGE_KEY)) ?? true) return true;
   // A card that would be gone after a restart is not on the fridge.
   hang(cards, at);
   return false;
 }
 
-/** Puts a whole door up, of a captain who came from somewhere else. */
-export function fillFridge(cards: readonly Pinned[], at: SaveStorage = store()): void {
-  hang(cards.filter(fine).slice(0, FRIDGE_ROOM), at);
-  if (!(at.kept?.(FRIDGE_KEY) ?? true)) clearFridge(at);
+/** Puts a whole door up, of a captain who came from somewhere else. False when the device has no room for it, and it stays empty. */
+export function fillFridge(cards: readonly Pinned[], at: SaveStorage = store()): boolean {
+  hang([], at);
+  const door = cards.filter(fine).slice(0, FRIDGE_ROOM);
+  if (!fits(JSON.stringify(door).length, at)) return false;
+  hang(door, at);
+  if (at.kept?.(seatKey(FRIDGE_KEY)) ?? true) return true;
+  clearFridge(at);
+  return false;
 }
 
 export function unpin(i: number, at: SaveStorage = store()): void {
   hang(fridge(at).filter((_, n) => n !== i), at);
 }
 
-export const clearFridge = (at: SaveStorage = store()): void => at.removeItem(FRIDGE_KEY);
+export const clearFridge = (at: SaveStorage = store()): void => at.removeItem(seatKey(FRIDGE_KEY));

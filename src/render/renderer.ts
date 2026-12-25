@@ -318,8 +318,9 @@ export class Renderer {
   get viewZoom(): number { return this.camZoom; }
 
   /** A place on the Fleet Board taken for the first time. */
-  overtake(rival: Rival, place: number): void {
-    this.callouts.addLater(`PASSED ${rival.short}`, rivalColor(rival), 0.75, `Fleet Board: place ${place}`, 1.5);
+  /** `place`: null for another captain on this device, who has none. */
+  overtake(rival: Rival, place: number | null): void {
+    this.callouts.addLater(`PASSED ${rival.short}`, rivalColor(rival), 0.75, place === null ? 'Wait until they see the Fleet Board' : `Fleet Board: place ${place}`, 1.5);
   }
 
   dareBeaten(): void {

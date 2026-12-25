@@ -147,11 +147,11 @@ describe('board markup', () => {
 
   it('shows who is next and who was beaten after a run', () => {
     const save = defaultSave();
-    const html = boardResultHtml(applyBoard(save, 20_000), false);
+    const html = boardResultHtml(applyBoard(save, 20_000), false, save);
     expect(html).toContain('12,001 to go');
     expect(html).toContain('Beaten!');
-    expect(boardResultHtml(applyBoard(save, 20_000), false)).not.toContain('Beaten!');
-    expect(boardResultHtml(applyBoard(save, 10), true)).toContain('Your squad, this run');
+    expect(boardResultHtml(applyBoard(save, 20_000), false, save)).not.toContain('Beaten!');
+    expect(boardResultHtml(applyBoard(save, 10), true, save)).toContain('Your squad, this run');
   });
 
   it('spells places', () => {

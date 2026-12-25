@@ -1,11 +1,9 @@
-import { platform } from '../platform/platform';
-import type { SaveStorage } from '../platform/storage';
 import type { Pinned } from './fridge';
 import { SAVE_VERSION, defaultSave, migrate, type SaveData } from './save';
 
 /**
  * A captain in a file: everything they have ever earned, to keep somewhere safe or to take to another device.
- * The game sends it nowhere. Whoever brings one in gets the captain who was there before back on request.
+ * The game sends it nowhere.
  */
 export interface Captain {
   save: SaveData;
@@ -13,12 +11,8 @@ export interface Captain {
   cards: Pinned[];
 }
 
-/** The captain who made way for the one that was brought in. */
-const BEFORE_KEY = 'shardstorm.before';
 /** Characters. A fridge full of pictures is by far the most of it. */
 const HEAVIEST = 6_000_000;
-
-const store = (): SaveStorage => platform().storage;
 
 function checksum(text: string): number {
   let sum = 0x811c9dc5;
@@ -27,7 +21,8 @@ function checksum(text: string): number {
 }
 
 export function packCaptain({ save, cards }: Captain): string {
-  const captain = JSON.stringify({ save, cards });
+  // Whoever shares the device with them stays there.
+  const captain = JSON.stringify({ save: { ...save, crew: [], captain: { ...save.captain, saw: {} } }, cards });
   return JSON.stringify({ game: 'shardstorm', sum: checksum(captain), captain });
 }
 
@@ -71,22 +66,3 @@ export function unpackCaptain(text: string): Captain | 'newer' | 'none' {
     return 'none';
   }
 }
-
-/** False when there is no room for them on this device, not even without their postcards. Then nothing has changed. */
-export function setAside(captain: Captain, at: SaveStorage = store()): boolean {
-  const last = at.getItem(BEFORE_KEY);
-  for (const cards of [captain.cards, []]) {
-    at.setItem(BEFORE_KEY, packCaptain({ ...captain, cards }));
-    if (at.kept?.(BEFORE_KEY) ?? true) return true;
-  }
-  if (last === null) at.removeItem(BEFORE_KEY);
-  else at.setItem(BEFORE_KEY, last);
-  return false;
-}
-
-export function whoWasBefore(at: SaveStorage = store()): Captain | null {
-  const before = unpackCaptain(at.getItem(BEFORE_KEY) ?? '');
-  return typeof before === 'string' ? null : before;
-}
-
-export const forgetBefore = (at: SaveStorage = store()): void => at.removeItem(BEFORE_KEY);

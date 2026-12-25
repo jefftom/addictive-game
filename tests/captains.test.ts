@@ -1,147 +1,179 @@
 import { describe, expect, it } from 'vitest';
-import { hypot } from '../src/core/dmath';
-import { GATE, INHALE, TRIPLE, gateBars } from '../src/game/captains';
-import { makeRunConfig } from '../src/game/runconfig';
-import type { ControlInput, Enemy, EnemyKind, GameEvent } from '../src/game/types';
-import { World } from '../src/game/world';
+import { Rng } from '../src/core/rng';
+import { Chase, RIVALS, applyBoard } from '../src/meta/board';
+import { CALL_SIGNS, NAME_MAX, cleanName, everyone, freeName, freeSeat, isMate, ladder, mateClose, mates, nameOf, overtakenBy, swapChairs } from '../src/meta/captains';
+import { FRIDGE_ROOM, fridge, pin } from '../src/meta/fridge';
+import { defaultSave, migrate, type SaveData } from '../src/meta/save';
+import { atSeat, seatKey, takeSeat } from '../src/meta/seat';
+import { memoryStorage } from '../src/platform/storage';
+import { PASSED_MATE, passedMate } from '../src/story/crewmates';
+import { characterById } from '../src/story/director';
+import { boardGoal, boardHtml, boardResultHtml } from '../src/ui/board';
 
-const DT = 1 / 60;
-const still: ControlInput = { mx: 0, my: 0, dash: false };
-
-function duel(kind: EnemyKind, share: number, x = 240): { w: World; e: Enemy } {
-  const w = new World(makeRunConfig({ seed: 4 }));
-  const p = w.players[0]!;
-  p.build.weapons = [];
-  p.stats.maxHp = p.hp = 5000;
-  const e = w.spawnEnemy(kind, x, 0)!;
-  e.spawnT = 0;
-  e.hp = e.maxHp * share;
-  // As in a real fight, where the timer only starts to run at half hull.
-  if (kind === 'warden') e.stateT = GATE.first;
-  if (kind === 'voidheart') e.stateT = INHALE.first;
-  return { w, e };
+function somebody(name: string, seat: number, best = 0): SaveData {
+  const save = defaultSave();
+  save.captain = { id: name.toLowerCase(), name, seat, saw: {} };
+  save.board.best = save.stats.bestScore = best;
+  return save;
 }
 
-function run(w: World, seconds: number, each: (w: World) => ControlInput = () => still): GameEvent[] {
-  const out: GameEvent[] = [];
-  for (let i = 0; i < Math.round(seconds * 60); i++) {
-    // Nothing but the captain: no wave, no drones.
-    for (const o of w.enemies) if (!o.boss) o.dead = true;
-    w.update(DT, each(w));
-    out.push(...w.events);
-    w.events.length = 0;
-  }
-  return out;
+function household(mine: number, ...others: number[]): SaveData {
+  const save = somebody('Waffle', 0, mine);
+  save.crew = others.map((best, i) => somebody(['Pickle', 'Moose', 'Nova'][i]!, i + 1, best));
+  return save;
 }
 
-describe('captains, second half', () => {
-  it('keep their tricks back while more than half the hull is left', () => {
-    for (const kind of ['warden', 'voidheart'] as const) {
-      const { w, e } = duel(kind, 0.9);
-      let used = false;
-      run(w, 12, () => ((used ||= e.state > 0 && gateBars(e).length > 0), still));
-      expect(used, kind).toBe(false);
-      expect(w.hazards, kind).toHaveLength(0);
-    }
-    const { w, e } = duel('hydra', 0.9);
-    expect(charges(w, e, 9)).toBe(1);
+describe('captains who share a device', () => {
+  it('come out of the save as they went in, everybody in a chair of their own', () => {
+    const save = household(5000, 7000, 9000);
+    save.crew[0]!.cores = 123;
+    const out = migrate(JSON.parse(JSON.stringify(save)));
+    expect(out.crew.map((c) => [nameOf(c), c.captain.seat, c.stats.bestScore])).toEqual([['Pickle', 1, 7000], ['Moose', 2, 9000]]);
+    expect(out.crew[0]!.cores).toBe(123);
+    // Four in one chair, one of whom brought friends: nobody is lost and nobody shares.
+    const crowd = { ...save, crew: [1, 2, 3].map(() => ({ ...somebody('Echo', 0), crew: [somebody('Nobody', 1)] })) };
+    const seated = migrate(JSON.parse(JSON.stringify(crowd)));
+    expect(everyone(seated).map((c) => c.captain.seat)).toEqual([0, 1, 2, 3]);
+    expect(seated.crew.every((c) => c.crew.length === 0)).toBe(true);
+    expect(migrate({ ...JSON.parse(JSON.stringify(save)), crew: 'everybody', captain: 7 }).crew).toEqual([]);
   });
 
-  it('the Warden shuts the gate twice, the second time across the gaps, and stands still for it', () => {
-    const { w, e } = duel('warden', 0.4);
-    run(w, GATE.first + 0.1);
-    expect(e.state).toBe(1);
-    const at = [e.x, e.y], first = e.aimX;
-    expect(gateBars(e)).toHaveLength(GATE.arms);
-    expect(gateBars(e).every((b) => !b.live)).toBe(true);
-    run(w, GATE.warn);
-    expect(gateBars(e).every((b) => b.live)).toBe(true);
-    run(w, GATE.shut + 0.1);
-    expect(e.state).toBe(1);
-    expect(e.aimX - first).toBeCloseTo(Math.PI / GATE.arms);
-    expect([e.x, e.y]).toEqual(at);
-    run(w, GATE.again + GATE.shut);
-    expect(e.state).toBe(0);
+  it('swap chairs without anybody getting lost', () => {
+    const save = household(5000, 7000, 9000);
+    const moose = save.crew[1]!;
+    const now = swapChairs(save, moose);
+    expect(now).toBe(moose);
+    expect(everyone(now).map(nameOf)).toEqual(['Waffle', 'Pickle', 'Moose']);
+    expect(save.crew).toEqual([]);
+    expect(freeSeat(now)).toBe(3);
+    expect(() => JSON.stringify(now)).not.toThrow();
   });
 
-  it('a bar catches a pilot who stands still and misses one who steps between them', () => {
-    const hit = (dy: number): boolean => {
-      const { w, e } = duel('warden', 0.4);
-      run(w, GATE.first + 0.1);
-      w.players[0]!.y += dy;
-      e.fireT = 99;
-      w.bullets.length = 0;
-      return run(w, GATE.warn + GATE.shut - 0.1).some((ev) => ev.t === 'hurt');
-    };
-    expect(hit(0)).toBe(true);
-    expect(hit(70)).toBe(false);
+  it('hear who went past them while they were away, once', () => {
+    let save = household(5000, 7000, 3000);
+    save = swapChairs(save, save.crew[1]!);
+    save.stats.bestScore = 6000;
+    const back = swapChairs(save, save.crew.find((c) => nameOf(c) === 'Waffle')!);
+    // Pickle was ahead already.
+    expect(overtakenBy(back).map((m) => m.name)).toEqual(['Moose']);
+    const other = swapChairs(back, back.crew.find((c) => nameOf(c) === 'Pickle')!);
+    expect(overtakenBy(swapChairs(other, back))).toEqual([]);
   });
 
-  it('the Hydra sets its aim a moment before every charge, so one step sideways is enough even up close', () => {
-    for (const share of [0.9, 0.4]) {
-      const hit = (dodge: boolean): boolean => {
-        const { w, e } = duel('hydra', share, 170);
-        let locked = false, hurt = false;
-        // Until the first charge is over; the pilot sits still until the lane turns white.
-        for (let i = 0; i < 180 && !(locked && e.state !== 1 && e.state !== 2); i++) {
-          locked ||= e.state === 1 && e.stateT <= TRIPLE.lock;
-          for (const ev of run(w, DT, () => ({ mx: 0, my: dodge && locked ? 1 : 0, dash: false }))) hurt ||= ev.t === 'hurt';
-        }
-        expect(locked).toBe(true);
-        return hurt;
-      };
-      expect(hit(false), `standing still, ${share}`).toBe(true);
-      expect(hit(true), `one step, ${share}`).toBe(false);
-    }
+  it('keep postcards and the run left open apart, and the first chair where they always were', () => {
+    const at = memoryStorage();
+    const card = { img: 'data:image/jpeg;base64,/9j/AAAA', text: 'hello' };
+    expect(seatKey('x')).toBe('x');
+    pin(card, at);
+    atSeat(2, () => {
+      expect(fridge(at)).toEqual([]);
+      pin({ ...card, text: 'mine' }, at);
+    });
+    expect(fridge(at).map((c) => c.text)).toEqual(['hello']);
+    takeSeat(2);
+    expect(fridge(at).map((c) => c.text)).toEqual(['mine']);
+    takeSeat(0);
+    expect(() => atSeat(1, () => { throw new Error('oops'); })).toThrow();
+    expect(seatKey('x')).toBe('x');
   });
 
-  it('the Hydra charges three times in a row, then stops to spray', () => {
-    const { w, e } = duel('hydra', 0.4);
-    expect(charges(w, e, 5.5)).toBe(TRIPLE.charges);
+  it('never fill the device with postcards until there is no room for the save', () => {
+    const at = memoryStorage();
+    const card = { img: `data:image/jpeg;base64,${'A'.repeat(190_000)}`, text: '' };
+    const hung = [0, 1, 2, 3].map((n) => atSeat(n, () => Array.from({ length: FRIDGE_ROOM }, () => pin(card, at)).filter(Boolean).length));
+    expect(hung[0]).toBe(FRIDGE_ROOM);
+    expect(hung.reduce((a, b) => a + b)).toBe(15);
   });
 
-  it('the Void Heart pulls pilots in, but never faster than they fly, and a dash is free of it', () => {
-    const drift = (input: ControlInput, dash = false): number => {
-      const { w, e } = duel('voidheart', 0.4, 300);
-      const p = w.players[0]!;
-      run(w, INHALE.first + 0.05);
-      expect(e.state).toBe(1);
-      const from = hypot(e.x - p.x, e.y - p.y);
-      if (dash) p.dashT = 0.1;
-      const x = p.x;
-      run(w, dash ? DT : 1, () => input);
-      return dash ? p.x - x : hypot(e.x - p.x, e.y - p.y) - from;
-    };
-    expect(drift(still)).toBeLessThan(-40);
-    expect(drift({ mx: -1, my: 0, dash: false })).toBeGreaterThan(80);
-  });
-
-  it('its breath ends in one blast inside the circle, and none outside', () => {
-    const hurt = (x: number): boolean => {
-      const { w, e } = duel('voidheart', 0.4, x);
-      run(w, INHALE.first + 0.05);
-      w.bullets.length = 0;
-      const p = w.players[0]!;
-      const px = p.x, py = p.y;
-      let blast = false;
-      for (const ev of run(w, INHALE.time + 0.05, () => ((p.x = px), (p.y = py), (w.bullets.length = 0), still))) if (ev.t === 'hurt') blast = true;
-      expect(e.state).toBe(0);
-      return blast;
-    };
-    expect(hurt(180)).toBe(true);
-    expect(hurt(330)).toBe(false);
+  it('have names that are short, clean and their own', () => {
+    expect(cleanName('  Ada   L. ')).toBe('Ada L.');
+    expect(cleanName('<b>"Zoë"</b>')).toBe('bZoë/b');
+    expect(cleanName('🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊')).toBe('🦊'.repeat(NAME_MAX));
+    expect(cleanName(7)).toBe('');
+    const save = household(0, 0, 0, 0), rng = new Rng(4);
+    for (let i = 0; i < 60; i++) expect(['Waffle', 'Pickle', 'Moose', 'Nova', 'Turbo']).not.toContain(freeName(save, rng, 'Turbo'));
+    expect(CALL_SIGNS.every((n) => cleanName(n) === n)).toBe(true);
   });
 });
 
-/** Charges made before the first spray. */
-function charges(w: World, e: Enemy, seconds: number): number {
-  let n = 0, was = e.state, sprayed = false;
-  run(w, seconds, () => {
-    sprayed ||= e.state === 3;
-    if (!sprayed && e.state === 2 && was !== 2) n++;
-    was = e.state;
-    return still;
+describe("the others' best scores", () => {
+  it('stand between the crew, and are overtaken in a run like anybody else', () => {
+    const save = household(1000, 7000, 0);
+    const all = ladder(save);
+    expect(all).toHaveLength(RIVALS.length + 1);
+    expect(all.map((r) => r.score)).toEqual(all.map((r) => r.score).sort((a, b) => a - b));
+    const c = new Chase(null, all);
+    const passed: string[] = [];
+    for (let s = 0; s <= 8000; s += 100) {
+      const r = c.frame(s / 100, s, 0.1);
+      if (r) passed.push(r.short);
+    }
+    expect(passed).toEqual(all.filter((r) => r.score < 8000).map((r) => r.short));
+    expect(passed).toContain('PICKLE');
+    expect(new Chase(null).hud.against).toBe('BEST');
   });
-  expect(sprayed).toBe(true);
-  return n;
-}
+
+  it("race today's Daily against today's Dailies", () => {
+    const save = household(1000, 7000, 5000);
+    save.crew[1]!.daily.best['2026-12-25'] = 4000;
+    expect(mates(save, '2026-12-25').map((m) => [m.name, m.score])).toEqual([['Moose', 4000]]);
+    expect(ladder(save, '2026-12-25').filter(isMate)).toHaveLength(1);
+  });
+
+  it('take no place and no cores from the crew', () => {
+    const alone = somebody('Waffle', 0), shared = household(0, 7000, 9000);
+    expect({ ...applyBoard(shared, 20_000) }).toEqual({ ...applyBoard(alone, 20_000) });
+    expect(shared.board).toEqual(alone.board);
+    expect(shared.cores).toBe(alone.cores);
+  });
+
+  it('are a reason to go again when they were close', () => {
+    const save = household(1000, 7000);
+    expect(mateClose(save, 6800)).toBe('201 points short of beating Pickle.');
+    expect(mateClose(save, 7000)).toBe('1 point short of beating Pickle.');
+    expect(mateClose(save, 3000)).toBeNull();
+    save.stats.bestScore = 8000;
+    expect(mateClose(save, 6800)).toBeNull();
+  });
+
+  it('hang on the Fleet Board with a name that cannot be markup', () => {
+    const save = household(8000, 7000, 90_000);
+    save.crew[0]!.captain.name = '<i>';
+    const html = boardHtml(save);
+    expect(html.match(/class="board-row/g)).toHaveLength(RIVALS.length + 3);
+    expect(html).not.toContain('<i>');
+    expect(html).toContain('<b>Waffle</b>');
+    expect(html.indexOf('<b>Moose</b>')).toBeLessThan(html.indexOf('<b>Waffle</b>'));
+    expect(html.indexOf('<b>Waffle</b>')).toBeLessThan(html.indexOf('&lt;i&gt;'));
+    const mate = household(5000, 5100);
+    expect(boardGoal(mate)).toContain('101 more beats Pickle');
+  });
+
+  it('are news on the results screen only on the run that beat them', () => {
+    const save = household(1000, 7000, 90_000);
+    const first = boardResultHtml(applyBoard(save, 8000), false, save, 1000);
+    expect(first).toContain('<b>Pickle</b>');
+    expect(first).toMatch(/mate beaten.*Beaten!/);
+    expect(first).toContain('82,001 to go');
+    const again = boardResultHtml(applyBoard(save, 8000), false, save, 8000);
+    expect(again).not.toContain('Pickle');
+    // Moose is in the squad, for all the board knows.
+    expect(boardResultHtml(applyBoard(save, 8000), true, save)).not.toMatch(/Pickle|Moose/);
+  });
+});
+
+describe('what the crew says about it', () => {
+  it('fits on the comms panel with the longest name there is, in the voice it is said in', () => {
+    for (const { speaker, text } of PASSED_MATE) {
+      expect(characterById(speaker), speaker).toBeTruthy();
+      expect(text.replaceAll('{who}', 'M'.repeat(NAME_MAX)).length, text).toBeLessThanOrEqual(72);
+      expect(text).toContain('{who}');
+    }
+    const said = Array.from({ length: 200 }, (_, i) => passedMate(new Rng(i + 1), 'Pickle'));
+    expect(new Set(said.map((l) => l.speaker)).size).toBe(PASSED_MATE.length);
+    for (const { speaker, text } of said) {
+      if (speaker === 'facetius') expect(text).toBe(text.toUpperCase());
+      if (speaker === 'nocturne') expect(text).toBe(text.toLowerCase());
+    }
+  });
+});
