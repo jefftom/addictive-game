@@ -5,6 +5,7 @@ import { Input } from './core/input';
 import { onDash, seatAt } from './core/table';
 import { clamp, formatTime } from './core/math';
 import { Rng, dateKey, randomSeed } from './core/rng';
+import { Between } from './game/between';
 import { botInput, botPick, botResolvePending } from './game/bot';
 import { MAX_PLAYERS } from './game/content/coop';
 import { VICTORY_TIME } from './game/content/enemies';
@@ -73,6 +74,8 @@ import { UI, pilotLabel, type DesktopUi, type LobbyMouseAction, type ResultsStor
 
 export const DT = 1 / 60;
 const MAX_STEPS = 5;
+/** On a screen exactly as fast as the simulation: how much of a tick is left over after each picture (the more, the fresher it is), and how fast it settles there. */
+const FRESH = { left: 0.85, settle: 0.01, near: 0.001 } as const;
 /** Milliseconds a frame can spare for putting a run together again while a menu is read: more where frames are long anyway. */
 const aside = (realDt: number): number => clamp(realDt * 350, 6, 20);
 /** Seconds a bot pilot "thinks" on a co-op level-up before picking. */
@@ -100,6 +103,7 @@ export class App {
   private metaRng = new Rng(randomSeed());
   private last = 0;
   private acc = 0;
+  private readonly between = new Between();
   private dyingT = 0;
   private offers: Offer[] = [];
   /** The pick on screen (whose, and whether it is a cache). */
@@ -982,7 +986,7 @@ export class App {
 
   private stepParty(night: PartyNight, realDt: number): void {
     const w = this.world!, party = w.party!;
-    let simDt = 0;
+    let flow = 0;
     if (this.state === 'playing' && this.lossPending.size > 0) this.pauseForLoss();
     if (this.state === 'playing') {
       this.sessionPlay += realDt;
@@ -990,23 +994,19 @@ export class App {
       else if (this.partyStop > 0) this.partyStop -= realDt;
       else {
         // The winning blow gets a moment of its own.
-        this.acc += realDt * (party.phase === 'over' && party.t < 0.25 ? 0.35 : 1);
+        flow = realDt * (party.phase === 'over' && party.t < 0.25 ? 0.35 : 1);
         const roster = this.coop?.roster;
         const mousePid = roster ? roster.findIndex((r) => r.device === 'kbA') : 0;
         const [psx, psy] = mousePid >= 0 ? this.screenPos(w.players[mousePid]!) : [0, 0];
-        let steps = 0;
-        while (this.acc >= DT && steps < MAX_STEPS && !party.done) {
+        this.advance(w, flow, () => {
           night.tick(DT, (pid) => {
             if (night.across) return this.input.readSeat(pid === 1 ? 1 : 0);
             const d = roster?.[pid]?.device;
             if (!roster) return this.input.read(psx, psy);
             return d && d !== 'bot' ? this.input.readSlot(d, pid === mousePid ? psx : 0, pid === mousePid ? psy : 0) : { mx: 0, my: 0, dash: false };
           });
-          this.acc -= DT;
-          simDt += DT;
-          steps++;
-        }
-        if (steps === MAX_STEPS) this.acc = 0;
+          return !party.done;
+        });
       }
     } else if (this.state === 'paused' && this.input.consumePause()) this.resume();
 
@@ -1020,7 +1020,7 @@ export class App {
     this.renderer.callouts.floor = 0;
     this.renderer.intensity = party.heat * 0.6;
     this.audio.follow(w, party.heat);
-    this.renderer.draw(w, simDt, { attract: false, realDt, modal: this.state === 'paused' });
+    this.paint(w, flow, { attract: false, realDt, modal: this.state === 'paused' });
     if (this.state === 'playing' && party.done) this.closeRound();
   }
 
@@ -1632,20 +1632,16 @@ export class App {
   private stepAttract(realDt: number): void {
     this.renderer.intensity = 0;
     const w = this.attract;
-    this.acc += realDt;
-    let steps = 0;
-    while (this.acc >= DT && steps < MAX_STEPS) {
+    this.advance(w, realDt, () => {
       w.update(DT, botInput(w, this.attractRng, { skill: 0.75 }, 0));
       botResolvePending(w, this.attractRng, (o, pid) => applyOffer(w, o, pid));
-      this.acc -= DT;
-      steps++;
-    }
-    if (steps === MAX_STEPS) this.acc = 0;
+      return true;
+    });
     this.renderer.consume(w.events, w);
     w.events.length = 0;
     w.hitstop = 0;
     w.slowmoT = 0;
-    this.renderer.draw(w, steps * DT, { attract: true, realDt });
+    this.paint(w, realDt, { attract: true, realDt });
     if (w.gameOver || w.time > 150) this.attract = this.newAttractWorld();
   }
 
@@ -1772,15 +1768,35 @@ export class App {
     this.reel = this.showing = this.recorder = this.clip = this.atBeat = null;
   }
 
+  /** Runs the ticks that `seconds` of game time are worth, as long as `tick` says to go on. Returns the seconds simulated. */
+  private advance(w: World, seconds: number, tick: () => boolean): number {
+    this.acc += seconds;
+    let steps = 0;
+    for (let on = true; on && this.acc >= DT && steps < MAX_STEPS; steps++) {
+      this.between.mark(w);
+      on = tick();
+      this.acc -= DT;
+    }
+    if (steps === MAX_STEPS) this.acc = 0;
+    // One tick a picture: with most of one left over, the picture is as fresh as it can be, and never gets two or none.
+    if (Math.abs(seconds - DT) < FRESH.near && this.acc < DT) this.acc += clamp(FRESH.left * DT - this.acc, -FRESH.settle * DT, FRESH.settle * DT);
+    return steps * DT;
+  }
+
+  /** Draws a world as it is between its last two ticks. `dt`: seconds that went by in it. */
+  private paint(w: World, dt: number, opts: Parameters<Renderer['draw']>[2]): void {
+    this.between.show(w, this.acc / DT, () => this.renderer.draw(w, dt, opts));
+  }
+
   private stepReel(s: ReelPlayer, realDt: number): void {
     const w = s.world;
-    const dt = s.frame(realDt);
+    const dt = s.frame(realDt, this.between);
     this.renderer.intensity = clamp(w.enemies.length / 220 + w.combo / 250 + (w.boss ? 0.3 : 0), 0, 1);
     this.renderer.consume(w.events, w);
     this.audio.follow(w, this.renderer.intensity);
     this.audio.consume(w.events);
     w.events.length = 0;
-    this.renderer.draw(w, dt, { attract: true, realDt });
+    this.between.show(w, s.part, () => this.renderer.draw(w, dt, { attract: true, realDt }));
     if (s.photo) {
       this.stepPhoto(s);
       return;
@@ -1793,7 +1809,8 @@ export class App {
   private stepGame(realDt: number): void {
     const w = this.world!;
     const log = this.log!;
-    let simDt = 0;
+    // Seconds simulated, and seconds that went by in the picture: it moves between ticks too.
+    let simDt = 0, flow = 0;
 
     // A controller that dropped on a level-up, victory or dying screen pauses as soon as play is back.
     if (this.state === 'playing' && this.lossPending.size > 0) this.pauseForLoss();
@@ -1811,13 +1828,12 @@ export class App {
           w.slowmoT -= realDt;
           if (w.slowmoT <= 0) w.slowmoScale = 1;
         }
-        this.acc += realDt * scale;
-        let steps = 0;
+        flow = realDt * scale;
         const co = this.coop;
         // Mouse steering: P1 in solo; in co-op the kbA pilot (the mouse belongs to kbA).
         const mousePid = co ? co.roster.findIndex((r) => r.device === 'kbA') : 0;
         const [psx, psy] = mousePid >= 0 ? this.screenPos(w.players[mousePid]!) : [0, 0];
-        while (this.acc >= DT && steps < MAX_STEPS) {
+        simDt = this.advance(w, flow, () => {
           if (co) {
             log.tick(w, this.coopInputs(w, co.roster, mousePid, psx, psy));
           } else {
@@ -1833,13 +1849,9 @@ export class App {
             if (this.tutorialStage === 1 && (input.mx !== 0 || input.my !== 0) && this.tutorialT > 1.5) this.advanceTutorial();
             log.tick(w, input);
           }
-          this.acc -= DT;
-          simDt += DT;
-          steps++;
           // Once the Row is flown, nobody deals the cards that are left.
-          if (w.gameOver || (w.hasPendingPicks() && !w.director.row?.done)) break;
-        }
-        if (steps === MAX_STEPS) this.acc = 0;
+          return !w.gameOver && (!w.hasPendingPicks() || !!w.director.row?.done);
+        });
       }
       this.updateTutorial(realDt);
       this.liveMissions(realDt);
@@ -1847,7 +1859,7 @@ export class App {
       this.resume();
     } else if (this.state === 'dying') {
       this.dyingT -= realDt;
-      simDt = realDt * 0.3;
+      simDt = flow = realDt * 0.3;
       if (this.dyingT <= 0) {
         this.endRun();
         return;
@@ -1885,7 +1897,7 @@ export class App {
     this.renderer.intensity = intensity;
     this.audio.follow(w, intensity);
 
-    this.renderer.draw(w, simDt, {
+    this.paint(w, flow, {
       attract: false, realDt,
       modal: this.state === 'paused' || this.state === 'levelup' || this.state === 'victory',
     });

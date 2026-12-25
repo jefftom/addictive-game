@@ -42,6 +42,8 @@ the save has open), `?trial=id` (start that Trial at once), `?house=ids` (comma-
   Seeded RNG streams in `src/core/rng.ts`. Content tables in `src/game/content/`. Bot in `bot.ts`.
   `replay.ts` records a run's input and choices for the highlights and *Finish later*: anything else that changes the world
   between ticks must be recorded there too.
+  `between.ts` shows a world part of the way between two ticks while a picture is drawn, and puts it back bit for bit. A new kind of
+  thing that moves belongs in its `visit` list, or it will judder next to everything else.
 - `src/render/` renderer (camera, draw order, `consume(events)`), sprites, particles, effects, background, HUD.
 - `src/app.ts` app state machine and loop; `src/ui/` DOM screens (`ui.ts`, `comms.ts`, `lobby.ts`, `crawl.ts`).
 - `src/meta/` saves, progression, achievements, missions, daily run. `src/story/` story script and director.

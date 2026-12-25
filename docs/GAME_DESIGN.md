@@ -1095,6 +1095,23 @@ Reduced flashing also freezes decorative galaxy motion and limits the warp
 punch to 0.09 alpha. Screen shake 0 disables warp shake. Warp and card clocks
 freeze under pause, level-up and victory dialogs, but continue through hitstop.
 
+**Smooth on any screen.** The simulation takes sixty steps a second, but a picture can fall anywhere in between: on
+every other frame of a 120 Hz screen, and on most frames in slow motion. `src/game/between.ts` notes where
+everything was one tick ago; the app shows the world part of the way from there to now and puts it back bit for bit, so the
+simulation never notices (`tests/between.test.ts`). What it did to the ship's movement from one picture to the next, flying
+straight at full speed (`e2e/smooth.spec.ts`):
+
+| Screen | Pictures in which nothing moved, before | Now |
+| --- | --- | --- |
+| 60 Hz | 0% | 0% |
+| 90 Hz | 33% | 0% |
+| 120 Hz | 50% | 0% |
+| 144 Hz | 59% | 0% |
+| 60 Hz, a perfect dash's slow motion | 70% | 0% |
+
+The price is that the picture is up to one tick (17 ms) behind. On a 60 Hz screen the loop settles so that it is
+about 2 ms, and one tick falls on every picture, never two or none. Highlights and the postcard camera do the same.
+
 **How loud it is** was measured, not guessed: `e2e/sound.spec.ts` renders the real engine without a speaker and
 checks the numbers (loudness in LUFS, at the volumes a new player starts with).
 

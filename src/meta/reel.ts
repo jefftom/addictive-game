@@ -1,3 +1,4 @@
+import type { Between } from '../game/between';
 import { Replay, type RunLog } from '../game/replay';
 import type { World } from '../game/world';
 import type { Moment } from './moments';
@@ -132,8 +133,13 @@ export class ReelPlayer {
     return true;
   }
 
-  /** Advances by a frame and returns the seconds of the run it covered. Leaves the events for the caller. */
-  frame(realDt: number): number {
+  /** How far the picture has got from the last tick but one (0) to the last (1), for `Between.show`. */
+  get part(): number {
+    return this.acc / DT;
+  }
+
+  /** Advances by a frame and returns the seconds of the run that went by in it. Leaves the events for the caller. */
+  frame(realDt: number, between?: Between): number {
     const w = this.replay.world;
     const { at } = this.moment;
     const to = this.last;
@@ -153,13 +159,12 @@ export class ReelPlayer {
       if (w.slowmoT <= 0) w.slowmoScale = 1;
     }
     this.acc += realDt * scale;
-    let dt = 0;
     for (let steps = 0; this.acc >= DT && steps < 5 && this.replay.tick < to; steps++) {
+      between?.mark(w);
       this.replay.step();
       this.acc -= DT;
-      dt += DT;
     }
     if (this.acc > DT) this.acc = 0;
-    return dt;
+    return realDt * scale;
   }
 }
