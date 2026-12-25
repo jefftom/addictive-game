@@ -807,6 +807,7 @@ select {
   --rc: var(--ice);
   appearance: none;
   border: 0;
+  position: relative;
   cursor: pointer;
   text-align: left;
   color: var(--text);
@@ -817,7 +818,7 @@ select {
   padding: 18px 18px 16px;
   min-height: 230px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 16%, var(--panel-solid)), var(--panel-solid) 70%);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 50%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) var(--edge, 50%), transparent), inset 0 0 46px var(--lit, transparent);
   clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
   /* Never `forwards`: a card held by its animation sometimes stayed unpainted, and hover could not lift it. */
   animation: offer-in 0.38s cubic-bezier(0.2, 0.9, 0.25, 1.2) backwards;
@@ -837,7 +838,7 @@ select {
 .offer.focus {
   outline: none;
   transform: translateY(-4px) scale(1.02);
-  box-shadow: inset 0 0 0 2px var(--rc), 0 0 36px color-mix(in srgb, var(--rc) 45%, transparent);
+  box-shadow: inset 0 0 0 2px var(--rc), inset 0 0 46px var(--lit, transparent), 0 0 36px color-mix(in srgb, var(--rc) 45%, transparent);
 }
 
 .offer.rare {
@@ -905,6 +906,95 @@ select {
   animation: pip-blink 0.6s infinite alternate;
 }
 
+/* The best cards catch the light now and then. */
+.offer.epic::before,
+.offer.legendary::before,
+.offer.fusion::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, color-mix(in srgb, var(--rc) 34%, transparent) 49%, transparent 60%);
+  transform: translateX(-100%);
+  animation: offer-sheen 3.2s 0.7s ease-in-out infinite;
+}
+
+.offer.legendary,
+.offer.fusion {
+  --edge: 100%;
+  --lit: color-mix(in srgb, var(--rc) 30%, transparent);
+}
+
+.offer.pair {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rc) 34%, var(--panel-solid)), var(--panel-solid) 72%);
+}
+
+.offer.pair .o-name {
+  font-size: 23px;
+  color: var(--rc);
+}
+
+.calm .offer::before {
+  animation: none;
+}
+
+@keyframes offer-sheen {
+  45%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* A cache has been opened: its cards lie face down and turn over one by one. In step with `flip` in audio.ts. */
+.opening .offer {
+  --lie: 0.05s;
+  animation: offer-flip 0.46s var(--lie) cubic-bezier(0.35, 0, 0.3, 1) backwards;
+}
+
+.opening .offer:nth-child(2) {
+  --lie: 0.18s;
+}
+
+.opening .offer:nth-child(3) {
+  --lie: 0.31s;
+}
+
+.opening .offer::after {
+  content: '✦';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: 54px;
+  color: var(--gold);
+  text-shadow: 0 0 22px var(--gold);
+  background:
+    linear-gradient(135deg, transparent 47%, rgba(255, 201, 60, 0.28) 49%, rgba(255, 201, 60, 0.28) 51%, transparent 53%) 0 0 / 26px 26px,
+    linear-gradient(180deg, #3a2c12, #171126);
+  box-shadow: inset 0 0 0 2px var(--gold);
+  opacity: 0;
+  animation: offer-back 0.46s var(--lie) step-end backwards;
+}
+
+@keyframes offer-flip {
+  from {
+    transform: perspective(900px) translateY(14px) rotateY(180deg);
+  }
+  to {
+    transform: perspective(900px) rotateY(0deg);
+  }
+}
+
+@keyframes offer-back {
+  from {
+    opacity: 1;
+  }
+  44% {
+    opacity: 0;
+  }
+}
+
 @keyframes offer-in {
   from {
     opacity: 0;
@@ -958,8 +1048,8 @@ select {
 .fusion-hint { display: grid; gap: 3px; font-size: 12px; line-height: 1.4; padding: 8px 10px; background: rgba(255, 217, 160, 0.1); border-left: 3px solid #ffd9a0; }
 .fusion-hint strong { color: #ffd9a0; }
 .offer.fusion { background: linear-gradient(135deg, color-mix(in srgb, #ffd9a0 30%, var(--panel-solid)), var(--panel-solid) 65%); box-shadow: inset 0 0 0 2px #ffd9a0; }
-.offer.fusion .glyph { width: 84px; grid-auto-flow: column; justify-content: space-evenly; }
-.offer.fusion .glyph i { font-style: normal; text-shadow: 0 0 12px currentColor; }
+.offer.pair .glyph { width: 84px; grid-auto-flow: column; justify-content: space-evenly; }
+.offer.pair .glyph i { font-style: normal; text-shadow: 0 0 12px currentColor; }
 .resonance-hint { display: grid; gap: 4px; font-size: 12px; line-height: 1.4; padding: 8px 10px; background: rgba(217, 184, 255, 0.12); border-left: 3px solid #d9b8ff; }
 .resonance-hint strong { color: #d9b8ff; }
 .resonance { color: #d9b8ff; }
@@ -2356,6 +2446,11 @@ select {
 /* Keep in-run toasts and the tutorial clear of the comms panel. */
 body.comms-on #toasts {
   bottom: max(132px, calc(env(safe-area-inset-bottom, 0px) + 124px));
+}
+
+/* A captain is coming in: everybody else waits. */
+body.entrance :is(.comms, #tutorial) {
+  opacity: 0 !important;
 }
 
 body.comms-on #tutorial {
@@ -4902,6 +4997,7 @@ button.mate-seat.on:focus-visible {
   color: var(--gold);
 }
 
+.reel[data-kind='evolve'] .reel-caption b,
 .reel[data-kind='fusion'] .reel-caption b {
   color: #ffd9a0;
 }

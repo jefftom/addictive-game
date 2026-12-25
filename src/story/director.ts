@@ -198,6 +198,7 @@ export const TRIGGER_RULES: Record<BarkTrigger, TriggerRule> = {
   caught: { priority: R, chance: 1, cooldown: 0 },
   bell: { priority: S, chance: 1, cooldown: 0 },
   idle: { priority: C, chance: 1, cooldown: 30 },
+  lastcall: { priority: R, chance: 1, cooldown: 120 },
   overtime: { priority: C, chance: 1, cooldown: 0 },
   coop_down: { priority: R, chance: 1, cooldown: 4 },
   coop_revive: { priority: R, chance: 1, cooldown: 4 },
@@ -291,6 +292,8 @@ export type StorySignal =
   | { kind: 'bossHalf'; boss?: BossId }
   /** Galaxy backdrop changed to sector `index` (0-3). Index 0 is covered by startRun. */
   | { kind: 'sector'; index: number }
+  /** Half a minute until the light holds. */
+  | { kind: 'lastCall' }
   | { kind: 'overtime' }
   /** A line of their own: a rival just overtaken on the Fleet Board, or news of a wingmate. */
   | { kind: 'rival' | 'mate'; speaker: Speaker; text: string }
@@ -635,6 +638,9 @@ export class StoryDirector {
       }
       case 'sector':
         this.queueSector(s.index);
+        break;
+      case 'lastCall':
+        this.bark('lastcall', this.ctx());
         break;
       case 'overtime':
         if (this.overtimeActive) break;

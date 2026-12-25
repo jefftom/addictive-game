@@ -132,6 +132,12 @@ export const BOSS_SCHEDULE: BossSlot[] = [
 /** The six captains who hold the gates. The Overlord holds nothing but the floor. */
 export const GATEKEEPERS: readonly EnemyKind[] = BOSS_SCHEDULE.flatMap((b) => [b.kind, b.understudy.kind]);
 
+/**
+ * A captain comes in: the run holds its breath for `hold` seconds, then starts again slowly. It is down after `land`,
+ * and from `look` on a dash cuts the rest short. Real seconds; the clock of the run stands still.
+ */
+export const ENTRANCE = { land: 0.3, look: 0.65, hold: 1.15, slow: 0.4, after: 0.5 } as const;
+
 /** Seconds between the fall of a captain with the ship's bell and somebody ringing it. */
 export const BELL_RINGS_IN = 0.7;
 

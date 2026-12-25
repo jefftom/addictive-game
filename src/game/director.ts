@@ -2,7 +2,7 @@ import { atan2, cos, pow, sin } from '../core/dmath';
 import { TAU, clamp } from '../core/math';
 import { rollAffixes } from './affixes';
 import { coopScaling, type CoopScaling } from './content/coop';
-import { BOSS_SCHEDULE, ENEMIES, SPAWNABLE, VICTORY_TIME } from './content/enemies';
+import { BOSS_SCHEDULE, ENEMIES, ENTRANCE, SPAWNABLE, VICTORY_TIME } from './content/enemies';
 import { ROW, RULE, paceOf } from './content/rules';
 import { TRIALS } from './content/trials';
 import { STORM, stormToughness } from './content/storm';
@@ -308,6 +308,8 @@ export class Director {
         }
       }
     }
+    world.hitstop = Math.max(world.hitstop, ENTRANCE.hold);
+    world.slowmo(ENTRANCE.slow, ENTRANCE.after);
     world.events.push({ t: 'boss', name: ENEMIES[kind].name, title, ...(world.hasBell({ kind }) ? { bell: true } : {}) });
   }
 }

@@ -15,7 +15,7 @@ export function evolutionPath(build: Build, id: WeaponId) {
   const state = weapon?.evolved ? 'evolved' : blocked ? 'blocked' : level >= MAX_WEAPON_LEVEL && partnerOwned ? 'ready' : 'building';
   const requirements = state === 'evolved' ? 'Evolution complete'
     : state === 'blocked' ? `Passive slots full — ${PASSIVES[def.evolvesWith].name} cannot be added this run`
-    : state === 'ready' ? 'Requirements met — eligible for an evolution offer'
+    : state === 'ready' ? 'Ready: watch for the gold card'
     : [level < MAX_WEAPON_LEVEL ? `${def.name} level ${MAX_WEAPON_LEVEL}` : '', !partnerOwned ? PASSIVES[def.evolvesWith].name : ''].filter(Boolean).join(' + ');
   return { id, name: def.name, evolvedName: def.evolvedName, description: def.evolvedBlurb,
     level, maxLevel: MAX_WEAPON_LEVEL, partner: PASSIVES[def.evolvesWith].name, partnerOwned, state, requirements };

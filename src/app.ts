@@ -9,6 +9,7 @@ import { Between } from './game/between';
 import { botInput, botPick, botResolvePending } from './game/bot';
 import { MAX_PLAYERS } from './game/content/coop';
 import { VICTORY_TIME } from './game/content/enemies';
+import { DAWN, untilDawn } from './game/dawn';
 import { MATES } from './game/content/mates';
 import { ULTS } from './game/content/ults';
 import { RunLog } from './game/replay';
@@ -58,7 +59,7 @@ import type { GalaxyEvent } from './render/galaxy';
 import { Renderer } from './render/renderer';
 import { StoryDirector, bossIdFromName, pickBossVictoryTaunt, pickGameOverQuip, sectorInfo } from './story/director';
 import { checkLogbook, markIntroSeen, recordQuip } from './story/logbook';
-import { endingOf, markTold, recall, rememberRun } from './story/memory';
+import { endingOf, headToHead, markTold, recall, rememberRun } from './story/memory';
 import { StoryRunLink } from './story/runlink';
 import { MATE_STORY } from './story/mates';
 import type { BossId } from './story/script';
@@ -74,6 +75,7 @@ import { UI, pilotLabel, type DesktopUi, type LobbyMouseAction, type ResultsStor
 
 export const DT = 1 / 60;
 const MAX_STEPS = 5;
+const unveiled = (ev: GameEvent): boolean => ev.t === 'evolve' || ev.t === 'fusion';
 /** On a screen exactly as fast as the simulation: how much of a tick is left over after each picture (the more, the fresher it is), and how fast it settles there. */
 const FRESH = { left: 0.85, settle: 0.01, near: 0.001 } as const;
 /** Milliseconds a frame can spare for putting a run together again while a menu is read: more where frames are long anyway. */
@@ -132,6 +134,8 @@ export class App {
   /** Pilots named in the pause note on screen (so a reconnect can update it). */
   private pauseLost: number[] = [];
   private victoryShown = false;
+  /** Seconds until the light holds, as of the last picture. */
+  private left: number | null = null;
   private announced = new Set<string>();
   private missionCheckT = 0;
   private tutorialT = -1;
@@ -209,6 +213,12 @@ export class App {
     this.renderer = new Renderer(canvas, fxCanvas);
     if (this.renderer.postfx) this.renderer.postfx.settings.quality = this.debug.fxq;
     this.renderer.onGalaxy = (e) => this.onGalaxy(e);
+    this.renderer.duel = (kind, w) => {
+      // Not in the highlights: that round is in the books by then.
+      if (w !== this.world) return '';
+      const [won, lost] = headToHead(this.save, kind, w);
+      return won + lost === 0 ? 'FIRST MEETING' : `HEAD TO HEAD ${won} : ${lost}`;
+    };
     this.save = loadSave();
     if (this.save.missions.length < 3) refillMissions(this.save, this.metaRng);
     if (!isShipUnlocked(this.save, this.save.ship)) this.save.ship = 'spark';
@@ -379,6 +389,7 @@ export class App {
         fanfare: () => this.audio.fanfare(),
         rankUp: () => this.audio.rankUp(),
         reveal: (r) => this.audio.reveal(r),
+        flip: (r) => this.audio.flip(r),
       },
     }, this.desktopUi());
     platform.onFullscreenChange((on) => this.ui.fullscreenChanged(on));
@@ -626,7 +637,7 @@ export class App {
     this.renderer.ghosts.set(trial && ghostFlies(trial) ? ghost : null, this.world);
     this.acc = 0;
     // In Overtime the victory has been celebrated already.
-    this.victoryShown = this.world.victory && this.world.time > VICTORY_TIME / this.world.pace + 0.2;
+    this.victoryShown = this.world.victory && this.world.time > VICTORY_TIME / this.world.pace + DAWN.for + 0.2;
     this.announced.clear();
     this.missionCheckT = 0;
     this.state = 'playing';
@@ -1169,7 +1180,6 @@ export class App {
     this.take(w, r.pid, i);
     this.storyLink.pick(offer.kind, r.cache, r.pid);
     this.audio.pick(offerRarity(offer));
-    if (offer.kind === 'evolve') this.renderer.callouts.add('EVOLVED', '#ffc93c', 1, offer.id.toUpperCase(), 1.4);
     if (offer.kind === 'refit') this.renderer.callouts.add(offerTitle(offer).toUpperCase(), offerColor(offer), 0.75, offerText(offer), 1.8);
     if (this.tutorialStage > 0 && this.tutorialStage < 3) {
       this.tutorialStage = 3;
@@ -1820,7 +1830,7 @@ export class App {
       if (this.input.consumePause()) {
         this.pause();
       } else if (w.hitstop > 0) {
-        w.hitstop -= realDt;
+        w.hitstop = this.renderer.entrance.readable && this.input.dashWaiting ? 0 : w.hitstop - realDt;
       } else {
         let scale = 1;
         if (w.slowmoT > 0) {
@@ -1850,7 +1860,9 @@ export class App {
             log.tick(w, input);
           }
           // Once the Row is flown, nobody deals the cards that are left.
-          return !w.gameOver && (!w.hasPendingPicks() || !!w.director.row?.done);
+          // The light has the stage until it is all the way out, and then the victory screen has.
+          if (w.dawn > 0) return !w.gameOver;
+          return !w.gameOver && !this.outlasted(w) && (!w.hasPendingPicks() || !!w.director.row?.done);
         });
       }
       this.updateTutorial(realDt);
@@ -1866,11 +1878,19 @@ export class App {
       }
     }
 
-    // Feedback.
+    // Feedback. What a weapon has turned into is shown once the last card is off the screen.
+    const later = this.state === 'playing' ? [] : w.events.filter(unveiled);
+    if (later.length > 0) w.events = w.events.filter((ev) => !unveiled(ev));
     if (this.coop) this.announceCoop(w.events);
     else if (w.events.some((ev) => ev.t === 'overboard')) this.ui.announce('Your engine is overboard. Follow the arrows and catch it.');
     this.hailMates(w.events);
     if (w.events.some((ev) => ev.t === 'bell')) this.ui.announce('The bell is home.');
+    const left = untilDawn(w);
+    if (left === DAWN.soon && this.left !== left) {
+      this.story.signal({ kind: 'lastCall' });
+      this.ui.announce('Thirty seconds until the light holds.');
+    }
+    this.left = left;
     // The Overlord leaves his crown to whoever beat him in Overtime, there and then.
     if (!w.director.row && w.events.some((ev) => ev.t === 'kill' && ev.kind === 'facetius')) this.renderer.settings.crown = this.save.settings.crown;
     this.renderer.consume(w.events, w);
@@ -1884,15 +1904,18 @@ export class App {
     for (const id of this.paws.frame(w, simDt)) if (!forFun(w) && this.foundPaw(id)) this.story.signal({ kind: 'paw' });
     if (this.coop) this.squadTape.frame(w, simDt);
     this.climb(w, simDt);
-    w.events.length = 0;
-    if (this.state === 'playing' || this.state === 'dying') this.story.update(realDt);
+    w.events = later;
+    // While a captain comes in, tips and the crew wait.
+    const stage = this.state === 'playing' && this.renderer.entrance.showing;
+    document.body.classList.toggle('entrance', stage);
+    if ((this.state === 'playing' && !stage) || this.state === 'dying') this.story.update(realDt);
     this.presentComms();
     this.comms.updateFade(realDt, (r) => {
       const [minX, minY] = this.renderer.screenToWorld(r.left, r.top);
       const [maxX, maxY] = this.renderer.screenToWorld(r.right, r.bottom);
       return gameplayUnder(w, minX, minY, maxX, maxY);
     });
-    this.renderer.callouts.floor = this.comms.dockedBottom * this.renderer.dpr;
+    this.renderer.callouts.floor = stage ? 0 : this.comms.dockedBottom * this.renderer.dpr;
     const intensity = clamp(w.enemies.length / 220 + w.combo / 250 + (w.boss ? 0.3 : 0), 0, 1);
     this.renderer.intensity = intensity;
     this.audio.follow(w, intensity);
@@ -1930,7 +1953,7 @@ export class App {
       this.ui.tutorial(null);
       return;
     }
-    if (w.victory && !w.director.row && !this.victoryShown) {
+    if (this.outlasted(w)) {
       this.victoryShown = true;
       this.state = 'victory';
       this.input.gameActive = false;
@@ -1939,7 +1962,12 @@ export class App {
       return;
     }
     // Nothing is left to build for once the last captain of the row is down.
-    if (w.hasPendingPicks() && !w.director.row?.done) this.openLevelUp();
+    if (w.hasPendingPicks() && !w.director.row?.done && w.dawn <= 0) this.openLevelUp();
+  }
+
+  /** The storm is over, the light has settled, and nobody has said so yet. */
+  private outlasted(w: World): boolean {
+    return w.victory && !w.director.row && !this.victoryShown && w.dawn <= 0;
   }
 
   /** One tick of co-op input, in pid order: each device drives only its own pilot. */
@@ -1993,7 +2021,7 @@ export class App {
 
   private updateLessons(realDt: number): void {
     const w = this.world;
-    if (!this.lessons || !w || this.state !== 'playing') return;
+    if (!this.lessons || !w || this.state !== 'playing' || this.renderer.entrance.showing) return;
     if (this.lessonT >= 0) {
       this.lessonT += realDt;
       if (this.lessonT > LESSON.show || this.lessons.over(w)) {

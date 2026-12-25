@@ -59,6 +59,7 @@ export class Between {
   private world: World | null = null;
   private time = 0;
   private zoom = 1;
+  private dawn = 0;
   /** Orbit blades are laid out anew every tick, so they go by their place in the list; so do the Red Dot and a party game's arms. */
   private readonly blades: number[] = [];
   private readonly dots: number[] = [];
@@ -74,6 +75,7 @@ export class Between {
     this.world = w;
     this.time = w.time;
     this.zoom = w.zoom;
+    this.dawn = w.dawn;
     visit(w, (o, extra) => {
       let s = this.was.get(o);
       if (!s) this.was.set(o, (s = { x: 0, y: 0, extra: 0, n: 0 }));
@@ -94,7 +96,7 @@ export class Between {
       draw();
       return;
     }
-    const { time, zoom } = w, { players, party } = w, { moved, belongs, extras } = this;
+    const { time, zoom, dawn } = w, { players, party } = w, { moved, belongs, extras } = this;
     const dots = players.flatMap((p) => [p.dotX, p.dotY]), arms = party ? party.arms.map((arm) => arm.a) : [];
     const blades = w.blades.length * 2 === this.blades.length ? w.blades.flatMap((b) => [b.x, b.y]) : [];
     try {
@@ -130,6 +132,7 @@ export class Between {
       if (arms.length === this.arms.length) party?.arms.forEach((arm, i) => (arm.a -= round(arm.a - this.arms[i]!) * (1 - k)));
       w.time = this.time + (time - this.time) * k;
       w.zoom = this.zoom + (zoom - this.zoom) * k;
+      if (this.dawn > 0) w.dawn = this.dawn + (dawn - this.dawn) * k;
       draw();
     } finally {
       for (let i = 0; i < moved.length; i++) {
@@ -144,6 +147,7 @@ export class Between {
       party?.arms.forEach((arm, i) => (arm.a = arms[i]!));
       w.time = time;
       w.zoom = zoom;
+      w.dawn = dawn;
     }
   }
 }

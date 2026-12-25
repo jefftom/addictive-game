@@ -85,7 +85,7 @@ const REPEAT = 45;
 
 /** 2 = act on it now, 1 = news about the run, 0 = applause. */
 function calloutRank(text: string): number {
-  if (/WARNING|BOSS|SURVIVED|LAST CAPTAIN|DOWN$|BACK IN THE FIGHT|SECOND WIND/.test(text)) return 2;
+  if (/WARNING|BOSS|BELL IS HOME|LIGHT HOLDS|LAST CAPTAIN|DOWN$|BACK IN THE FIGHT|SECOND WIND/.test(text)) return 2;
   return /^(PERFECT|CLOSE SHAVE( ×\d+)?|SHIELD|MAGNET|BOMB|SIGNAL LOST|×\d+)$|ELITE$/.test(text) ? 0 : 1;
 }
 
@@ -101,6 +101,8 @@ export class Callouts {
   private clock = 0;
   private shownAt = new Map<string, number>();
   private held: { args: [string, string, number, string, number]; wait: number } | null = null;
+  /** Seconds for which the one that is up has the screen to itself. */
+  private alone = 0;
 
   /** News that can wait: shown once nothing else is up, and dropped if that takes too long. */
   addLater(text: string, color: string, size: number, sub: string, life: number): void {
@@ -114,7 +116,19 @@ export class Callouts {
     return last === undefined || this.clock - last > REPEAT;
   }
 
+  /** The biggest news there is: everything else goes, and nothing joins it. */
+  solo(text: string, color: string, size: number, sub: string, life: number): void {
+    this.items = [];
+    this.alone = 0;
+    this.add(text, color, size, sub, life);
+    this.alone = life;
+  }
+
   add(text: string, color: string, size = 1, sub = '', life = 1.1): void {
+    if (this.alone > 0) {
+      if (calloutRank(text) > 1) this.addLater(text, color, size, sub, life);
+      return;
+    }
     // Replace an identical callout instead of stacking duplicates.
     const existing = this.items.find((c) => c.text === text);
     if (existing) {
@@ -134,8 +148,14 @@ export class Callouts {
     this.items.push({ text, sub, color, size, life, maxLife: life, slot, rank: calloutRank(text) });
   }
 
+  /** Something bigger is coming: whatever is not a warning makes room. */
+  hush(): void {
+    for (const c of this.items) if (c.rank < 2) c.life = Math.min(c.life, 0.3);
+  }
+
   update(dt: number): void {
     this.clock += dt;
+    this.alone -= dt;
     for (const c of this.items) c.life -= dt;
     this.items = this.items.filter((c) => c.life > 0);
     this.eased = this.items.length === 0 ? this.floor : this.eased + (this.floor - this.eased) * (1 - Math.exp(-10 * dt));
@@ -183,6 +203,7 @@ export class Callouts {
   }
 
   clear(): void {
+    this.alone = 0;
     this.items = [];
     this.shownAt.clear();
     this.held = null;

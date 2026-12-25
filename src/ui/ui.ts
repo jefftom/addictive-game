@@ -244,6 +244,8 @@ export interface UiCallbacks {
     fanfare(): void;
     rankUp(): void;
     reveal(r: string): void;
+    /** A cache turns its cards over, one after another. */
+    flip(rarities: readonly string[]): void;
   };
 }
 
@@ -267,6 +269,7 @@ export class UI {
   private shownAt = 0;
   /** Anti-mash grace (ms) of the pause on screen: set when the game paused itself (a controller dropped). */
   private pauseGrace = 0;
+  private pickGrace = 350;
   private boardGrace = 0;
   /** Co-op level-up: the picker's device (only it may steer the cards). */
   private pickDevice: RosterDevice | null = null;
@@ -393,7 +396,7 @@ export class UI {
    * mashed key/button cannot pick a card or skip the results by accident.
    */
   private inGrace(): boolean {
-    const grace = this.current === 'levelup' ? 350 : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'postcard' || this.current === 'return' ? 500 : this.current === 'board' ? this.boardGrace : this.current === 'pause' ? this.pauseGrace : 0;
+    const grace = this.current === 'levelup' ? this.pickGrace : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'postcard' || this.current === 'return' ? 500 : this.current === 'board' ? this.boardGrace : this.current === 'pause' ? this.pauseGrace : 0;
     return performance.now() - this.shownAt < grace;
   }
 
@@ -1399,7 +1402,10 @@ export class UI {
     const left = opts.world.players[pid]!.pendingCaches;
     const keys = co && co.device !== 'bot' && !co.lost ? deviceLabels(co.device, co.allowCtrl) : null;
     const held = opts.reroll ? (document.activeElement as HTMLElement | null)?.dataset.pick : undefined;
-    s.className = `screen scrim-heavy${co ? ' coop-pick' : ''}${opts.tossing ? ' tossing' : ''}`;
+    const opening = opts.cache && !opts.reroll;
+    // Nobody should have to choose a card that still lies face down.
+    this.pickGrace = opening ? 520 : 350;
+    s.className = `screen scrim-heavy${co ? ' coop-pick' : ''}${opts.tossing ? ' tossing' : ''}${opening ? ' opening' : ''}`;
     if (co) s.style.setProperty('--pc', pilotColor(pid));
     else s.style.removeProperty('--pc');
     const pickKey = (i: number): string => {
@@ -1441,11 +1447,13 @@ export class UI {
           tag = 'BONUS';
         }
         const stays = opts.tossing && !canJettison(o);
-        return `<button class="offer ${rarity}${o.kind === 'fuse' ? ' fusion' : ''}" data-pick="${i}" ${stays ? 'disabled' : ''} style="--oc:${offerColor(o) === '#ffffff' ? RARITY_COLOR[rarity] : offerColor(o)}">
-          <div class="o-top"><div class="glyph">${o.kind === 'fuse' ? FUSIONS[o.id].needs.map((id) => `<i style="color:${WEAPONS[id].color}">${esc(WEAPONS[id].icon)}</i>`).join('') : esc(offerIcon(o))}</div><span class="o-tag">${tag}</span></div>
+        // Two parts that become one thing.
+        const parts = o.kind === 'fuse' ? FUSIONS[o.id].needs.map((id) => WEAPONS[id]) : o.kind === 'evolve' ? [WEAPONS[o.id], PASSIVES[WEAPONS[o.id].evolvesWith]] : null;
+        return `<button class="offer ${rarity}${parts ? ' pair' : ''}${o.kind === 'fuse' ? ' fusion' : ''}" data-pick="${i}" ${stays ? 'disabled' : ''} style="--oc:${offerColor(o) === '#ffffff' ? RARITY_COLOR[rarity] : offerColor(o)}">
+          <div class="o-top"><div class="glyph">${parts ? parts.map((w) => `<i style="color:${w.color}">${esc(w.icon)}</i>`).join('') : esc(offerIcon(o))}</div><span class="o-tag">${tag}</span></div>
           <div class="o-name">${esc(offerTitle(o))}</div>
           <div class="o-text">${esc(offerText(o))}</div>
-          ${o.kind === 'weapon' || o.kind === 'evolve' ? this.evolutionHint(opts.world, pid, o.id) : ''}
+          ${o.kind === 'weapon' ? this.evolutionHint(opts.world, pid, o.id) : ''}
           ${o.kind === 'weapon' || o.kind === 'refit' ? this.fusionHint(opts.world, pid, o.kind === 'refit' ? REFITS[o.id].weapon : o.id) : ''}
           ${o.kind === 'relic' ? this.resonanceHint(opts.world, pid, o.id) : ''}
           <div class="o-foot">${foot}${pickKey(i)}</div>
@@ -1484,8 +1492,11 @@ export class UI {
     );
     this.bind(s, '[data-act="reroll"]', () => this.cb.reroll());
     this.bind(s, '[data-act="toss"]', () => { if (!this.inGrace()) this.cb.toss(); });
-    const top = offers.map(offerRarity).find((r) => r === 'legendary' || r === 'epic');
-    if (top) this.cb.sfx.reveal(top);
+    if (opening) this.cb.sfx.flip(offers.map(offerRarity));
+    else {
+      const top = offers.map(offerRarity).find((r) => r === 'legendary' || r === 'epic');
+      if (top) this.cb.sfx.reveal(top);
+    }
     this.show('levelup');
     const first = () => s.querySelector<HTMLElement>('[data-pick]:not(:disabled)')?.focus({ preventScroll: true });
     // A redraw of the same pick keeps the pilot's place in the row. Otherwise a card is selected at once: the

@@ -63,7 +63,7 @@ const AFTERGLOW = 1.4;
 /** Seconds of the run in front of a picture, and how slowly its beat goes by: long enough to press a button. */
 export const PHOTO = { lead: 1.6, tail: 0.6, slow: 0.24, beat: 20 };
 /** Ticks after the beat at which a picture looks best, where that is not at once: a big bang whites everything out first. */
-const BLOOM: Partial<Record<Moment['kind'], number>> = { captain: 18, flash: 8, tag: 8, end: 10 };
+const BLOOM: Partial<Record<Moment['kind'], number>> = { captain: 18, flash: 8, tag: 8, end: 10, evolve: 6, fusion: 6, won: 30 };
 
 /** Plays a reel, one moment after another. */
 export class ReelPlayer {

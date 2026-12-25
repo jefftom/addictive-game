@@ -101,6 +101,12 @@ export function recall(save: SaveData, f: LaunchFacts): RunMemory {
   };
 }
 
+/** How often you have beaten a captain, and how often it has beaten you, this run's earlier rounds included. */
+export function headToHead(save: SaveData, id: EnemyKind, w: World): [won: number, lost: number] {
+  const won = isBoss(id) ? beaten(save, id) : 0, now = w.runStats.bossesKilled.filter((k) => k === id).length;
+  return [won + now, storyState(save).duels[id]?.lost ?? 0];
+}
+
 const beaten = (save: SaveData, id: BossId): number => save.guide.seen[`captain:${id}`] ?? 0;
 
 /** Whether the n-th gate has ever been opened, whoever was minding it. */

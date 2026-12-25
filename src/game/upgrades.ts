@@ -7,6 +7,7 @@ import { MAX_WEAPON_LEVEL, WEAPONS } from './content/weapons';
 import { availableFusions, fuse, mountsUsed } from './fusions';
 import { activeResonances, wouldResonate } from './content/resonances';
 import type { FusionId, PassiveId, Rarity, RefitId, RelicId, TuneId, WeaponId } from './types';
+import { unveil } from './unveil';
 import type { World } from './world';
 
 export type Offer =
@@ -243,11 +244,15 @@ export function applyOffer(world: World, offer: Offer, pid = 0): void {
         w.timer = 0;
         world.runStats.evolutions++;
         p.run.evolutions++;
+        world.events.push({ t: 'evolve', id: offer.id, pid });
+        unveil(world, pid);
       }
       break;
     }
     case 'fuse':
-      if (fuse(build, offer.id)) world.events.push({ t: 'fusion', id: offer.id, pid });
+      if (!fuse(build, offer.id)) break;
+      world.events.push({ t: 'fusion', id: offer.id, pid });
+      unveil(world, pid);
       break;
     case 'refit': {
       const w = build.weapons.find((x) => x.id === REFITS[offer.id].weapon);

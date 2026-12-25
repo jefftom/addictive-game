@@ -25,6 +25,8 @@ export interface HudState {
   view?: View;
   flashes?: boolean;
   comboBreak: { value: number; t: number } | null;
+  /** How far a captain's hull bar has filled up while it makes its entrance (absent = all the way). */
+  bossFill?: number;
   dashButton: { x: number; y: number; r: number };
   stickRadius?: number;
   stick: { active: boolean; ox: number; oy: number; x: number; y: number };
@@ -56,7 +58,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, world: World, w: number, 
 function drawSoloHud(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, ui: number, st: HudState): void {
   if (!world.trial) xpBar(ctx, world, w, ui, st);
   soloStatus(ctx, world, ui, st);
-  topCentre(ctx, world, w, ui, !!st.stickRadius && w < h);
+  topCentre(ctx, world, w, ui, st, !!st.stickRadius && w < h);
   topRight(ctx, world, w, ui, st, !!st.stickRadius && w < h);
   touchControls(ctx, world, ui, st);
   fpsLine(ctx, world, ui, st, h - 8 * ui);
@@ -199,7 +201,7 @@ function bellBeside(ctx: CanvasRenderingContext2D, text: string, cx: number, top
   ctx.restore();
 }
 
-function topCentre(ctx: CanvasRenderingContext2D, world: World, w: number, ui: number, portrait = false): void {
+function topCentre(ctx: CanvasRenderingContext2D, world: World, w: number, ui: number, st: HudState, portrait = false): void {
   const xpH = 6 * ui;
   const cx = portrait ? (w + 200 * ui) / 2 : w / 2;
   // ── Top-centre: timer / boss ──
@@ -219,7 +221,7 @@ function topCentre(ctx: CanvasRenderingContext2D, world: World, w: number, ui: n
     ctx.fillStyle = '#ff6b8a';
     ctx.fillText(nameOf(boss.kind).toUpperCase(), cx, by - 18 * ui);
     if (world.hasBell(boss)) bellBeside(ctx, nameOf(boss.kind).toUpperCase(), cx, by - 19 * ui, ui);
-    bar(ctx, cx - bw / 2, by, bw, 9 * ui, boss.hp / boss.maxHp, '#ff2d55', 'rgba(255,45,85,0.15)', 14 * ui);
+    bar(ctx, cx - bw / 2, by, bw, 9 * ui, (boss.hp / boss.maxHp) * (st.bossFill ?? 1), '#ff2d55', 'rgba(255,45,85,0.15)', 14 * ui);
   } else {
     const next = world.nextBoss();
     if (next) {
@@ -380,7 +382,7 @@ function drawCoopHud(ctx: CanvasRenderingContext2D, world: World, w: number, h: 
   const x = 24 * ui + ctx.measureText(level).width;
   ctx.font = `600 ${10 * ui}px ${FONT_MONO}`; ctx.fillStyle = PAL.textDim;
   ctx.fillText(`${world.players.length} CAPTAINS`, x, 20 * ui);
-  topCentre(ctx, world, w, ui);
+  topCentre(ctx, world, w, ui, st);
   topRight(ctx, world, w, ui, st);
   coopPanels(ctx, world, w, h, ui, st);
   fpsLine(ctx, world, ui, st, h - coopHudBand(ui) - 8 * ui);

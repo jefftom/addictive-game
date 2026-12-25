@@ -5,7 +5,7 @@ import { BOSS_IDS } from '../story/script';
 import type { Moment } from './moments';
 
 /** Which moments make the better picture. How it ended is there too, but nobody has to lead with that. */
-const KINDS: readonly Moment['kind'][] = ['won', 'captain', 'tag', 'loop', 'burst', 'throw', 'flash', 'comet', 'fusion', 'catch', 'escape', 'back', 'shaves', 'end'];
+const KINDS: readonly Moment['kind'][] = ['won', 'captain', 'tag', 'loop', 'burst', 'throw', 'flash', 'comet', 'fusion', 'evolve', 'catch', 'escape', 'back', 'shaves', 'end'];
 
 /** The moments of a reel by the order in which they are offered; the later of two alike goes first. */
 export function pictureOrder(moments: readonly Moment[]): number[] {

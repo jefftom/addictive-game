@@ -401,6 +401,11 @@ export class Input {
     }
   }
 
+  /** Whether somebody has pressed dash since the last tick that was read. */
+  get dashWaiting(): boolean {
+    return this.dashQueued || Object.values(this.dashQueuedBy).some(Boolean);
+  }
+
   /** Reads the control state for one simulation tick (dash and ultimate are edge-triggered). */
   read(playerScreenX: number, playerScreenY: number): ControlInput {
     let mx = 0;

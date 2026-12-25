@@ -100,11 +100,12 @@ move ──► weapons auto-fire ──► enemies die ──► shards drop ─
 - **Signals:** between capital ships, one short optional objective at a time, first
   at 0:55 and then about 40 s after the last one ended. Missing one costs nothing.
   See §5.7.
-- **Bosses** at 3:00 (Warden), 6:00 (Hydra) and 9:00 (Void Heart), each with a
-  "WARNING" intro and their own attack patterns.
+- **Bosses** at 3:00 (Warden), 6:00 (Hydra) and 9:00 (Void Heart), each with an
+  entrance (§7, Entrances) and their own attack patterns.
 - **Routes:** each captain beaten opens two gates. Fly through one to choose the rules until the next
   captain falls, or fly on and change nothing. See §5.8.
-- **10:00 = Victory**, then optional **Overtime**: endless scaling for score, with a finale at 11:00 (§5.10).
+- **10:00 = Victory**: the light breaks and clears the arena (§7, The light holds), then optional **Overtime**: endless
+  scaling for score, with a finale at 11:00 (§5.10).
 - **Engine overboard:** the first time a lone captain's hull gives out, the engine is thrown clear of the ship.
   See below.
 
@@ -606,6 +607,17 @@ Velocity Coil (+projectile speed, +duration), Dash Coil (−dash cooldown,
 *Glass House*, a shield that recharges twice as fast). A card that would complete a pair says
 so, and such cards come up 1.8× as often. Table: `src/game/content/resonances.ts`.
 
+**The evolution moment.** An evolution or a fusion is the best card in the game, so taking one is an event
+(`src/game/unveil.ts`, `src/render/unveilfx.ts`). Once the last card is off the screen the run holds its breath for 0.55 s: the arena
+goes dark around the ship and the two parts wind in from both sides. When they meet, the new weapon stands there in gold with its
+name, aliens within 340 units are thrown clear (captains stay put), shots that close are gone, and the first volley goes off
+in slow motion. Nobody is hurt by it: it is room to enjoy the new toy, not a bomb. The first one of a run is in the
+highlights, and can be a postcard.
+
+**The cards themselves.** Epic and legendary cards catch the light now and then (never with reduced flashing), and an evolution
+shows its two parts. A cache deals its cards face down and turns them over one by one, each on a note as good as the
+card. That takes 0.6 s and no card can be taken before it can be read.
+
 **Cache jackpots.** A cache holds 1 pick (80%), 2 (15%) or 3 (5%), and the fifth in a row
 without a jackpot always is one. Caches are only ever earned by playing.
 
@@ -1070,11 +1082,15 @@ toward 10:00).
 | Captain down (co-op) | ghost hull, dashed revive circle, marked P# DOWN callout and panel; screen-reader announcement | three falling notes over a thud |
 | Revived | coloured ring, marked P# BACK IN THE FIGHT, reviving captain credited; screen-reader announcement | the same notes climbing back |
 | Last captain standing | LAST CAPTAIN STANDING, marked captain, halo and panel border; steady with reduced flashing | three slow heartbeats |
-| Boss intro | darken, "WARNING" banner | siren |
+| Captain comes in | the run holds its breath, the arena goes dark, the captain lands and its name slams across (Entrances, below) | a long fall, a thud, then the siren |
+| Evolution / fusion | the run holds its breath while two parts wind in; shock wave, name in gold (§5.4) | two notes slide into one, then the song starts over |
+| Cache | cards face down, turned over one by one | a card flick each, on a note as good as the card |
 | Crowded screen | at most three call-outs (two on phones), warnings push applause out; our own bolts dim to 55% past 20 on screen; the dark pocket under the hull deepens; toasts wait until the upgrade is picked. Blasts, rings and burning ground share a budget of light instead of adding up to white, and beams start off the hull. A reward that keeps coming (PERFECT, MAGNET, BOMB, SHIELD, CACHE, combo rewards) is a call-out once, then a word over the ship until it has been away for 45 s | the crew comments on everyday rewards at most once in 90 to 120 s, and leaves 8 s of silence after a line |
 | Boss death | hit-stop, slow-mo, huge burst; two refracting shockwaves, bloom surge and lens streaks with enhanced graphics | boom + fanfare |
 | Sector change | spool, tunnel, soft punch and arrival; sector card stays clear of boss callouts | rising warp tone, arrival boom |
 | Death | 1 s slow-mo, ship shatters | descending tone |
+| The last ten seconds | the number on the floor of the arena, brighter every second (steady with reduced flashing) | a tick per second, higher for the last three, over a rising wind |
+| 10:00 | the light rolls out from the ship and takes the swarm; THE LIGHT HOLDS, confetti, bloom | a bright chord, then the brass |
 | New best | gold stamp, confetti | fanfare |
 
 **Music** is procedural (WebAudio) and answers the run. `src/audio/score.ts` writes it as plain data that tests can
@@ -1135,6 +1151,35 @@ Enemy plasma draws above ships and effects. Downed co-op pilots retain a dim
 grey-violet hull without engines, lights, shields or dash afterimages.
 
 ---
+
+### The light holds
+
+Ten minutes used to end with a box over a full fight. Now they end with the thing the crew has been promising all along
+(`DAWN` in `src/game/dawn.ts`, `src/render/dawnfx.ts`): at 9:30 a word from the crew and a call-out, from 9:50 the seconds
+stand on the floor of the arena, and at 10:00 the beacon's light rolls out from the ships for 2.2 seconds.
+
+- **What it takes along:** every alien but the captains, their shots, and the sting of whatever was about to go off. Nobody can
+  be hurt in it, a captain who was down gets up, an engine that was still out there comes home, and everything on the floor
+  flies to the ship. Level-ups and the way to the last sector wait until it has settled. Then the victory screen asks the
+  old question: Overtime, or home?
+- **It is part of the simulation**, so highlights, ghosts, dares and *Finish later* all have it, and it is the same light every
+  time. A Coffee Break has it at 4:00. Captains' Row has its own bow; Trials and party games have neither.
+- **It is nobody's feat.** The aliens it takes count as downed and pay as ever, but never make the highlights' "most at once".
+
+### Entrances
+
+A capital ship used to drift in from the side under the word WARNING. Now it is the event the last three minutes led up to
+(`ENTRANCE` in `content/enemies.ts`, `src/render/entrance.ts`): the run stands still for 1.15 s, everything but the ships goes dark,
+the camera leans over and closer, the captain comes down from above, and its name slams across the screen with its title and
+the score between the two of you (*FIRST MEETING*, *HEAD TO HEAD 4 : 2*, *HAS YOUR BELL*). Its hull bar fills as it lands.
+Half a second of slow motion gives the camera time to go home.
+
+- **Nobody is held up.** The clock stands still, so it costs no time against a best or a ghost, and from 0.65 s on a dash
+  cuts the rest short and still counts as a dash. An earlier press waits, because everybody is hammering on dash at 3:00.
+- **The ship stays in the picture.** The camera goes 60% of the way. The card takes the half of the screen the captain is not
+  in and is gone 0.45 s after the run moves again. Two captains at once get two cards from opposite sides, and no close-up.
+- **It has the stage.** Tips, the crew and the sector card wait until it is over.
+- Pictures only: the rules of a run know nothing about it, and the golden runs did not change.
 
 ## 8. Controls
 

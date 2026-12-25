@@ -840,6 +840,8 @@ export type GameEvent =
   | { t: 'jackpot'; n: number; x: number; y: number; pid: number }
   /** Two relics found each other. */
   | { t: 'resonance'; id: ResonanceId; pid: number }
+  /** A weapon became another, and two became one (unveil.ts). */
+  | { t: 'evolve'; id: WeaponId; pid: number }
   | { t: 'fusion'; id: FusionId; pid: number }
   | { t: 'fusionfx'; id: FusionId; x: number; y: number; pid: number }
   /** A closed loop of trail (x, y, x, y, …) and how many it caught. */

@@ -61,6 +61,11 @@ export const POSTCARDS: Record<Moment['kind'], readonly PostcardLine[]> = {
     { speaker: AI, text: 'What a gas. I have waited years to say that. 10/10.' },
     { speaker: SCI, text: 'It was foggy. Then it was not. Then it was very not.' },
   ],
+  evolve: [
+    { speaker: ENG, text: 'It EVOLVED! I took my hat off! It was on fire anyway!' },
+    { speaker: SCI, text: 'It was a perfectly good weapon. Now it has opinions.' },
+    { speaker: AI, text: 'They grow up so fast. This one did it all at once. 9/10.' },
+  ],
   fusion: [
     { speaker: ENG, text: 'Two guns, one mount, no paperwork! Nobody show this to Gauge!' },
     { speaker: SCI, text: 'I have seen the mount. I am writing the paperwork.' },

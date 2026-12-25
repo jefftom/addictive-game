@@ -4,6 +4,7 @@ import { botInput, botResolvePending } from '../src/game/bot';
 import { MAX_PASSIVES, MAX_RELICS, RELIC_IDS } from '../src/game/content/passives';
 import { REFITS, REFIT_IDS } from '../src/game/content/refits';
 import { MAX_WEAPONS, WEAPON_IDS } from '../src/game/content/weapons';
+import { DAWN } from '../src/game/dawn';
 import { makeRunConfig, weaponPoolForRank } from '../src/game/runconfig';
 import { computeStats, xpForLevel } from '../src/game/stats';
 import type { ControlInput, PassiveId } from '../src/game/types';
@@ -358,10 +359,18 @@ describe('galaxy sectors', () => {
     w.events.length = 0;
     w.update(DT, still);
     expect(w.sector).toBe(2);
+    // The last one is left once the light that breaks at 10:00 has settled, and not before.
     w.time = 600;
+    w.events.length = 0;
     w.update(DT, still);
+    while (w.dawn > 0) {
+      expect(w.sector).toBe(2);
+      w.update(DT, still);
+    }
+    expect(w.time).toBeCloseTo(600 + DAWN.for, 1);
     expect(w.sector).toBe(3);
     w.update(DT, still);
     expect(w.sector).toBe(3);
+    expect(w.events.filter((e) => e.t === 'sector')).toEqual([{ t: 'sector', index: 3 }]);
   });
 });

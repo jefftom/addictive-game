@@ -1,25 +1,15 @@
 import { TAU, clamp } from '../core/math';
-import { FUSION, FUSIONS, FUSION_COLOR } from '../game/content/fusions';
+import { FUSION } from '../game/content/fusions';
 import { WEAPONS } from '../game/content/weapons';
 import { fused } from '../game/fusions';
-import type { FusionId, Mine, Patch, Projectile } from '../game/types';
+import type { Mine, Patch, Projectile } from '../game/types';
 import type { PlayerState, World } from '../game/world';
 import { PAL } from './palette';
 import { seen, type ViewRect } from './view';
 
-const JOIN_TIME = 1.1;
-/** When the two lights meet, as a share of the above. */
-const MEET = 0.55;
 const LOOP_TIME = 0.55;
 /** How close to an old piece of trail the "close it here" mark shows up. */
 const LOOP_HINT = 230;
-
-interface Join {
-  pid: number;
-  a: string;
-  b: string;
-  t: number;
-}
 
 interface Loop {
   points: readonly number[];
@@ -29,19 +19,12 @@ interface Loop {
   t: number;
 }
 
-/** Two weapons becoming one, and whatever they do afterwards that neither did before. Reads the sim, never changes it. */
+/** Whatever two fused weapons do that neither did before. Reads the sim, never changes it. */
 export class FusionFx {
-  private joins: Join[] = [];
   private loops: Loop[] = [];
 
   clear(): void {
-    this.joins = [];
     this.loops = [];
-  }
-
-  join(id: FusionId, pid: number): void {
-    const [a, b] = FUSIONS[id].needs;
-    this.joins.push({ pid, a: WEAPONS[a].color, b: WEAPONS[b].color, t: 0 });
   }
 
   loop(points: readonly number[], evolved: boolean): void {
@@ -55,8 +38,6 @@ export class FusionFx {
   }
 
   update(dt: number): void {
-    for (const j of this.joins) j.t += dt;
-    this.joins = this.joins.filter((j) => j.t < JOIN_TIME);
     for (const l of this.loops) l.t += dt;
     this.loops = this.loops.filter((l) => l.t < LOOP_TIME);
   }
@@ -69,13 +50,9 @@ export class FusionFx {
   }
 
   /** Over the enemies. */
-  drawOver(ctx: CanvasRenderingContext2D, world: World, time: number, view: ViewRect, flashes: boolean): void {
+  drawOver(ctx: CanvasRenderingContext2D, world: World, time: number, view: ViewRect): void {
     this.tails(ctx, world, time, view);
     for (const pr of world.projectiles) if (pr.parcel && seen(view, pr.x, pr.y, 40)) this.crate(ctx, pr, time);
-    for (const j of this.joins) {
-      const p = world.players[j.pid];
-      if (p) this.meeting(ctx, p, j, flashes);
-    }
     ctx.globalAlpha = 1;
   }
 
@@ -230,61 +207,6 @@ export class FusionFx {
     ctx.ellipse(-s * 0.4, -s * 1.05, s * 0.4, s * 0.24, 0.4, 0, TAU);
     ctx.ellipse(s * 0.4, -s * 1.05, s * 0.4, s * 0.24, -0.4, Math.PI, Math.PI + TAU);
     ctx.stroke();
-    ctx.restore();
-  }
-
-  /** Two lights wind in around the ship, touch, and leave a ring of gold. */
-  private meeting(ctx: CanvasRenderingContext2D, p: PlayerState, j: Join, flashes: boolean): void {
-    const k = j.t / JOIN_TIME;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
-    if (k < MEET) {
-      const u = k / MEET;
-      for (const [color, side] of [[j.a, 0], [j.b, Math.PI]] as const) {
-        ctx.strokeStyle = ctx.fillStyle = color;
-        ctx.lineWidth = 3;
-        ctx.globalAlpha = 0.8;
-        ctx.beginPath();
-        for (let i = 0; i < 12; i++) {
-          const v = u - i * 0.022;
-          if (v < 0) break;
-          const r = 150 * (1 - v * v);
-          const a = side + v * v * 9;
-          const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-        const r = 150 * (1 - u * u), a = side + u * u * 9;
-        ctx.globalAlpha = 1;
-        ctx.beginPath();
-        ctx.arc(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 7, 0, TAU);
-        ctx.fill();
-      }
-    } else {
-      const u = (k - MEET) / (1 - MEET);
-      const out = 1 - (1 - u) ** 3;
-      ctx.strokeStyle = FUSION_COLOR;
-      for (let i = 0; i < 2; i++) {
-        ctx.globalAlpha = 0.9 * (1 - u);
-        ctx.lineWidth = (6 - i * 3) * (1 - u) + 0.5;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 24 + (i ? 210 : 150) * out, 0, TAU);
-        ctx.stroke();
-      }
-      // Rays in both colours, taking turns.
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * TAU;
-        ctx.strokeStyle = i % 2 ? j.a : j.b;
-        ctx.globalAlpha = (flashes ? 0.8 : 0.4) * (1 - u);
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(p.x + Math.cos(a) * (40 + 90 * out), p.y + Math.sin(a) * (40 + 90 * out));
-        ctx.lineTo(p.x + Math.cos(a) * (60 + 150 * out), p.y + Math.sin(a) * (60 + 150 * out));
-        ctx.stroke();
-      }
-    }
     ctx.restore();
   }
 }

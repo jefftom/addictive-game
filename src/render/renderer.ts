@@ -8,13 +8,13 @@ import { PARTY, POTATO } from '../game/content/party';
 import { BALL, SHIPS, livesLeft } from '../game/content/ships';
 import { ULTS } from '../game/content/ults';
 import { WEAPONS } from '../game/content/weapons';
-import type { GameEvent } from '../game/types';
+import type { EnemyKind, GameEvent } from '../game/types';
 import { PAW_BLAST, ultReady } from '../game/ultimates';
+import { UNVEIL } from '../game/unveil';
 import type { World } from '../game/world';
 import { Background, hexAlpha } from './background';
 import { AFFIXES } from '../game/content/affixes';
 import { ENEMIES } from '../game/content/enemies';
-import { FUSIONS, FUSION_COLOR } from '../game/content/fusions';
 import { RESONANCES } from '../game/content/resonances';
 import { MEDAL_NAMES } from '../game/content/trials';
 import { rowClock } from '../meta/row';
@@ -40,6 +40,10 @@ import { DARE_COLOR, rivalColor, type Rival } from '../meta/board';
 import { coopHudBand, drawHud, touchControls, type HudState } from './hud';
 import { PAL, gemTier } from './palette';
 import { FusionFx } from './fusionfx';
+import { UnveilFx, type Unveiling } from './unveilfx';
+import { Entrance, type Arrival } from './entrance';
+import { DawnFx } from './dawnfx';
+import { DAWN, untilDawn } from '../game/dawn';
 import { DarkFx } from './dark';
 import { PawFx } from './pawfx';
 import { TagFx } from './tagfx';
@@ -136,6 +140,11 @@ export class Renderer {
   private readonly lattice = new LatticeFx();
   private readonly arsenal = new ArsenalFx();
   private readonly fusions = new FusionFx();
+  private readonly unveils = new UnveilFx();
+  readonly entrance = new Entrance();
+  private readonly dawn = new DawnFx();
+  /** What there is between you and a captain (the app asks the save). */
+  duel: (kind: EnemyKind, world: World) => string = () => '';
   private readonly comets = new CometFx();
   private readonly tags = new TagFx();
   private readonly balls = new BallFx();
@@ -516,6 +525,9 @@ export class Renderer {
     this.overboard.clear();
     this.tagHints = 0;
     this.fusions.clear();
+    this.unveils.clear();
+    this.entrance.clear();
+    this.dawn.clear();
     this.flash.a = 0;
     for (const s of this.shaves) { s.n = s.until = 0; s.text = null; }
     this.shake.trauma = 0;
@@ -551,7 +563,42 @@ export class Renderer {
   private anticipateSector(world: World): void {
     if (world.gameOver) return;
     const next = anticipatedSector(world.sector, world.age, WARP_LEAD * world.pace);
-    if (next !== null) this.bg.galaxy.setSector(next, { warp: true });
+    // Nobody leaves the last one before the light has had its moment.
+    if (next !== null && next < SECTORS.length - 1) this.bg.galaxy.setSector(next, { warp: true });
+  }
+
+  /** The two parts have met: what they have become gets the room, and the stage. */
+  private unveil(world: World, u: Unveiling): void {
+    const { x, y } = world.players[u.pid]!;
+    this.wave(x, y, UNVEIL.reach * 2.2, 46, 1, 0.35, 70, true);
+    this.postfx?.kickBloom(0.8);
+    this.postfx?.kickAberration(0.3);
+    this.addFlash(u.color, 0.3);
+    this.shake.add(0.5);
+    this.particles.burst(x, y, u.color, 70, 620, 1, 4);
+    for (const part of u.parts) this.particles.burst(x, y, part.color, 30, 420, 0.9, 3);
+    this.callouts.add(u.name.toUpperCase(), u.color, 1.25, u.text, 3);
+  }
+
+  private captainComes(world: World, ev: Extract<GameEvent, { t: 'boss' }>): void {
+    const e = [...world.enemies].reverse().find((o) => o.boss && !o.dead && ENEMIES[o.kind].name === ev.name), c = world.teamCenter();
+    const { kind, x, y, r, id } = e ?? { kind: null, x: c.x, y: c.y, r: 60, id: -1 };
+    this.callouts.hush();
+    this.entrance.add({ id, x, y, r, color: kind ? ENEMIES[kind].color : '#ff2d55', name: ev.name.toUpperCase(), title: ev.title, score: [ev.bell ? 'HAS YOUR BELL' : '', kind ? this.duel(kind, world) : ''].filter(Boolean).join(' · '), bell: !!ev.bell });
+    this.addFlash('#ff2d55', 0.2);
+  }
+
+  /** It is down, and everybody felt it. */
+  private captainLands(a: Arrival): void {
+    this.wave(a.x, a.y, 1000, 46, 1.1, 0.3, 80, true);
+    this.grid.impulse(a.x, a.y, 260, 900, 5);
+    this.grid.shock(a.x, a.y, 1000, 3200, 900, 4);
+    this.blasts.push({ x: a.x, y: a.y, r: 420, life: 0.7, max: 0.7, color: a.color });
+    this.particles.burst(a.x, a.y, a.color, 60, 560, 0.9, 3);
+    this.postfx?.kickBloom(0.6);
+    this.postfx?.kickAberration(0.35);
+    this.addFlash(a.color, 0.3);
+    this.shake.add(0.6);
   }
 
   private addFlash(color: string, a: number): void {
@@ -618,8 +665,12 @@ export class Renderer {
           P.ring(at(ev.pid).x, at(ev.pid).y, 40, '#d9b8ff', 40);
           break;
         case 'fusion':
-          this.callouts.add(FUSIONS[ev.id].name.toUpperCase(), FUSION_COLOR, 1.1, `Fusion · ${FUSIONS[ev.id].text}`, 3);
-          this.fusions.join(ev.id, ev.pid);
+          this.callouts.hush();
+          this.unveils.fuse(ev.id, ev.pid);
+          break;
+        case 'evolve':
+          this.callouts.hush();
+          this.unveils.evolve(ev.id, ev.pid);
           break;
         case 'fusionfx':
           if (ev.id === 'carousel') P.ring(ev.x, ev.y, 60, WEAPONS.orbit.color, 30);
@@ -837,9 +888,7 @@ export class Renderer {
           this.shake.add(0.2);
           break;
         case 'boss':
-          this.callouts.add('WARNING', '#ff2d55', 1.3, `${ev.name.toUpperCase()} · ${ev.bell ? 'HAS YOUR BELL' : ev.title}`, 2.6);
-          this.addFlash('#ff2d55', 0.25);
-          this.shake.add(0.3);
+          this.captainComes(world, ev);
           break;
         case 'bossdead':
           this.wave(ev.x, ev.y, 1100, 50, 1.6, 0.3, 90, true);
@@ -1056,7 +1105,15 @@ export class Renderer {
             this.callouts.clear();
             this.callouts.add('THE ROW IS EMPTY', PAL.gold, 1.1, rowClock(world.time), 3);
           }
-          else this.callouts.add(`${formatTime(Math.floor(world.time))} SURVIVED`, PAL.gold, 1.1, 'VICTORY', 2.5);
+          else {
+            this.callouts.solo('THE LIGHT HOLDS', PAL.gold, 1.35, `${formatTime(Math.floor(world.time))} survived`, 3.4);
+            this.wave(cx, cy, DAWN.for * DAWN.sweep, 60, 1.6, 0.35, 120, true);
+            this.grid.impulse(cx, cy, 320, 1000, 6);
+            this.grid.shock(cx, cy, 1300, 2400, 1200, 5);
+            this.postfx?.kickBloom(1);
+            this.addFlash('#fff0c8', 0.45);
+            this.shake.add(0.5);
+          }
           P.confetti(cx, cy - 40, PAL.combo, 120);
           break;
         case 'shoot':
@@ -1085,10 +1142,12 @@ export class Renderer {
     // Real time, so the warp and the resize debounce run through hitstop and slow-mo.
     this.bg.galaxy.update(opts.modal ? 0 : rdt);
     this.time += rdt;
-    this.particles.update(dt);
+    // The run stands still while a captain comes in; what its landing throws up does not.
+    const fxDt = this.entrance.holding && !opts.modal ? Math.max(dt, rdt) : dt;
+    this.particles.update(fxDt);
     this.texts.update(dt);
     this.callouts.update(rdt);
-    this.sectorCard.update(opts.modal ? 0 : rdt);
+    this.sectorCard.update(opts.modal || this.entrance.holding ? 0 : rdt);
     this.arcs.update(dt);
     this.lattice.update(dt);
     this.shake.update(rdt, this.settings.shake);
@@ -1096,19 +1155,29 @@ export class Renderer {
     this.hud.xpFlash = Math.max(0, this.hud.xpFlash - rdt * 3);
     for (let i = 0; i < MAX_PLAYERS; i++) this.hud.hpFlash[i] = Math.max(0, this.hud.hpFlash[i]! - rdt * 4);
     if (this.hud.comboBreak) this.hud.comboBreak.t -= rdt * 0.8;
-    for (const b of this.blasts) b.life -= dt;
+    for (const b of this.blasts) b.life -= fxDt;
     this.paws.update(world, dt);
     this.balls.update(world, dt);
     this.fusions.update(dt);
+    if (!opts.modal) this.unveils.update(rdt, (u) => this.unveil(world, u));
+    if (!opts.modal && this.dawn.update(rdt, opts.attract ? null : untilDawn(world))) this.callouts.addLater(`${DAWN.soon} SECONDS`, PAL.gold, 0.9, 'The light is almost here', 1.8);
     this.blasts = this.blasts.filter((b) => b.life > 0);
 
     const p = world.players[0]!;
-    this.camZoom = world.coop ? clamp(world.zoom, 1, ZOOM_MAX) : 1;
+    this.camZoom = world.coop ? clamp(world.zoom, 1, ZOOM_MAX) : this.entrance.zoom;
     const pad = !opts.attract && world.coop ? coopHudBand(this.ui) * this.camZoom / (this.scale * this.dpr) : 0;
     if (world.party) {
       this.standStill();
       this.party.update(world, dt);
-    } else followCamera(this, world, rdt, this.cssW / 2 / this.scale * this.camZoom, this.cssH / 2 / this.scale * this.camZoom, pad);
+    } else {
+      // The follow camera keeps its own place while the picture leans over to a captain.
+      const look = this.entrance;
+      this.camX -= look.x; this.camY -= look.y;
+      followCamera(this, world, rdt, this.cssW / 2 / this.scale * this.camZoom, this.cssH / 2 / this.scale * this.camZoom, pad);
+      if (!opts.modal) look.update(rdt, world.hitstop > 0, this.camX, this.camY, (a) => this.captainLands(a));
+      this.camX += look.x; this.camY += look.y;
+      this.hud.bossFill = look.hull;
+    }
 
     const fxMode = this.fxOn && this.postfx !== null;
     const w = fxMode ? this.worldCanvas.width : this.w;
@@ -1147,6 +1216,7 @@ export class Renderer {
     G.draw(ctx, (w / 2 - ox) / k, (h / 2 - oy) / k, k, w, h,
       GRID_TINTS[Math.max(0, this.bg.galaxy.sector) % GRID_TINTS.length]!, this.beat);
     this.gridMs = gridUpdateMs + performance.now() - gridDrawStart;
+    if (!opts.attract) this.dawn.drawCount(ctx, w, h, this.settings.flashes);
 
     const world2 = () => ctx.setTransform(k, 0, 0, k, ox, oy);
     world2();
@@ -1246,6 +1316,8 @@ export class Renderer {
 
     // ── Enemies (crystal armada + capital ships) ──
     fx.winter = this.settings.winter;
+    fx.landing = (id) => this.entrance.down(id);
+    fx.underCaptains = (c) => { c.setTransform(k, 0, 0, k, ox, oy); this.entrance.drawUnder(c, view, this.settings.flashes); };
     fx.drawEnemies(ctx, world);
     world2();
     // Elite HP rings.
@@ -1269,6 +1341,9 @@ export class Renderer {
 
     this.overboard.drawVeil(ctx, world, rdt, view);
 
+    this.unveils.drawShade(ctx, world);
+    this.dawn.draw(ctx, world, this.settings.flashes);
+
     // ── Additive layer: beams, projectiles, bullets, blades, particles ──
     ctx.globalCompositeOperation = 'lighter';
     this.arsenal.drawBeams(ctx, world.beams, this.time, this.settings.flashes);
@@ -1278,7 +1353,7 @@ export class Renderer {
     world2();
     this.arsenal.drawOver(ctx, world, this.time, view, this.settings.flashes);
     world2();
-    this.fusions.drawOver(ctx, world, this.time, view, this.settings.flashes);
+    this.fusions.drawOver(ctx, world, this.time, view);
     this.comets.draw(ctx, world, this.time, view);
     for (const bl of world.blades) {
       this.drawSprite('blade', '#a6ffef', bl.r, 'normal', bl.x, bl.y, this.time * 14, k, ox, oy);
@@ -1320,6 +1395,8 @@ export class Renderer {
       fx.drawVessel(ctx, world.players[f.pid]!.ship, f.x, f.y, f.t * 11, { accent: PLAYER_COLORS[f.pid % 4]!, alpha: 1 - k * k, scale: pilotScale * (1 - 0.85 * k), thrust: 0 });
     }
     fx.drawPlayers(ctx, world, dt, rdt, this.settings.trail);
+    world2();
+    this.unveils.drawOver(ctx, world, this.settings.flashes);
     world2();
     if (world.party) {
       this.party.drawOver(ctx, world, this.time, pilotScale, this.settings.flashes);
@@ -1429,7 +1506,8 @@ export class Renderer {
       drawHud(hud, world, HW, HH, this.ui, this.hud);
       drawArenaHud(hud, world, HW, HH, this.ui, this.hud, this.arena);
       this.callouts.draw(hud, HW, HH, this.ui, world.engine && this.overboard.above ? HH * 0.64 : this.sectorCard.calloutTop(HW, HH, this.ui));
-      this.sectorCard.draw(hud, HW, HH, this.ui);
+      if (!this.entrance.holding) this.sectorCard.draw(hud, HW, HH, this.ui);
+      this.entrance.drawCard(hud, HW, HH, this.ui, Math.max(this.callouts.floor, (HH > HW ? 190 : 100) * this.ui), v);
     }
   }
 }

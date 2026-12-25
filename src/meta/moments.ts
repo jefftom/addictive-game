@@ -3,14 +3,16 @@ import { FUSIONS } from '../game/content/fusions';
 import { FLASHOVER } from '../game/content/weather';
 import { SHIPS } from '../game/content/ships';
 import { TAG, ULTS } from '../game/content/ults';
+import { DAWN } from '../game/dawn';
+import { PASSIVES } from '../game/content/passives';
 import { WEAPONS } from '../game/content/weapons';
-import type { FusionId } from '../game/types';
+import type { FusionId, WeaponId } from '../game/types';
 import type { World } from '../game/world';
 import { rowClock } from './row';
 
 /** A stretch of a run worth watching again. Times are in ticks, as in the run's recording. */
 export interface Moment {
-  kind: 'burst' | 'captain' | 'escape' | 'shaves' | 'comet' | 'flash' | 'fusion' | 'loop' | 'tag' | 'throw' | 'back' | 'catch' | 'won' | 'end';
+  kind: 'burst' | 'captain' | 'escape' | 'shaves' | 'comet' | 'flash' | 'evolve' | 'fusion' | 'loop' | 'tag' | 'throw' | 'back' | 'catch' | 'won' | 'end';
   from: number;
   /** The beat it is all about: played in slow motion. */
   at: number;
@@ -64,6 +66,7 @@ export class MomentTape {
   private shaves: Scored | null = null;
   private comet: Scored | null = null;
   private flash: Scored | null = null;
+  private evolved: Scored | null = null;
   private fusion: Scored | null = null;
   private loop: Scored | null = null;
   private rope: Scored | null = null;
@@ -77,12 +80,13 @@ export class MomentTape {
       else if (ev.t === 'ult') this.ult = { at: tick, name: ULTS[ev.id].name };
       else if (ev.t === 'bossdead') this.found.push({ ...clip('captain', tick, `${ev.name} falls`, this.standing(w), 100 + this.found.length), who: ev.name, spot: { x: ev.x, y: ev.y } });
       else if (ev.t === 'bell') this.rung(tick, ev.name);
-      else if (ev.t === 'victory') this.found.push(clip('won', tick, w.director.row ? 'Nobody left in the queue.' : `${w.pace > 1 ? 'Four' : 'Ten'} minutes. Still flying.`, w.director.row ? `All seven, in ${rowClock(w.time)}` : '', 95, 2.5, 2));
+      else if (ev.t === 'victory') this.found.push(clip('won', tick, w.director.row ? 'Nobody left in the queue.' : `${w.pace > 1 ? 'Four' : 'Ten'} minutes. Still flying.`, w.director.row ? `All seven, in ${rowClock(w.time)}` : '', 95, 2.5, w.director.row ? 2 : DAWN.for));
       else if (ev.t === 'revived') this.found.push(clip('back', tick, `P${ev.pid + 1} back in the fight`, `Pulled out by P${ev.by + 1}`, 60));
       else if (ev.t === 'overboard') this.lostAt = tick;
       else if (ev.t === 'caught') this.found.push(clip('catch', tick, 'Engine overboard', `Caught with ${ev.left.toFixed(1)} s to spare`, 97, (tick - this.lostAt) / SECOND + 1.2, 1.8));
       else if (ev.t === 'cometend') this.bowled(tick, ev);
       else if (ev.t === 'gasend') this.flashover(tick, ev);
+      else if (ev.t === 'evolve') this.turned(tick, ev.id);
       else if (ev.t === 'fusion') this.wired(tick, ev.id);
       else if (ev.t === 'tagend') this.roped(w, tick, ev.kills);
       else if (ev.t === 'thrown') this.flattened(tick, ev.n);
@@ -90,7 +94,8 @@ export class MomentTape {
       else if (ev.t === 'shave') this.nearMiss(tick);
       else if (ev.t === 'hurt') this.hurt(w, ev.pid, tick);
     }
-    this.count(tick, n);
+    // What the light takes along is nobody's feat.
+    this.count(tick, w.dawn > 0 ? 0 : n);
     this.flewOn(w, tick);
   }
 
@@ -130,6 +135,12 @@ export class MomentTape {
   }
 
   /** The first one of a run, and long enough to see it at work. */
+  private turned(tick: number, id: WeaponId): void {
+    const w = WEAPONS[id];
+    this.evolved ??= clip('evolve', tick, w.evolvedName, `${w.name} + ${PASSIVES[w.evolvesWith].name}`, 66, 1.5, 4);
+  }
+
+  /** The same for two weapons that became one. */
   private wired(tick: number, id: FusionId): void {
     const f = FUSIONS[id];
     this.fusion ??= clip('fusion', tick, f.name, f.needs.map((w) => WEAPONS[w].name).join(' + '), 70, 1.5, 4);
@@ -185,7 +196,7 @@ export class MomentTape {
 
   /** The reel, in the order it happened. `lost` says what ended the run, when something did. */
   reel(end: number, lost: string | null): Moment[] {
-    const all = [...this.found, this.burst, this.escape, this.shaves, this.comet, this.flash, this.fusion, this.loop, this.rope, this.flat].filter((m) => m !== null).filter((m) => m.at <= end);
+    const all = [...this.found, this.burst, this.escape, this.shaves, this.comet, this.flash, this.evolved, this.fusion, this.loop, this.rope, this.flat].filter((m) => m !== null).filter((m) => m.at <= end);
     all.sort((a, b) => b.score - a.score || b.at - a.at);
     const out: Moment[] = lost === null ? [] : [{ kind: 'end', from: Math.max(0, end - (end - this.lostAt < 6 * SECOND ? 6 : 4.5) * SECOND), at: end, to: end, title: 'How it ended', sub: lost }];
     for (const { score: _, ...m } of all) {

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { World } from '../src/game/world';
 import { skipIntro } from './helpers';
 
-type App = { state: string; world: World | null; save: { bell: { by: string | null; won: number } }; renderer: { callouts: { items: { text: string; sub: string }[] } } };
+type App = { state: string; world: World | null; save: { bell: { by: string | null; won: number } }; renderer: { callouts: { items: { text: string }[] }; entrance: { cast: { score: string }[] } } };
 const on = <T>(page: Page, f: (a: App) => T): Promise<T> => page.evaluate(`(${f.toString()})(window.shardstorm)`) as Promise<T>;
 
 /** Jumps to just before the first gate, and waits for whoever holds it. */
@@ -46,7 +46,7 @@ test('a captain keeps the bell of a ship they brought down, and gives it back wh
   await again.click();
   await expect.poll(() => on(page, (a) => a.world?.time ?? 99)).toBeLessThan(20);
   expect(await firstGate(page)).toBe('warden');
-  await expect.poll(() => on(page, (a) => a.renderer.callouts.items.map((c) => c.sub).join())).toContain('HAS YOUR BELL');
+  await expect.poll(() => on(page, (a) => a.renderer.entrance.cast.map((c) => c.score).join())).toContain('HAS YOUR BELL');
   await on(page, (a) => a.world!.killEnemy(a.world!.boss!, false, 0));
   await expect.poll(() => on(page, (a) => a.renderer.callouts.items.map((c) => c.text)), { timeout: 15_000 }).toContain('THE BELL IS HOME');
   await expect(page.locator('#sr-announce')).toContainText('The bell is home');

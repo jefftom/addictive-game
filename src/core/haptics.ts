@@ -45,6 +45,7 @@ export function pulseOf(ev: GameEvent): { pulse: Pulse; pid: number | null } | n
     case 'caught': return { pulse: p(0.8, 1, 320), pid: ev.pid };
     case 'revived':
     case 'revive': return { pulse: p(0.5, 0.7, 160), pid: ev.pid };
+    case 'evolve':
     case 'fusion': return { pulse: p(0.8, 1, 300), pid: ev.pid };
     case 'loop': return ev.n > 0 ? { pulse: p(0.6, 0.4, 130), pid: ev.pid } : null;
     case 'jackpot': return { pulse: p(0.3, 0.8, 120), pid: ev.pid };

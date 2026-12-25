@@ -2,6 +2,9 @@ import type { GameEvent, PartyCue, PartyId, UltId } from '../game/types';
 import { STRIKE } from '../game/content/comets';
 import { BALL } from '../game/content/ships';
 import { OVERBOARD } from '../game/overboard';
+import { ENTRANCE } from '../game/content/enemies';
+import { DAWN, untilDawn } from '../game/dawn';
+import { UNVEIL } from '../game/unveil';
 import { comboTier } from '../game/combo';
 import type { World } from '../game/world';
 import { Music } from './music';
@@ -29,7 +32,7 @@ const CROWD: ReadonlySet<GameEvent['t']> = new Set(['shoot', 'enemyshoot', 'hit'
 const CUES: Partial<Record<GameEvent['t'], readonly [number, number]>> = {
   hurt: [0.2, 0.22], shieldbreak: [0.35, 0.2], overboard: [0.15, 0.9], cooling: [0.35, 0.15], caught: [0.3, 0.5], death: [0.25, 1.2], revive: [0.3, 0.5],
   downed: [0.2, 0.6], revived: [0.35, 0.4], laststand: [0.35, 2], dash: [0.6, 0.12], perfect: [0.35, 0.35], ult: [0.35, 0.5], ultready: [0.45, 0.35],
-  levelup: [0.4, 0.4], milestone: [0.45, 0.4], fusion: [0.25, 1], boss: [0.4, 1.6], bell: [0.3, 1.2], signal: [0.4, 0.5], heckle: [0.5, 0.4], inhale: [0.5, 1.2],
+  levelup: [0.4, 0.4], milestone: [0.45, 0.4], fusion: [0.25, 1.3], evolve: [0.25, 1.3], boss: [0.25, 1.9], bell: [0.3, 1.2], signal: [0.4, 0.5], heckle: [0.5, 0.4], inhale: [0.5, 1.2],
 };
 const crowded = (e: GameEvent): boolean => CROWD.has(e.t) && !(e.t === 'kill' && (e.boss || e.elite)) && !(e.t === 'pickup' && e.kind !== 'xp');
 
@@ -41,6 +44,7 @@ const crowded = (e: GameEvent): boolean => CROWD.has(e.t) && !(e.t === 'kill' &&
 
 export class AudioEngine {
   ctx: AudioContext | null = null;
+  private left = Infinity;
   private out!: AudioNode;
   private tapNode: MediaStreamAudioDestinationNode | null = null;
   private master!: GainNode;
@@ -289,6 +293,19 @@ export class AudioEngine {
     }
   }
 
+  /** The lid comes off, and each card turns over on a note as good as the card. In step with `offer-flip` in style.css. */
+  flip(rarities: readonly string[]): void {
+    this.noiseBurst(0.18, { type: 'bandpass', freq: 900, to: 3200, q: 1.2, vol: 0.12 });
+    rarities.forEach((r, i) => {
+      const at = 0.28 + i * 0.13;
+      this.noiseBurst(0.05, { type: 'highpass', freq: 2600, vol: 0.12, delay: at });
+      const note = r === 'legendary' ? 1046 : r === 'epic' ? 784 : r === 'rare' ? 659 : 523;
+      this.tone(note, r === 'legendary' ? 1 : 0.3, { type: 'triangle', vol: 0.12, delay: at });
+      if (r === 'legendary') [1318, 1568, 2093].forEach((n, k) => this.tone(n, 0.9, { type: 'sine', vol: 0.09, delay: at + 0.07 * (k + 1) }));
+      else if (r === 'epic') this.tone(1175, 0.5, { type: 'sine', vol: 0.08, delay: at + 0.06 });
+    });
+  }
+
   countUp(pitch: number): void {
     if (this.ok('count', 0.04)) this.tone(600 + pitch * 900, 0.06, { type: 'triangle', vol: 0.13 });
   }
@@ -443,6 +460,7 @@ export class AudioEngine {
 
   /** Tells the band what the run is like. `intensity` is 0..1, how hectic it is. */
   follow(w: World, intensity: number): void {
+    this.countDown(untilDawn(w));
     if (w.party) {
       this.music?.follow({ song: PARTY_SONGS[w.party.id], tier: 1 + Math.round(intensity * 3), hurt: false }, intensity);
       return;
@@ -450,6 +468,20 @@ export class AudioEngine {
     const b = w.boss && !w.boss.dead ? w.boss : null;
     const song: SongId = b ? (b.kind === 'facetius' ? 'poem' : b.kind === 'metronome' ? 'waltz' : 'gate') : SECTOR_SONGS[w.sector] ?? 'throne';
     this.music?.follow({ song, tier: comboTier(w.combo), hurt: !!b && b.hp < b.maxHp / 2 }, intensity);
+  }
+
+  /** The last seconds before the light holds, out loud. */
+  private countDown(left: number | null): void {
+    const n = left ?? Infinity, was = this.left;
+    this.left = n;
+    if (!this.ctx || n >= was || n > DAWN.count || n < 1) return;
+    const last = n <= 3;
+    this.stepAside(0.6, 0.25);
+    this.tone(last ? 784 : 523, last ? 0.3 : 0.14, { type: 'square', vol: last ? 0.09 : 0.06 });
+    this.tone(last ? 392 : 262, 0.2, { type: 'triangle', vol: 0.12 });
+    this.tone(96, 0.22, { type: 'sine', vol: 0.3, to: 42 });
+    // Something is coming up behind the horizon.
+    if (n === 3) this.noiseBurst(3, { type: 'bandpass', freq: 220, to: 5200, q: 1.2, vol: 0.2 });
   }
 
   /** Turns simulation events into sound. */
@@ -529,14 +561,19 @@ export class AudioEngine {
             this.tone(n * 1.005, 1.1, { type: 'triangle', vol: 0.06, delay: i * 0.1 });
           });
           break;
-        case 'fusion':
-          // Two notes slide into one, and the song starts over with it.
-          this.tone(330, 0.62, { type: 'sawtooth', vol: 0.07, to: 659 });
-          this.tone(1318, 0.62, { type: 'sawtooth', vol: 0.05, to: 659 });
-          [659, 988, 1318, 1976].forEach((n) => this.tone(n, 1.3, { type: 'triangle', vol: 0.09, delay: 0.6 }));
-          this.noiseBurst(0.7, { type: 'lowpass', freq: 1800, to: 90, vol: 0.3 });
+        case 'evolve':
+        case 'fusion': {
+          // Two notes slide into one while the run holds its breath, and the song starts over with it.
+          const [chord, at] = [ev.t === 'fusion' ? [659, 988, 1318, 1976] : [523, 784, 1046, 1568], UNVEIL.hold];
+          this.tone(chord[0]! / 2, at, { type: 'sawtooth', vol: 0.08, to: chord[0]! });
+          this.tone(chord[0]! * 2, at, { type: 'sawtooth', vol: 0.05, to: chord[0]! });
+          this.noiseBurst(at, { type: 'bandpass', freq: 300, to: 5200, q: 1.6, vol: 0.2 });
+          chord.forEach((n, i) => this.tone(n, 1.4, { type: 'triangle', vol: 0.11, delay: at + i * 0.03 }));
+          this.tone(98, 0.8, { type: 'sine', vol: 0.4, to: 36, delay: at });
+          this.noiseBurst(0.8, { type: 'lowpass', freq: 2600, to: 90, vol: 0.34, delay: at });
           this.music?.drop();
           break;
+        }
         case 'fusionfx':
           if (ev.id === 'carousel') this.noiseBurst(0.35, { type: 'bandpass', freq: 900, to: 3200, q: 3, vol: 0.12 });
           else this.tone(160, 1.2, { type: 'sine', vol: 0.2, to: 34 });
@@ -705,9 +742,15 @@ export class AudioEngine {
           [880, 1046, 1318].forEach((n, i) => this.tone(n, 0.3, { type: 'triangle', vol: 0.1, delay: 0.2 + i * 0.06 }));
           break;
         case 'boss':
+          if (!this.ok('boss', 1)) break;
+          // Something very large comes down, and then the alarm has seen it as well.
+          this.noiseBurst(ENTRANCE.land, { type: 'lowpass', freq: 200, to: 2400, vol: 0.2 });
+          this.tone(110, 1.1, { type: 'sine', vol: 0.5, to: 30, delay: ENTRANCE.land });
+          this.tone(55, 1.3, { type: 'sawtooth', vol: 0.16, to: 41, delay: ENTRANCE.land });
+          this.noiseBurst(0.9, { type: 'lowpass', freq: 1800, to: 70, vol: 0.4, delay: ENTRANCE.land });
           for (let i = 0; i < 3; i++) {
-            this.tone(440, 0.32, { type: 'sawtooth', vol: 0.15, delay: i * 0.6 });
-            this.tone(330, 0.32, { type: 'sawtooth', vol: 0.15, delay: i * 0.6 + 0.3 });
+            this.tone(440, 0.32, { type: 'sawtooth', vol: 0.13, delay: 0.5 + i * 0.6 });
+            this.tone(330, 0.32, { type: 'sawtooth', vol: 0.13, delay: 0.8 + i * 0.6 });
           }
           if (ev.bell) this.toll(392, 0.07, 1.9);
           break;
@@ -889,6 +932,11 @@ export class AudioEngine {
           this.fanfare();
           break;
         case 'victory':
+          this.tone(65, 2.4, { type: 'sine', vol: 0.45, to: 32 });
+          this.noiseBurst(2.4, { type: 'lowpass', freq: 5200, to: 120, vol: 0.3 });
+          // A great bright chord that opens while the light rolls out, and then the brass.
+          [262, 392, 523, 659, 784, 1046].forEach((n, i) => this.tone(n, 3, { type: i % 2 ? 'triangle' : 'sawtooth', vol: i % 2 ? 0.09 : 0.035, delay: i * 0.05 }));
+          this.music?.drop();
           this.fanfare();
           this.rankUp();
           break;

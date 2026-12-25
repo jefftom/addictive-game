@@ -42,6 +42,7 @@ import { makeMate, pointedAt, savesCombo, updateMates } from './mates';
 import { FUSION } from './content/fusions';
 import { breakWave, openParcel, swim } from './fusions';
 import { bankShot, chill, crawl, popSparks, scorch } from './refits';
+import { breakDawn, updateDawn } from './dawn';
 import { OVERBOARD, throwEngine, updateEngine, type LooseEngine } from './overboard';
 import { Routes } from './routes';
 import { Signals } from './signals';
@@ -285,10 +286,14 @@ export class World {
   /** Set in a party game: it is the whole round, and nothing else in here moves. */
   readonly party: Party | null;
   victory = false;
+  /** Seconds left of the light that breaks at the end of the storm, and where it started. */
+  dawn = 0;
+  dawnX = 0;
+  dawnY = 0;
   /**
    * Galaxy sector 0..3 (backdrop and story). Sector i is left behind when its boss
-   * (BOSS_SCHEDULE[i]) is destroyed, or when the next boss arrives (the last one at
-   * victory time), whichever comes first. Derived from the clock and kills only.
+   * (BOSS_SCHEDULE[i]) is destroyed, or when the next boss arrives (the last one as soon
+   * as the storm has been outlasted), whichever comes first. Derived from the clock and kills only.
    */
   sector = 0;
   gameOver = false;
@@ -711,10 +716,14 @@ export class World {
     }
     if (this.overdriveT > 0) this.overdriveT -= dt;
 
+    const dawning = this.dawn > 0;
+    if (dawning) updateDawn(this, dt);
     if (!this.trial) {
-      this.director.update(this, dt);
-      if (!this.director.row) this.signals.update(this, dt);
-      this.routes.update(this, dt);
+      if (!dawning) {
+        this.director.update(this, dt);
+        if (!this.director.row) this.signals.update(this, dt);
+        this.routes.update(this, dt);
+      }
       if (this.ringing && (this.ringing.left -= dt) <= 0) this.ringBell(this.ringing);
     }
     const many = Array.isArray(input);
@@ -773,12 +782,9 @@ export class World {
       this.addScore(5);
     }
 
-    if (!this.victory && !this.director.row && this.age >= VICTORY_TIME) {
-      this.victory = true;
-      this.events.push({ t: 'victory' });
-    }
+    if (!this.victory && !this.director.row && this.age >= VICTORY_TIME) breakDawn(this);
     if (this.trial) this.trial.update(this, dt);
-    else this.updateSector();
+    else if (!dawning && this.dawn === 0) this.updateSector();
     this.cleanup();
   }
 
@@ -1095,6 +1101,16 @@ export class World {
     return Math.min(REVIVE_TIME_MAX, REVIVE_TIME * (1 + REVIVE_GROWTH * Math.max(0, p.downs - 1)));
   }
 
+  /** A captain who was down is up again. */
+  standUp(p: PlayerState): void {
+    p.downed = false;
+    p.reviveT = 0;
+    p.hp = p.stats.maxHp * REVIVE_HP;
+    p.invuln = REVIVE_INVULN;
+    p.dashCharges = p.stats.dashCharges;
+    p.dashRecharge = 0;
+  }
+
   private updateRevives(dt: number): void {
     const r2 = REVIVE_RADIUS * REVIVE_RADIUS;
     for (const p of this.players) {
@@ -1111,12 +1127,7 @@ export class World {
       }
       p.reviveT = by >= 0 ? p.reviveT + dt : Math.max(0, p.reviveT - dt * REVIVE_DECAY);
       if (by >= 0 && p.reviveT >= this.reviveNeed(p)) {
-        p.downed = false;
-        p.reviveT = 0;
-        p.hp = p.stats.maxHp * REVIVE_HP;
-        p.invuln = REVIVE_INVULN;
-        p.dashCharges = p.stats.dashCharges;
-        p.dashRecharge = 0;
+        this.standUp(p);
         // Shove the crowd back so the revived pilot gets a breath.
         this.addRing(p.x, p.y, 220, 0.4, 40, 600, false, '#ffffff', 0, p.pid);
         this.players[by]!.run.revivesGiven++;

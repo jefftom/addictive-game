@@ -26,7 +26,7 @@ function pilot(cfg: Parameters<typeof makeRunConfig>[0]): { w: World; tick: () =
 
 /** Every number a picture could be made of. */
 const all = (w: World): string =>
-  JSON.stringify([w.time, w.zoom, w.players.map((p) => [p.x, p.y, p.dotX, p.dotY, p.ball]), w.enemies, w.projectiles, w.bullets, w.pickups, w.mines, w.hazards, w.beams, w.rings, w.mates, w.blades, w.comets.list, w.weather.list, w.engine, w.signals.active, w.party]);
+  JSON.stringify([w.time, w.zoom, w.dawn, w.players.map((p) => [p.x, p.y, p.dotX, p.dotY, p.ball]), w.enemies, w.projectiles, w.bullets, w.pickups, w.mines, w.hazards, w.beams, w.rings, w.mates, w.blades, w.comets.list, w.weather.list, w.engine, w.signals.active, w.party]);
 
 describe('the picture between two ticks', () => {
   it('shows things part of the way, and puts them back', () => {

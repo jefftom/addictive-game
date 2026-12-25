@@ -23,7 +23,7 @@ export type BarkTrigger =
   | 'run_start' | 'daily_start' | 'coffee_start' | 'back' | 'lantern_start' | 'row_start' | 'first_kill' | 'levelup' | 'evolve' | 'relic' | 'cache'
   | 'combo_x2' | 'combo_x5' | 'combo_x10' | 'milestone' | 'overdrive' | 'perfect'
   | 'low_hp' | 'heal' | 'shield_break' | 'elite' | 'surge' | 'boss_half' | 'new_best' | 'revive' | 'overboard' | 'caught'
-  | 'bell' | 'idle' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
+  | 'bell' | 'idle' | 'lastcall' | 'overtime' | 'coop_start' | 'coop_down' | 'coop_revive'
   | 'sig_beacon' | 'sig_hunt' | 'sig_meteors' | 'sig_slipstream' | 'sig_courier' | 'sig_pod' | 'sig_won' | 'sig_lost' | 'rout' | 'jackpot' | 'resonance' | 'fusion' | 'tag' | 'grown' | 'thrown' | 'route' | 'sulk' | 'strike' | 'volley'
   | 'paw' | 'wx_gas' | 'wx_sinkhole' | 'wx_thunder' | 'flashover' | 'charged';
 export type { ShipId };
@@ -720,6 +720,15 @@ export const STORY: StoryScript = {
       { speaker: V, text: 'RISE, MY LATTICE! SURGE AND SHINE! EVERY FACET, FALL IN LINE!' },
       { speaker: ENG, text: 'If they all hit at once, Mabel is going to be very upset!' },
       { speaker: P, text: 'They come in waves, crew. Then so shall we... a bigger wave.' },
+    ],
+    lastcall: [
+      { speaker: SCI, text: 'Thirty seconds, Captain. I have checked it on three clocks.' },
+      { speaker: AI, text: 'Half a minute to go. Suspense: 10/10. Would hold breath again.' },
+      { speaker: ENG, text: "Thirty seconds, Mabel! Just thirty more! That's nothing, darling!" },
+      { speaker: COM, text: 'I can see the light! It is behind you! I mean above! It is nearly here!' },
+      { speaker: V, text: 'THIRTY SECONDS? NONSENSE. I HAVE FORTY MORE VERSES.' },
+      { speaker: CAT, text: 'Mrrp. (Biscuit is standing up for this.)' },
+      { speaker: P, text: 'Half a minute, crew. We have held longer than that.' },
     ],
     boss_half: [
       { speaker: SCI, text: 'Boss hull at 50%. Its dramatic music remains at 100%.' },

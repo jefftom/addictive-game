@@ -344,6 +344,7 @@ export class EntityFx {
   private bossList: Enemy[] = [];
   private time = 0;
   private simDt = 0;
+  private realDt = 0;
   private sweepT = 0;
   private frameId = 0;
   private scratch = new Float32Array(512);
@@ -354,6 +355,9 @@ export class EntityFx {
    * (bloom supplies the halo). Pair with `setGlowScale(0.15)`.
    */
   postFx = false;
+  /** A captain's entrance: how far down it is, and what is drawn between the swarm and the captains. */
+  landing: (id: number) => number | null = () => null;
+  underCaptains: (ctx: CanvasRenderingContext2D) => void = () => {};
 
   setResolution(pxPerUnit: number): void {
     if (this.art.setResolution(pxPerUnit) || this.warm.length === 0) this.queueWarm();
@@ -546,6 +550,7 @@ export class EntityFx {
   begin(view: FxView, dt: number, rdt: number): void {
     this.v = view;
     this.simDt = dt;
+    this.realDt = rdt;
     this.time += rdt;
     this.frameId++;
     this.shards.update(dt);
@@ -1024,14 +1029,25 @@ export class EntityFx {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = prevOp;
 
+    this.underCaptains(ctx);
     for (const e of bosses) {
       if (!this.vis(e.x, e.y, e.r * 3)) continue;
-      this.drawBoss(ctx, e, world);
-      if (this.winter && e.spawnT <= 0) {
+      const down = this.landing(e.id);
+      if (down !== null && down < 1) {
+        // Still on its way down: nearer to us, so larger, as is everything it brings.
+        const v = this.v, s = 1 + 2.4 * (1 - down) ** 2;
+        this.v = { ...v, k: v.k * s, ox: v.ox + e.x * v.k * (1 - s), oy: v.oy + e.y * v.k * (1 - s) };
+        this.drawBoss(ctx, e, world, down);
+        this.v = v;
+        this.world(ctx);
+        continue;
+      }
+      this.drawBoss(ctx, e, world, down);
+      if (this.winter && (down !== null || e.spawnT <= 0)) {
         this.drawHat(ctx, e.x, e.y - e.r * 0.86, e.r * 0.8, ENEMIES[e.kind].color, 0.12 + 0.04 * Math.sin(this.time * 1.7));
         ctx.globalAlpha = 1;
       }
-      if (world.hasBell(e) && e.spawnT <= 0) {
+      if (world.hasBell(e) && (down !== null || e.spawnT <= 0)) {
         this.xf(ctx, e.x, e.y + e.r * 0.92, 0, 1, 1);
         paintBell(ctx, Math.max(13, e.r * 0.3), 0.3 * Math.sin(this.time * 2.6));
       }
@@ -1083,17 +1099,19 @@ export class EntityFx {
     return b;
   }
 
-  private drawBoss(ctx: CanvasRenderingContext2D, e: Enemy, world: World): void {
+  /** `down`: how far a captain making its entrance has come (0 to 1), null for any other. */
+  private drawBoss(ctx: CanvasRenderingContext2D, e: Enemy, world: World, down: number | null): void {
     const b = this.bossFx(e);
     const def = ENEMIES[e.kind];
     const color = def.color;
     const r = e.r;
-    const spawnK = e.spawnT > 0 ? 1 - e.spawnT / 0.8 : 1;
-    const mul = 0.4 + 0.6 * spawnK;
+    const spawnK = down ?? (e.spawnT > 0 ? 1 - e.spawnT / 0.8 : 1);
+    const mul = down === null ? 0.4 + 0.6 * spawnK : 1;
     const hit = e.flash > 0 ? Math.min(1, e.flash / 0.08) : 0;
     const enraged = e.hp < e.maxHp * 0.5;
     const t = this.time;
-    const dt = this.simDt;
+    // It is wide awake while the run stands still for it.
+    const dt = down === null ? this.simDt : Math.max(this.simDt, this.realDt);
     const prevOp = ctx.globalCompositeOperation;
     ctx.globalAlpha = Math.min(1, 0.2 + spawnK);
     const flashA = (this.flashes ? 0.22 : 0.08) * hit;
@@ -1232,7 +1250,7 @@ export class EntityFx {
       ctx.globalAlpha = flashA;
       this.blit(ctx, this.art.glow('#ffffff'), e.x, e.y, 0, (r * 1.1) / 8);
     }
-    if (e.spawnT > 0) {
+    if (e.spawnT > 0 && down === null) {
       ctx.globalCompositeOperation = 'lighter';
       this.world(ctx);
       ctx.globalAlpha = spawnK;

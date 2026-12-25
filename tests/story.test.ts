@@ -137,6 +137,7 @@ const PROVOKE: Record<BarkTrigger, ((d: StoryDirector) => void) | null> = {
   shield_break: (d) => d.onEvent({ t: 'shieldbreak', x: 0, y: 0, pid: 0 }),
   elite: (d) => d.onEvent({ t: 'elite', x: 0, y: 0 }),
   surge: (d) => d.onEvent({ t: 'surge' }),
+  lastcall: (d) => d.signal({ kind: 'lastCall' }),
   rout: (d) => d.onEvent({ t: 'rout', x: 0, y: 0, r: 250, n: 5 }),
   sig_beacon: (d) => d.onEvent({ t: 'signal', id: 'beacon', x: 0, y: 0 }),
   sig_hunt: (d) => d.onEvent({ t: 'signal', id: 'hunt', x: 0, y: 0 }),
