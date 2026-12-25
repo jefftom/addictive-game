@@ -369,6 +369,18 @@ account and nothing is uploaded.
 - **A browser that keeps nothing says so** (a private window, a full device): once on the title screen after the first run, and on the
   captains' screen, where a copy can still be saved.
 
+### At home on a phone
+
+- **Back is Escape** (`BackGuard` in `src/core/phone.ts`). A thumb that steers near the rim makes Android's Back gesture by accident, and
+  that used to close the game in the middle of a run. Now it pauses, and goes back one step in the menus. From a pause or the
+  title screen it leaves the page, and the run waits (*Finish later*).
+- **The screen stays on** during a run, a round of cards, a party and a film: a gamepad is no touch, as far as a phone can tell.
+- **On the home screen** (`src/platform/home.ts`, `web/`). The web build can be installed: its own icon, no address bar, and it
+  starts without a connection. A page that can be reached is always the newest one; the kept files (`web/sw.js`) are only for when it
+  cannot be, or takes more than four seconds. The game says so once, after the third run, and Settings has the button from
+  then on. No notifications, ever: nobody is called back. An iPhone gives the app a save of its own, so Settings says to take a copy of the
+  captain along.
+
 ### The ship's bell
 
 A captain who brings the ship down keeps its bell (`src/meta/bell.ts`), and is sure to be at their gate on the next

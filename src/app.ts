@@ -5,6 +5,7 @@ import { Input } from './core/input';
 import { keyName, readLayout, wasd } from './core/keys';
 import { onDash, seatAt } from './core/table';
 import { clamp, formatNumber, formatTime } from './core/math';
+import { Awake, BackGuard } from './core/phone';
 import { Rng, dateKey, randomSeed } from './core/rng';
 import { Between } from './game/between';
 import { botInput, botPick, botResolvePending } from './game/bot';
@@ -62,6 +63,7 @@ import { PartyNight } from './meta/partynight';
 import { resultFromWorld, type RunResult } from './meta/result';
 import { clearSave, defaultSave, loadSave, saveKept, savedElsewhere, writeSave, type SaveData, type Settings } from './meta/save';
 import { PlatformLink, type PresenceSnapshot } from './platform/link';
+import { HomeScreen } from './platform/home';
 import { platform as currentPlatform, type Platform } from './platform/platform';
 import type { GalaxyEvent } from './render/galaxy';
 import type { TurnHud } from './render/arenahud';
@@ -81,7 +83,7 @@ import { earnTransmission } from './meta/transmission';
 import { isWinter } from './meta/winter';
 import { ClipRecorder, clipType, saveFile } from './ui/clip';
 import { Postcard, takePicture } from './ui/postcard';
-import { UI, type DesktopUi, type LobbyMouseAction, type ResultsStory } from './ui/ui';
+import { UI, type DesktopUi, type LobbyMouseAction, type ResultsStory, type ScreenId } from './ui/ui';
 
 export const DT = 1 / 60;
 const MAX_STEPS = 5;
@@ -96,6 +98,10 @@ const BOT_PICK_DELAY = 0.6;
 const BOARD_TIME = 6;
 /** Seconds the picture stands still when something lands. */
 const PARTY_STOP: Partial<Record<PartyCue, number>> = { hit: 0.035, clash: 0.06, out: 0.07, pass: 0.03, boom: 0.1, burn: 0.05, splat: 0.05, return: 0.05 };
+/** Screens on which nobody may touch the phone for a while. */
+const AWAKE: ReadonlySet<ScreenId> = new Set(['hud', 'levelup', 'board', 'reel']);
+/** Set once this device has been told that the game can go on its home screen. */
+const HOME_KEY = 'shardstorm.home';
 
 type State = 'title' | 'lobby' | 'playing' | 'levelup' | 'paused' | 'victory' | 'dying' | 'results' | 'board';
 
@@ -462,6 +468,7 @@ export class App {
       },
     }, this.desktopUi());
     platform.onFullscreenChange((on) => this.ui.fullscreenChanged(on));
+    if (platform.kind === 'web') this.settleInBrowser();
 
     this.attract = this.newAttractWorld();
     this.onResize();
@@ -500,6 +507,32 @@ export class App {
     else if (this.debug.coop >= 2) this.startDebugCoop(this.debug.coop);
     else if (this.debug.trial) this.startRun(false, undefined, this.debug.trial);
     else this.briefing(() => this.linkedDare());
+  }
+
+  /** What a browser needs to be told to leave a game in peace: Back is Escape, the screen stays on, and the files are kept. */
+  private settleInBrowser(): void {
+    const home = (this.ui.home = new HomeScreen(window, () => this.ui.homeChanged()));
+    home.keepFiles();
+    const awake = new Awake(navigator);
+    // Inside somebody else's page, Back is theirs.
+    const back = window.top === window ? new BackGuard(window, () => {
+      const stays = this.ui.goBack();
+      if (stays) back?.guard(this.ui.holdsBack);
+      return stays;
+    }) : null;
+    this.ui.onShow = () => {
+      back?.guard(this.ui.holdsBack);
+      awake.set(AWAKE.has(this.ui.current));
+    };
+  }
+
+  /** Once, when somebody has come back for more: the game can have an icon of its own. */
+  private offerHome(): void {
+    if (!this.ui.home?.way || this.save.stats.runs < 3) return;
+    const { storage } = this.platform;
+    if (storage.getItem(HOME_KEY)) return;
+    storage.setItem(HOME_KEY, '1');
+    this.ui.toast('Shardstorm can have its own icon, and start without a connection. Settings has the button', '⌂');
   }
 
   /** A captain's first launch: the opening briefing plays over the attract mode (replayable from the Ship's Log). */
@@ -827,6 +860,7 @@ export class App {
       this.warned = true;
       this.ui.toast('This browser is not keeping your progress. Save a copy of your captain before you close the game', '⚠', false, true);
     }
+    this.offerHome();
     this.returning = false;
     if (!run) this.back = null;
     else if (this.back?.run.run.log !== run.log) {

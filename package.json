@@ -18,6 +18,7 @@
     "qa:shots": "vite build && node scripts/qa-shots.mjs",
     "qa:phone": "vite build && node scripts/phone-check.mjs",
     "perf:bench": "vite build && node scripts/perf-bench.mjs",
+    "web:icons": "vite build && node scripts/web-icons.mjs",
     "store:assets": "vite build && node scripts/store-assets.mjs",
     "store:trailer": "vite build && node scripts/trailer.mjs",
     "e2e": "playwright test",

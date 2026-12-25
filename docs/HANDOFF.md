@@ -38,6 +38,7 @@ asked to keep making the game more fun. Design and numbers are in `GAME_DESIGN.m
 | Finish later: a solo run that is left, or closed by the phone, carries on from the same moment | `game/replay.ts`, `meta/keep.ts` |
 | Who's flying? Up to four captains on one device, each with everything of their own and the others' best scores to beat | `meta/captains.ts`, `meta/seat.ts`, `ui/captains.ts`, `story/crewmates.ts` |
 | Two tabs or a full device never cost anybody their progress | `catchUp` in `app.ts`, `savedElsewhere` and `saveKept` in `meta/save.ts`, `e2e/tabs.spec.ts` |
+| At home on a phone: Back is Escape, the screen stays on, the web build can be installed and starts offline | `core/phone.ts`, `platform/home.ts`, `web/`, the `shardstorm-home-screen` plugin in `vite.config.ts`, `scripts/web-icons.mjs` |
 | Pilots go by name in co-op and at a party | `meta/names.ts`, `ui/lobby.ts` |
 | A captain in a file: a copy of all progress to keep or to take to another device | `meta/copy.ts`, `comeAboard` in `app.ts` |
 | Highlights: the run's best moments, replayed from its recording, and as a video file | `game/replay.ts`, `meta/moments.ts`, `meta/reel.ts`, `ui/reel.ts`, `ui/clip.ts` |

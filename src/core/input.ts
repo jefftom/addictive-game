@@ -211,7 +211,8 @@ export class Input {
       }
       if (this.steers(e.code)) e.preventDefault();
     }
-    if (PAUSE_KEYS.has(e.code)) this.pauseQueued = true;
+    // In a menu these keys belong to the menu: Escape in Settings goes back to the pause, and not on into the fight.
+    if (this.gameActive && PAUSE_KEYS.has(e.code)) this.pauseQueued = true;
   }
 
   private devicePos(e: PointerEvent): [number, number] {

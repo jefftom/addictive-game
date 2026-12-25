@@ -22,6 +22,7 @@ npm run build:single       # dist-single/shardstorm.html (one self-contained fil
 npm run sim                # long balance simulations (slow)
 npm run qa:shots           # composed visual matrix + qa-shots/index.html
 npm run perf:bench         # alternating layer timings + qa-shots/perf.json
+npm run web:icons          # redraw the web build's home-screen icons (web/icons/)
 npm run store:assets       # native-size Steam art + store-assets/index.html
 npm run store:trailer      # a 51 s trailer of real storms with the game's own sound (needs ffmpeg; ~20 min)
 npm run desktop:smoke      # Electron smoke test (needs a display: xvfb-run on Linux)

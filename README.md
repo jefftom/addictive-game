@@ -6,7 +6,7 @@ You captain one small starship of the **Allied Beacon Fleet** against **the Shar
 
 - **Runs:** 2–10 minutes; restart in under a second
 - **Platforms:** any modern browser on desktop or mobile, with keyboard, mouse, touch or gamepad
-- **Web size:** about 400 KiB gzipped (1,085,705 bytes uncompressed / 410,213 gzip bytes for the standalone HTML), including bundled fonts; all art and audio are generated in code
+- **Web size:** about 460 KiB gzipped (1,265,516 bytes uncompressed / 471,297 gzip bytes for the standalone HTML), including bundled fonts; all art and audio are generated in code
 
 ## Play
 
@@ -34,6 +34,7 @@ The title screen opens these up over the first five runs:
 - **Who's flying?** Up to four captains share a device, each with their own progress, and everybody's best score is there for the others to beat
 - **A captain in a file:** save a copy of everything you have earned, or take it to another device. No account, nothing uploaded
 - **Dares:** send a friend your exact run as a message, and see whether they can beat it
+- **On your phone's home screen:** the web build can be installed (Settings → Install), fills the screen and starts without a connection. Back pauses instead of closing the game
 
 ### Controls
 

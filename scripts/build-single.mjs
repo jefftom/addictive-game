@@ -18,6 +18,8 @@ const inlineFonts = (text) =>
     const b64 = readFileSync(join(dist, 'assets', file)).toString('base64');
     return `url(data:font/woff2;base64,${b64})`;
   });
+// Nothing to install from a single file: no manifest, no icons beside it, no kept files.
+html = html.replace(/\s*<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>/g, '');
 const css = [];
 html = html.replace(/<link rel="stylesheet"[^>]*href="\.\/(assets\/[^"]+\.css)"[^>]*>/g, (_m, file) => {
   css.push(inlineFonts(readFileSync(join(dist, file), 'utf8')));

@@ -33,6 +33,7 @@ import { marksLabel, type MinuteMark } from '../meta/runcard';
 import { MAX_MEDALS, medalCount, trailOpen, type TrialSummary } from '../meta/trials';
 import { moduleNames, modulesHtml } from './modules';
 import { trialEndHtml, trialsHtml, trialsMeta } from './trials';
+import type { HomeScreen } from '../platform/home';
 import { saveKept, type ChatterMode, type SaveData, type Settings, type TrailId } from '../meta/save';
 import { decodeTransmission, SIGNAL_LETTERS, SIGNAL_MESSAGE } from '../meta/transmission';
 import { VesselArt, vesselIcon } from '../render/vessels';
@@ -312,6 +313,9 @@ export class UI {
   private pickDevice: RosterDevice | null = null;
   /** Devices that may steer the co-op level-up on screen. */
   private pickSlots: readonly InputSlot[] = [];
+  /** The web game's place on a home screen, and who wants to know what is being shown. */
+  home: HomeScreen | null = null;
+  onShow: () => void = () => undefined;
   /** Pause/victory/results of a co-op run also accept WASD + E (kbA). */
   private coopMenus = false;
   /** Cosmetic goal, scoped to one solo run; never part of simulation/save state. */
@@ -386,6 +390,7 @@ export class UI {
     else this.releaseToasts();
     this.pauseBtn.hidden = id !== 'hud';
     this.tutorialEl.style.visibility = id === 'hud' && !this.chasing ? 'visible' : 'hidden';
+    this.onShow();
     this.topbar.hidden = !(id === 'title' || id === 'hangar' || id === 'storm' || id === 'house' || id === 'trials' || id === 'workshop' || id === 'records' || id === 'log');
   }
 
@@ -436,6 +441,20 @@ export class UI {
   private inGrace(): boolean {
     const grace = this.current === 'levelup' ? this.pickGrace : this.current === 'results' ? 900 : this.current === 'trialend' ? 450 : this.current === 'postcard' || this.current === 'return' ? 500 : this.current === 'board' || this.current === 'pass' ? this.boardGrace : this.current === 'pause' ? this.pauseGrace : 0;
     return performance.now() - this.shownAt < grace;
+  }
+
+  /** Whether Back has something to go back from here. A pause is as good as goodbye: the run waits (*Finish later*). */
+  get holdsBack(): boolean {
+    return this.current !== 'title' && this.current !== 'pause';
+  }
+
+  /** The phone's Back gesture and the browser's Back button: what Escape does. False if the page may be left. */
+  goBack(): boolean {
+    if (!this.holdsBack) return false;
+    if (this.current === 'hud') this.cb.pause();
+    else if (this.current !== 'results') (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true }));
+    else if (!this.inGrace()) this.cb.toTitle();
+    return true;
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -1474,6 +1493,7 @@ export class UI {
             ? `<div class="setting"><label for="set-fullscreen">Fullscreen<small>${this.desktop.steamDeck ? 'Always on with Steam Deck' : 'Also F11 or Alt+Enter'}</small></label><input type="checkbox" class="toggle" id="set-fullscreen" ${this.desktop.steamDeck || this.desktop.fullscreen() ? 'checked' : ''} ${this.desktop.steamDeck ? 'disabled' : ''} /></div>`
             : ''
         }
+        ${this.homeRow()}
         ${toggle('flashes', 'Screen flashes', 'Turn off to reduce flashing effects', st.flashes)}
         ${toggle('postfx', 'Enhanced graphics', 'Bloom and shockwaves (WebGL2). Turn off on slow machines', st.postfx)}
         ${toggle('damageNumbers', 'Damage numbers', 'Show numbers when enemies are hit', st.damageNumbers)}
@@ -1519,6 +1539,7 @@ export class UI {
       lefty: s.querySelector<HTMLInputElement>('#set-lefty')?.checked ?? st.lefty,
       keys,
     });
+    this.bindHome(s);
     // The fullscreen toggle is window state kept by the desktop shell, not part of the save.
     s.querySelectorAll('input:not(#set-fullscreen), select').forEach((i) => i.addEventListener('input', () => this.cb.settingsChanged(read())));
     const fs = s.querySelector<HTMLInputElement>('#set-fullscreen');
@@ -1580,6 +1601,31 @@ export class UI {
     // The key-up of a button that was pressed with Space would press it again.
     window.addEventListener('keyup', (e) => e.preventDefault(), { capture: true, signal });
     at.addEventListener('blur', () => end(undefined), { signal });
+  }
+
+  /** The way onto the home screen, where there is one. */
+  private homeRow(): string {
+    const way = this.home?.way;
+    if (!way) return '';
+    const what = 'Its own icon, the whole screen, and it starts without a connection';
+    return way === 'button'
+      ? `<div class="setting" id="set-home"><label>An app of its own<small>${what}</small></label><div class="confirm-row"><button class="btn btn-sm" data-act="install">Install</button></div></div>`
+      : `<div class="setting" id="set-home"><label>On your home screen<small>${what}. Open the Share menu and choose “Add to Home Screen”. It keeps its own progress there, so save a copy of your captain first and bring it in</small></label></div>`;
+  }
+
+  /** The browser has made up its mind about installing while Settings was open. */
+  homeChanged(): void {
+    if (this.current !== 'settings') return;
+    const s = this.screen('settings'), old = s.querySelector('#set-home');
+    if (old && !this.home?.way) old.remove();
+    else if (!old && this.home?.way) {
+      s.querySelector('#set-flashes')!.closest('.setting')!.before(el(this.homeRow()));
+      this.bindHome(s);
+    }
+  }
+
+  private bindHome(s: HTMLElement): void {
+    this.bind(s, '[data-act="install"]', () => void this.home?.install().finally(() => this.homeChanged()));
   }
 
   /** The window went in or out of fullscreen (Settings toggle, F11, Alt+Enter): keep the toggle in step. */
