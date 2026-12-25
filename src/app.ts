@@ -2,6 +2,7 @@ import { AudioEngine } from './audio/audio';
 import { INPUT_SLOTS, deviceLabels, isPadSlot, padIndex, type InputSlot, type MenuAction } from './core/bindings';
 import { Haptics } from './core/haptics';
 import { Input } from './core/input';
+import { keyName, readLayout, wasd } from './core/keys';
 import { onDash, seatAt } from './core/table';
 import { clamp, formatNumber, formatTime } from './core/math';
 import { Rng, dateKey, randomSeed } from './core/rng';
@@ -36,7 +37,7 @@ import { TRAILS } from './meta/rank';
 import { LESSON, Lessons } from './meta/lessons';
 import { Chase, RIVALS, type PaceLine } from './meta/board';
 import { nameSquad, pilotName } from './meta/names';
-import { CALL_SIGNS, cleanName, everyone, freeName, freeSeat, isMate, ladder, nameOf, newId, overtakenBy, swapChairs } from './meta/captains';
+import { CALL_SIGNS, cleanName, everyone, freeName, freeSeat, isMate, ladder, nameOf, newId, overtakenBy, settleIn, swapChairs } from './meta/captains';
 import { applyHouse, houseBest, isBreak, surprise, tidyRules, toggleRule } from './meta/house';
 import { isRow, rowClock } from './meta/row';
 import { applyDare, dareConfig, dareFrom, dareLink, dareRival, dareText, keepDare } from './meta/dare';
@@ -240,6 +241,7 @@ export class App {
     this.link.syncAchievements(Object.keys(this.save.achievements));
 
     this.input.attach(canvas);
+    void readLayout();
     this.input.dashButtonHit = (x, y) => {
       const b = this.renderer.hud.dashButton;
       return this.renderer.hud.touch && Math.hypot(x - b.x, y - b.y) <= b.r * 1.25;
@@ -540,7 +542,7 @@ export class App {
 
   /** What fires each pilot's ultimate, for the HUD and callouts. */
   private ultKeys(): string[] {
-    if (!this.coop) return [this.renderer.hud.touch ? 'TAP' : this.input.lastDevice === 'gamepad' ? 'Ⓨ' : 'Q'];
+    if (!this.coop) return [this.renderer.hud.touch ? 'TAP' : this.input.lastDevice === 'gamepad' ? 'Ⓨ' : keyName(this.save.settings.keys.ult ?? 'KeyQ')];
     return this.coop.roster.map((r) => (r.device === 'bot' ? 'BOT' : deviceLabels(r.device, this.input.allowCtrlDash).ult));
   }
 
@@ -586,6 +588,9 @@ export class App {
   }
 
   private applySettings(s: Settings): void {
+    this.input.setKeys(s.keys);
+    this.renderer.setLefty(s.lefty);
+    this.renderer.hud.dashKey = s.keys.dash && keyName(s.keys.dash);
     this.audio.setVolumes(s.master, s.music, s.sfx);
     this.haptics.level = s.vibration;
     this.renderer.settings = {
@@ -743,7 +748,7 @@ export class App {
     } else if (!this.save.tutorialDone) {
       this.tutorialStage = 1;
       this.tutorialT = 0;
-      this.ui.tutorial(this.isTouch() ? 'DRAG ANYWHERE TO MOVE' : 'WASD OR ARROWS TO MOVE', "Your ship's guns fire on their own");
+      this.ui.tutorial(this.isTouch() ? 'DRAG ANYWHERE TO MOVE' : `${wasd()} OR ARROWS TO MOVE`, "Your ship's guns fire on their own");
     } else {
       this.tutorialStage = 0;
       this.ui.tutorial(null);
@@ -862,8 +867,7 @@ export class App {
     if (seat === null) return;
     const who = defaultSave();
     who.captain = { id: newId(this.metaRng), name: cleanName(name), seat, saw: {} };
-    // How loud and how bright it is they will hardly want to set again.
-    who.settings = { ...this.save.settings, trail: who.settings.trail, crown: who.settings.crown, assist: who.settings.assist };
+    who.settings = settleIn(who.settings, this.save.settings);
     // Whatever somebody before them may have left there.
     atSeat(seat, () => {
       clearFridge();
@@ -881,8 +885,7 @@ export class App {
     if (seat === null) return;
     who.captain.seat = seat;
     who.captain.id ||= newId(this.metaRng);
-    // How loud and how bright it is belongs to the device; what they wear comes along.
-    who.settings = { ...this.save.settings, trail: who.settings.trail, crown: who.settings.crown, assist: who.settings.assist };
+    who.settings = settleIn(who.settings, this.save.settings);
     const room = atSeat(seat, () => {
       // A run they left open here is theirs in either version.
       if (!here) dropRun();
@@ -2134,7 +2137,8 @@ export class App {
   private advanceTutorial(): void {
     this.tutorialStage = 2;
     this.tutorialT = 0;
-    this.ui.tutorial(this.isTouch() ? 'TAP DASH TO DASH' : 'PRESS SPACE TO DASH', 'Your hull is invulnerable mid-dash. Dash through enemy crystals to damage them.');
+    const touch = this.isTouch(), { dash } = this.save.settings.keys;
+    this.ui.tutorial(touch ? 'TAP DASH TO DASH' : `PRESS ${dash ? keyName(dash) : 'SPACE'} TO DASH`, `${touch ? 'Or lift your thumb and flick. ' : ''}Your hull is invulnerable mid-dash. Dash through enemy crystals to damage them.`);
   }
 
   private updateTutorial(realDt: number): void {

@@ -1,3 +1,4 @@
+import { normalizeKeys, type OwnKeys } from '../core/keys';
 import { toAssist } from '../game/content/coop';
 import { BOSS_KINDS } from '../game/content/enemies';
 import { SHIPS } from '../game/content/ships';
@@ -52,6 +53,10 @@ export interface Settings {
   chatter: ChatterMode;
   /** Helping hand on solo runs. */
   assist: Assist;
+  /** Dash and ultimate buttons under the left thumb. */
+  lefty: boolean;
+  /** Keys of the captain's own, for flying alone. */
+  keys: OwnKeys;
 }
 
 export interface MissionState {
@@ -295,6 +300,8 @@ export function defaultSettings(): Settings {
     winter: 'season',
     chatter: 'all',
     assist: 0,
+    lefty: false,
+    keys: {},
   };
 }
 
@@ -444,6 +451,8 @@ export function migrate(raw: unknown): SaveData {
   if (!CHATTER_MODES.includes(out.settings.chatter)) out.settings.chatter = 'all';
   if (!WINTER_MODES.includes(out.settings.winter)) out.settings.winter = 'season';
   out.settings.assist = toAssist(out.settings.assist);
+  out.settings.lefty = out.settings.lefty === true;
+  out.settings.keys = normalizeKeys(out.settings.keys);
   out.story = normalizeStoryState(r.story);
   out.coop = normalizeCoopStats(r.coop);
   out.transmission = normalizeTransmission(r.transmission);

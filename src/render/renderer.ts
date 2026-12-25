@@ -189,6 +189,8 @@ export class Renderer {
   beat = 0;
   intensity = 0;
   hud: HudState;
+  /** The touch buttons are on the left. */
+  private lefty = false;
   settings: RenderSettings = { shake: 1, gridMotion: 1, flashes: true, damageNumbers: true, showFps: false, trail: '#7ff9ff', crown: false, winter: false };
 
   constructor(canvas: HTMLCanvasElement, fxCanvas: HTMLCanvasElement | null = null) {
@@ -248,14 +250,7 @@ export class Renderer {
     this.ui = clamp(short / 760, 0.72, 1.35) * this.dpr;
     this.sprites.setResolution(this.scale * this.dpr * this.worldScale);
     this.fx.setResolution(this.scale * this.dpr * this.worldScale);
-    const ui = this.ui;
-    this.hud.dashButton = { x: this.w - 74 * ui, y: this.h - 96 * ui, r: 44 * ui };
-    if (this.phone) {
-      const safe = getComputedStyle(document.documentElement);
-      this.hud.dashButton = dashLayout(cssW, cssH, this.dpr,
-        parseFloat(safe.getPropertyValue('--safe-right')) || 0, parseFloat(safe.getPropertyValue('--safe-bottom')) || 0);
-    }
-    this.arena.ultButton = ultLayout(this.hud.dashButton);
+    this.placeButtons();
     this.hud.stickRadius = this.phone ? TOUCH_RADIUS * this.dpr : undefined;
     const safe = getComputedStyle(document.documentElement), inset = (side: string): number => parseFloat(safe.getPropertyValue(`--safe-${side}`)) || 0;
     this.seats = this.table.across ? tableLayout(this.w, this.h, this.dpr, [inset('bottom'), inset('top')]) : null;
@@ -266,6 +261,24 @@ export class Renderer {
     this.hud.pauseInset = 50 * this.dpr;
     this.resizeGrid();
     return { halfW: cssW / 2 / this.scale, halfH: cssH / 2 / this.scale };
+  }
+
+  /** The dash button and the gold ring, under the thumb that does not steer. */
+  private placeButtons(): void {
+    const { ui, lefty } = this;
+    this.hud.dashButton = { x: lefty ? 74 * ui : this.w - 74 * ui, y: this.h - 96 * ui, r: 44 * ui };
+    if (this.phone) {
+      const safe = getComputedStyle(document.documentElement);
+      this.hud.dashButton = dashLayout(this.cssW, this.cssH, this.dpr,
+        parseFloat(safe.getPropertyValue(lefty ? '--safe-left' : '--safe-right')) || 0, parseFloat(safe.getPropertyValue('--safe-bottom')) || 0, lefty);
+    }
+    this.arena.ultButton = ultLayout(this.hud.dashButton, lefty);
+  }
+
+  setLefty(on: boolean): void {
+    if (on === this.lefty) return;
+    this.lefty = on;
+    this.placeButtons();
   }
 
   private resizeGrid(): void {

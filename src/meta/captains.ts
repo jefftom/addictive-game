@@ -2,7 +2,7 @@ import { formatNumber } from '../core/math';
 import type { Rng } from '../core/rng';
 import { PLAYER_COLORS } from '../game/content/coop';
 import { RIVALS, type Rival } from './board';
-import type { SaveData } from './save';
+import type { SaveData, Settings } from './save';
 
 /**
  * Captains who share a device. Each has everything of their own (rank, ships, settings, postcards), and the others'
@@ -23,6 +23,9 @@ export interface CaptainState {
   /** The others' best scores, by id, when this captain last got up. */
   saw: Record<string, number>;
 }
+
+/** How loud and how bright it is belongs to the device. What somebody wears, and which hand they fly with, comes along. */
+export const settleIn = (own: Settings, here: Settings): Settings => ({ ...here, trail: own.trail, crown: own.crown, assist: own.assist, lefty: own.lefty, keys: own.keys });
 
 /** For whoever cannot think of a name, or has no keyboard to type one. */
 export const CALL_SIGNS = [

@@ -40,7 +40,7 @@ The title screen opens these up over the first five runs:
 | Action | Keyboard / mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
 | Move | WASD / arrows, or hold left mouse | Left stick / d-pad | Drag anywhere |
-| Dash | Space / Shift / right-click | A / RB | DASH button or a second finger |
+| Dash | Space / Shift / right-click | A / RB | DASH button, a second finger, or lift your thumb and flick |
 | Pause | Esc / P | Start | ❚❚ button |
 | Pick upgrade | 1 / 2 / 3, or arrows + Enter | D-pad + A | Tap |
 | Reroll | R | X | Tap |
@@ -49,7 +49,9 @@ The title screen opens these up over the first five runs:
 
 ### Phone play
 
-Drag on the left to steer; tap the larger **DASH** control with your other thumb.
+Drag on the left to steer; tap the larger **DASH** control with your other thumb,
+or fly with one: lift it and flick to dash that way. Settings put the buttons on the left,
+and let you add your own keys on a keyboard.
 The floating stick has a small dead zone and smooth speed control. Rotating or
 leaving the browser releases touch input. Portrait scores sit below the timer.
 

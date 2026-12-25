@@ -29,6 +29,8 @@ export interface HudState {
   /** How far a captain's hull bar has filled up while it makes its entrance (absent = all the way). */
   bossFill?: number;
   dashButton: { x: number; y: number; r: number };
+  /** The key that dashes, when it is one of the pilot's own. */
+  dashKey?: string;
   stickRadius?: number;
   stick: { active: boolean; ox: number; oy: number; x: number; y: number };
   /** Reserved space at the top-right for the DOM pause button (device px). */
@@ -136,7 +138,7 @@ function soloStatus(ctx: CanvasRenderingContext2D, world: World, ui: number, st:
   }
   ctx.font = `600 ${10 * ui}px ${FONT_BODY}`;
   ctx.fillStyle = PAL.textDim;
-  ctx.fillText(st.touch ? 'DASH' : 'SPACE  DASH', m + stats.dashCharges * pip * 2.6 + 4 * ui, y + pip * 0.45);
+  ctx.fillText(st.touch ? 'DASH' : `${st.dashKey ?? 'SPACE'}  DASH`, m + stats.dashCharges * pip * 2.6 + 4 * ui, y + pip * 0.45);
   if (world.hasRelic('shield', p.pid)) {
     ctx.fillStyle = p.shieldReady ? '#7ff9ff' : 'rgba(127,249,255,0.3)';
     ctx.fillText(p.shieldReady ? '⬡ SHIELD' : `⬡ ${Math.ceil(20 - p.shieldT)}s`, m + 110 * ui, y + pip * 0.45);

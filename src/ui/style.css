@@ -702,6 +702,26 @@ h3 {
   font-weight: 400;
 }
 
+/* Six buttons, which want more room than a slider does. */
+.setting-keys {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+}
+
+.own-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.own-keys .btn {
+  justify-content: space-between;
+}
+
+.own-keys .on .key {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
 input[type='range'] {
   width: 100%;
   accent-color: var(--ice);

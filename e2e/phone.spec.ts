@@ -51,6 +51,54 @@ test('a real two-finger gesture steers and dashes independently, then cancels cl
   expect(await read()).toEqual({ mx: 0, my: 0, dash: false, ult: false });
 });
 
+test('one thumb is enough: a flick dashes that way, a tap dashes on, and steering does neither', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  const read = () => page.evaluate(() => (window as unknown as Probe).shardstorm.input.read(0, 0));
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  await touch('touchStart', 200, 600);
+  await touch('touchMove', 200, 540);
+  await touch('touchEnd');
+  const flick = await read();
+  expect(flick.dash).toBe(true);
+  expect(flick.mx).toBeCloseTo(0);
+  expect(flick.my).toBeCloseTo(-1);
+  // For one tick, and the thumb is off the glass.
+  expect(await read()).toEqual({ mx: 0, my: 0, dash: false, ult: false });
+
+  await page.touchscreen.tap(210, 610);
+  expect(await read()).toEqual({ mx: 0, my: 0, dash: true, ult: false });
+
+  await touch('touchStart', 200, 600);
+  await touch('touchMove', 250, 600);
+  await page.waitForTimeout(300);
+  expect((await read()).mx).toBeGreaterThan(0.8);
+  await touch('touchEnd');
+  expect(await read()).toEqual({ mx: 0, my: 0, dash: false, ult: false });
+});
+
+test('the buttons change sides', async ({ page }) => {
+  const spot = () => page.evaluate(() => {
+    const { hud, arena, dpr } = (window as unknown as Probe).shardstorm.renderer;
+    return { dash: { x: hud.dashButton.x / dpr, y: hud.dashButton.y / dpr }, ult: { x: arena.ultButton.x / dpr, y: arena.ultButton.y / dpr } };
+  });
+  const right = await spot();
+  await page.evaluate(() => { (window as unknown as Probe).stopFrames = false; });
+  await page.reload();
+  await page.locator('#screen-title [data-act="settings"]').click();
+  await page.locator('#set-lefty').check();
+  await page.locator('#screen-settings [data-act="back"]').click();
+  await page.locator('#screen-title [data-act="play"]').click();
+  await page.waitForFunction(() => (window as unknown as Probe).shardstorm.state === 'playing');
+  await page.evaluate(() => { (window as unknown as Probe).stopFrames = true; });
+  const left = await spot();
+  expect(left.dash.x).toBeCloseTo(393 - right.dash.x);
+  expect(left.ult.x).toBeCloseTo(393 - right.ult.x);
+  expect(left.ult.y).toBeCloseTo(right.ult.y);
+  await page.evaluate(() => (window as unknown as Probe).shardstorm.input.clearQueued());
+  await page.touchscreen.tap(left.ult.x, left.ult.y);
+  expect(await page.evaluate(() => (window as unknown as Probe).shardstorm.input.read(0, 0))).toMatchObject({ dash: false, ult: true });
+});
+
 test('phone world resolution and controls survive rotation and the 2D fallback', async ({ page }) => {
   for (const viewport of [{ width: 393, height: 851 }, { width: 851, height: 393 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(viewport);

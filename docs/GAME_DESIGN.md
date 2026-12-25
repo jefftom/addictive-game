@@ -1275,11 +1275,17 @@ Half a second of slow motion gives the camera time to go home.
 | Action | Keyboard / mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
 | Move | WASD / arrows | left stick / d-pad | drag anywhere (floating stick) |
-| Dash | Space / Shift / right-click | A / RB | dash button, or tap with a second finger |
+| Dash | Space / Shift / right-click | A / RB | dash button, a second finger, or with one thumb: lift it and flick (that way) or tap (straight on) |
 | Ultimate | Q / E / F / middle-click (co-op: Q or F, and /) | Y / X | gold ring above DASH |
 | Pause | Esc / P | Start | ⏸ button |
 | Pick card | 1 / 2 / 3, arrows + Enter, click | d-pad + A | tap |
 | Reroll | R | X | tap |
+
+**Every hand.** A phone needs one thumb: a finger that is off the glass again within 0.22 s was not there to steer and dashes instead
+(`tapped` in `src/core/touch.ts`), so nobody has to reach for the button. *Buttons on the left* puts DASH and the gold ring under the
+other thumb. On a keyboard, each of the six solo actions can have one more key of the captain's own (`src/core/keys.ts`), which then does
+nothing else; the usual keys stay, pausing cannot be given away, and hints name the captain's keys. Letters are shown as this keyboard
+prints them where the browser knows (a French one says ZQSD). All of it belongs to the captain and moves with them.
 
 **Co-op (local, 1 screen, 2–4 captains).** Solo merges every device into P1; in co-op each pilot owns one device (`src/core/bindings.ts`). Touch is solo-only, so the title's Co-op button is hidden on touch-only devices unless a gamepad is connected.
 
@@ -1428,6 +1434,6 @@ gradient behind it. Co-op rules, balance and deterministic RNG are unchanged.
 
 The floating stick radius is 52 CSS pixels with an 18% radial dead zone and
 continuous strength above it. DASH is 76 CSS pixels across and respects the
-right/bottom safe area. A second finger can dash while steering; cancellation,
+safe area of its side. A second finger can dash while steering; cancellation,
 blur and rotation clear queued touch actions. Physical-phone comfort, thermal
 behaviour and sustained frame rate remain player/device acceptance gates.

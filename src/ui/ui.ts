@@ -1,4 +1,5 @@
 import { deviceLabels, type InputSlot, type MenuAction } from '../core/bindings';
+import { KEY_ACTIONS, KEY_ACTION_NAMES, bindable, keyName, wasd, withKey, type KeyAction } from '../core/keys';
 import { formatNumber, formatTime } from '../core/math';
 import { ASSIST, PLAYER_COLORS, PLAYER_MARKS } from '../game/content/coop';
 import { ENEMIES, VICTORY_TIME } from '../game/content/enemies';
@@ -791,7 +792,7 @@ export class UI {
           <button class="btn" data-act="settings"><span>Settings</span><span class="meta"></span></button>
           ${this.desktop ? '<button class="btn wide" data-act="quit"><span>Quit to desktop</span><span class="meta"></span></button>' : ''}
         </div>
-        <p class="hint">${touch ? 'Drag to move · tap DASH or a second finger to dash · tap the gold ring for your ultimate' : 'WASD / arrows · SPACE to dash · Q for your ultimate'}</p>
+        <p class="hint">${touch ? 'Drag to move · tap DASH, or lift your thumb and flick, to dash · tap the gold ring for your ultimate' : esc(`${wasd()} / arrows · ${keyName(save.settings.keys.dash ?? 'Space')} to dash · ${keyName(save.settings.keys.ult ?? 'KeyQ')} for your ultimate`)}</p>
       </div>
       <div class="title-right" ${save.stats.runs > 0 ? '' : 'hidden'}>
         ${save.transmission?.unlocked ? `<button class="btn" data-act="transmission">Transmission <span class="meta">${save.transmission.solved || save.transmission.revealed ? 'READ' : 'DECODE · OPTIONAL'}</span></button>` : ''}
@@ -1372,6 +1373,8 @@ export class UI {
     const s = this.screen('settings');
     s.className = 'screen scrim-heavy';
     const st = save.settings;
+    const keyboard = !window.matchMedia('(pointer: coarse)').matches, touch = !keyboard || navigator.maxTouchPoints > 0;
+    let { keys } = st;
     const slider = (id: keyof Settings, label: string, v: number, sub = '') =>
       `<div class="setting"><label for="set-${id}">${label}${sub ? `<small>${sub}</small>` : ''}</label><input type="range" id="set-${id}" min="0" max="100" value="${Math.round(v * 100)}" /></div>`;
     const toggle = (id: keyof Settings, label: string, sub: string, v: boolean, disabled = false) =>
@@ -1404,6 +1407,12 @@ export class UI {
         ${toggle('ghost', 'Race your best attempt', 'How far ahead of it you are, in Trials and the Daily Run', st.ghost)}
         ${toggle('breakReminder', 'Break reminder', 'A gentle nudge after an hour of play', st.breakReminder)}
         ${toggle('showFps', 'Show FPS', 'Performance overlay', st.showFps)}
+        ${touch ? toggle('lefty', 'Buttons on the left', 'DASH and the gold ring under your left thumb', st.lefty) : ''}
+        ${
+          keyboard
+            ? `<div class="setting setting-keys"><label>Your own keys<small>One more for each, next to the usual ones. Pick what to change, then press a key. For runs on your own</small></label><div class="own-keys" role="group" aria-label="Your own keys">${KEY_ACTIONS.map((a) => `<button class="btn btn-sm" data-key-for="${a}"></button>`).join('')}</div></div>`
+            : ''
+        }
         <div class="setting"><label for="set-assist">Helping hand<small>Hits land softer, from your next solo run. The Daily Run, Trials and dares stay as they are. In co-op, each captain sets their own in the lobby</small></label><select id="set-assist">${ASSIST.map((a, i) => `<option value="${i}" ${st.assist === i ? 'selected' : ''}>${a.name}</option>`).join('')}</select></div>
         <div class="setting"><label for="set-trail">Ship trail<small>Unlock more with ranks and Trials medals</small></label><select id="set-trail">${trails}</select></div>
         <div class="setting"><label for="set-winter">Lantern Week<small>Snow, lights and a hat for everybody. The fleet hangs them up at the end of December</small></label><select id="set-winter">${WINTER_MODES.map((m) => `<option value="${m}" ${st.winter === m ? 'selected' : ''}>${{ season: 'In December', on: 'All year', off: 'Never' }[m]}</option>`).join('')}</select></div>
@@ -1434,6 +1443,8 @@ export class UI {
       winter: ($(s, '#set-winter') as HTMLSelectElement).value as WinterMode,
       chatter: ($(s, '#set-chatter') as HTMLSelectElement).value as ChatterMode,
       assist: Number(($(s, '#set-assist') as HTMLSelectElement).value) as Assist,
+      lefty: s.querySelector<HTMLInputElement>('#set-lefty')?.checked ?? st.lefty,
+      keys,
     });
     // The fullscreen toggle is window state kept by the desktop shell, not part of the save.
     s.querySelectorAll('input:not(#set-fullscreen), select').forEach((i) => i.addEventListener('input', () => this.cb.settingsChanged(read())));
@@ -1443,6 +1454,24 @@ export class UI {
     });
     this.bind(s, '[data-act="back"]', () => this.back());
     this.bind(s, '[data-act="captains"]', () => this.showCaptains(save));
+    const drawKeys = (waiting: KeyAction | null = null): void =>
+      s.querySelectorAll<HTMLButtonElement>('[data-key-for]').forEach((b) => {
+        const a = b.dataset.keyFor as KeyAction, own = keys[a];
+        b.classList.toggle('on', a === waiting);
+        b.innerHTML = `${KEY_ACTION_NAMES[a]} <span class="key">${a === waiting ? 'any key' : own ? esc(keyName(own)) : '–'}</span>`;
+      });
+    drawKeys();
+    this.bind(s, '[data-key-for]', (b) => {
+      const a = b.dataset.keyFor as KeyAction;
+      drawKeys(a);
+      this.hearKey(b, (code) => {
+        if (code !== undefined) {
+          keys = withKey(keys, a, code);
+          this.cb.settingsChanged(read());
+        }
+        drawKeys();
+      });
+    });
     const resetRow = s.querySelector<HTMLElement>('#reset-row');
     if (resetRow) {
       this.bind(resetRow, '[data-act="reset"]', () => {
@@ -1454,6 +1483,30 @@ export class UI {
     }
     this.show('settings');
     this.focusFirst('settings');
+  }
+
+  /**
+   * Waits for the next key, which does nothing else. `null`: Backspace or Delete, take the key away. `undefined`: Esc, or
+   * the captain has looked elsewhere. A key that is needed for something else is waited past.
+   */
+  private hearKey(at: HTMLElement, done: (code: string | null | undefined) => void): void {
+    const stop = new AbortController();
+    const end = (code: string | null | undefined): void => {
+      stop.abort();
+      done(code);
+    };
+    const { signal } = stop;
+    window.addEventListener('keydown', (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (e.code === 'Escape') end(undefined);
+      else if (e.code === 'Backspace' || e.code === 'Delete') end(null);
+      else if (bindable(e.code)) end(e.code);
+    }, { capture: true, signal });
+    // The key-up of a button that was pressed with Space would press it again.
+    window.addEventListener('keyup', (e) => e.preventDefault(), { capture: true, signal });
+    at.addEventListener('blur', () => end(undefined), { signal });
   }
 
   /** The window went in or out of fullscreen (Settings toggle, F11, Alt+Enter): keep the toggle in step. */
